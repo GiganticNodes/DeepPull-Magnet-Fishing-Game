@@ -77,6 +77,8 @@ export interface ContractEventsOptions {
   readonly fromBlock?: bigint;
   /** Milliseconds between two reads of new blocks. Default: no polling. */
   readonly refetchInterval?: number | false;
+  /** False to read nothing. Default: true. */
+  readonly enabled?: boolean;
 }
 
 /**
@@ -138,6 +140,7 @@ export function useContractEvents<TName extends GameEventName>(
       );
     },
     refetchInterval: options.refetchInterval ?? false,
+    enabled: options.enabled ?? true,
   });
 
   return { logs: events.data, isError: events.isError };

@@ -18,6 +18,7 @@ export const PLAYER_QUERY_KEYS = [
   'session-gas',
   'chain-clock',
   'record-book',
+  'events',
 ] as const;
 
 /** Reads the state of the player again. Call it after every transaction of the player. */

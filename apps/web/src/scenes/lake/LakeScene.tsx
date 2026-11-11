@@ -22,6 +22,24 @@ export interface LakeSceneProps {
   readonly strain: 0 | 1 | 2 | 3;
   /** The cell the player aims at. */
   readonly target: { readonly column: number; readonly row: number } | undefined;
+  /** Cells where other anglers cast just now, on the shared lake (public events). */
+  readonly ripples?: readonly { readonly column: number; readonly row: number }[];
+}
+
+/** Another angler's cast: a ring on the water and a small boat beside it. */
+function ForeignCast({ position }: { readonly position: readonly [number, number, number] }) {
+  return (
+    <group position={[position[0], 0, position[2]]}>
+      <mesh rotation={FLAT} position={[0, 0.07, 0]}>
+        <ringGeometry args={[0.5, 0.65, 20]} />
+        <meshBasicMaterial color={GEAR_COLORS.ripple} transparent opacity={0.7} />
+      </mesh>
+      <mesh position={[0.9, 0.15, 0.4]} rotation={[0, 0.5, 0]}>
+        <boxGeometry args={[0.9, 0.25, 0.4]} />
+        <meshStandardMaterial color={GEAR_COLORS.jetty} flatShading />
+      </mesh>
+    </group>
+  );
 }
 
 /** One lake cell is 2 meters wide: the lake is a 24 meter square around the origin. */
@@ -141,7 +159,7 @@ function Jetty() {
  * magnet line. The scene shows public facts and the stage of the player's own cast; it holds
  * no game logic and knows nothing about what the lakebed hides.
  */
-export function LakeScene({ lakeId, stage, strain, target }: LakeSceneProps) {
+export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeSceneProps) {
   const palette = forLake(LAKE_PALETTES, lakeId);
   const reducedMotion = useReducedMotion();
   const aim = target === undefined ? undefined : cellCenter(target.column, target.row);
@@ -168,6 +186,12 @@ export function LakeScene({ lakeId, stage, strain, target }: LakeSceneProps) {
             <meshBasicMaterial color={GEAR_COLORS.target} />
           </mesh>
         )}
+        {ripples.map((ripple) => (
+          <ForeignCast
+            key={`${ripple.column}:${ripple.row}`}
+            position={cellCenter(ripple.column, ripple.row)}
+          />
+        ))}
         <MagnetLine stage={stage} strain={strain} target={aim} reducedMotion={reducedMotion} />
       </Canvas>
     </div>

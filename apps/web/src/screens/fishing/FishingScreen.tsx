@@ -33,6 +33,8 @@ import {
   usableTools,
   type CastBlocker,
 } from '../../systems/fishing-flow.ts';
+import { useCellKnowledge } from '../../knowledge/use-cell-knowledge.ts';
+import { knowledgeText } from './cell-label.ts';
 import { CellGrid } from './CellGrid.tsx';
 import { ResultCard } from './ResultCard.tsx';
 
@@ -54,6 +56,44 @@ function blockerText(blocker: CastBlocker, now: number): string {
     case 'interval':
       return `The line is still coming in: ${formatDuration(secondsUntil(blocker.readyAt, now))}.`;
   }
+}
+
+/** Column and row of a cell, as the lake scene places it. */
+function gridPosition(cell: number): { readonly column: number; readonly row: number } {
+  return { column: cell % GRID_SIZE, row: Math.floor(cell / GRID_SIZE) };
+}
+
+/** What the marks on the grid mean. */
+function GridLegend() {
+  return (
+    <ul className="dp-legend" aria-label="Grid key">
+      <li className="dp-legend__item">
+        <span className="dp-legend__swatch" aria-hidden="true">
+          <span className="dp-cell__stuck dp-cell__stuck--heavy" />
+        </span>
+        Stuck (green: liftable now)
+      </li>
+      <li className="dp-legend__item">
+        <span className="dp-legend__swatch" aria-hidden="true">
+          <span className="dp-cell__signal dp-cell__signal--metal" />
+        </span>
+        Metal signal
+      </li>
+      <li className="dp-legend__item">
+        <span className="dp-legend__swatch" aria-hidden="true">
+          <span className="dp-cell__signal dp-cell__signal--valuable" />
+        </span>
+        Valuable signal
+      </li>
+      <li className="dp-legend__item">
+        <span className="dp-legend__swatch" aria-hidden="true">
+          <span className="dp-cell__treasure" />
+        </span>
+        Treasure map
+      </li>
+      <li className="dp-legend__item">Faded: may be out of date</li>
+    </ul>
+  );
 }
 
 /**
@@ -87,6 +127,8 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
   const here = catches.filter((decrypted) => decrypted.lakeId === lakeId);
   const latest = here[0];
   const phaseLabel = PHASE_LABEL[state.phase];
+  const knowledge = useCellKnowledge(lakeId, now);
+  const targetKnowledge = cell === undefined ? [] : knowledgeText(knowledge.cells.get(cell), now);
 
   const cast = async (): Promise<void> => {
     if (cell === undefined || tool === undefined) return;
@@ -115,22 +157,23 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
         lakeId={lakeId}
         stage={lineStage(state, latest?.view)}
         strain={state.phase === 'done' ? strainLevel(latest?.view) : 0}
-        target={
-          cell === undefined
-            ? undefined
-            : { column: cell % GRID_SIZE, row: Math.floor(cell / GRID_SIZE) }
-        }
+        target={cell === undefined ? undefined : gridPosition(cell)}
+        ripples={knowledge.ripples.map((cast) => gridPosition(cast.cell))}
       />
 
       <div className="dp-fishing">
-        <CellGrid
-          selected={cell}
-          onSelect={setCell}
-          cableLevel={profile.cableLevel}
-          cooldowns={cooldowns}
-          now={now}
-          disabled={busy}
-        />
+        <div>
+          <CellGrid
+            selected={cell}
+            onSelect={setCell}
+            cableLevel={profile.cableLevel}
+            cooldowns={cooldowns}
+            knowledge={knowledge.cells}
+            now={now}
+            disabled={busy}
+          />
+          <GridLegend />
+        </div>
 
         <div className="dp-stack dp-fishing__side">
           {tools.length === 0 ? (
@@ -160,6 +203,14 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
               ? 'Pick a cell on the grid.'
               : `Target: ${formatCell(cell)}, ${ZONES[cellZone(cell)].name}`}
           </span>
+          {targetKnowledge.length === 0 ? null : (
+            <span className="dp-fishing__known">You know: {targetKnowledge.join('; ')}.</span>
+          )}
+          {knowledge.treasureConsistent ? null : (
+            <Notice tone="warning">
+              Your treasure map notes do not add up, so they are hidden. Reload to read them again.
+            </Notice>
+          )}
 
           <Button
             busy={busy}
