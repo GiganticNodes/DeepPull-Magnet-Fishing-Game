@@ -1,0 +1,290 @@
+import type { RapierRigidBody } from '@react-three/rapier';
+import { Euler, Quaternion } from 'three';
+
+import { useWorldStore } from '../../state/world-store.ts';
+import { readMove } from '../input/input.ts';
+import { forwardOf, tripLength } from '../world-layout.ts';
+import { useDriveStore, type DriveState } from './drive-store.ts';
+import { driveCommand, hasInput, steerToward } from './handling.ts';
+import {
+  groundHeight,
+  headingOfRotation,
+  nearestRouteMeters,
+  onGround,
+  parkingPose,
+  routePlacement,
+  uprightOfRotation,
+  type GroundPose,
+} from './route.ts';
+import { vehicleTelemetry } from './telemetry.ts';
+import {
+  bodyModeOf,
+  drivePhase,
+  followerMeters,
+  phaseKey,
+  placementFor,
+  reachesDestination,
+  rescuePlacement,
+  towedPlacement,
+  type BodyMode,
+  type DrivePhase,
+  type FollowAnchor,
+} from './trip-machine.ts';
+import { applyCommand, releaseWheels, type VehicleController } from './vehicle-controller.ts';
+import {
+  DRIVE_METERS_PER_SECOND,
+  TOW_TRUCK,
+  wheelPlacements,
+  wheelbase,
+  type VehicleSpec,
+} from './vehicle-specs.ts';
+
+/**
+ * One physics step of the vehicle (ADR 0006). It applies what the pure trip machine decides to
+ * the Rapier body: placements when the phase changes, the body type of each mode, the road
+ * follower, the tow, and the player's driving. It reads the stores with `getState()` and writes
+ * them only at a transition (the arrival, "Drive for me" handing back the wheel), never per step.
+ */
+
+/** What the vehicle remembers between steps. One exists per world; it outlives a remount. */
+export interface VehicleMachine {
+  phase: DrivePhase | undefined;
+  key: string | undefined;
+  /** Where the vehicle stood before it went to wait for a departure. */
+  saved: GroundPose | undefined;
+  /** The last pose, where a vehicle of another class appears. */
+  pose: GroundPose | undefined;
+  bodyMode: BodyMode | undefined;
+  anchor: FollowAnchor | undefined;
+  /** The presses of "Back on the road" already handled. */
+  rescues: number;
+  /** Steps left to hold still after a placement. */
+  settle: number;
+  /** The angle the front wheels have turned to. */
+  steering: number;
+  /** How far the wheels have rolled while the body is kinematic, radians. */
+  spin: number;
+}
+
+export function createVehicleMachine(rescues: number): VehicleMachine {
+  return {
+    phase: undefined,
+    key: undefined,
+    saved: undefined,
+    pose: undefined,
+    bodyMode: undefined,
+    anchor: undefined,
+    rescues,
+    settle: 0,
+    steering: 0,
+    spin: 0,
+  };
+}
+
+type BodyType = Parameters<RapierRigidBody['setBodyType']>[0];
+/** The query filter flags the wheel rays of the vehicle controller take. */
+export type FilterFlags = Parameters<VehicleController['updateVehicle']>[1];
+
+export interface VehicleStep {
+  readonly chassis: RapierRigidBody;
+  /** Undefined until the controller exists: the vehicle then cannot be driven. */
+  readonly controller: VehicleController | undefined;
+  readonly bodyTypes: { readonly dynamic: BodyType; readonly kinematic: BodyType };
+  /** What the wheel rays ignore: the vehicle itself and sensors. */
+  readonly filterFlags: FilterFlags;
+  readonly spec: VehicleSpec;
+  readonly machine: VehicleMachine;
+  /** Length of this physics step, seconds. */
+  readonly step: number;
+  /** A steady clock in seconds, for "Drive for me". */
+  readonly now: number;
+  /** The chain time now, with sub second precision. */
+  readonly chainNow: number;
+}
+
+/**
+ * After a placement the vehicle holds still this many steps before the player may drive it:
+ * the ground under a new place may stream in a frame late.
+ */
+const SETTLE_STEPS = 20;
+/** A vehicle this far below the ground fell through it and goes back on the road. */
+const FALL_METERS = 6;
+
+// Scratch values of the physics step: one vehicle exists, and nothing here allocates.
+const EULER = new Euler(0, 0, 0, 'YXZ');
+const ROTATION = new Quaternion();
+const TARGET = { x: 0, y: 0, z: 0 };
+const STILL = { x: 0, y: 0, z: 0 };
+const VELOCITY = { x: 0, y: 0, z: 0 };
+
+function rotationOf(pose: GroundPose): Quaternion {
+  return ROTATION.setFromEuler(EULER.set(-pose.pitch, pose.heading, 0, 'YXZ'));
+}
+
+/** Puts the vehicle somewhere at once, at rest. */
+function teleport(context: VehicleStep, pose: GroundPose): void {
+  const { chassis, machine } = context;
+  TARGET.x = pose.x;
+  TARGET.y = pose.y;
+  TARGET.z = pose.z;
+  const rotation = rotationOf(pose);
+  chassis.setTranslation(TARGET, true);
+  chassis.setRotation(rotation, true);
+  chassis.setLinvel(STILL, true);
+  chassis.setAngvel(STILL, true);
+  if (chassis.isKinematic()) {
+    chassis.setNextKinematicTranslation(TARGET);
+    chassis.setNextKinematicRotation(rotation);
+  }
+  machine.pose = pose;
+  machine.settle = SETTLE_STEPS;
+  machine.steering = 0;
+  machine.anchor = undefined;
+}
+
+/** Moves a kinematic vehicle to a pose by the end of this step. */
+function glide(context: VehicleStep, pose: GroundPose): void {
+  TARGET.x = pose.x;
+  TARGET.y = pose.y;
+  TARGET.z = pose.z;
+  context.chassis.setNextKinematicTranslation(TARGET);
+  context.chassis.setNextKinematicRotation(rotationOf(pose));
+  context.machine.pose = pose;
+}
+
+/** Where the vehicle stands, level. */
+function levelPose(chassis: RapierRigidBody): GroundPose {
+  const position = chassis.translation();
+  return onGround({ x: position.x, z: position.z, heading: headingOfRotation(chassis.rotation()) });
+}
+
+function switchBody(context: VehicleStep, from: BodyMode | undefined, to: BodyMode): void {
+  const { chassis, bodyTypes, controller, spec, machine } = context;
+  if (to === 'drive') {
+    chassis.setBodyType(bodyTypes.dynamic, true);
+    // Taking the wheel from "Drive for me" keeps the vehicle rolling.
+    const speed = from === 'follow' ? DRIVE_METERS_PER_SECOND : 0;
+    const forward = forwardOf(headingOfRotation(chassis.rotation()));
+    VELOCITY.x = forward.x * speed;
+    VELOCITY.z = forward.z * speed;
+    chassis.setLinvel(VELOCITY, true);
+    chassis.setAngvel(STILL, true);
+    return;
+  }
+  chassis.setBodyType(bodyTypes.kinematic, true);
+  if (controller !== undefined) releaseWheels(controller, wheelPlacements(spec).length);
+  machine.steering = 0;
+  machine.anchor = undefined;
+  // A vehicle that stops after a drive or a tow stands level where it is.
+  if (to === 'hold' && (from === 'drive' || from === 'tow')) teleport(context, levelPose(chassis));
+}
+
+/** "Drive for me": along the road at the normal pace, until the player takes the wheel. */
+function follow(context: VehicleStep, phase: DrivePhase, drive: DriveState): number {
+  if (phase.kind !== 'driving') return 0;
+  if (hasInput(readMove())) {
+    drive.setAutoDrive(false);
+    return DRIVE_METERS_PER_SECOND;
+  }
+  const { from, to } = phase.trip;
+  const { machine } = context;
+  machine.anchor ??= {
+    meters: nearestRouteMeters(from, to, context.chassis.translation()),
+    at: context.now,
+  };
+  const length = tripLength(from, to);
+  const meters = followerMeters(machine.anchor, context.now, length);
+  glide(context, routePlacement(from, to, meters, wheelbase(context.spec)));
+  return meters < length ? DRIVE_METERS_PER_SECOND : 0;
+}
+
+/** The tow: behind the tow truck, at the pace of the chain. */
+function tow(context: VehicleStep, phase: DrivePhase): number {
+  if (phase.kind !== 'towing') return 0;
+  const { trip } = phase;
+  glide(context, towedPlacement(trip, context.chainNow, context.spec, TOW_TRUCK));
+  const duration = trip.arrivalTime - trip.startedAt;
+  if (duration <= 0 || context.chainNow >= trip.arrivalTime) return 0;
+  return tripLength(trip.from, trip.to) / duration;
+}
+
+/** The player drives: the input core to the wheels, then the controller to the chassis. */
+function steer(context: VehicleStep): number {
+  const { controller, spec, machine, step } = context;
+  if (controller === undefined) return 0;
+  const speed = controller.currentVehicleSpeed();
+  const command = driveCommand(spec, readMove(), speed, step);
+  machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
+  applyCommand(controller, wheelPlacements(spec), command, machine.steering);
+  controller.updateVehicle(step, context.filterFlags);
+  return speed;
+}
+
+/** Tells the world where the vehicle is, and whether it reached its destination. */
+function report(context: VehicleStep, phase: DrivePhase, speed: number): void {
+  const { chassis, machine } = context;
+  const position = chassis.translation();
+  const rotation = chassis.rotation();
+  const heading = headingOfRotation(rotation);
+  vehicleTelemetry.present = true;
+  vehicleTelemetry.x = position.x;
+  vehicleTelemetry.y = position.y;
+  vehicleTelemetry.z = position.z;
+  vehicleTelemetry.heading = heading;
+  vehicleTelemetry.speed = speed;
+  vehicleTelemetry.upright = uprightOfRotation(rotation);
+  if (machine.bodyMode === 'drive') {
+    machine.pose = onGround({ x: position.x, z: position.z, heading });
+    if (position.y < groundHeight(position.x, position.z) - FALL_METERS) {
+      teleport(
+        context,
+        rescuePlacement(phase, position, context.chainNow, context.spec, TOW_TRUCK),
+      );
+    }
+  }
+  if (reachesDestination(phase, position)) useWorldStore.getState().reachDestination();
+}
+
+/** One physics step of the vehicle. */
+export function stepVehicle(context: VehicleStep): void {
+  const { chassis, machine, spec } = context;
+  const world = useWorldStore.getState();
+  const drive = useDriveStore.getState();
+  const phase = drivePhase(world.area, world.trip, drive.departure);
+  const key = phaseKey(phase);
+
+  if (key !== machine.key) {
+    if (phase.kind === 'waiting' && machine.phase?.kind !== 'waiting') {
+      machine.saved = levelPose(chassis);
+    }
+    const placement = placementFor(machine.phase, phase, context.chainNow, spec, TOW_TRUCK);
+    if (placement.kind === 'place') teleport(context, placement.pose);
+    if (placement.kind === 'restore' && phase.kind === 'parked') {
+      teleport(context, machine.saved ?? onGround(parkingPose(phase.location)));
+    }
+    machine.key = key;
+  }
+  machine.phase = phase;
+
+  if (drive.rescues !== machine.rescues) {
+    machine.rescues = drive.rescues;
+    teleport(
+      context,
+      rescuePlacement(phase, chassis.translation(), context.chainNow, spec, TOW_TRUCK),
+    );
+  }
+
+  const wanted = bodyModeOf(phase, world.mode, drive.autoDrive);
+  const mode: BodyMode = wanted === 'drive' && machine.settle > 0 ? 'hold' : wanted;
+  if (machine.settle > 0) machine.settle -= 1;
+  if (mode !== machine.bodyMode) {
+    switchBody(context, machine.bodyMode, mode);
+    machine.bodyMode = mode;
+  }
+
+  let speed = 0;
+  if (mode === 'follow') speed = follow(context, phase, drive);
+  else if (mode === 'tow') speed = tow(context, phase);
+  else if (mode === 'drive') speed = steer(context);
+  report(context, phase, speed);
+}

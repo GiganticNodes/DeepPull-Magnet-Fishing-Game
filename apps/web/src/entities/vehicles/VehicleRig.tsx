@@ -1,51 +1,83 @@
-import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
-import type { Mesh } from 'three';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Group } from 'three';
 
-import { WORLD_COLORS, UNIT_BOX, flatMaterial } from '../../scenes/shared/materials.ts';
-import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
-import { lakeSite, type Pose } from '../../systems/world-layout.ts';
-import { tripPose } from '../../systems/world-sync.ts';
+import { useWorldStore } from '../../state/world-store.ts';
+import { useDriveStore } from '../../systems/driving/drive-store.ts';
+import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
+import { cameraFollows, drivePhase } from '../../systems/driving/trip-machine.ts';
+import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
+import { createVehicleMachine } from '../../systems/driving/vehicle-step.ts';
+import { useAction } from '../../systems/input/input.ts';
+import { ChaseCamera } from './ChaseCamera.tsx';
+import { DrivenVehicle } from './DrivenVehicle.tsx';
+import { TowTruck } from './TowTruck.tsx';
 
-/** Where the placeholder vehicle waits in Town: beside the junction, facing north. */
-const TOWN_PARKING: Pose = { x: 9, z: 9, heading: Math.PI };
+/** A press of E this soon after getting in is the same press: it does not get out again. */
+const LEAVE_GUARD_MS = 400;
+/** The player gets out only of a vehicle that has (nearly) stopped, m/s. */
+const LEAVE_SPEED = 1;
 
 /**
- * Slot of Task 2 (vehicles and driving). This placeholder is a box in the color of the
- * vehicle class: parked at the landing of the lake or beside the junction, and, during a
- * trip, on the road at the share of the trip the chain time says (`tripPose`). It has no body
- * yet. Task 2 replaces it with the four vehicles on Rapier's ray cast vehicle controller, the
- * chase camera, "Drive for me", and the arrival gate (`setArrivalGate('vehicle')`, then
- * `reachDestination()`).
+ * Slot of Task 2 (vehicles and driving): the vehicle of the class the chain says, its chase
+ * camera, and the tow truck (open world plan rulings 2 and 3, ADR 0006).
+ *
+ * While mounted it holds the arrival of a trip until the vehicle reaches the destination area
+ * (`setArrivalGate('vehicle')`); unmounted (no WebGL, the world failed), the chain alone
+ * decides again. Out of a trip, a player at the wheel gets out with E once stopped; getting in
+ * is up to the on foot player (`setMode('driving')` beside `vehicleTelemetry`).
  */
 export function VehicleRig() {
-  const body = useRef<Mesh>(null);
-  const vehicleClass = useWorldStore((state) => state.vehicleClass);
+  const area = useWorldStore((state) => state.area);
+  const trip = useWorldStore((state) => state.trip);
+  const mode = useWorldStore((state) => state.mode);
+  const chainClass = useWorldStore((state) => state.vehicleClass);
+  const quality = useWorldStore((state) => state.quality);
+  const departure = useDriveStore((state) => state.departure);
+  const [machine] = useState(() => createVehicleMachine(useDriveStore.getState().rescues));
+  const anchor = useRef<Group>(null);
+  const drivingSince = useRef(0);
 
-  useFrame(() => {
-    const mesh = body.current;
-    if (mesh === null) return;
-    const { area, trip } = useWorldStore.getState();
-    const pose =
-      area === 'road'
-        ? trip === undefined
-          ? undefined
-          : tripPose(trip, worldChainTime())
-        : area === 0
-          ? TOWN_PARKING
-          : lakeSite(area).landing;
-    if (pose === undefined) return;
-    mesh.position.set(pose.x, 0, pose.z);
-    mesh.rotation.y = pose.heading;
-  });
+  const phase = drivePhase(area, trip, departure);
+  // While a departure waits, the vehicle that sets off shows: in Town it may be another one.
+  const vehicleClass = phase.kind === 'waiting' ? phase.departure.vehicleClass : chainClass;
+  const animateWheels = quality !== 'low';
+
+  useEffect(() => {
+    useWorldStore.getState().setArrivalGate('vehicle');
+    const unsubscribe = useWorldStore.subscribe((state, previous) => {
+      if (state.mode === 'driving' && previous.mode !== 'driving') {
+        drivingSince.current = performance.now();
+      }
+    });
+    return () => {
+      unsubscribe();
+      useWorldStore.getState().setArrivalGate('chain');
+      vehicleTelemetry.present = false;
+    };
+  }, []);
+
+  const leave = useCallback(() => {
+    const world = useWorldStore.getState();
+    if (world.mode !== 'driving' || world.trip !== undefined) return;
+    if (performance.now() - drivingSince.current < LEAVE_GUARD_MS) return;
+    if (Math.abs(vehicleTelemetry.speed) > LEAVE_SPEED) return;
+    world.setMode('onFoot');
+  }, []);
+  useAction('interact', leave);
 
   return (
-    <mesh
-      ref={body}
-      geometry={UNIT_BOX}
-      material={flatMaterial(WORLD_COLORS.vehicles[vehicleClass - 1] ?? WORLD_COLORS.vehicles[0])}
-      scale={[1.9, 1.5, 4.2]}
-      castShadow
-    />
+    <>
+      <DrivenVehicle
+        key={vehicleClass}
+        vehicleClass={vehicleClass}
+        machine={machine}
+        anchor={anchor}
+        animateWheels={animateWheels}
+      />
+      <TowTruck towedClass={vehicleClass} animateWheels={animateWheels} />
+      {cameraFollows(phase, mode) ? (
+        <ChaseCamera anchor={anchor} spec={VEHICLE_SPECS[vehicleClass]} />
+      ) : null}
+    </>
   );
 }

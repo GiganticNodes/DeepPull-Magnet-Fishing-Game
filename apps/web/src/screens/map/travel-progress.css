@@ -1,0 +1,16 @@
+/* The travel progress: the trip gauge, the chain countdown, and the drive controls on one line. */
+.dp-trip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-3);
+}
+
+.dp-trip .dp-gauge {
+  flex: 1 1 180px;
+}
+
+.dp-trip__controls {
+  display: inline-flex;
+  gap: var(--dp-space-2);
+}

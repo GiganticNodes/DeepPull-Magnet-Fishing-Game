@@ -1,37 +1,72 @@
 import { LOCATIONS } from '@deeppull/game-data';
-import { Meter, Panel } from '@deeppull/ui';
-import { useState } from 'react';
+import { ClockIcon, Gauge, IconButton, Panel, Stat } from '@deeppull/ui';
+
+import './travel-progress.css';
 
 import { usePlay } from '../../app/PlayContext.tsx';
-import { formatDuration } from '../../lib/format.ts';
+import { formatDistance } from '../../lib/format.ts';
+import { useWorldStore } from '../../state/world-store.ts';
+import { useDriveStore } from '../../systems/driving/drive-store.ts';
+import { useTripReadout } from '../../systems/driving/use-trip-readout.ts';
+import { BackOnRoadIcon, RoadIcon, SteeringWheelIcon } from './trip-icons.tsx';
+import { formatCountdown, roundedMeters } from './trip-values.ts';
 
 export interface TravelProgressProps {
-  /** Seconds until the player arrives. */
+  /** Seconds until the chain lets the player act at the destination. */
   readonly remaining: number;
 }
 
 /**
- * The trip that is under way. The contract fixes the arrival time when the player sets off;
- * nothing can be done at either end until then.
+ * The trip under way, as values (ADR 0004): the distance left on a gauge, and the countdown to
+ * the arrival time the contract fixed. While a vehicle is in the world, "Drive for me" follows
+ * the road at the normal pace, and "Back on the road" appears when the vehicle is lost or
+ * tipped over. A tow drives itself.
  */
 export function TravelProgress({ remaining }: TravelProgressProps) {
   const { profile } = usePlay();
-  // The length of the trip is not stored on chain: the bar starts at what was left when the
-  // screen opened.
-  const [total] = useState(remaining);
-  const destination = LOCATIONS.find((candidate) => candidate.id === profile.location);
+  const trip = useWorldStore((store) => store.trip);
+  const autoDrive = useDriveStore((store) => store.autoDrive);
+  const setAutoDrive = useDriveStore((store) => store.setAutoDrive);
+  const requestRescue = useDriveStore((store) => store.requestRescue);
+  const readout = useTripReadout();
+
+  const destinationId = trip?.to ?? profile.location;
+  const destination = LOCATIONS.find((candidate) => candidate.id === destinationId);
+  const left = roundedMeters(readout.total - readout.covered);
+  const drivable = readout.present && trip !== undefined && !trip.tow;
+
   return (
-    <Panel title={`On the road to ${destination?.name ?? 'your destination'}`}>
-      <Meter
-        label="Arriving"
-        value={total - remaining}
-        max={total}
-        valueText={`in ${formatDuration(remaining)}`}
-      />
-      <p>
-        The road takes its time: the game holds every trip to a minimum travel time, so nobody is at
-        two lakes at once.
-      </p>
+    <Panel title={destination?.name ?? 'Road'}>
+      <div className="dp-trip">
+        <Gauge
+          label="Distance left"
+          icon={<RoadIcon />}
+          value={readout.covered}
+          max={readout.total}
+          valueText={formatDistance(left)}
+          showValue
+        />
+        <Stat label="Arrival" icon={<ClockIcon />} value={formatCountdown(remaining)} />
+        {drivable ? (
+          <span className="dp-trip__controls">
+            <IconButton
+              label="Drive for me"
+              icon={<SteeringWheelIcon />}
+              aria-pressed={autoDrive}
+              onClick={() => {
+                setAutoDrive(!autoDrive);
+              }}
+            />
+            {readout.rescue ? (
+              <IconButton
+                label="Back on the road"
+                icon={<BackOnRoadIcon />}
+                onClick={requestRescue}
+              />
+            ) : null}
+          </span>
+        ) : null}
+      </div>
     </Panel>
   );
 }
