@@ -1,4 +1,4 @@
-import { Badge, Button } from '@deeppull/ui';
+import { Button } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -18,29 +18,24 @@ export function SeasonPicker() {
   if (choices.length < 2) return null;
 
   return (
-    <nav className="dp-stack" aria-label="Seasons">
-      <h3 className="dp-section">Pick a season</h3>
-      <ul className="dp-seasons">
-        {choices.map((choice) => {
-          const current = choice.chainId === instance.chainId && choice.game === instance.game;
-          const status = seasonStatus(choice, now);
-          return (
-            <li key={choice.season} className="dp-row">
-              <Button
-                tone={current ? 'primary' : 'quiet'}
-                aria-current={current ? 'page' : undefined}
-                onClick={() => {
-                  if (!current)
-                    window.location.assign(seasonHref(window.location.href, choice.season));
-                }}
-              >
-                {seasonLabel(choice.season)}
-              </Button>
-              <Badge tone={status.tone}>{status.text}</Badge>
-            </li>
-          );
-        })}
-      </ul>
+    <nav className="dp-segments" aria-label="Seasons">
+      {choices.map((choice) => {
+        const current = choice.chainId === instance.chainId && choice.game === instance.game;
+        return (
+          <Button
+            key={choice.season}
+            tone="quiet"
+            className="dp-season-choice"
+            aria-current={current ? 'page' : undefined}
+            onClick={() => {
+              if (!current) window.location.assign(seasonHref(window.location.href, choice.season));
+            }}
+          >
+            <span>{seasonLabel(choice.season)}</span>
+            <span className="dp-season-choice__status">{seasonStatus(choice, now).text}</span>
+          </Button>
+        );
+      })}
     </nav>
   );
 }

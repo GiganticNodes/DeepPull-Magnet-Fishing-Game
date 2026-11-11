@@ -1,5 +1,5 @@
 import { LOCATIONS } from '@deeppull/game-data';
-import { Meter, Panel } from '@deeppull/ui';
+import { Gauge, MapIcon } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
@@ -11,27 +11,27 @@ export interface TravelProgressProps {
 }
 
 /**
- * The trip that is under way. The contract fixes the arrival time when the player sets off;
- * nothing can be done at either end until then.
+ * The trip that is under way, at the top of the screen: where to, and how long until the
+ * arrival the contract fixed when the player set off.
  */
 export function TravelProgress({ remaining }: TravelProgressProps) {
   const { profile } = usePlay();
   // The length of the trip is not stored on chain: the bar starts at what was left when the
-  // screen opened.
+  // trip came into view.
   const [total] = useState(remaining);
-  const destination = LOCATIONS.find((candidate) => candidate.id === profile.location);
+  const destination =
+    LOCATIONS.find((candidate) => candidate.id === profile.location)?.name ?? 'Destination';
   return (
-    <Panel title={`On the road to ${destination?.name ?? 'your destination'}`}>
-      <Meter
-        label="Arriving"
+    <div className="dp-trip">
+      <span className="dp-trip__place">{destination}</span>
+      <Gauge
+        label={`Arriving at ${destination}`}
+        icon={<MapIcon />}
         value={total - remaining}
         max={total}
         valueText={`in ${formatDuration(remaining)}`}
+        showValue
       />
-      <p>
-        The road takes its time: the game holds every trip to a minimum travel time, so nobody is at
-        two lakes at once.
-      </p>
-    </Panel>
+    </div>
   );
 }

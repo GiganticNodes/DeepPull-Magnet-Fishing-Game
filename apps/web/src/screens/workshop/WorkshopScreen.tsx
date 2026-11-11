@@ -1,7 +1,6 @@
 import {
   COSMETICS,
   SKU_FAMILY,
-  TOOL_CLASSES,
   cosmeticSku,
   fuelSku,
   shopItemBySku,
@@ -11,7 +10,7 @@ import {
   type SkuFamily,
   type ToolClass,
 } from '@deeppull/game-data';
-import { Button, Card, Meter, Panel } from '@deeppull/ui';
+import { Button, Row, RowList, Sheet } from '@deeppull/ui';
 
 import { usePlay } from '../../app/PlayContext.tsx';
 import { usePurchases } from '../../chain/PurchaseProvider.tsx';
@@ -26,7 +25,9 @@ import {
   type Shopper,
 } from '../../systems/shop-offers.ts';
 import { ownedVehicles } from '../../systems/travel.ts';
+import type { SheetPanelProps } from '../panels.ts';
 import { OfferList } from '../shop/OfferList.tsx';
+import { PurchaseStatus } from '../shop/PurchaseStatus.tsx';
 
 /** The shelves of the workshop, in the order a player grows into them. */
 const SHELVES: readonly { readonly title: string; readonly families: readonly SkuFamily[] }[] = [
@@ -68,8 +69,8 @@ function hasTank(vehicleClass: number): vehicleClass is PurchasableClass {
   return vehicleClass === 2 || vehicleClass === 3 || vehicleClass === 4;
 }
 
-/** The pump of one vehicle: a gauge and a fill up, never raw fuel units (PRD 8.3). */
-function Pump({
+/** The pump of one vehicle: how full the tank is and a fill up, never raw fuel units (PRD 8.3). */
+function PumpRow({
   vehicleClass,
   coins,
 }: {
@@ -82,31 +83,32 @@ function Pump({
   const offer = offerFor(profile, shopItemBySku(fuelSku(vehicleClass)));
   const share = tankShare(profile, vehicleClass);
   const price = BigInt(offer.price);
-  const short = coins !== undefined && coins < price;
+  const available = offer.state === 'available';
+  const short = available && coins !== undefined && coins < price ? price - coins : undefined;
+  const tank = `Tank ${formatPercent(share)}`;
 
   return (
-    <Card title={vehicle.name} subtitle="Fuel" level={4}>
-      <div className="dp-stack">
-        <Meter label="Tank" value={share} max={1} valueText={formatPercent(share)} />
-        {offer.state === 'available' ? (
-          <>
-            <Button
-              busy={isBusy(purchases.state)}
-              disabled={short}
-              aria-label={`Fill up the ${vehicle.name}`}
-              onClick={() => {
-                purchases.buy(offer.item.sku, offer.quantity);
-              }}
-            >
-              Fill up for {formatCoins(price)} coins
-            </Button>
-            {short ? <span>You do not have enough coins for a full tank.</span> : null}
-          </>
-        ) : (
-          <span>The tank is full.</span>
-        )}
-      </div>
-    </Card>
+    <Row
+      label={vehicle.name}
+      meta={short === undefined ? tank : `${tank}, need ${formatCoins(short)} more`}
+      value={available ? formatCoins(price) : 'Full'}
+      unit={available ? 'coins' : undefined}
+      action={
+        available ? (
+          <Button
+            tone="quiet"
+            busy={isBusy(purchases.state)}
+            disabled={short !== undefined}
+            aria-label={`Fill up the ${vehicle.name}`}
+            onClick={() => {
+              purchases.buy(offer.item.sku, offer.quantity);
+            }}
+          >
+            Fill up
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -115,41 +117,49 @@ function Pump({
  * holds, the Bomb Disposal Kit, paint, stickers, magnet skins, and fuel. Every purchase is the
  * two step flow of PRD 8.8, shown as one action.
  */
-export function WorkshopScreen() {
+export function WorkshopScreen({ open, onClose }: SheetPanelProps) {
   const { profile } = usePlay();
   const coins = useCoins();
   const garage = ownedVehicles(profile);
   const pumps = garage.filter(hasTank);
   return (
-    <Panel title="Workshop and garage">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Workshop"
+      help="Paint, stickers, and skins are worn at the market stall."
+    >
+      <PurchaseStatus />
       {SHELVES.map((shelf) => (
-        <section key={shelf.title} aria-label={shelf.title}>
+        <section key={shelf.title} className="dp-shelf" aria-label={shelf.title}>
           <h3 className="dp-section">{shelf.title}</h3>
-          <OfferList offers={offersOf(profile, shelf.families)} coins={coins.value} />
+          <OfferList
+            label={shelf.title}
+            offers={offersOf(profile, shelf.families)}
+            coins={coins.value}
+          />
         </section>
       ))}
-      {COSMETIC_SHELVES.map((shelf) => (
-        <section key={shelf.title} aria-label={shelf.title}>
-          <h3 className="dp-section">{shelf.title}</h3>
-          <OfferList offers={cosmeticOffers(profile, shelf.category, garage)} coins={coins.value} />
-          {shelf.category === 'paint' && garage.length < TOOL_CLASSES.length ? (
-            <p>Paint for a new vehicle is on the shelf once it is in your garage.</p>
-          ) : null}
-        </section>
-      ))}
-      <p>Show off paint, stickers, and skins in the wardrobe at the market stall.</p>
-      <section aria-label="Fuel station">
-        <h3 className="dp-section">Fuel station</h3>
-        {pumps.length === 0 ? (
-          <p>The starter car runs without fuel. Bigger vehicles fill up here.</p>
-        ) : (
-          <div className="dp-cards">
+      {pumps.length === 0 ? null : (
+        <section className="dp-shelf" aria-label="Fuel station">
+          <h3 className="dp-section">Fuel station</h3>
+          <RowList label="Fuel station">
             {pumps.map((vehicleClass) => (
-              <Pump key={vehicleClass} vehicleClass={vehicleClass} coins={coins.value} />
+              <PumpRow key={vehicleClass} vehicleClass={vehicleClass} coins={coins.value} />
             ))}
-          </div>
-        )}
-      </section>
-    </Panel>
+          </RowList>
+        </section>
+      )}
+      {COSMETIC_SHELVES.map((shelf) => (
+        <section key={shelf.title} className="dp-shelf" aria-label={shelf.title}>
+          <h3 className="dp-section">{shelf.title}</h3>
+          <OfferList
+            label={shelf.title}
+            offers={cosmeticOffers(profile, shelf.category, garage)}
+            coins={coins.value}
+          />
+        </section>
+      ))}
+    </Sheet>
   );
 }

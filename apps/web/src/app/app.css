@@ -1,4 +1,9 @@
-/* Page layout of the client. Component styles and tokens come from @deeppull/ui. */
+/*
+ * Page layout of the client (ADR 0004, docs/style-guide-ui.md). Component styles and tokens
+ * come from @deeppull/ui. Before the game the page is one quiet column; in the game the world
+ * fills the window and the interface keeps to its edges: the HUD at the top, the dock at the
+ * bottom left, and one sheet on the right.
+ */
 
 html,
 body,
@@ -22,30 +27,67 @@ h4 {
   font-weight: var(--dp-weight-strong);
 }
 
+/* The page column: the landing and the steps before the game. */
 .dp-app {
   display: flex;
   flex-direction: column;
-  gap: var(--dp-space-4);
-  max-width: 960px;
+  gap: var(--dp-space-8);
+  max-width: 520px;
   margin: 0 auto;
-  padding: var(--dp-space-6) var(--dp-space-4);
+  padding: max(var(--dp-space-8), 12vh) var(--dp-space-4) var(--dp-space-8);
 }
 
 .dp-app__header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--dp-space-3);
 }
 
 .dp-app__title {
   margin: 0;
-  font-size: var(--dp-text-xl);
-  line-height: 1.2;
+  font-size: var(--dp-text-2xl);
+  line-height: 1;
 }
 
-.dp-row {
+.dp-app__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-2);
+  margin: 0;
+}
+
+.dp-app__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-6);
+}
+
+/* In the game the header is read, not shown, and the judge wallet moves to the HUD. */
+.dp-app:has(.dp-board) > .dp-app__header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dp-app:has(.dp-board) .dp-judge {
+  display: none;
+}
+
+/* Quiet text: an empty list, a value beside a heading. */
+.dp-quiet {
+  margin: 0;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+/* The judge wallet before the game. */
+.dp-judge {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -53,15 +95,153 @@ h4 {
   margin: 0;
 }
 
-.dp-board {
+/* The landing: one line of pitch, the brass action, and the secret lakebed in three icons. */
+.dp-landing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-6);
+}
+
+.dp-landing__pitch {
+  max-width: 32ch;
+  margin: 0;
+  font-size: var(--dp-text-lg);
+  line-height: 1.35;
+}
+
+.dp-landing__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  max-width: 320px;
+}
+
+.dp-lakebed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  padding-top: var(--dp-space-6);
+  border-top: 1px solid var(--dp-shoal);
+}
+
+.dp-lakebed__title {
+  margin: 0;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-md);
+}
+
+.dp-lakebed__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--dp-space-1);
+}
+
+.dp-lakebed__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-2);
+  min-height: 88px;
+  padding: var(--dp-space-4) var(--dp-space-2) var(--dp-space-3);
+  border: 0;
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.2 var(--dp-font);
+  cursor: pointer;
+  transition: background-color var(--dp-motion-quick) ease;
+}
+
+.dp-lakebed__choice .dp-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.dp-lakebed__choice:not([aria-expanded='true']):hover {
+  background: color-mix(in srgb, var(--dp-reed) 8%, var(--dp-shoal));
+}
+
+/* The open one turns over, like a pressed icon button. */
+.dp-lakebed__choice[aria-expanded='true'] {
+  background: var(--dp-reed);
+  color: var(--dp-silt);
+}
+
+.dp-lakebed__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  max-width: 60ch;
+  margin: 0;
+  padding: 0 0 0 var(--dp-space-4);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-season-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-block: var(--dp-space-1);
+}
+
+.dp-season-choice__status {
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+}
+
+.dp-season-choice[aria-current='page'] .dp-season-choice__status {
+  color: inherit;
+}
+
+/* A step before the game: a title, one sentence, the values, and the brass action. */
+.dp-step {
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-4);
 }
 
+.dp-step__title {
+  margin: 0;
+  font-size: var(--dp-text-lg);
+  line-height: 1.2;
+}
+
+.dp-step__lead {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--dp-haze);
+}
+
+.dp-step__action > .dp-button {
+  width: 100%;
+  max-width: 320px;
+}
+
+.dp-address {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--dp-text-sm);
+}
+
+.dp-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-links a {
+  color: var(--dp-reed);
+  text-decoration-color: var(--dp-haze);
+  text-underline-offset: 3px;
+}
+
 /*
- * The 3D world fills the window behind the screens. While it is shown, the page lets the
- * pointer through wherever no screen is, so the world takes it there.
+ * The 3D world fills the window behind the interface. While it is shown, the page lets the
+ * pointer through wherever no control is, so the world takes it there.
  */
 .dp-world {
   position: fixed;
@@ -79,9 +259,438 @@ h4 {
   pointer-events: none;
 }
 
-.dp-app:has(.dp-world) .dp-app__header > *,
-.dp-app:has(.dp-world) .dp-board > :not(.dp-world) {
+.dp-app:has(.dp-world) .dp-board > :not(.dp-world, .dp-top),
+.dp-app:has(.dp-world) .dp-top > :not(.dp-top__center),
+.dp-app:has(.dp-world) .dp-top__center > * {
   pointer-events: auto;
+}
+
+/* Sheets start below the status row of the HUD, so the chip and the clock stay in view. */
+.dp-board {
+  --dp-sheet-top: 64px;
+}
+
+/* A wider sheet for the boards of the museum and the season. */
+.dp-sheet--wide {
+  --dp-sheet-width: 520px;
+}
+
+/*
+ * The top of the screen: the HUD values on the left, the status row on the right, and the trip
+ * or the season start between them. On a phone they wrap: values, status, then the trip.
+ */
+.dp-top {
+  position: fixed;
+  inset: max(var(--dp-space-3), env(safe-area-inset-top)) var(--dp-space-3) auto;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--dp-space-2);
+}
+
+.dp-top__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-2);
+  order: 3;
+  flex-basis: 100%;
+}
+
+.dp-top__center:empty {
+  display: none;
+}
+
+@media (width > 640px) {
+  .dp-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .dp-top__center {
+    order: 0;
+  }
+
+  .dp-top__center:empty {
+    display: flex;
+  }
+}
+
+.dp-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dp-space-2);
+  justify-self: start;
+  max-width: 100%;
+  padding: var(--dp-space-2) var(--dp-space-3) var(--dp-space-3);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+}
+
+.dp-hud__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-2) var(--dp-space-4);
+}
+
+.dp-hud .dp-gauge {
+  min-width: 168px;
+}
+
+.dp-hud__wait {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.dp-hud__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-2);
+  max-width: 320px;
+}
+
+.dp-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: var(--dp-space-2);
+  min-width: 0;
+  min-height: 40px;
+  margin-left: auto;
+}
+
+/* The slot of the transaction chip stays in the page as a live region; a long text shortens. */
+.dp-chip-slot {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dp-chip-slot .dp-chip {
+  max-width: 100%;
+}
+
+.dp-chip-slot .dp-chip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The trip under way and the season start: one plate at the top center. */
+.dp-trip,
+.dp-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  margin: 0;
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-trip__place {
+  font-weight: var(--dp-weight-strong);
+  white-space: nowrap;
+}
+
+.dp-trip .dp-gauge {
+  min-width: 200px;
+}
+
+/* The dock: what the player carries, then the counters of the place. */
+.dp-dock {
+  position: fixed;
+  bottom: max(var(--dp-space-3), env(safe-area-inset-bottom));
+  left: max(var(--dp-space-3), env(safe-area-inset-left));
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: var(--dp-space-2) var(--dp-space-3);
+  max-width: calc(100vw - 2 * var(--dp-space-3));
+}
+
+.dp-dock__group {
+  display: flex;
+  gap: var(--dp-space-1);
+}
+
+/*
+ * The panel sheets: sections of rows under quiet headings. Other tasks' sections (sound,
+ * graphics, controls) use the same `.dp-section` heading.
+ */
+.dp-section {
+  margin: var(--dp-space-1) 0 0;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+  line-height: 1.3;
+}
+
+.dp-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+}
+
+.dp-shelf__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dp-space-3);
+}
+
+/* Toggle buttons in a row: museum pages, the vehicle of a trip, wardrobe choices, seasons. */
+.dp-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-1);
+}
+
+.dp-segments > .dp-button {
+  flex: 1 1 auto;
+}
+
+/* A pressed toggle or the current page turns over, like the dock. */
+.dp-button[aria-pressed='true'],
+.dp-button[aria-current='page'],
+.dp-button[aria-pressed='true']:not(:disabled):hover,
+.dp-button[aria-current='page']:not(:disabled):hover {
+  background: var(--dp-reed);
+  color: var(--dp-silt);
+}
+
+.dp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-2);
+}
+
+/* A confirmation at the foot of a sheet: what will happen, then go or keep. */
+.dp-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+}
+
+.dp-confirm__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--dp-space-2);
+}
+
+/* Where catch tags hang: under the sheet header, centered, swinging from their string. */
+.dp-tag-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-3);
+}
+
+/* The rank before an angler on a board. */
+.dp-rank {
+  display: inline-block;
+  min-width: 1.75em;
+  color: var(--dp-haze);
+  font-weight: var(--dp-weight-strong);
+}
+
+/* The opening of a container: the chest shakes until the content is known. */
+.dp-opening {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  margin: 0;
+  color: var(--dp-haze);
+}
+
+.dp-opening .dp-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--dp-reed);
+  transform-origin: 50% 100%;
+  animation: dp-shake 400ms ease-in-out infinite;
+}
+
+@keyframes dp-shake {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+
+  25% {
+    rotate: -6deg;
+  }
+
+  75% {
+    rotate: 6deg;
+  }
+}
+
+/* Entries of the journal and the museum collection, inside an expanded row. */
+.dp-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-silt);
+  color: var(--dp-haze);
+}
+
+.dp-entry--done {
+  color: var(--dp-reed);
+}
+
+.dp-entry__name {
+  font-weight: var(--dp-weight-strong);
+}
+
+.dp-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-1);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+}
+
+.dp-entry__meta .dp-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dp-entry--unknown {
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  background: transparent;
+  outline: 1px dashed var(--dp-haze);
+  outline-offset: -1px;
+}
+
+/* A shape that hints at the kind of an entry not found yet, without naming it. */
+.dp-journal__silhouette {
+  width: 22px;
+  height: 18px;
+  background: var(--dp-shoal);
+}
+
+.dp-journal__silhouette--item {
+  border-radius: 40% 60% 45% 55%;
+}
+
+.dp-journal__silhouette--container {
+  border-radius: 4px 4px 2px 2px;
+}
+
+.dp-journal__silhouette--hazard {
+  width: 18px;
+  border-radius: 50%;
+}
+
+.dp-journal__silhouette--content {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  rotate: 45deg;
+}
+
+/* The Verification page: long values may wrap. */
+.dp-verify {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+}
+
+.dp-verify .dp-line__value {
+  white-space: normal;
+}
+
+.dp-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-3);
+}
+
+.dp-field {
+  display: inline-flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-field select {
+  min-height: var(--dp-control);
+  padding: 0 var(--dp-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) var(--dp-font);
+}
+
+.dp-field select:disabled {
+  color: var(--dp-haze);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-opening .dp-icon {
+    animation: none;
+  }
+
+  .dp-lakebed__choice {
+    transition-duration: 0s;
+  }
+}
+
+/*
+ * The fishing panel of the first plan, until open world Task 4 moves it into a sheet: a wide
+ * panel on the right, and its own layout below.
+ */
+.dp-board > .dp-panel {
+  position: fixed;
+  inset: var(--dp-sheet-top) 0 0 auto;
+  z-index: 40;
+  width: min(760px, 100vw);
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--dp-sheet-shadow);
+}
+
+@media (width <= 640px) {
+  .dp-board > .dp-panel {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 80dvh;
+  }
+}
+
+.dp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-2);
+  margin: 0;
 }
 
 .dp-stack {
@@ -95,31 +704,11 @@ h4 {
   align-self: stretch;
 }
 
-.dp-section {
-  margin: var(--dp-space-4) 0 var(--dp-space-2);
-  color: var(--dp-haze);
-  font-size: var(--dp-text-md);
-}
-
 .dp-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--dp-space-2);
   margin-top: var(--dp-space-2);
-}
-
-/* The HUD: who and where on the left, cargo and fuel on the right. */
-.dp-hud__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--dp-space-4);
-  align-items: start;
-}
-
-.dp-hud__meters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-3);
 }
 
 /* The lake scene: a fixed aspect so that the layout does not jump while the canvas loads. */
@@ -286,80 +875,6 @@ h4 {
   opacity: 0.4;
 }
 
-/* The opening of a container: the box shakes, then shows a ring in the tier color. */
-.dp-opening {
-  display: flex;
-  align-items: center;
-  gap: var(--dp-space-4);
-  margin-bottom: var(--dp-space-3);
-  padding: var(--dp-space-3);
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-}
-
-.dp-opening__box {
-  flex: none;
-  width: 48px;
-  height: 36px;
-  border: 2px solid var(--dp-haze);
-  border-radius: var(--dp-radius);
-  background: var(--dp-silt);
-}
-
-.dp-opening--shaking .dp-opening__box {
-  animation: dp-shake 400ms ease-in-out infinite;
-}
-
-.dp-opening--open .dp-opening__box {
-  outline: 3px solid var(--dp-opening-light, var(--dp-tier-common));
-  outline-offset: 3px;
-}
-
-.dp-opening--junk {
-  --dp-opening-light: var(--dp-tier-junk);
-}
-
-.dp-opening--common {
-  --dp-opening-light: var(--dp-tier-common);
-}
-
-.dp-opening--uncommon {
-  --dp-opening-light: var(--dp-tier-uncommon);
-}
-
-.dp-opening--rare {
-  --dp-opening-light: var(--dp-tier-rare);
-}
-
-.dp-opening--epic {
-  --dp-opening-light: var(--dp-tier-epic);
-}
-
-.dp-opening--legendary {
-  --dp-opening-light: var(--dp-tier-legendary);
-}
-
-@keyframes dp-shake {
-  0%,
-  100% {
-    rotate: 0deg;
-  }
-
-  25% {
-    rotate: -6deg;
-  }
-
-  75% {
-    rotate: 6deg;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dp-opening--shaking .dp-opening__box {
-    animation: none;
-  }
-}
-
 .dp-legend {
   display: flex;
   flex-wrap: wrap;
@@ -384,415 +899,4 @@ h4 {
   height: 14px;
   border-radius: 2px;
   background: #3a7485;
-}
-
-/* The wardrobe: the choices of a slot as compact buttons, the one shown now filled in. */
-.dp-wardrobe__choices {
-  gap: var(--dp-space-1);
-}
-
-.dp-wardrobe__choices > .dp-button {
-  min-height: 32px;
-  padding: 0 var(--dp-space-3);
-  font-size: var(--dp-text-sm);
-  text-align: left;
-}
-
-/* The public feed of the notice board: newest first, with how long ago in a quiet column. */
-.dp-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: var(--dp-space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dp-feed__entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--dp-space-1) var(--dp-space-3);
-  padding: var(--dp-space-2) var(--dp-space-3);
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-}
-
-.dp-feed__age {
-  flex: none;
-  color: var(--dp-haze);
-  font-size: var(--dp-text-xs);
-}
-
-/* The item journal: found entries as cards, the others as dark silhouettes. */
-.dp-journal__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--dp-space-2);
-  margin-top: var(--dp-space-2);
-}
-
-.dp-journal__hint {
-  margin: 0;
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-}
-
-.dp-journal__unknown {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--dp-space-1);
-  min-height: 88px;
-  padding: var(--dp-space-3);
-  border: 1px dashed var(--dp-shoal);
-  border-radius: var(--dp-radius);
-  color: var(--dp-haze);
-  font-size: var(--dp-text-xs);
-}
-
-.dp-journal__number {
-  font-weight: var(--dp-weight-strong);
-}
-
-/* A shape that hints at the kind of entry without naming it. */
-.dp-journal__silhouette {
-  width: 28px;
-  height: 24px;
-  background: var(--dp-shoal);
-}
-
-.dp-journal__silhouette--item {
-  border-radius: 40% 60% 45% 55%;
-}
-
-.dp-journal__silhouette--container {
-  border-radius: 4px 4px 2px 2px;
-}
-
-.dp-journal__silhouette--hazard {
-  width: 24px;
-  border-radius: 50%;
-}
-
-.dp-journal__silhouette--content {
-  width: 20px;
-  height: 20px;
-  border-radius: 3px;
-  rotate: 45deg;
-}
-
-.dp-journal__locked {
-  opacity: 0.6;
-}
-
-/* The slot of the transaction chip stays in the page as a live region. */
-.dp-chip-slot {
-  display: inline-flex;
-}
-
-/* The landing screen: the welcome, then how the secret lakebed works. */
-.dp-landing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-4);
-}
-
-.dp-explainer {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--dp-space-4);
-}
-
-.dp-explainer__column > .dp-section {
-  margin-top: 0;
-}
-
-.dp-explainer__list,
-.dp-faucets {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-1);
-  margin: 0;
-  padding-left: var(--dp-space-4);
-  font-size: var(--dp-text-sm);
-}
-
-.dp-faucets a {
-  color: var(--dp-brass);
-}
-
-.dp-seasons {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dp-address {
-  overflow-wrap: anywhere;
-  font-size: var(--dp-text-sm);
-}
-
-/* The settings: one column per action, each with a line that says what it does. */
-.dp-settings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--dp-space-4);
-  margin-top: var(--dp-space-2);
-}
-
-.dp-settings__hint {
-  color: var(--dp-haze);
-  font-size: var(--dp-text-xs);
-}
-
-/* The museum: finds to register, the collection, the plaques, and the public boards. */
-.dp-museum__section {
-  align-items: stretch;
-}
-
-.dp-museum__wide {
-  align-self: stretch;
-}
-
-.dp-museum__note,
-.dp-museum__score {
-  margin: 0;
-}
-
-.dp-museum__note {
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-}
-
-.dp-museum__sets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--dp-space-2);
-}
-
-.dp-museum__section summary {
-  padding: var(--dp-space-1) 0;
-  font-weight: var(--dp-weight-strong);
-  cursor: pointer;
-}
-
-/* One tile per entry: a dashed outline until it is registered. The text says it too. */
-.dp-collection {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--dp-space-2);
-  margin: var(--dp-space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dp-collection__entry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-1);
-  padding: var(--dp-space-2);
-  border: 1px dashed var(--dp-haze);
-  border-radius: var(--dp-radius);
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-}
-
-.dp-collection__entry--registered {
-  border-style: solid;
-  border-color: var(--dp-shoal);
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
-}
-
-.dp-collection__name {
-  font-weight: var(--dp-weight-strong);
-}
-
-.dp-collection__state {
-  font-size: var(--dp-text-xs);
-}
-
-.dp-collection__entry--registered .dp-collection__state {
-  color: var(--dp-haze);
-}
-
-/* A plaque: a brass frame with the find and its first finder. */
-.dp-plaques {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--dp-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dp-plaque {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-1);
-  padding: var(--dp-space-2) var(--dp-space-3);
-  border: 2px solid var(--dp-brass);
-  border-radius: var(--dp-radius);
-}
-
-.dp-plaque__finder {
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-}
-
-/* Tables of the boards: they scroll sideways on a narrow screen instead of squeezing. */
-.dp-table-wrap {
-  align-self: stretch;
-  overflow-x: auto;
-}
-
-.dp-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--dp-text-sm);
-}
-
-.dp-table caption {
-  padding-bottom: var(--dp-space-2);
-  color: var(--dp-haze);
-  text-align: left;
-}
-
-.dp-table th,
-.dp-table td {
-  padding: var(--dp-space-1) var(--dp-space-2);
-  border-bottom: 1px solid var(--dp-shoal);
-  text-align: left;
-  vertical-align: top;
-}
-
-.dp-table thead th {
-  color: var(--dp-haze);
-}
-
-.dp-table__row--self {
-  background: color-mix(in srgb, var(--dp-brass) 14%, transparent);
-}
-
-/* The season screen: the reveal steps, the Tycoon board, and the Verification page. */
-.dp-field {
-  display: inline-flex;
-  flex-direction: column;
-  gap: var(--dp-space-1);
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-}
-
-.dp-field select {
-  min-width: 180px;
-  min-height: var(--dp-control);
-  padding: 0 var(--dp-space-3);
-  border: 1px solid transparent;
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-md) var(--dp-font);
-}
-
-.dp-field select:disabled {
-  color: var(--dp-haze);
-  cursor: not-allowed;
-}
-
-.dp-reveal-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dp-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dp-reveal-row {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) auto;
-  gap: var(--dp-space-3);
-  align-items: end;
-}
-
-@media (width <= 640px) {
-  .dp-reveal-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-.dp-tycoon {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--dp-text-sm);
-}
-
-.dp-tycoon caption {
-  margin-bottom: var(--dp-space-2);
-  color: var(--dp-haze);
-  font-size: var(--dp-text-xs);
-  text-align: left;
-}
-
-.dp-tycoon th,
-.dp-tycoon td {
-  padding: var(--dp-space-2);
-  border-bottom: 1px solid var(--dp-shoal);
-  text-align: left;
-}
-
-.dp-tycoon th {
-  color: var(--dp-haze);
-  font-weight: var(--dp-weight-strong);
-}
-
-.dp-tycoon__you td {
-  color: var(--dp-brass);
-  font-weight: var(--dp-weight-strong);
-}
-
-/* A record on the Verification page: what the contract stored next to what the table says. */
-.dp-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--dp-space-1) var(--dp-space-3);
-  margin: 0;
-  font-size: var(--dp-text-sm);
-}
-
-.dp-facts dt {
-  color: var(--dp-haze);
-}
-
-.dp-facts dd {
-  margin: 0;
-}
-
-.dp-verify {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--dp-space-3);
-}
-
-@media (width <= 640px) {
-  .dp-verify {
-    grid-template-columns: 1fr;
-  }
-}
-
-.dp-verify__side {
-  padding: var(--dp-space-3);
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-}
-
-.dp-verify__title {
-  margin: 0 0 var(--dp-space-2);
-  font-size: var(--dp-text-md);
 }

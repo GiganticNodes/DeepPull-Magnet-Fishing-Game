@@ -4,8 +4,8 @@
 export type SessionEnding = 'end' | 'forget';
 
 const STEP: Readonly<Record<SessionEnding, string>> = {
-  end: 'your wallet signs to switch the key off, and this browser forgets it.',
-  forget: 'this browser forgets the key.',
+  end: 'your wallet switches the key off for good',
+  forget: 'this browser forgets the key',
 };
 
 function capitalized(text: string): string {
@@ -18,8 +18,6 @@ function capitalized(text: string): string {
  * @param returnsGas True when the key holds gas money worth sending back first.
  */
 export function confirmationText(ending: SessionEnding, returnsGas: boolean): string {
-  const step = returnsGas
-    ? `The unused gas goes back to your wallet first. Then ${STEP[ending]}`
-    : capitalized(STEP[ending]);
-  return `${step} To play again, your wallet sets up a new session key.`;
+  const step = returnsGas ? `The unused gas goes back first, then ${STEP[ending]}` : STEP[ending];
+  return `${capitalized(step)}. Playing again needs a new key.`;
 }

@@ -1,4 +1,4 @@
-import { Button, Notice, Panel } from '@deeppull/ui';
+import { Button, Notice } from '@deeppull/ui';
 import { useConnect, useConnectors, type Connector } from 'wagmi';
 
 import { isJudgeConnector } from '../../app/judge-connector.ts';
@@ -10,40 +10,44 @@ import { SecretLakebed } from './SecretLakebed.tsx';
 function connectorLabel(connector: Connector): string {
   if (isJudgeConnector(connector)) return 'Use the judge wallet';
   if (connector.type === 'mock') return 'Use the local test wallet';
-  return connector.name === 'Injected' ? 'Connect a browser wallet' : `Connect ${connector.name}`;
+  return connector.name === 'Injected' ? 'Connect a wallet' : `Connect ${connector.name}`;
 }
 
 /**
- * The landing screen (PRD 8.19 and 14): the pitch, the season selector, the wallet that owns
- * the angler, and how the secret lakebed works.
+ * The landing screen (PRD 8.19 and 14): one line of pitch, the one brass action that connects
+ * the wallet, the local test wallet as a quiet action on a local node only, the season
+ * selector, and how the secret lakebed works.
  */
 export function ConnectScreen() {
   const connectors = useConnectors();
   const { mutate: connect, isPending, error } = useConnect();
+  // The local test wallet is offered on a local node only, and never as the main action.
+  const primary = connectors.find((connector) => connector.type !== 'mock');
+  const ordered =
+    primary === undefined
+      ? connectors
+      : [primary, ...connectors.filter((connector) => connector !== primary)];
   return (
     <div className="dp-landing">
-      <Panel title="Welcome to Deep Pull">
-        <p>
-          Nobody knows what lies on the lakebed, not even the game. Drive to the lakes, cast your
-          magnet, and haul up junk, antiques, and the odd locked safe. Only you see what you catch.
-          Connect your wallet to start fishing.
-        </p>
-        <SeasonPicker />
-        <div className="dp-stack">
-          {connectors.map((connector) => (
-            <Button
-              key={connector.uid}
-              busy={isPending}
-              onClick={() => {
-                connect({ connector });
-              }}
-            >
-              {connectorLabel(connector)}
-            </Button>
-          ))}
-        </div>
-        {error === null ? null : <Notice tone="error">{describeFailure(error).message}</Notice>}
-      </Panel>
+      <p className="dp-landing__pitch">
+        Magnet fishing on a lakebed nobody can see, not even the game.
+      </p>
+      <div className="dp-landing__actions">
+        {ordered.map((connector) => (
+          <Button
+            key={connector.uid}
+            tone={connector === primary ? 'primary' : 'quiet'}
+            busy={isPending}
+            onClick={() => {
+              connect({ connector });
+            }}
+          >
+            {connectorLabel(connector)}
+          </Button>
+        ))}
+      </div>
+      {error === null ? null : <Notice tone="error">{describeFailure(error).message}</Notice>}
+      <SeasonPicker />
       <SecretLakebed />
     </div>
   );

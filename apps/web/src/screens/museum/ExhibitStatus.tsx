@@ -1,28 +1,20 @@
-import { Button, Notice, Spinner } from '@deeppull/ui';
+import { Badge, Button, Notice, Tag } from '@deeppull/ui';
 
 import { EXHIBIT_STATE } from '../../chain/exhibit.ts';
 import { useExhibits } from '../../chain/ExhibitProvider.tsx';
-import { isBusy } from '../../chain/transaction-machine.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
-import { recordName, registeredText } from './exhibit-text.ts';
+import { findTag } from './exhibit-text.ts';
 
 /**
- * The one progress indicator of a registration. It takes two transactions and a public
- * decryption in between; the player sees one action that runs and then succeeds or not.
+ * What a sheet says about the registration flow. While one runs, the transaction chip shows it.
+ * A finished one hangs its find on a catch tag with the points it earned; a failure says what
+ * happened, with the way to finish a registration that waits between its two steps.
  */
 export function ExhibitStatus() {
   const { state, recordId, last, resume } = useExhibits();
   const { records } = useRecordBook();
   const record = recordId === undefined ? undefined : records[Number(recordId)];
-  const name = record === undefined ? undefined : recordName(record);
-  const find = name === undefined ? 'your find' : `the ${name}`;
 
-  if (isBusy(state)) {
-    const asking = state.phase === 'preparing' || state.phase === 'pending';
-    return (
-      <Spinner label={asking ? `Showing ${find} to the curator` : `The curator checks ${find}`} />
-    );
-  }
   if (state.phase === 'failed' && state.failure !== undefined) {
     const waiting =
       record !== undefined &&
@@ -46,6 +38,22 @@ export function ExhibitStatus() {
       </div>
     );
   }
-  if (state.phase === 'done') return <Notice tone="success">{registeredText(last)}</Notice>;
-  return null;
+  if (state.phase !== 'done') return null;
+  if (last?.code === 0) {
+    return <Notice tone="warning">Nothing in this catch to register.</Notice>;
+  }
+  const tag = findTag(last);
+  if (tag === undefined) return null;
+  return (
+    <div className="dp-tag-slot" role="status">
+      <Tag
+        key={last?.recordId.toString()}
+        title={tag.title}
+        value={`+${tag.points}`}
+        unit={tag.points === 1 ? 'point' : 'points'}
+        tier={tag.tier}
+      />
+      {tag.firstDiscovery ? <Badge tone="warning">First find</Badge> : null}
+    </div>
+  );
 }

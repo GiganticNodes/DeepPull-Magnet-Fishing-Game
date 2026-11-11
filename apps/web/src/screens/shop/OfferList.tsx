@@ -1,4 +1,4 @@
-import { Badge, Button, Card } from '@deeppull/ui';
+import { Badge, Button, LockIcon, Row, RowList } from '@deeppull/ui';
 
 import { usePurchases } from '../../chain/PurchaseProvider.tsx';
 import { isBusy } from '../../chain/transaction-machine.ts';
@@ -9,12 +9,14 @@ export interface OfferListProps {
   readonly offers: readonly Offer[];
   /** The decrypted balance of the player, when it is known. */
   readonly coins: bigint | undefined;
+  /** Names the list for assistive technology. */
+  readonly label: string;
   /** The label of the buy button. Default: `Buy`. */
   readonly action?: string;
 }
 
 /** One thing a counter sells: its price, and a button when it can be bought now. */
-function OfferCard({
+function OfferRow({
   offer,
   coins,
   action,
@@ -28,14 +30,26 @@ function OfferCard({
   // The balance is checked here so that a request the chain would refuse is rare (PRD 8.8).
   // The chain decides: it compares the encrypted balance with the price.
   const short = coins !== undefined && coins < price ? price - coins : undefined;
+  const owned = offer.state === 'owned';
+  const locked = offer.state === 'locked';
 
   return (
-    <Card title={offer.item.label} subtitle={`${formatCoins(price)} coins`} level={4}>
-      {offer.state === 'owned' ? <Badge tone="good">Owned</Badge> : null}
-      {offer.state === 'locked' ? <Badge>Not available yet</Badge> : null}
-      {offer.state === 'available' ? (
-        <div className="dp-stack">
+    <Row
+      icon={locked ? <LockIcon /> : undefined}
+      label={offer.item.label}
+      meta={
+        locked
+          ? 'Locked'
+          : !owned && short !== undefined
+            ? `Need ${formatCoins(short)} more`
+            : undefined
+      }
+      value={owned ? <Badge tone="good">Owned</Badge> : formatCoins(price)}
+      unit={owned ? undefined : 'coins'}
+      action={
+        offer.state === 'available' ? (
           <Button
+            tone="quiet"
             busy={isBusy(purchases.state)}
             disabled={short !== undefined}
             aria-label={`${action}: ${offer.item.label}`}
@@ -45,20 +59,19 @@ function OfferCard({
           >
             {action}
           </Button>
-          {short === undefined ? null : <span>You need {formatCoins(short)} more coins.</span>}
-        </div>
-      ) : null}
-    </Card>
+        ) : undefined
+      }
+    />
   );
 }
 
-/** The offers of a counter as cards. */
-export function OfferList({ offers, coins, action = 'Buy' }: OfferListProps) {
+/** The offers of a counter as rows: price on the right, a quiet buy button at the end. */
+export function OfferList({ offers, coins, label, action = 'Buy' }: OfferListProps) {
   return (
-    <div className="dp-cards">
+    <RowList label={label}>
       {offers.map((offer) => (
-        <OfferCard key={offer.item.sku} offer={offer} coins={coins} action={action} />
+        <OfferRow key={offer.item.sku} offer={offer} coins={coins} action={action} />
       ))}
-    </div>
+    </RowList>
   );
 }

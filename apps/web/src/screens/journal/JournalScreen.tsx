@@ -1,11 +1,15 @@
 import {
   Badge,
-  Card,
-  Meter,
+  CheckIcon,
+  LockIcon,
+  MuseumIcon,
   Notice,
-  Panel,
+  Row,
+  RowList,
+  Sheet,
   Spinner,
   TIER_TONES,
+  tierLabel,
   type TierTone,
 } from '@deeppull/ui';
 import { useMemo } from 'react';
@@ -16,6 +20,7 @@ import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useRoster } from '../../chain/use-roster.ts';
 import { badgesOf, bombKitSince, type BadgeState } from '../../knowledge/badges.ts';
 import { journalOf, type JournalEntry, type JournalSubject } from '../../knowledge/journal.ts';
+import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 
 /** The journal in groups of one kind, each in code order. */
@@ -32,65 +37,53 @@ function tierOf(subject: JournalSubject): TierTone | undefined {
     : undefined;
 }
 
-function foundText(count: number): string {
-  return count === 1 ? 'Found once' : `Found ${count} times`;
-}
-
-/** One journal entry: a card once found, a dark silhouette before. */
+/** One journal entry: its name and how often it was found, or a dark silhouette before. */
 function EntryTile({ entry }: { readonly entry: JournalEntry }) {
   const { entry: subject } = entry;
   if (!entry.found) {
     return (
-      <article className="dp-journal__unknown" aria-label={`Entry ${subject.code}, not found yet`}>
+      <li className="dp-entry dp-entry--unknown">
         <span
           className={`dp-journal__silhouette dp-journal__silhouette--${subject.kind}`}
           aria-hidden="true"
         />
-        <span className="dp-journal__number">No. {subject.code}</span>
-        <span>Not found yet</span>
-      </article>
+        <span className="dp-entry__meta">
+          No. {subject.code}
+          <span className="dp-sr-only">, not found yet</span>
+        </span>
+      </li>
     );
   }
   const tier = tierOf(subject);
   return (
-    <Card
-      title={subject.name}
-      subtitle={foundText(entry.count)}
-      level={4}
-      {...(tier === undefined ? {} : { tier })}
-    >
-      {entry.registered ? <Badge tone="good">Registered</Badge> : undefined}
-    </Card>
+    <li className="dp-entry">
+      <span className="dp-entry__name">{subject.name}</span>
+      <span className="dp-entry__meta">
+        {tier === undefined ? null : <Badge tone={tier}>{tierLabel(tier)}</Badge>} {entry.count}{' '}
+        found
+        {entry.registered ? <MuseumIcon title="Registered at the museum" /> : null}
+      </span>
+    </li>
   );
 }
 
-/** One badge with its state in words: earned, not yet (with progress), or locked. */
-function BadgeTile({ badge }: { readonly badge: BadgeState }) {
-  const card = (
-    <Card title={badge.title} subtitle={badge.condition} level={4}>
-      {badge.earned ? (
-        <Badge tone="good">Earned</Badge>
-      ) : badge.locked ? (
-        <div className="dp-stack">
-          <Badge>Locked</Badge>
-          <span className="dp-journal__hint">Comes with the open world</span>
-        </div>
-      ) : (
-        <div className="dp-stack">
-          <Badge>Not yet</Badge>
-          {badge.progress === undefined ? null : (
-            <Meter
-              label="Progress"
-              value={badge.progress.current}
-              max={badge.progress.target}
-              valueText={`${badge.progress.current} of ${badge.progress.target}`}
-            />
-          )}
-        </div>
-      )}
-    </Card>
+/** One badge: earned, how far along, or locked. */
+function BadgeRow({ badge }: { readonly badge: BadgeState }) {
+  const value = badge.earned
+    ? 'Earned'
+    : badge.locked
+      ? 'Locked'
+      : badge.progress === undefined
+        ? 'Not yet'
+        : `${badge.progress.current} / ${badge.progress.target}`;
+  return (
+    <Row
+      icon={badge.earned ? <CheckIcon /> : badge.locked ? <LockIcon /> : undefined}
+      label={badge.title}
+      meta={badge.condition}
+      value={value}
+    />
   );
-  return badge.locked ? <div className="dp-journal__locked">{card}</div> : card;
 }
 
 /**
@@ -98,7 +91,7 @@ function BadgeTile({ badge }: { readonly badge: BadgeState }) {
  * with its museum registration, then the badges. It reads the player's own decrypted records
  * and public data only, and shows nothing about anybody else.
  */
-export function JournalScreen() {
+export function JournalScreen({ open, onClose }: SheetPanelProps) {
   const { wallet, profile } = usePlay();
   const book = useRecordBook();
   const roster = useRoster();
@@ -139,76 +132,68 @@ export function JournalScreen() {
     [book.records, book.scans, profile.magnetLevel, profile.castsPerLake, kitSince],
   );
 
-  if (!book.ready) {
-    return <RecordBookPending book={book} reading="Reading your journal" subject="Your journal" />;
-  }
-
   const found = journal.filter((entry) => entry.found).length;
   const registered = journal.filter((entry) => entry.registered).length;
   const earned = badges.filter((badge) => badge.earned).length;
 
   return (
-    <Panel title="Journal">
-      <RecordBookLag book={book} />
-      <p className="dp-journal__hint">
-        Only you can see this journal. It is built from your own catches.
-      </p>
-      <Meter
-        label="Entries found"
-        value={found}
-        max={journal.length}
-        valueText={`${found} of ${journal.length}`}
-      />
-      <p>
-        {registered === 0
-          ? 'Nothing registered at the museum yet.'
-          : `${registered} registered at the museum.`}
-      </p>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Journal"
+      help="Only you can see this journal: it is built from your own catches."
+    >
+      {book.ready ? (
+        <>
+          <RecordBookLag book={book} />
+          <RowList label="Journal totals">
+            <Row label="Found" value={`${found} / ${journal.length}`} />
+            <Row label="Registered at the museum" value={registered} />
+            <Row label="Badges" value={`${earned} / ${badges.length}`} />
+          </RowList>
 
-      {SECTIONS.map((section) => {
-        const entries = journal.filter((entry) => entry.entry.kind === section.kind);
-        const foundHere = entries.filter((entry) => entry.found).length;
-        return (
-          <section key={section.kind} aria-label={section.title}>
-            <h3 className="dp-section">
-              {section.title} ({foundHere} of {entries.length})
-            </h3>
-            <div className="dp-journal__grid">
-              {entries.map((entry) => (
-                <EntryTile key={entry.entry.code} entry={entry} />
+          <h3 className="dp-section">Entries</h3>
+          <RowList label="Entries">
+            {SECTIONS.map((section) => {
+              const entries = journal.filter((entry) => entry.entry.kind === section.kind);
+              const foundHere = entries.filter((entry) => entry.found).length;
+              return (
+                <Row
+                  key={section.kind}
+                  label={section.title}
+                  value={`${foundHere} / ${entries.length}`}
+                  details={
+                    <ul className="dp-entries" aria-label={section.title}>
+                      {entries.map((entry) => (
+                        <EntryTile key={entry.entry.code} entry={entry} />
+                      ))}
+                    </ul>
+                  }
+                />
+              );
+            })}
+            <Row icon={<LockIcon />} label="Wildlife" value="Locked" />
+          </RowList>
+
+          <h3 className="dp-section">Badges</h3>
+          {kitFailed ? (
+            <Notice tone="warning">
+              Your Bomb Disposal Kit purchase could not be read: Bomb Squad may count too few.
+            </Notice>
+          ) : null}
+          {kitLoading ? (
+            <Spinner label="Reading your badges" />
+          ) : (
+            <RowList label="Badges">
+              {badges.map((badge) => (
+                <BadgeRow key={badge.id} badge={badge} />
               ))}
-            </div>
-          </section>
-        );
-      })}
-
-      <section aria-label="Badges">
-        <h3 className="dp-section">
-          Badges ({earned} of {badges.length})
-        </h3>
-        {kitFailed ? (
-          <Notice tone="warning">
-            Your Bomb Disposal Kit purchase could not be read, so Bomb Squad may count too few.
-          </Notice>
-        ) : null}
-        {kitLoading ? (
-          <Spinner label="Reading your badges" />
-        ) : (
-          <div className="dp-cards">
-            {badges.map((badge) => (
-              <BadgeTile key={badge.id} badge={badge} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Wildlife">
-        <h3 className="dp-section">Wildlife</h3>
-        <p className="dp-journal__hint">
-          The animals you meet around the lakes will be logged here. The wildlife journal comes with
-          the open world.
-        </p>
-      </section>
-    </Panel>
+            </RowList>
+          )}
+        </>
+      ) : (
+        <RecordBookPending book={book} reading="Reading your journal" subject="Your journal" />
+      )}
+    </Sheet>
   );
 }

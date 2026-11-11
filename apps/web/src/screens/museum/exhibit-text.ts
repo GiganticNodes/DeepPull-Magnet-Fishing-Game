@@ -1,4 +1,5 @@
 import { isLakeId, lakeById, unpackOutcomeWord } from '@deeppull/game-data';
+import { TIER_TONES, type TierTone } from '@deeppull/ui';
 import { isAddressEqual } from 'viem';
 
 import type { ExhibitResult } from '../../chain/exhibit.ts';
@@ -28,22 +29,31 @@ export function formatMoment(seconds: number): string {
   });
 }
 
-/** What a finished registration says. Undefined: somebody else finished it in between. */
-export function registeredText(result: ExhibitResult | undefined): string {
-  if (result === undefined) return 'Your find is registered.';
-  if (result.code === 0) return 'The curator found nothing in this catch to register.';
-  const name = catalogEntry(result.code).name;
-  const what =
-    result.contentCode === 0 ? name : `${name} with ${catalogEntry(result.contentCode).name}`;
-  const award = result.award;
-  if (award === undefined) return `Registered: ${what}.`;
-  if (award.points === 0) {
-    return `Registered: ${what}. It was in your collection already, so no new points.`;
-  }
-  const points = `+${award.points} ${award.points === 1 ? 'point' : 'points'}`;
-  return award.firstDiscovery
-    ? `Registered: ${what}. ${points}, and a plaque: you found it first this season!`
-    : `Registered: ${what}. ${points}.`;
+/** The catch tag of a finished registration: the find, its points, and its tier. */
+export interface FindTag {
+  readonly title: string;
+  readonly points: number;
+  readonly tier: TierTone | undefined;
+  /** True when the player found it first this season: it earns a plaque. */
+  readonly firstDiscovery: boolean;
+}
+
+/**
+ * The tag a finished registration hangs up. Undefined when there is nothing to hang it on: the
+ * catch held nothing to register, or somebody else finished the registration, so its award was
+ * not read.
+ */
+export function findTag(result: ExhibitResult | undefined): FindTag | undefined {
+  if (result?.award === undefined || result.code === 0) return undefined;
+  const entry = catalogEntry(result.code);
+  const content = result.contentCode === 0 ? undefined : catalogEntry(result.contentCode);
+  const tier = content?.tier ?? entry.tier;
+  return {
+    title: content === undefined ? entry.name : `${entry.name} with ${content.name}`,
+    points: result.award.points,
+    tier: tier === undefined ? undefined : TIER_TONES[tier],
+    firstDiscovery: result.award.firstDiscovery,
+  };
 }
 
 /** The name of what an own record holds, from its decrypted outcome word. */
@@ -55,5 +65,5 @@ export function recordName(record: OwnRecord): string | undefined {
 /** The warning before a registration: what it makes public. */
 export function publicityWarning(name: string, lakeId: number, cell: number): string {
   const lake = isLakeId(lakeId) ? lakeById(lakeId).name : 'the lake';
-  return `Registering is public: everybody will see that you found the ${name} in ${lake}, at cell ${formatCell(cell)}.`;
+  return `Everybody will see that the ${name} came from ${lake}, cell ${formatCell(cell)}.`;
 }
