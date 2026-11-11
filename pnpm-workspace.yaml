@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - tools/*
+
+# Supply chain guard: never resolve a version that was published less than
+# seven days ago (value in minutes). Dependency lifecycle scripts stay disabled,
+# which is the pnpm default: do not add onlyBuiltDependencies without a review.
+minimumReleaseAge: 10080

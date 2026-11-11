@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.turbo
+.superpowers
+pnpm-lock.yaml
+
+# Hand formatted source documents. They predate the Prettier setup and are kept
+# byte for byte until the developer decides to reformat them.
+CLAUDE.md
+docs/PRD.md

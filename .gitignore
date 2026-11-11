@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+*.log
+
+# Environment and secrets (keep a committed .env.example per workspace)
+.env
+.env.*
+!.env.example
+
+# Agent scratch space
+.superpowers/
+
+# Operating system
+.DS_Store
+Thumbs.db

@@ -1,0 +1,24 @@
+{
+  "name": "deep-pull",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deep Pull: a confidential 3D magnet fishing game on the Zama Protocol",
+  "type": "module",
+  "packageManager": "pnpm@10.19.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint && prettier --check . && deeppull-check-text",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "prettier": "3.9.10",
+    "turbo": "2.11.10"
+  }
+}
