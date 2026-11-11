@@ -28,7 +28,7 @@ Version 1.0 had design defects that leaked confidential state, broke the fairnes
 | Trust | Travel, fuel, crane pads, town selling enforced by the client | Public on chain location, travel time lock, fuel, and per lake tool masks |
 | Lakes | Four private instances, unliftable items could spawn | Three private lakes and one shared lake (Quarry); no lake spawns an item its allowed tools cannot lift |
 | Wallet UX | One wallet popup per transaction | Session key authorized at registration |
-| Detector | Daily limit, level 1 equal to a cast, level 3 dominant | Recharging charges, metal signal at levels 1 and 2, valuable signal at level 3 |
+| Detector | Daily limit, level 1 equal to a cast, level 3 dominant | Recharging charges; every level tells nothing, metal, and valuable apart; levels differ in window, charges, and recharge time |
 | Treasure map | Record based, sellable, undefined storage | Encrypted map counter, private lakes only, not sellable |
 | Seasons | One contract, owner starts seasons | One immutable contract instance per season, 32 player cap |
 | Endgame | None after the last purchase | Museum registry with public, KMS proven finds and first discovery plaques |
@@ -444,6 +444,7 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 | 2 | Coil detector | 5 x 5 cells | 2 | One charge per 30 minutes | 1,500 |
 | 3 | Deep seeker | 5 x 5 cells | 3 | One charge per 15 minutes | 6,000 |
 
+- Every detector level returns all three signals. The levels differ in window size, charges, and recharge time.
 - `scan(centerCell)`: the player is at the lake and holds a charge. The window is clipped at the grid edge and may include zones the cable cannot reach yet.
 - Cells that were never generated are generated during the scan and persisted, so a signal always describes the real cell.
 - Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. Buying or upgrading the detector fills them. A returning player always has scans waiting.
@@ -1286,7 +1287,7 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 | The Zama library does not work inside deployed libraries | Tested in week 1; fallback to separate contracts with explicit ACL grants |
 | Cast latency longer than the 20 to 40 second targets | Animation covers the wait; scale all prices by the measured ratio and re-run the simulation; raise the minimum intervals to match |
 | Sepolia ETH needed per player is too high | Measure in week 1; reduce record writes; fund judge wallets generously; show the cost before registration |
-| `@fhevm/hardhat-plugin` and `@fhevm/solidity` version mismatch with the testnet | Follow the official template pins; check the Zama skills and docs; record the decision in an ADR |
+| Hardhat plugin and `@fhevm/solidity` version mismatch with the testnet | Resolved in ADR 0001: Hardhat 3 with `@fhevm/hardhat-plugin-v3` and `@fhevm/solidity` 0.13.x, the FHEVM version the testnet runs. Recheck the Zama skills and docs before changing the pins |
 | Quarry Lake crowded or empty | Cooldown and Deep scarcity are tuned in the simulator with contention; City River stays a private alternative; presence feed makes a quiet lake feel alive |
 | A session key leaks | It can only play the game; the wallet revokes it with `setSession`; it never holds decryption rights |
 | Large asset workload | Scripted Blender pipeline, shared base meshes, CC0 packs where possible, production order by judge visibility (section 15.4) |
@@ -1302,8 +1303,8 @@ These must be measured early and their results written back into this PRD, `HCU.
 
 1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit.
 2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression.
-3. The Zama library inside deployed (delegatecall) libraries; contract sizes.
-4. Stored leaf handles versus per cast trivial encryption for the select tree.
+3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes follow with the real contracts.
+4. Stored leaf handles versus per cast trivial encryption for the select tree. Measured in the same spike for a 48 entry table: 6.45 million gas with stored leaves against 9.10 million with per cast trivial encryption, at the same HCU (5.19 million in total, 0.41 million of depth). Storing the 48 leaves costs 5.31 million gas once per table. Stored leaves are used.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers.

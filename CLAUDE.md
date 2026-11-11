@@ -45,7 +45,7 @@ deep-pull/
 ├── apps/
 │   └── web/                      Game client: Vite + React + React Three Fiber
 ├── packages/
-│   ├── contracts/                Solidity + FHEVM, Hardhat (from the official FHEVM Hardhat template)
+│   ├── contracts/                Solidity + FHEVM, Hardhat 3 (modeled on the official FHEVM Hardhat 3 example)
 │   ├── game-data/                Single source of truth: items, lakes, odds, prices, upgrades, dialogue + codegen
 │   ├── fhe-client/               Zama SDK configuration, typed contract bindings, season instances, React hooks
 │   ├── ui/                       Shared React UI primitives (panels, buttons, cards, HUD widgets)
@@ -67,7 +67,7 @@ deep-pull/
 |---|---|
 | A Solidity contract, library, or interface | `packages/contracts/contracts/` (subfolders: `core/`, `logic/`, `libraries/`, `interfaces/`, `generated/`) |
 | A contract test | `packages/contracts/test/` mirroring the contract path |
-| A deployment or maintenance script | `packages/contracts/deploy/` or `packages/contracts/tasks/` |
+| A deployment module or maintenance task | `packages/contracts/ignition/modules/` or `packages/contracts/tasks/` |
 | Measured HCU or gas numbers | `packages/contracts/HCU.md`, `packages/contracts/GAS.md` (written by the measurement tests) |
 | Deployed addresses | `packages/contracts/deployments/sepolia/<season>.json` (committed) |
 | Item, lake, odds, price, upgrade, fuel, mission, museum, or dialogue data | `packages/game-data/src/` (never hard code these anywhere else) |
@@ -104,7 +104,7 @@ apps/web/src/
 - Add dependencies to the workspace that uses them: `pnpm --filter @deeppull/web add <pkg>`. The root `package.json` holds only tooling.
 - No duplicated logic between packages. If two workspaces need it, it belongs in a package.
 - A new workspace requires an ADR in `docs/adr/` explaining why existing workspaces are not enough.
-- The official FHEVM template is built for npm. If Hardhat cannot resolve its plugins or Solidity imports under pnpm's default isolated `node_modules`, set `node-linker=hoisted` in `.npmrc` and record it in an ADR. Do not work around resolution problems with relative paths into `node_modules`.
+- The official FHEVM example project is built for npm. Hardhat 3 with the FHEVM plugin was verified under pnpm's default isolated `node_modules` (ADR 0001). If Hardhat ever fails to resolve its plugins or Solidity imports, set `node-linker=hoisted` in `.npmrc` and record it in an ADR. Do not work around resolution problems with relative paths into `node_modules`.
 
 ### 2.5 Task graph
 
@@ -112,7 +112,7 @@ apps/web/src/
 
 ```
 @deeppull/game-data  codegen   ->  generated Solidity tables + JSON
-@deeppull/contracts  build     ->  compile + typechain (needs codegen)
+@deeppull/contracts  build     ->  compile (needs codegen)
 @deeppull/fhe-client build     ->  typed bindings + season instances (needs contracts build and deployments)
 @deeppull/ui         build
 @deeppull/web        build     ->  needs fhe-client, ui, game-data
@@ -129,20 +129,21 @@ Versions below were checked on npm on November 11, 2026. Pin exact versions in `
 - Node.js **24 LTS** (pinned in `.nvmrc`). On Windows use `nvm-windows` or `fnm`.
 - pnpm (pinned through the `packageManager` field in the root `package.json`).
 - Turborepo 2.x for task orchestration and caching.
-- TypeScript **5.9.3 or a later 5.9.x** across all workspaces (wagmi 3 requires at least 5.9.3). TypeScript 7 is the current npm release; do not move to it until the Hardhat and typechain toolchain supports it.
+- TypeScript **5.9.3 or a later 5.9.x** across all workspaces (wagmi 3 requires at least 5.9.3). TypeScript 7 is the current npm release; do not move to it until the Hardhat toolchain supports it.
 
 ### 3.2 Contracts (`packages/contracts`)
-- Start from the official template: `zama-ai/fhevm-hardhat-template`. Keep its Hardhat 2 setup, `@fhevm/hardhat-plugin`, `hardhat-deploy`, typechain (ethers v6), mock utilities, and compiler settings (Solidity 0.8.27, optimizer on with 800 runs, EVM version cancun at the time of writing).
-- Use the `@fhevm/solidity` version range required by `@fhevm/hardhat-plugin`. At the time of writing the plugin (0.4.2) declares `@fhevm/solidity ^0.11.1` while the latest library is 0.13.4 and the testnet runs FHEVM v0.13. Every FHE function this project uses exists in both versions. Before changing this pin, check the Zama docs and the `zama-solidity` agent skill, run the full test suite, and record the decision in an ADR.
+- Hardhat 3 with `@fhevm/hardhat-plugin-v3` 0.13.1, `@fhevm/solidity` 0.13.4, `@fhevm/sdk` 0.13.8, and `@nomicfoundation/hardhat-toolbox-viem` (viem, `node:test`, Hardhat Ignition, keystore, verify). The package is modeled on the official Hardhat 3 example in `zama-ai/fhevm-mocks` (branch `release/0.13.x`, folder `hardhat/v3/fhevm-hardhat-template`). Compiler: Solidity 0.8.27, optimizer on with 800 runs, EVM version cancun. The decision and its evidence are in `docs/adr/0001-hardhat-3-toolchain.md`.
+- The library and the plugin follow the FHEVM version the testnet runs (v0.13 at the time of writing). Before changing these pins, check the Zama docs and the `zama-solidity` agent skill, run the full test suite, and record the decision in an ADR.
+- The plugin's FHEVM helpers (encrypt, decrypt, HCU measurement) work on development networks only. Sepolia deployment goes through Hardhat Ignition; Sepolia smoke tests and bots send transactions with viem and decrypt through `@zama-fhe/sdk`.
 - Source pragma `^0.8.24`. `DeepPullGame` inherits `ZamaEthereumConfig` from `@fhevm/solidity/config/ZamaConfig.sol`.
 - OpenZeppelin Contracts for `Ownable2Step` and utilities.
-- Secrets use the template's Hardhat configuration variables (`MNEMONIC`, `INFURA_API_KEY`, `ETHERSCAN_API_KEY`), set once with `pnpm --filter @deeppull/contracts exec hardhat vars set <NAME>`. They are stored outside the repository.
+- Secrets are Hardhat configuration variables (`SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`), set once with `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. They are stored encrypted outside the repository.
 
 ### 3.3 Client (`apps/web`, `packages/fhe-client`, `packages/ui`)
 - React 19 (React Three Fiber 9.8 accepts React 19.0 up to but not including 19.4), Vite (latest stable at scaffold time), React Three Fiber 9.8, drei 10.7, three 0.187.
 - Physics: `@react-three/rapier` 2.2. Vehicle control: `ecctrl` 2.x vehicle controller or Rapier `DynamicRayCastVehicleController`; decide once in an ADR.
 - Wallet: wagmi 3 + viem 2. The session account is a viem local account (PRD section 13.4).
-- FHE: **`@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7.x**. `@zama-fhe/relayer-sdk` is deprecated and unsupported from November 6, 2026. Do not use it in the client. (The Hardhat plugin still lists it as a peer dependency for the test environment; that is the only place it may appear.)
+- FHE: **`@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7.x**. `@zama-fhe/relayer-sdk` is deprecated and unsupported from November 6, 2026. Do not use it anywhere in the repository.
 - Sepolia relayer URL: `https://relayer.testnet.zama.org` (from the SDK chain presets; do not hard code it, use the preset).
 - State: Zustand 5. Server state and decryption caching: TanStack Query 5.
 - Testing: Vitest for logic, Playwright for critical end to end flows.
@@ -192,7 +193,7 @@ Each workspace that needs variables keeps a committed `.env.example` and a git i
 
 | Workspace | Variable | Purpose |
 |---|---|---|
-| `packages/contracts` | Hardhat configuration variables `MNEMONIC`, `INFURA_API_KEY`, `ETHERSCAN_API_KEY` | Deployment, Sepolia tests, verification (section 3.2) |
+| `packages/contracts` | Hardhat configuration variables `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deployment, Sepolia tests, verification (section 3.2) |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
 | `tools/demo-bot` | `SEPOLIA_RPC_URL`, `BOT_PRIVATE_KEYS` | Demo and judge wallets (testnet only) |
