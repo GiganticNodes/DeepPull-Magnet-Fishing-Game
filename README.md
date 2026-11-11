@@ -137,6 +137,23 @@ The local node encrypts nothing, and the client says so in its header. It is a d
 
 Copy `apps/web/.env.example` to `apps/web/.env.local` and set `VITE_SEPOLIA_RPC_URL` (empty: the public endpoint of the SDK preset) and `VITE_DEFAULT_SEASON` (`live` or `showcase`). The client opens a Sepolia season once its deployment file exists under `packages/contracts/deployments/sepolia/`.
 
+## Decryption in Node scripts
+
+Season scripts, the Sepolia smoke test, and the demo bot decrypt through `@deeppull/fhe-client/node`. The entry loads neither React nor wagmi. It carries the networks, the season instances, the contract ABI, the handle helpers, and `createNodeDecryption`, which behaves like the `useGameDecryption` hook of the client:
+
+```ts
+import { createNodeDecryption, gameNetwork, getSeasonInstance } from '@deeppull/fhe-client/node';
+
+const season = getSeasonInstance('showcase', 'sepolia'); // undefined until it is deployed
+const network = gameNetwork('sepolia', rpcUrl);
+const decryption = createNodeDecryption({ network, account, contract: season.game });
+const [coins] = await decryption.decryptOwn([coinsHandle]); // what the wallet may read
+const proof = await decryption.provePublicValues(handles); // values and KMS proof for a finalize call
+decryption.dispose();
+```
+
+`account` is a viem local account of the wallet whose values are read; it signs the decryption permit without a prompt, so it is the player's wallet and never a session key. Sepolia uses the Node relayer of the Zama SDK and the local node its cleartext relayer. The permit stays in memory for the life of the process. Both calls ask again for about 45 seconds while a handle a transaction has just written is still being computed.
+
 ## Dependency policy
 
 - Every dependency is pinned to an exact version and `pnpm-lock.yaml` is committed.
