@@ -41,10 +41,11 @@ pnpm test
 
 This is a pnpm workspace monorepo orchestrated by Turborepo. The full target layout is described in `CLAUDE.md` section 2; workspaces are added as the plans in `docs/superpowers/plans` are carried out.
 
-| Workspace            | Package               | Purpose                                                                         |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------- |
-| `packages/config`    | `@deeppull/config`    | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
-| `packages/game-data` | `@deeppull/game-data` | Single source of truth for items, lakes, odds, prices, and the generated tables |
+| Workspace            | Package                 | Purpose                                                                         |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `packages/config`    | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
+| `packages/game-data` | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
+| `tools/economy-sim`  | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
 
 ## Game data
 
@@ -61,6 +62,19 @@ pnpm --filter @deeppull/game-data test      # checks the data against the number
 ```
 
 Codegen writes `lake-tables.json`, `container-tables.json`, and `catalog.json` into `packages/game-data/dist/generated/`. It refuses to write anything, and so fails the build, when a weight row does not sum to 256, when a lake could spawn something its allowed tools cannot lift at magnet level 3, or when an outcome word field overflows its bits. `pnpm build` runs codegen first.
+
+## Economy simulator
+
+`@deeppull/economy-sim` plays the game with simulated players to check that the progression of PRD section 9 holds. It reads `@deeppull/game-data`, draws cell contents from the same 65,536 slot tables the contract uses, and follows the baseline policy of the Python reference in `tools/economy-sim/reference/`.
+
+```powershell
+pnpm --filter @deeppull/economy-sim start                     # 500 players: progression percentiles
+pnpm --filter @deeppull/economy-sim start 2000 --detector 2   # more players, with a coil detector
+pnpm --filter @deeppull/economy-sim start --stages            # per cast outcome table of PRD 9.3
+python tools/economy-sim/reference/economy_sim_reference.py   # the Python reference
+```
+
+Results are deterministic for a seed (`--seed <number>`). The simulator must stay within 5 percent of the reference medians; its tests check that. Any change to an economy number needs a new run, and the new percentiles go into the pull request description.
 
 ## Dependency policy
 

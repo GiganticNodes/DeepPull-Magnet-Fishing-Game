@@ -1307,7 +1307,7 @@ These must be measured early and their results written back into this PRD, `HCU.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers.
-8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention.
+8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open.
 9. Availability and quality of each Quaternius animal species.
 10. License terms of any AI generated mesh before use.
 
