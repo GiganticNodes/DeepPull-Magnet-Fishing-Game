@@ -21,7 +21,13 @@ export interface ErrorLike {
   readonly name?: unknown;
   readonly code?: unknown;
   readonly cause?: unknown;
-  readonly data?: { readonly errorName?: unknown } | null;
+  readonly data?: { readonly errorName?: unknown; readonly args?: unknown } | null;
+}
+
+/** A custom error of the game contract: its name and arguments are public facts. */
+export interface ContractError {
+  readonly name: string;
+  readonly args: readonly unknown[];
 }
 
 const MAX_CAUSE_DEPTH = 10;
@@ -42,10 +48,16 @@ export function causeChain(error: unknown): ErrorLike[] {
  * ABI (`ContractFunctionRevertedError`), or undefined for any other failure.
  */
 export function contractErrorName(error: unknown): string | undefined {
+  return contractError(error)?.name;
+}
+
+/** The custom contract error a call reverted with, with its arguments, or undefined. */
+export function contractError(error: unknown): ContractError | undefined {
   for (const link of causeChain(error)) {
     const errorName = link.data?.errorName;
     if (link.name === 'ContractFunctionRevertedError' && typeof errorName === 'string') {
-      return errorName;
+      const args = link.data?.args;
+      return { name: errorName, args: Array.isArray(args) ? (args as unknown[]) : [] };
     }
   }
   return undefined;

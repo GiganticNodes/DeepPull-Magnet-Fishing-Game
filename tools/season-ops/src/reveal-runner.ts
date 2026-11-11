@@ -1,5 +1,6 @@
 import {
   REVEAL_RACE_ERROR,
+  causeChain,
   finishedElsewhere,
   planReveal,
   proveScores,
@@ -76,6 +77,14 @@ export interface RevealOutcome {
 /** Records of one batch retried when somebody else keeps moving the same player on first. */
 const RACE_ATTEMPTS = 3;
 
+/** Times the runner waits for one transaction, `RECEIPT_TIMEOUT_MS` each, before it gives up. */
+const RECEIPT_WAITS = 3;
+
+/** True when waiting for a receipt timed out: the transaction may still be mined. */
+function isReceiptTimeout(error: unknown): boolean {
+  return causeChain(error).some((link) => link.name === 'WaitForTransactionReceiptTimeoutError');
+}
+
 /** Reads everything the planner needs. */
 export async function readSnapshot(chain: RevealChain): Promise<RevealSnapshot> {
   const state = await chain.readState();
@@ -136,8 +145,18 @@ export async function runReveal(
     const hash = await chain.send(call);
     sent += 1;
     log(`${what}: transaction ${hash} sent.`);
-    const mined = await chain.confirm(hash);
-    log(`  Mined in block ${count(mined.blockNumber)}, gas used ${count(mined.gasUsed)}.`);
+    // A slow block keeps the same transaction waiting: planning again would send the same step
+    // at the next nonce, which then reverts out of order.
+    for (let wait = 1; ; wait += 1) {
+      try {
+        const mined = await chain.confirm(hash);
+        log(`  Mined in block ${count(mined.blockNumber)}, gas used ${count(mined.gasUsed)}.`);
+        return;
+      } catch (error) {
+        if (!isReceiptTimeout(error) || wait >= RECEIPT_WAITS) throw error;
+        log(`  Still waiting for ${hash} to be mined.`);
+      }
+    }
   };
 
   /** False when the budget ran out before the step. */
@@ -172,8 +191,15 @@ export async function runReveal(
         );
       }
     } catch (error) {
-      if (!finishedElsewhere(kind, chain.errorName(error))) throw error;
-      log('Somebody else finished this step a moment earlier.');
+      // A refusal at simulation names its reason; a transaction that reverted at mining does
+      // not, so the chain says whether the step is done anyway.
+      if (
+        !finishedElsewhere(kind, chain.errorName(error)) &&
+        !scoreStepDone(kind, await chain.readState())
+      ) {
+        throw error;
+      }
+      log('This step is done on chain: somebody else finished it a moment earlier.');
     }
     return true;
   };
@@ -192,7 +218,10 @@ export async function runReveal(
         return true;
       } catch (error) {
         const errorName = chain.errorName(error);
-        if (finishedElsewhere('revealRecords', errorName)) {
+        if (
+          finishedElsewhere('revealRecords', errorName) ||
+          refreshRecordStep(step, await chain.readRevealed(step.player)) === undefined
+        ) {
           log(`The ${recordRange(step)} were revealed by somebody else.`);
           return true;
         }

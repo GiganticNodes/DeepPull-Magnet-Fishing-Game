@@ -123,8 +123,14 @@ async function play(
         log: walletLogger(account.address, write),
       });
     });
-    return await Promise.all(bots.map((bot) => bot.run(controller.signal)));
+    // Every wallet finishes on its own: one that fails never cuts the others mid move.
+    const settled = await Promise.allSettled(bots.map((bot) => bot.run(controller.signal)));
+    return settled.map((result): RunEnd =>
+      result.status === 'fulfilled' ? result.value : 'failed',
+    );
   } finally {
+    // Nothing may still use a decryption once it is shut down.
+    controller.abort(new Error('The bot is shutting down.'));
     for (const decryption of decryptions) decryption.dispose();
     process.off('SIGINT', onInterrupt);
     process.off('SIGTERM', onInterrupt);

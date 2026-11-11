@@ -33,6 +33,14 @@ function isCommand(value: string | undefined): value is SeasonOpsCommand {
   return (SEASON_OPS_COMMANDS as readonly (string | undefined)[]).includes(value);
 }
 
+/** Options that decide where a script works: given at most once each. */
+const SINGLE_OPTIONS = ['--network', '--season', '--game'] as const;
+
+/** How often `--<name> <value>` or `--<name>=<value>` appears. */
+function occurrences(args: readonly string[], option: string): number {
+  return args.filter((arg) => arg === option || arg.startsWith(`${option}=`)).length;
+}
+
 /** The network named by `--network <name>` or `--network=<name>`. */
 function networkOf(args: readonly string[]): string | undefined {
   for (const [index, arg] of args.entries()) {
@@ -57,6 +65,13 @@ export function parseSeasonOpsInvocation(argv: readonly string[]): SeasonOpsInvo
       throw new Error(
         `Argument ${index + 1} holds characters a season script never takes. Pass secrets through the Hardhat keystore, never as arguments.`,
       );
+    }
+  }
+  // The wrapper reads the first value and the script the last: a repeated option could open
+  // the keystore for one network and run on another, so it is refused.
+  for (const option of SINGLE_OPTIONS) {
+    if (occurrences(args, option) > 1) {
+      throw new Error(`Give ${option} only once. The scripts in package.json may set it already.`);
     }
   }
   const network = networkOf(args);

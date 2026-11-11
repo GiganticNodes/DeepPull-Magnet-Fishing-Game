@@ -1,4 +1,4 @@
-import { deepPullGameAbi } from '@deeppull/fhe-client/node';
+import { TRANSACTION_GAS_CAP, deepPullGameAbi, gasLimitFor } from '@deeppull/fhe-client/node';
 import {
   ContractFunctionExecutionError,
   ContractFunctionRevertedError,
@@ -10,13 +10,7 @@ import {
 } from 'viem';
 import { describe, expect, it } from 'vitest';
 
-import {
-  TRANSACTION_GAS_CAP,
-  castRecordId,
-  paddedGas,
-  purchaseSuccess,
-  revertOf,
-} from '../src/game.ts';
+import { castRecordId, purchaseSuccess, revertOf } from '../src/game.ts';
 
 const PLAYER = '0x1234567890abcdef1234567890abcdef12345678';
 const GAME = '0x00000000000000000000000000000000000000aa';
@@ -38,10 +32,10 @@ function log(topics: readonly (Hex | Hex[] | null)[], data: Hex): Log<bigint, nu
   };
 }
 
-describe('paddedGas', () => {
+describe('the shared gas limit', () => {
   it('adds a quarter and stays under the per transaction cap', () => {
-    expect(paddedGas(8_000_000n)).toBe(10_000_000n);
-    expect(paddedGas(15_000_000n)).toBe(TRANSACTION_GAS_CAP);
+    expect(gasLimitFor(8_000_000n)).toBe(10_000_000n);
+    expect(gasLimitFor(15_000_000n)).toBe(TRANSACTION_GAS_CAP);
   });
 });
 

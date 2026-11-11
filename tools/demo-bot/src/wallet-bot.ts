@@ -151,7 +151,15 @@ export class WalletBot {
         // The signal may have aborted while the move ran.
         if (isAborted(signal)) return 'stopped';
         if (error instanceof RunEnded) return error.end;
-        const end = await this.recoverFrom(error, action, signal);
+        let end: RunEnd | undefined;
+        try {
+          end = await this.recoverFrom(error, action, signal);
+        } catch (recoveryError) {
+          // The pause before the next try was cut short by Ctrl+C, or reading the chain to
+          // recover failed: the first ends the run quietly, the second counts as one failure.
+          if (isAborted(signal)) return 'stopped';
+          end = this.countFailure(action, describeError(recoveryError));
+        }
         if (end !== undefined) return end;
       }
     }
@@ -271,7 +279,7 @@ export class WalletBot {
     }
     this.log.info(
       `resumed at ${describePlace(player)}: ${describeProgress(this.options.target, this.options.plan, player)}, ` +
-        `${records.length} records in the hold, ${this.knowledge.toOpen.length} containers to open`,
+        `${records.length} records in the hold`,
     );
   }
 
@@ -481,14 +489,21 @@ export class WalletBot {
       const handled = await this.onRevert(revert, action, signal);
       if (handled !== false) return handled;
     }
-    this.failures += 1;
     const reason = revert === undefined ? describeError(error) : `reverted with ${revert.name}`;
+    const end = this.countFailure(action, reason);
+    if (end !== undefined) return end;
+    await sleep(Math.min(60_000, 5_000 * 2 ** (this.failures - 1)), signal);
+    return undefined;
+  }
+
+  /** Counts one failed move; too many in a row stop the wallet. */
+  private countFailure(action: BotAction | undefined, reason: string): RunEnd | undefined {
+    this.failures += 1;
     this.log.warn(`${action?.kind ?? 'reading the chain'} failed (${this.failures}): ${reason}`);
     if (this.failures >= MAX_FAILURES) {
       this.log.warn(`${MAX_FAILURES} failures in a row: stopping this wallet`);
       return 'failed';
     }
-    await sleep(Math.min(60_000, 5_000 * 2 ** (this.failures - 1)), signal);
     return undefined;
   }
 

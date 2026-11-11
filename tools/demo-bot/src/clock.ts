@@ -1,5 +1,11 @@
-import type { GameNetwork } from '@deeppull/fhe-client/node';
-import { createTestClient, http, type PublicClient } from 'viem';
+import {
+  FastForwardRefused,
+  advanceLocalClock,
+  fastForwardRefusal,
+  readNodeIdentity,
+  type GameNetwork,
+} from '@deeppull/fhe-client/node';
+import type { PublicClient } from 'viem';
 
 /**
  * The time the bot plays by. Arrival, the minimum interval between casts, and the cell cooldown
@@ -61,47 +67,12 @@ export function blockClock(client: PublicClient, pending: boolean): ChainClock {
   };
 }
 
-/** What the bot learns about a node before it advances the node's clock. */
-export interface NodeIdentity {
-  readonly network: GameNetwork['name'];
-  readonly rpcUrl: string;
-  readonly chainId: number;
-  /** The answer of `web3_clientVersion`. */
-  readonly clientVersion: string;
-}
-
-/** Chain id of a Hardhat node. */
-const HARDHAT_CHAIN_ID = 31_337;
-
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
-
-/**
- * Why the clock of a node must not be advanced, or undefined when it is a local Hardhat node.
- * Every check must pass: the configured network, the chain id, an address on this machine, and
- * a node that says it is Hardhat. Sepolia fails all four.
- */
-export function fastForwardRefusal(node: NodeIdentity): string | undefined {
-  if (node.network !== 'localhost') return `the network is ${node.network}, not localhost`;
-  if (node.chainId !== HARDHAT_CHAIN_ID) return `the chain id is ${node.chainId}, not 31337`;
-  if (!URL.canParse(node.rpcUrl) || !LOOPBACK_HOSTS.has(new URL(node.rpcUrl).hostname)) {
-    return 'the node does not run on this machine';
-  }
-  if (!/hardhat/i.test(node.clientVersion)) return 'the node does not report itself as Hardhat';
-  return undefined;
-}
-
-/** The fast forward clock was asked for where it is not allowed. */
-export class FastForwardRefused extends Error {
-  constructor(reason: string) {
-    super(`Fast forward is for a local Hardhat node only, and ${reason}.`);
-    this.name = 'FastForwardRefused';
-  }
-}
-
 /**
  * A clock for local rehearsals: a wait advances the clock of the node (`evm_increaseTime`) and
- * mines a block, so the bot plays hours of the season in minutes. It is built only after the
- * node passed every check of `fastForwardRefusal`, so it can never touch Sepolia.
+ * mines a block, so the bot plays hours of the season in minutes. The node is checked first
+ * with the guard the season scripts share (`fastForwardRefusal` of `@deeppull/fhe-client/node`:
+ * network, chain id, a node on this machine, and a node that says it is Hardhat), so it can
+ * never touch Sepolia.
  *
  * @throws FastForwardRefused when the node is not a local Hardhat node.
  */
@@ -110,20 +81,9 @@ export async function fastForwardClock(
   network: GameNetwork,
   rpcUrl: string,
 ): Promise<ChainClock> {
-  const identity: NodeIdentity = {
-    network: network.name,
-    rpcUrl,
-    chainId: await client.getChainId(),
-    clientVersion: await client.request({ method: 'web3_clientVersion' }),
-  };
-  const refusal = fastForwardRefusal(identity);
+  const refusal = fastForwardRefusal(await readNodeIdentity(client, network.name, rpcUrl));
   if (refusal !== undefined) throw new FastForwardRefused(refusal);
 
-  const testClient = createTestClient({
-    chain: network.chain,
-    mode: 'hardhat',
-    transport: http(rpcUrl),
-  });
   const now = async (): Promise<number> => {
     const block = await client.getBlock({ blockTag: 'latest' });
     return Number(block.timestamp);
@@ -135,8 +95,7 @@ export async function fastForwardClock(
       if (signal.aborted) throw signal.reason as Error;
       const current = await now();
       if (current >= time) return;
-      await testClient.increaseTime({ seconds: time - current });
-      await testClient.mine({ blocks: 1 });
+      await advanceLocalClock(client, network.name, rpcUrl, time - current);
     },
   };
 }

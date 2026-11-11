@@ -20,6 +20,7 @@ import {
 import {
   SeasonScriptStop,
   isoTime,
+  resumeCheck,
   resumedWindow,
   seasonWindow,
   type PendingSeason,
@@ -103,6 +104,18 @@ export async function deploySeason(season: SeasonName): Promise<void> {
     pending = { season, ...seasonWindow(season, block.timestamp), deployBlock: block.number };
   } else {
     pending = { ...stored, ...resumedWindow(stored) };
+    const now = (await publicClient.getBlock()).timestamp;
+    const check = resumeCheck(pending, now);
+    if (check === 'ended') {
+      throw new SeasonScriptStop(
+        `The window stored for the ${season} deployment ended at ${isoTime(pending.seasonEnd)}. Wipe Ignition deployment ${deploymentId} as docs/runbooks/season-deploy.md describes and deploy again. Nothing was sent.`,
+      );
+    }
+    if (check === 'late') {
+      console.warn(
+        `Warning: more than a quarter of the stored ${season} window has passed (it started at ${isoTime(pending.seasonStart)}).`,
+      );
+    }
   }
 
   const balance = await publicClient.getBalance({ address: deployer.account.address });

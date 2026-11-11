@@ -1,7 +1,13 @@
-import { deepPullGameAbi, type GameNetwork, type SeasonInstance } from '@deeppull/fhe-client/node';
 import {
-  BaseError,
-  ContractFunctionRevertedError,
+  RECEIPT_TIMEOUT_MS,
+  contractError,
+  deepPullGameAbi,
+  gasLimitFor,
+  type ContractError,
+  type GameNetwork,
+  type SeasonInstance,
+} from '@deeppull/fhe-client/node';
+import {
   createWalletClient,
   http,
   parseEventLogs,
@@ -33,35 +39,15 @@ type WriteArgs<TName extends WriteName> = ContractFunctionArgs<
   TName
 >;
 
-/** Gas one transaction may use on Ethereum networks since the Osaka hardfork (EIP-7825). */
-export const TRANSACTION_GAS_CAP = 16_777_216n;
-
-/** How long the bot waits for a transaction to be mined before it gives up on the move. */
-const RECEIPT_TIMEOUT_MS = 10 * 60_000;
+/** A custom error of the game contract: its name and arguments are public facts. */
+export type Revert = ContractError;
 
 /**
- * The gas limit to send. The estimate runs against the state of an earlier block, and in the
- * shared lake another player can change that state first, so it gets a quarter of headroom.
+ * The custom error a call reverted with, or undefined for any other failure. The gas padding,
+ * the receipt timeout, and this decoder are shared with the season scripts and the client
+ * through `@deeppull/fhe-client/node`.
  */
-export function paddedGas(estimate: bigint): bigint {
-  const padded = (estimate * 125n) / 100n;
-  return padded > TRANSACTION_GAS_CAP ? TRANSACTION_GAS_CAP : padded;
-}
-
-/** A custom error of the game contract: its name and arguments are public facts. */
-export interface Revert {
-  readonly name: string;
-  readonly args: readonly unknown[];
-}
-
-/** The custom error a call reverted with, or undefined for any other failure. */
-export function revertOf(error: unknown): Revert | undefined {
-  if (!(error instanceof BaseError)) return undefined;
-  const reverted = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
-  if (!(reverted instanceof ContractFunctionRevertedError)) return undefined;
-  const name = reverted.data?.errorName;
-  return name === undefined ? undefined : { name, args: reverted.data?.args ?? [] };
-}
+export const revertOf = contractError;
 
 /** A transaction was mined and reverted. The chain gives no reason for it. */
 export class MinedRevertError extends Error {
@@ -234,7 +220,7 @@ export function createGame(
       const hash = await wallet.writeContract({
         ...call,
         chain: network.chain,
-        gas: paddedGas(estimate),
+        gas: gasLimitFor(estimate),
       } as WriteContractParameters);
       const receipt = await publicClient.waitForTransactionReceipt({
         hash,
