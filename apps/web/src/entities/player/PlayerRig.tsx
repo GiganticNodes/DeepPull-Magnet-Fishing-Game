@@ -136,20 +136,24 @@ export function PlayerRig() {
   });
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), [rapier]);
 
-  const controller = useMemo(() => {
+  // Created and removed in one effect: a memoized controller would outlive the cleanup that
+  // frees it when an effect runs twice (React strict mode, a remount), and the next frame
+  // would call into freed memory.
+  const controller = useRef<ReturnType<typeof world.createCharacterController> | undefined>(
+    undefined,
+  );
+  useEffect(() => {
     const created = world.createCharacterController(0.02);
     created.enableAutostep(0.35, 0.2, false);
     created.enableSnapToGround(0.4);
     created.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     created.setSlideEnabled(true);
-    return created;
+    controller.current = created;
+    return () => {
+      controller.current = undefined;
+      world.removeCharacterController(created);
+    };
   }, [world]);
-  useEffect(
-    () => () => {
-      world.removeCharacterController(controller);
-    },
-    [world, controller],
-  );
 
   useEffect(() => registerFishingSpots(), []);
 
@@ -215,8 +219,10 @@ export function PlayerRig() {
   useBeforePhysicsStep((physics) => {
     const rigid = body.current;
     const capsule = collider.current;
+    const kcc = controller.current;
     const { mode: nowMode, area: nowArea } = useWorldStore.getState();
-    if (rigid === null || capsule === null || nowMode !== 'onFoot' || nowArea === 'road') return;
+    if (rigid === null || capsule === null || kcc === undefined) return;
+    if (nowMode !== 'onFoot' || nowArea === 'road') return;
     const dt = physics.timestep;
     const state = motion.current;
     if (state.spawnPending) {
@@ -229,9 +235,9 @@ export function PlayerRig() {
     DESIRED.x = velocity.x * dt;
     DESIRED.y = -state.fallSpeed * dt;
     DESIRED.z = velocity.z * dt;
-    controller.computeColliderMovement(capsule, DESIRED);
-    const moved = controller.computedMovement();
-    if (controller.computedGrounded()) state.fallSpeed = 0;
+    kcc.computeColliderMovement(capsule, DESIRED);
+    const moved = kcc.computedMovement();
+    if (kcc.computedGrounded()) state.fallSpeed = 0;
 
     const from = rigid.translation();
     const confined = confine(nowArea, { x: from.x + moved.x, z: from.z + moved.z });
