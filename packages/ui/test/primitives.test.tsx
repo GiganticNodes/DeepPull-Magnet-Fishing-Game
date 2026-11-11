@@ -43,6 +43,17 @@ describe('Card', () => {
     render(<Card title="Fuel">20 units</Card>);
     expect(screen.getByRole('article').className).toBe('dp-card');
   });
+
+  it('takes its place in the heading outline', () => {
+    render(
+      <>
+        <Card title="Village Pond" />
+        <Card title="Pickup" level={4} />
+      </>,
+    );
+    expect(screen.getByRole('heading', { name: 'Village Pond' }).tagName).toBe('H3');
+    expect(screen.getByRole('heading', { name: 'Pickup' }).tagName).toBe('H4');
+  });
 });
 
 describe('Meter', () => {
