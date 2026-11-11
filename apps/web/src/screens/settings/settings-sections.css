@@ -1,0 +1,54 @@
+/* The sound, graphics, and controls sections of the settings: rows with a control at the end. */
+
+.dp-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  align-items: stretch;
+}
+
+.dp-settings-section .dp-section {
+  margin: var(--dp-space-2) 0 0;
+}
+
+.dp-settings-section > .dp-button {
+  align-self: flex-start;
+}
+
+.dp-settings-section__slider {
+  width: 132px;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--dp-brass);
+  cursor: pointer;
+}
+
+.dp-settings-section__choice {
+  display: flex;
+  gap: 2px;
+}
+
+.dp-settings-section__choice .dp-button {
+  padding: 0 var(--dp-space-3);
+  background: var(--dp-silt);
+}
+
+.dp-settings-section__choice .dp-button[aria-pressed='true'] {
+  background: var(--dp-reed);
+  color: var(--dp-silt);
+}
+
+/* An action without a key: a rust mark, with the text kept readable. */
+.dp-settings-section__unbound::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  background: var(--dp-rust);
+  content: '';
+}
+
+.dp-settings-section .dp-line__action .dp-button[aria-pressed='true'] {
+  outline: 1px solid var(--dp-brass);
+  outline-offset: -1px;
+}

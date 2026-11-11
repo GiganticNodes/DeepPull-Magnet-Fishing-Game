@@ -10,9 +10,11 @@ import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
 import { useInputCapture } from '../systems/input/input.ts';
+import { useGameShortcuts } from '../systems/input/shortcuts.ts';
 import { locationOf } from '../systems/travel.ts';
 import { focusOf } from '../systems/world-sync.ts';
 import { NoticeBoard } from './board/NoticeBoard.tsx';
+import { TouchControls } from './controls/TouchControls.tsx';
 import { CreditsScreen } from './credits/CreditsScreen.tsx';
 import { DialogueLayer } from './dialogue/DialogueLayer.tsx';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
@@ -64,11 +66,15 @@ const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'journal', 'm
  */
 const ENDED_PANELS: readonly GamePanel[] = ['season', 'museum', 'inventory', 'journal', 'settings'];
 
-/** Keeps the 3D world on the place and the trip the chain says, and listens to the keyboard. */
+/**
+ * Keeps the 3D world on the place and the trip the chain says, listens to the keyboard and the
+ * gamepads, and shows the touch controls on a touch screen.
+ */
 function WorldSync() {
   useWorldSync();
   useInputCapture();
-  return null;
+  useGameShortcuts();
+  return <TouchControls />;
 }
 
 /**

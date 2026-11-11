@@ -1,0 +1,51 @@
+/* The debug overlay: a quiet strip at the top center, out of the way of the HUD and the chip. */
+
+.dp-debug {
+  position: fixed;
+  top: max(var(--dp-space-2), env(safe-area-inset-top));
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  gap: var(--dp-space-3);
+  margin: 0;
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-xs) / 1.3 var(--dp-font);
+  font-variant-numeric: tabular-nums;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.dp-debug__row {
+  display: flex;
+  gap: var(--dp-space-1);
+}
+
+.dp-debug dt {
+  color: var(--dp-haze);
+}
+
+.dp-debug dd {
+  margin: 0;
+  font-weight: var(--dp-weight-strong);
+}
+
+.dp-debug__budget {
+  color: var(--dp-haze);
+  font-weight: var(--dp-weight-text);
+}
+
+/* Past the budget: rust behind the value, as on a failed chip, with the text kept readable. */
+.dp-debug__row--over {
+  margin: 0 calc(-1 * var(--dp-space-1));
+  padding: 0 var(--dp-space-1);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--dp-rust) 55%, var(--dp-silt));
+}
+
+.dp-debug__row--over dt,
+.dp-debug__row--over .dp-debug__budget {
+  color: var(--dp-reed);
+}

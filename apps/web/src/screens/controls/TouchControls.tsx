@@ -1,0 +1,128 @@
+import { BagIcon, IconButton, MapIcon, createIcon } from '@deeppull/ui';
+import { useEffect, useRef, type PointerEvent } from 'react';
+
+import { setAnalogMove, triggerAction } from '../../systems/input/input.ts';
+import { readJoystick } from './joystick.ts';
+import { useCoarsePointer } from './use-coarse-pointer.ts';
+import './touch-controls.css';
+
+/** Interact: a hand reaching for something. */
+const HandIcon = createIcon(
+  'hand',
+  <>
+    <path d="M8.5 12.5V5a1.5 1.5 0 0 1 3 0v6" />
+    <path d="M11.5 10V8.5a1.5 1.5 0 0 1 3 0V11" />
+    <path d="M14.5 10.5a1.5 1.5 0 0 1 3 0V12" />
+    <path d="M17.5 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6H13a6 6 0 0 1-4.7-2.3l-3-3.8a1.5 1.5 0 0 1 2.4-1.8l.8 1" />
+  </>,
+);
+
+/** How far the knob travels from the center, as a share of the pad's width. */
+const KNOB_TRAVEL = 0.34;
+
+/**
+ * The virtual joystick: a thumb anywhere on the pad steers and walks. The pad takes its own
+ * pointer, so the page never scrolls or zooms while steering, and a second finger stays free
+ * for the buttons. The knob moves through its style, never through React state.
+ */
+function Joystick() {
+  const knob = useRef<HTMLSpanElement>(null);
+  const pointer = useRef<number | undefined>(undefined);
+  const center = useRef({ x: 0, y: 0, radius: 1 });
+
+  const place = (clientX: number, clientY: number): void => {
+    const { x, y, radius } = center.current;
+    const reading = readJoystick(clientX - x, clientY - y, radius);
+    if (knob.current !== null) {
+      knob.current.style.transform = `translate(${reading.knobX}px, ${reading.knobY}px)`;
+    }
+    setAnalogMove(reading.axes, 'touch');
+  };
+
+  const release = (event: PointerEvent<HTMLDivElement>): void => {
+    if (event.pointerId !== pointer.current) return;
+    pointer.current = undefined;
+    if (knob.current !== null) knob.current.style.transform = '';
+    setAnalogMove({ x: 0, y: 0 }, 'touch');
+  };
+
+  // Leaving the board (a disconnect, the season page) lets go of the stick.
+  useEffect(
+    () => () => {
+      setAnalogMove({ x: 0, y: 0 }, 'touch');
+    },
+    [],
+  );
+
+  return (
+    <div
+      className="dp-stick"
+      aria-hidden="true"
+      onPointerDown={(event) => {
+        if (pointer.current !== undefined) return;
+        event.preventDefault();
+        pointer.current = event.pointerId;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const rect = event.currentTarget.getBoundingClientRect();
+        center.current = {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          radius: rect.width * KNOB_TRAVEL,
+        };
+        place(event.clientX, event.clientY);
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerId === pointer.current) place(event.clientX, event.clientY);
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+    >
+      <span ref={knob} className="dp-stick__knob" />
+    </div>
+  );
+}
+
+/**
+ * The controls of a touch screen (PRD 13.7): the joystick at the bottom left, and interact,
+ * inventory, and map at the bottom right, each at least 44px. They show on touch devices only
+ * and sit under the sheets, which cover them while a panel is open.
+ */
+export function TouchControls() {
+  const touch = useCoarsePointer();
+  if (!touch) return null;
+  return (
+    <>
+      <Joystick />
+      <div className="dp-touch-actions" role="group" aria-label="Touch controls">
+        <span className="dp-touch-actions__map">
+          <IconButton
+            label="Map"
+            icon={<MapIcon />}
+            onClick={() => {
+              triggerAction('map');
+            }}
+          />
+        </span>
+        <span className="dp-touch-actions__bag">
+          <IconButton
+            label="Inventory"
+            icon={<BagIcon />}
+            onClick={() => {
+              triggerAction('inventory');
+            }}
+          />
+        </span>
+        <span className="dp-touch-actions__interact">
+          <IconButton
+            label="Interact"
+            icon={<HandIcon />}
+            onClick={() => {
+              triggerAction('interact');
+            }}
+          />
+        </span>
+      </div>
+    </>
+  );
+}
