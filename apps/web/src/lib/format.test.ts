@@ -26,6 +26,9 @@ describe('formatDuration', () => {
     expect(formatDuration(125)).toBe('2 min 5 s');
     expect(formatDuration(3_600)).toBe('1 h');
     expect(formatDuration(5_400)).toBe('1 h 30 min');
+    expect(formatDuration(86_400)).toBe('1 day');
+    expect(formatDuration(30 * 86_400 - 3_600)).toBe('29 days 23 h');
+    expect(formatDuration(7 * 86_400)).toBe('7 days');
   });
 
   it('rounds up, so a countdown never shows zero too early', () => {

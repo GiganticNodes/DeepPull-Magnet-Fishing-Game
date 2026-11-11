@@ -116,6 +116,12 @@ export async function createSessionAccount(
   return privateKeyToAccount(privateKey);
 }
 
+/** A fresh session key that is not stored yet. */
+export function generateSessionKey(): { privateKey: Hex; account: PrivateKeyAccount } {
+  const privateKey = generatePrivateKey();
+  return { privateKey, account: privateKeyToAccount(privateKey) };
+}
+
 /** Removes the session key of a scope from the browser. */
 export async function forgetSessionAccount(
   store: SessionKeyStore,

@@ -1,0 +1,47 @@
+import { createGameZamaConfig } from '@deeppull/fhe-client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ZamaProvider } from '@zama-fhe/react-sdk';
+import { useState, type ReactNode } from 'react';
+import { WagmiProvider } from 'wagmi';
+
+import { createGameClient } from '../chain/game-client.ts';
+import { indexedDbSessionKeyStore } from '../chain/session-account.ts';
+import { GameContext, type Game } from './GameContext.tsx';
+import type { OpenSeason } from './season.ts';
+import { createWagmiConfig } from './wagmi.ts';
+
+/** Everything that is created once for the open season instance. */
+function createServices(season: OpenSeason) {
+  const wagmiConfig = createWagmiConfig(season.network);
+  const game: Game = {
+    ...season,
+    client: createGameClient(season.instance, season.network),
+    sessionStore: indexedDbSessionKeyStore(),
+  };
+  return {
+    wagmiConfig,
+    queryClient: new QueryClient(),
+    zamaConfig: createGameZamaConfig(wagmiConfig, season.network),
+    game,
+  };
+}
+
+/** The wallet, the query cache, the Zama SDK, and the season instance for everything below. */
+export function Providers({
+  season,
+  children,
+}: {
+  readonly season: OpenSeason;
+  readonly children: ReactNode;
+}) {
+  const [services] = useState(() => createServices(season));
+  return (
+    <WagmiProvider config={services.wagmiConfig}>
+      <QueryClientProvider client={services.queryClient}>
+        <ZamaProvider config={services.zamaConfig}>
+          <GameContext value={services.game}>{children}</GameContext>
+        </ZamaProvider>
+      </QueryClientProvider>
+    </WagmiProvider>
+  );
+}

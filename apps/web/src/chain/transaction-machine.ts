@@ -102,10 +102,10 @@ export function isBusy(state: TransactionState): boolean {
 
 /** A transaction state that can be observed, in the shape `useSyncExternalStore` takes. */
 export interface TransactionMachine {
-  getState(): TransactionState;
-  send(event: TransactionEvent): void;
+  readonly getState: () => TransactionState;
+  readonly send: (event: TransactionEvent) => void;
   /** Calls `listener` after every change. Returns the function that ends the subscription. */
-  subscribe(listener: () => void): () => void;
+  readonly subscribe: (listener: () => void) => () => void;
 }
 
 export function createTransactionMachine(): TransactionMachine {

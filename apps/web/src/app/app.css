@@ -1,0 +1,52 @@
+/* Page layout of the client. Component styles and tokens come from @deeppull/ui. */
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-100);
+  font-family: var(--dp-font);
+}
+
+.dp-app {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-4);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--dp-space-6) var(--dp-space-4);
+}
+
+.dp-app__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dp-space-3);
+}
+
+.dp-app__title {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: 0.02em;
+}
+
+.dp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dp-space-2);
+  margin: 0;
+}
+
+.dp-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dp-space-2);
+}
