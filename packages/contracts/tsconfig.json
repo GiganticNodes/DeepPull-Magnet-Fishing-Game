@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["hardhat.config.ts", "test", "ignition", "tasks"]
+  "include": ["hardhat.config.ts", "test", "ignition", "tasks", "artifacts/**/*.d.ts"]
 }
