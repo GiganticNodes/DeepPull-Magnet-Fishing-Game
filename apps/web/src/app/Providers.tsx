@@ -7,12 +7,13 @@ import { WagmiProvider } from 'wagmi';
 import { createGameClient } from '../chain/game-client.ts';
 import { indexedDbSessionKeyStore } from '../chain/session-account.ts';
 import { GameContext, type Game } from './GameContext.tsx';
+import type { JudgeWallet } from './judge.ts';
 import type { OpenSeason } from './season.ts';
 import { createWagmiConfig } from './wagmi.ts';
 
 /** Everything that is created once for the open season instance. */
-function createServices(season: OpenSeason) {
-  const wagmiConfig = createWagmiConfig(season.network);
+function createServices(season: OpenSeason, judge: JudgeWallet | undefined) {
+  const wagmiConfig = createWagmiConfig(season.network, judge);
   const game: Game = {
     ...season,
     client: createGameClient(season.instance, season.network),
@@ -26,15 +27,20 @@ function createServices(season: OpenSeason) {
   };
 }
 
-/** The wallet, the query cache, the Zama SDK, and the season instance for everything below. */
+/**
+ * The wallet, the query cache, the Zama SDK, and the season instance for everything below.
+ * With a judge wallet, the judge link's wallet is the only wallet of the tab.
+ */
 export function Providers({
   season,
+  judge,
   children,
 }: {
   readonly season: OpenSeason;
+  readonly judge?: JudgeWallet | undefined;
   readonly children: ReactNode;
 }) {
-  const [services] = useState(() => createServices(season));
+  const [services] = useState(() => createServices(season, judge));
   return (
     <WagmiProvider config={services.wagmiConfig}>
       <QueryClientProvider client={services.queryClient}>

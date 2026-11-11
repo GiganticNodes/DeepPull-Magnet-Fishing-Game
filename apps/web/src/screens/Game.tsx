@@ -13,6 +13,7 @@ import { useRecordBookLoader } from '../chain/use-record-book.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
 import { useRecordBookStore } from '../state/record-book.ts';
 import { ConnectScreen } from './connect/ConnectScreen.tsx';
+import { JudgeBanner } from './connect/JudgeBanner.tsx';
 import { RegisterScreen } from './connect/RegisterScreen.tsx';
 import { GameBoard } from './GameBoard.tsx';
 import { PermitGate } from './permit/PermitGate.tsx';
@@ -85,5 +86,10 @@ export function GameScreens() {
     }
   }, [address, instance.chainId, instance.game, enter, leave, enterBook, leaveBook]);
 
-  return address === undefined ? <ConnectScreen /> : <PlayerGame key={address} wallet={address} />;
+  return (
+    <>
+      <JudgeBanner />
+      {address === undefined ? <ConnectScreen /> : <PlayerGame key={address} wallet={address} />}
+    </>
+  );
 }
