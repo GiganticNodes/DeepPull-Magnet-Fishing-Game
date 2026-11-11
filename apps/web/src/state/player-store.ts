@@ -9,7 +9,17 @@ import type { CastView } from '../systems/fishing-flow.ts';
  * wallet, the chain, or the season instance changes.
  */
 
-export type GamePanel = 'map' | 'fishing' | 'merchant' | 'workshop' | 'inventory';
+export type GamePanel =
+  | 'map'
+  | 'fishing'
+  | 'merchant'
+  | 'workshop'
+  | 'inventory'
+  | 'board'
+  | 'stall'
+  | 'museum'
+  | 'journal'
+  | 'settings';
 
 /** How many decrypted casts the fishing panel keeps on screen. */
 export const RECENT_CATCH_LIMIT = 6;

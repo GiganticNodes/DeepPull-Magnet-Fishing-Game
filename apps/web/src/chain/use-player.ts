@@ -20,6 +20,9 @@ export const PLAYER_QUERY_KEYS = [
   'record-book',
   'events',
   'scan-charges',
+  'missions',
+  'roster',
+  'reveal',
 ] as const;
 
 /** The detector charges of the player now, and when the next one arrives (public). */

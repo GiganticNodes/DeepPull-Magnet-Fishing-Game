@@ -18,13 +18,28 @@ const PANEL_LABEL: Readonly<Record<GamePanel, string>> = {
   fishing: 'Fishing',
   merchant: 'Merchant',
   workshop: 'Workshop',
+  stall: 'Market stall',
+  board: 'Notice board',
+  museum: 'Museum',
   inventory: 'Inventory',
+  journal: 'Journal',
   map: 'Map',
+  settings: 'Settings',
 };
 
 /** What a player can do in Town, and at a lake: the first panel opens on arrival. */
-const TOWN_PANELS: readonly GamePanel[] = ['merchant', 'workshop', 'inventory', 'map'];
-const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'map'];
+const TOWN_PANELS: readonly GamePanel[] = [
+  'merchant',
+  'workshop',
+  'stall',
+  'board',
+  'museum',
+  'inventory',
+  'journal',
+  'map',
+  'settings',
+];
+const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'journal', 'map', 'settings'];
 
 /**
  * The game of a registered player with a session key and a permit: the HUD, the trip that is
@@ -73,6 +88,15 @@ export function GameBoard() {
           {open === 'workshop' ? <WorkshopScreen /> : null}
           {open === 'inventory' ? <InventoryScreen /> : null}
           {open === 'map' ? <MapScreen /> : null}
+          {/* Panel slot: notice board. */}
+
+          {/* Panel slot: market stall. */}
+
+          {/* Panel slot: museum. */}
+
+          {/* Panel slot: journal. */}
+
+          {/* Panel slot: settings. */}
         </>
       )}
     </div>
