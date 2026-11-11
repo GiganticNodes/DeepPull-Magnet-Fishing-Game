@@ -1,107 +1,320 @@
 /*
- * Design tokens and component styles of the Deep Pull interface.
- * One dark lakeside theme: deep water for surfaces, brass for actions, and one
- * color per rarity tier that matches the tier names of the game data.
+ * Design tokens and component styles of the Deep Pull interface (ADR 0004,
+ * docs/style-guide-ui.md). The interface is the tackle box beside the water:
+ * silt surfaces over the world, reed text, brass for the one action of a view
+ * and for coins, and one memorable element, the catch tag.
  */
 
+@import '@fontsource/barlow-semi-condensed/latin-500.css';
+@import '@fontsource/barlow-semi-condensed/latin-700.css';
+
 :root {
-  --dp-color-water-900: #0d1b24;
-  --dp-color-water-800: #13262f;
-  --dp-color-water-700: #1c3440;
-  --dp-color-water-500: #3a6474;
-  --dp-color-foam-100: #eaf4f1;
-  --dp-color-foam-300: #b9cfcb;
-  --dp-color-brass-400: #e0b354;
-  --dp-color-brass-600: #b8862b;
-  --dp-color-rust-500: #c8553d;
-  --dp-color-moss-500: #5fa56b;
+  /* Color */
+  --dp-silt: #16302f;
+  --dp-shoal: #24413e;
+  --dp-reed: #e9e4d2;
+  --dp-haze: #9fb2ab;
+  --dp-brass: #d2a23a;
+  --dp-rust: #b9532f;
 
-  --dp-tier-junk: #9aa5a8;
-  --dp-tier-common: #eaf4f1;
-  --dp-tier-uncommon: #5fa56b;
-  --dp-tier-rare: #4f9bd9;
-  --dp-tier-epic: #a06bd6;
-  --dp-tier-legendary: #e0b354;
+  /* Sheets and the HUD: silt at 94 percent, so the world shows through a little. */
+  --dp-surface: rgb(22 48 47 / 94%);
 
-  --dp-radius: 10px;
+  /* Tier colors of PRD 14, only on tier edges and tier marks, always with the tier name. */
+  --dp-tier-junk: #8e9c98;
+  --dp-tier-common: #f2f0e8;
+  --dp-tier-uncommon: #6db37a;
+  --dp-tier-rare: #5ea2e0;
+  --dp-tier-epic: #b08ae6;
+  --dp-tier-legendary: #f0c34e;
+
+  /* Type: one family, 500 for text, 700 for values and titles. */
+  --dp-font: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --dp-weight-text: 500;
+  --dp-weight-strong: 700;
+  --dp-text-xs: 12px;
+  --dp-text-sm: 13.5px;
+  --dp-text-md: 15px;
+  --dp-text-lg: 18px;
+  --dp-text-xl: 24px;
+  --dp-text-2xl: 36px;
+  --dp-leading: 1.4;
+
+  /* Space: steps of 4px. */
   --dp-space-1: 4px;
   --dp-space-2: 8px;
   --dp-space-3: 12px;
   --dp-space-4: 16px;
   --dp-space-6: 24px;
-  --dp-font: 'Segoe UI', system-ui, sans-serif;
-  --dp-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  --dp-space-8: 32px;
+
+  /* Shape */
+  --dp-radius: 4px;
+  --dp-control: 40px;
+  --dp-sheet-width: 400px;
+  --dp-sheet-top: 0px;
+  --dp-sheet-shadow: 0 0 32px rgb(0 0 0 / 40%);
+
+  /* Motion */
+  --dp-motion-in: 160ms;
+  --dp-motion-out: 120ms;
+  --dp-motion-quick: 120ms;
+  --dp-motion-swing: 900ms;
+  --dp-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dp-ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+
+  /* Focus */
+  --dp-focus-ring: 2px solid var(--dp-brass);
+
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
 }
 
+/* Touch targets of at least 44px on phones. */
+@media (pointer: coarse) {
+  :root {
+    --dp-control: 44px;
+  }
+}
+
+/* Every control shows a brass ring when it has keyboard focus. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Icons: one 24 unit grid, one stroke, the color of the text around them. */
+.dp-icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+}
+
+/* Tooltips of icon buttons, gauges, and stats: an inverted label with an optional key. */
+.dp-tip {
+  position: relative;
+}
+
+.dp-tip__bubble {
+  position: absolute;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-reed);
+  color: var(--dp-silt);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.2 var(--dp-font);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dp-motion-quick) ease,
+    visibility 0s linear var(--dp-motion-quick);
+}
+
+/* A margin around the bubble, so the pointer can move onto it without losing it. */
+.dp-tip__bubble::before {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+.dp-tip[data-side='top'] > .dp-tip__bubble {
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.dp-tip[data-side='bottom'] > .dp-tip__bubble {
+  top: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.dp-tip[data-side='left'] > .dp-tip__bubble {
+  top: 50%;
+  right: calc(100% + 6px);
+  translate: 0 -50%;
+}
+
+.dp-tip[data-side='right'] > .dp-tip__bubble {
+  top: 50%;
+  left: calc(100% + 6px);
+  translate: 0 -50%;
+}
+
+@media (hover: hover) {
+  .dp-tip:hover > .dp-tip__bubble {
+    pointer-events: auto;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity var(--dp-motion-quick) ease 300ms,
+      visibility 0s linear 300ms;
+  }
+}
+
+.dp-tip:focus-visible > .dp-tip__bubble,
+.dp-tip:has(> :focus-visible) > .dp-tip__bubble {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--dp-motion-quick) ease,
+    visibility 0s;
+}
+
+/* Escape hides a tooltip until the pointer or the focus leaves. */
+.dp-tip[data-dismissed] > .dp-tip__bubble {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+.dp-tip__key {
+  padding: 0 var(--dp-space-1);
+  border: 1px solid var(--dp-silt);
+  border-radius: 2px;
+  font: var(--dp-weight-strong) var(--dp-text-xs) / 16px var(--dp-font);
+}
+
+/* Button: brass for the one action of a view, shoal for the others, a rust outline to destroy. */
 .dp-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--dp-space-2);
-  padding: var(--dp-space-2) var(--dp-space-4);
+  min-height: var(--dp-control);
+  padding: 0 var(--dp-space-4);
   border: 1px solid transparent;
   border-radius: var(--dp-radius);
-  font: 600 0.95rem/1.2 var(--dp-font);
+  font: var(--dp-weight-text) var(--dp-text-md) / 1.2 var(--dp-font);
   cursor: pointer;
-  transition:
-    background-color 120ms ease,
-    transform 120ms ease;
-}
-
-.dp-button:focus-visible {
-  outline: 2px solid var(--dp-color-foam-100);
-  outline-offset: 2px;
-}
-
-.dp-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+  transition: background-color var(--dp-motion-quick) ease;
 }
 
 .dp-button:not(:disabled):active {
-  transform: translateY(1px);
+  translate: 0 1px;
 }
 
 .dp-button--primary {
-  background: var(--dp-color-brass-400);
-  color: var(--dp-color-water-900);
+  background: var(--dp-brass);
+  color: var(--dp-silt);
 }
 
 .dp-button--primary:not(:disabled):hover {
-  background: var(--dp-color-brass-600);
+  background: color-mix(in srgb, var(--dp-brass) 86%, var(--dp-reed));
 }
 
 .dp-button--quiet {
-  background: transparent;
-  border-color: var(--dp-color-water-500);
-  color: var(--dp-color-foam-100);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
 }
 
 .dp-button--quiet:not(:disabled):hover {
-  background: var(--dp-color-water-700);
+  background: color-mix(in srgb, var(--dp-reed) 8%, var(--dp-shoal));
 }
 
 .dp-button--danger {
-  background: var(--dp-color-rust-500);
-  color: var(--dp-color-foam-100);
+  border-color: var(--dp-rust);
+  background: transparent;
+  color: var(--dp-reed);
 }
 
+.dp-button--danger:not(:disabled):hover {
+  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+}
+
+.dp-button:disabled {
+  border-color: transparent;
+  background: var(--dp-shoal);
+  color: var(--dp-haze);
+  cursor: not-allowed;
+}
+
+.dp-button[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* IconButton: a square with one icon, named for assistive technology and in its tooltip. */
+.dp-icon-button__tip {
+  display: inline-flex;
+}
+
+.dp-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--dp-control);
+  height: var(--dp-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  cursor: pointer;
+  transition:
+    background-color var(--dp-motion-quick) ease,
+    color var(--dp-motion-quick) ease;
+}
+
+.dp-icon-button .dp-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.dp-icon-button:not(:disabled, [aria-pressed='true'], [aria-expanded='true']):hover {
+  background: var(--dp-shoal);
+}
+
+.dp-icon-button:not(:disabled):active {
+  translate: 0 1px;
+}
+
+/* An open sheet or a pressed toggle: the button turns over. */
+.dp-icon-button[aria-pressed='true'],
+.dp-icon-button[aria-expanded='true'] {
+  background: var(--dp-reed);
+  color: var(--dp-silt);
+}
+
+.dp-icon-button:disabled {
+  color: var(--dp-haze);
+  cursor: not-allowed;
+}
+
+/* Panel: a titled surface for one topic. */
 .dp-panel {
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-3);
   padding: var(--dp-space-4);
-  border: 1px solid var(--dp-color-water-700);
+  border: 1px solid var(--dp-shoal);
   border-radius: var(--dp-radius);
-  background: var(--dp-color-water-800);
-  color: var(--dp-color-foam-100);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
   font-family: var(--dp-font);
-  box-shadow: var(--dp-shadow);
 }
 
 .dp-panel__title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-strong);
+  line-height: 1.2;
 }
 
 .dp-panel__actions {
@@ -110,13 +323,13 @@
   gap: var(--dp-space-2);
 }
 
+/* Card: one thing in a list, flat on shoal, its tier on the left edge. */
 .dp-card {
   padding: var(--dp-space-3);
-  border: 1px solid var(--dp-color-water-700);
-  border-left: 4px solid var(--dp-color-water-500);
+  border-left: 3px solid var(--dp-shoal);
   border-radius: var(--dp-radius);
-  background: var(--dp-color-water-900);
-  color: var(--dp-color-foam-100);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
   font-family: var(--dp-font);
 }
 
@@ -153,25 +366,31 @@
 
 .dp-card__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--dp-text-md);
+  font-weight: var(--dp-weight-strong);
+  line-height: 1.25;
 }
 
 .dp-card__subtitle {
   margin: var(--dp-space-1) 0 0;
-  color: var(--dp-color-foam-300);
-  font-size: 0.85rem;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
 }
 
 .dp-card__body {
   margin-top: var(--dp-space-2);
 }
 
+/*
+ * Meter and Gauge share one bar: a thin haze line with a tick at the end shows the range,
+ * a reed bar on top shows the amount.
+ */
 .dp-meter {
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-1);
-  font: 0.85rem var(--dp-font);
-  color: var(--dp-color-foam-100);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
 }
 
 .dp-meter__caption {
@@ -180,116 +399,702 @@
   gap: var(--dp-space-2);
 }
 
-.dp-meter__track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--dp-color-water-700);
-  overflow: hidden;
+.dp-meter__caption > :first-child {
+  color: var(--dp-haze);
 }
 
-.dp-meter__fill {
-  height: 100%;
-  background: var(--dp-color-brass-400);
+.dp-meter__caption > :last-child {
+  font-weight: var(--dp-weight-strong);
+  text-align: right;
+}
+
+.dp-meter__track,
+.dp-gauge__track {
+  position: relative;
+  height: 8px;
+}
+
+.dp-meter__track::before,
+.dp-gauge__track::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--dp-haze);
+  content: '';
+}
+
+.dp-meter__track::after,
+.dp-gauge__track::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dp-haze);
+  content: '';
+}
+
+.dp-meter__fill,
+.dp-gauge__fill {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: 4px;
+  max-width: 100%;
+  border-radius: 1px;
+  background: var(--dp-reed);
   transition: width 200ms ease;
 }
 
+/* Gauge: an icon and the bar, the exact value in its tooltip. */
+.dp-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-2);
+  min-width: 140px;
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.2 var(--dp-font);
+}
+
+.dp-gauge__icon {
+  display: inline-flex;
+  color: var(--dp-haze);
+}
+
+.dp-gauge__icon .dp-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dp-gauge__track {
+  flex: 1;
+  min-width: 64px;
+}
+
+.dp-gauge__value {
+  font-weight: var(--dp-weight-strong);
+  white-space: nowrap;
+}
+
+/* Stat: icon, value, unit. */
+.dp-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dp-reed);
+  font-family: var(--dp-font);
+  line-height: 1;
+}
+
+.dp-stat__icon {
+  display: inline-flex;
+  color: var(--dp-haze);
+}
+
+.dp-stat__icon .dp-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dp-stat__value {
+  font-size: var(--dp-text-md);
+  font-weight: var(--dp-weight-strong);
+}
+
+.dp-stat__unit {
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-text);
+}
+
+.dp-stat--xl .dp-stat__value {
+  font-size: var(--dp-text-xl);
+}
+
+.dp-stat--xl .dp-stat__icon .dp-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.dp-stat--brass .dp-stat__icon,
+.dp-stat--brass .dp-stat__value {
+  color: var(--dp-brass);
+}
+
+/* Row: label left, value right in tabular figures, details on demand. */
+.dp-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) / 1.3 var(--dp-font);
+}
+
+.dp-line__main {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--dp-space-2) var(--dp-space-3);
+}
+
+button.dp-line__main {
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.dp-line__main:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  button.dp-line__main:hover {
+    box-shadow: inset 0 0 0 1px var(--dp-haze);
+  }
+}
+
+.dp-line__icon {
+  display: inline-flex;
+  color: var(--dp-haze);
+}
+
+.dp-line__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dp-line__label {
+  overflow-wrap: anywhere;
+}
+
+.dp-line__meta {
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-line__value {
+  margin-left: auto;
+  font-weight: var(--dp-weight-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dp-line__unit {
+  margin-left: var(--dp-space-1);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-text);
+}
+
+.dp-line__chevron {
+  display: inline-flex;
+  color: var(--dp-haze);
+  transition: rotate var(--dp-motion-quick) ease;
+}
+
+[aria-expanded='true'] > .dp-line__chevron {
+  rotate: 180deg;
+}
+
+.dp-line__action {
+  padding-right: var(--dp-space-2);
+}
+
+.dp-line__details {
+  grid-column: 1 / -1;
+  padding: 0 var(--dp-space-3) var(--dp-space-3);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+/* Badge: a short label with a square mark for a state, a diamond for a tier. */
 .dp-badge {
-  display: inline-block;
-  padding: 2px var(--dp-space-2);
-  border: 1px solid currentcolor;
-  border-radius: 999px;
-  font: 600 0.75rem/1.4 var(--dp-font);
-  color: var(--dp-color-foam-300);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
+}
+
+.dp-badge::before {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--dp-badge-mark, transparent);
+  content: '';
+}
+
+.dp-badge--neutral::before {
+  display: none;
 }
 
 .dp-badge--good {
-  color: var(--dp-color-moss-500);
+  --dp-badge-mark: var(--dp-reed);
 }
 
 .dp-badge--warning {
-  color: var(--dp-color-brass-400);
+  --dp-badge-mark: var(--dp-brass);
 }
 
 .dp-badge--danger {
-  color: var(--dp-color-rust-500);
+  --dp-badge-mark: var(--dp-rust);
+}
+
+.dp-badge--junk,
+.dp-badge--common,
+.dp-badge--uncommon,
+.dp-badge--rare,
+.dp-badge--epic,
+.dp-badge--legendary {
+  font-weight: var(--dp-weight-strong);
+}
+
+.dp-badge--junk::before,
+.dp-badge--common::before,
+.dp-badge--uncommon::before,
+.dp-badge--rare::before,
+.dp-badge--epic::before,
+.dp-badge--legendary::before {
+  rotate: 45deg;
 }
 
 .dp-badge--junk {
-  color: var(--dp-tier-junk);
+  --dp-badge-mark: var(--dp-tier-junk);
 }
 
 .dp-badge--common {
-  color: var(--dp-tier-common);
+  --dp-badge-mark: var(--dp-tier-common);
 }
 
 .dp-badge--uncommon {
-  color: var(--dp-tier-uncommon);
+  --dp-badge-mark: var(--dp-tier-uncommon);
 }
 
 .dp-badge--rare {
-  color: var(--dp-tier-rare);
+  --dp-badge-mark: var(--dp-tier-rare);
 }
 
 .dp-badge--epic {
-  color: var(--dp-tier-epic);
+  --dp-badge-mark: var(--dp-tier-epic);
 }
 
 .dp-badge--legendary {
-  color: var(--dp-tier-legendary);
+  --dp-badge-mark: var(--dp-tier-legendary);
 }
 
+/* Spinner: a turning ring next to what is being waited for. */
 .dp-spinner {
   display: inline-flex;
   align-items: center;
   gap: var(--dp-space-2);
-  font: 0.9rem var(--dp-font);
-  color: var(--dp-color-foam-100);
+  color: var(--dp-haze);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
 }
 
-.dp-spinner__ring {
-  width: 1em;
-  height: 1em;
-  border: 2px solid var(--dp-color-water-500);
-  border-top-color: var(--dp-color-brass-400);
+.dp-spinner__ring,
+.dp-chip__ring {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--dp-shoal);
+  border-top-color: var(--dp-reed);
   border-radius: 50%;
   animation: dp-spin 800ms linear infinite;
 }
 
 @keyframes dp-spin {
   to {
-    transform: rotate(360deg);
+    rotate: 360deg;
   }
 }
 
+/* Notice: one sentence, only for an error or an action the player must take. */
+.dp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--dp-space-2);
+  max-width: 70ch;
+  margin: 0;
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border-left: 3px solid var(--dp-haze);
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.4 var(--dp-font);
+}
+
+.dp-notice .dp-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.dp-notice--success {
+  border-left-color: var(--dp-reed);
+}
+
+.dp-notice--warning {
+  border-left-color: var(--dp-brass);
+}
+
+.dp-notice--error {
+  border-left-color: var(--dp-rust);
+  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+}
+
+/* Chip: the transaction chip of the HUD, the only pill. */
+.dp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--dp-space-3) 0 var(--dp-space-2);
+  border: 1px solid var(--dp-shoal);
+  border-radius: 999px;
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  white-space: nowrap;
+}
+
+.dp-chip .dp-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dp-chip--running {
+  border-color: var(--dp-haze);
+}
+
+.dp-chip--done {
+  border-color: var(--dp-reed);
+}
+
+.dp-chip--failed {
+  border-color: var(--dp-rust);
+  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+}
+
+/*
+ * Sheet: a bottom sheet of at most 70 percent height on phones, a 400px side sheet on wider
+ * screens. It slides in from its edge in 160ms and out in 120ms.
+ */
+.dp-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  max-height: 70dvh;
+  background: var(--dp-surface);
+  box-shadow: var(--dp-sheet-shadow);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
+  animation: dp-sheet-rise var(--dp-motion-in) var(--dp-ease-out);
+}
+
+/* The sheet takes focus as a whole when it opens; its controls show the ring. */
+.dp-sheet:focus {
+  outline: none;
+}
+
+.dp-sheet[data-state='closing'] {
+  pointer-events: none;
+  animation: dp-sheet-sink var(--dp-motion-out) var(--dp-ease-in) forwards;
+}
+
+.dp-sheet__header {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-1);
+  padding: var(--dp-space-3) var(--dp-space-3) var(--dp-space-2) var(--dp-space-4);
+}
+
+.dp-sheet__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-strong);
+  line-height: 1.2;
+}
+
+.dp-sheet__help {
+  max-width: 60ch;
+  margin: 0 var(--dp-space-4) var(--dp-space-2);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-sheet__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  min-height: 0;
+  padding: var(--dp-space-1) var(--dp-space-4) max(var(--dp-space-4), env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dp-sheet__footer {
+  padding: var(--dp-space-3) var(--dp-space-4) max(var(--dp-space-4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--dp-shoal);
+}
+
+.dp-sheet__footer > .dp-button {
+  width: 100%;
+}
+
+@media (width > 640px) {
+  .dp-sheet {
+    inset: var(--dp-sheet-top) 0 0 auto;
+    width: min(var(--dp-sheet-width), 100vw);
+    max-height: none;
+    animation-name: dp-sheet-slide;
+  }
+
+  .dp-sheet[data-state='closing'] {
+    animation-name: dp-sheet-leave;
+  }
+}
+
+@keyframes dp-sheet-rise {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes dp-sheet-sink {
+  to {
+    translate: 0 100%;
+  }
+}
+
+@keyframes dp-sheet-slide {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes dp-sheet-leave {
+  to {
+    translate: 100% 0;
+  }
+}
+
+/*
+ * Tag: the catch tag of ADR 0004. A brass luggage tag on a string, a punched hole with a
+ * grommet, the tier color as an enamel band along its foot. It swings once when it appears.
+ */
+.dp-tag {
+  --dp-tag-edge: var(--dp-silt);
+
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  width: 200px;
+  margin: 0;
+  padding-top: 30px;
+  color: var(--dp-silt);
+  font-family: var(--dp-font);
+  transform-origin: 50% 0;
+}
+
+.dp-tag[data-swing] {
+  animation: dp-tag-swing var(--dp-motion-swing) cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+
+.dp-tag__string {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  overflow: visible;
+  translate: -50% 0;
+}
+
+/* Reed twine with a silt edge, so the string shows on the brass and on the sheet alike. */
+.dp-tag__string-under {
+  stroke: var(--dp-silt);
+}
+
+.dp-tag__string-over {
+  stroke: var(--dp-reed);
+}
+
+.dp-tag__knot {
+  fill: var(--dp-reed);
+  stroke: var(--dp-silt);
+}
+
+.dp-tag__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px var(--dp-space-4) var(--dp-space-4);
+  background: var(--dp-brass);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
+  mask: radial-gradient(circle at 50% 18px, transparent 6px, #000 6.5px);
+  text-align: center;
+}
+
+/* The grommet around the punched hole. */
+.dp-tag__body::before {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 4px solid color-mix(in srgb, var(--dp-silt) 30%, var(--dp-brass));
+  border-radius: 50%;
+  translate: -50% 0;
+  content: '';
+}
+
+.dp-tag__title {
+  margin: 0;
+  font-size: var(--dp-text-md);
+  font-weight: var(--dp-weight-strong);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dp-tag__value {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--dp-space-1);
+  margin: var(--dp-space-1) 0 0;
+}
+
+.dp-tag__amount {
+  font-size: var(--dp-text-2xl);
+  font-weight: var(--dp-weight-strong);
+  line-height: 1;
+}
+
+.dp-tag__unit {
+  font-size: var(--dp-text-sm);
+}
+
+.dp-tag__weight {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-1);
+  margin: var(--dp-space-2) 0 0;
+  font-size: var(--dp-text-sm);
+}
+
+.dp-tag__weight .dp-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.dp-tag__edge {
+  margin: 0;
+  padding: var(--dp-space-1) 0;
+  border-top: 2px solid var(--dp-silt);
+  background: var(--dp-tag-edge);
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-strong);
+  text-align: center;
+}
+
+.dp-tag--junk {
+  --dp-tag-edge: var(--dp-tier-junk);
+}
+
+.dp-tag--common {
+  --dp-tag-edge: var(--dp-tier-common);
+}
+
+.dp-tag--uncommon {
+  --dp-tag-edge: var(--dp-tier-uncommon);
+}
+
+.dp-tag--rare {
+  --dp-tag-edge: var(--dp-tier-rare);
+}
+
+.dp-tag--epic {
+  --dp-tag-edge: var(--dp-tier-epic);
+}
+
+.dp-tag--legendary {
+  --dp-tag-edge: var(--dp-tier-legendary);
+}
+
+@keyframes dp-tag-swing {
+  0% {
+    rotate: 10deg;
+  }
+
+  28% {
+    rotate: -6deg;
+  }
+
+  52% {
+    rotate: 3deg;
+  }
+
+  76% {
+    rotate: -1.2deg;
+  }
+
+  100% {
+    rotate: 0deg;
+  }
+}
+
+/* With reduced motion, everything appears in place. */
 @media (prefers-reduced-motion: reduce) {
-  .dp-spinner__ring {
+  .dp-sheet,
+  .dp-sheet[data-state='closing'],
+  .dp-tag[data-swing] {
+    animation: none;
+  }
+
+  .dp-spinner__ring,
+  .dp-chip__ring {
     animation-duration: 3s;
   }
 
   .dp-button,
-  .dp-meter__fill {
-    transition: none;
+  .dp-icon-button,
+  .dp-meter__fill,
+  .dp-gauge__fill,
+  .dp-line__chevron,
+  .dp-tip__bubble {
+    transition-duration: 0s;
   }
-}
-
-.dp-notice {
-  margin: 0;
-  padding: var(--dp-space-2) var(--dp-space-3);
-  border-left: 4px solid var(--dp-color-water-500);
-  border-radius: var(--dp-radius);
-  background: var(--dp-color-water-900);
-  color: var(--dp-color-foam-100);
-  font: 0.9rem var(--dp-font);
-}
-
-.dp-notice--success {
-  border-left-color: var(--dp-color-moss-500);
-}
-
-.dp-notice--warning {
-  border-left-color: var(--dp-color-brass-400);
-}
-
-.dp-notice--error {
-  border-left-color: var(--dp-color-rust-500);
 }

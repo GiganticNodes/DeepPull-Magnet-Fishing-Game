@@ -25,5 +25,5 @@ Barlow is licensed under the SIL Open Font License 1.1, which allows bundling an
 ## Consequences
 
 - Screens are reworked to the style guide (open world plan, Task 9); new screens follow it from the start.
-- The font adds about 40 KB of woff2 files, loaded with `font-display: swap`.
+- The font adds 46 KB of woff2 files (latin 500 and 700, measured in the production build), loaded with `font-display: swap`.
 - Long explanations move to the README, the tutorial, and the angler's tips.

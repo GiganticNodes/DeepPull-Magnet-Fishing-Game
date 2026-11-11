@@ -109,6 +109,25 @@ Sepolia needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, and `ETHERSCAN_API_KEY` 
 
 Every system of the contracts has its screen: connect a wallet, register with a session key, sign the decryption permit, travel, cast, sell, and buy; open containers, scan with the detector, and use treasure maps; claim daily missions on the notice board and follow the public feed; buy and wear cosmetics; register finds at the museum and climb the Curator and Progress boards; read the journal and earn badges; manage the session key in the settings; and, after the season, reveal the scores and every cast, read the Tycoon board, and verify any cast in the browser and on chain. The fishing grid shows what the player privately learned: stuck objects with their weight range, detector signals with their age, and treasure cells. The open world (driving, animals, weather), the 3D assets, and audio come with the next plans.
 
+### Interface
+
+The interface follows `docs/adr/0004-ui-direction.md` and `docs/style-guide-ui.md`. `@deeppull/ui` holds the tokens (`src/styles.css`), the self hosted typeface (Barlow Semi Condensed, 500 and 700), the icon set (`src/icons/`, decorative unless given a `title`), and the primitives:
+
+| Primitive                | Use it for                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sheet`                  | Every counter, the inventory, the journal, the map, and the settings: a side sheet on wide screens, a bottom sheet on phones, one footer action, Escape closes |
+| `Row`, `RowList`         | The content of a sheet: label left, value right; `details` for what only some players want, `action` for one quiet button                                      |
+| `Stat`                   | A value of the HUD with its icon: coins (`size="xl"`, `tone="brass"`), detector charges, maps                                                                  |
+| `Gauge`                  | A quantity with a range in the HUD: cargo and fuel, the exact value in its name and tooltip                                                                    |
+| `IconButton`             | The dock and every icon only control; the label is required and shows with its key in a tooltip                                                                |
+| `Tag`                    | A catch, a container's content, a sale total, or a museum find; nothing else gets this treatment                                                               |
+| `Chip`                   | The transaction chip, inside the live region of the HUD                                                                                                        |
+| `Button`                 | `primary` (brass) for the one main action of a view, `quiet` for the others, `danger` to destroy                                                               |
+| `Notice`                 | Only an error or an action the player must take, in one sentence                                                                                               |
+| `Badge`                  | A state or a tier name next to a value                                                                                                                         |
+| `Spinner`                | A wait that has no chip                                                                                                                                        |
+| `Panel`, `Card`, `Meter` | The screens of the first plan, until they move to `Sheet`, `Row`, and `Gauge`                                                                                  |
+
 ### A local season
 
 ```powershell
