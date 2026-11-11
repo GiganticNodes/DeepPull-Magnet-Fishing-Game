@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {DeepPullGame} from "../core/DeepPullGame.sol";
 
 /// @title Test harness for DeepPullGame
@@ -38,6 +38,51 @@ contract DeepPullGameHarness is DeepPullGame {
     /// @param lakeId Lake, 1 to 4.
     function grantPermit(address player, uint8 lakeId) external {
         _s.players[player].lakePermits |= uint8(1 << (lakeId - 1));
+    }
+
+    /// @notice Sets whether the player owns the Bomb Disposal Kit.
+    /// @param player The wallet address.
+    /// @param owned Whether the kit is owned.
+    function setBombKit(address player, bool owned) external {
+        _s.players[player].bombKit = owned;
+    }
+
+    /// @notice Puts a chosen roll into a lakebed cell and clears its cooldown.
+    /// @param owner The player for a private lake, the zero address for the shared lake.
+    /// @param lakeId Lake, 1 to 4.
+    /// @param cellIndex Cell, `y * 12 + x`.
+    /// @param plainRoll The roll, which decides what the cell holds.
+    function setCellRoll(address owner, uint8 lakeId, uint16 cellIndex, uint16 plainRoll) external {
+        euint16 roll = FHE.asEuint16(plainRoll);
+        _s.cells[owner][lakeId][cellIndex].roll = roll;
+        _s.cells[owner][lakeId][cellIndex].generated = true;
+        _s.cells[owner][lakeId][cellIndex].lastCastAt = 0;
+        FHE.allowThis(roll);
+    }
+
+    /// @notice Handle of a cell roll. Nobody can decrypt it; tests read it from the cleartext mock.
+    /// @param owner The player for a private lake, the zero address for the shared lake.
+    /// @param lakeId Lake, 1 to 4.
+    /// @param cellIndex Cell, `y * 12 + x`.
+    /// @return roll The roll handle.
+    function cellRollOf(address owner, uint8 lakeId, uint16 cellIndex) external view returns (euint16 roll) {
+        return _s.cells[owner][lakeId][cellIndex].roll;
+    }
+
+    /// @notice Sets the cargo of one vehicle, with the grants of the ACL matrix.
+    /// @param player The wallet address.
+    /// @param vehicleClass Vehicle, 1 to 4.
+    /// @param grams Cargo weight.
+    /// @param value Cargo value.
+    function setCargo(address player, uint8 vehicleClass, uint32 grams, uint64 value) external {
+        euint32 cargoGrams = FHE.asEuint32(grams);
+        euint64 cargoValue = FHE.asEuint64(value);
+        _s.secrets[player].cargoGrams[vehicleClass - 1] = cargoGrams;
+        _s.secrets[player].cargoValue[vehicleClass - 1] = cargoValue;
+        FHE.allowThis(cargoGrams);
+        FHE.allow(cargoGrams, player);
+        FHE.allowThis(cargoValue);
+        FHE.allow(cargoValue, player);
     }
 
     /// @notice Sets the coin balance, with the grants of the ACL matrix.

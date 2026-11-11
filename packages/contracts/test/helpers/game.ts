@@ -6,6 +6,9 @@ import { LAKE_TABLES_LIBRARY } from './tables.ts';
 /** Fully qualified name under which Hardhat 3 links the player logic library. */
 export const PLAYER_LOGIC_LIBRARY = 'project/contracts/logic/PlayerLogic.sol:PlayerLogic';
 
+/** Fully qualified name under which Hardhat 3 links the cast logic library. */
+export const CAST_LOGIC_LIBRARY = 'project/contracts/logic/CastLogic.sol:CastLogic';
+
 export const DAY = 86_400n;
 
 export interface GameOptions {
@@ -28,6 +31,9 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
 
   const lakeTables = await viem.deployContract('LakeTables');
   const playerLogic = await viem.deployContract('PlayerLogic');
+  const castLogic = await viem.deployContract('CastLogic', [], {
+    libraries: { [LAKE_TABLES_LIBRARY]: lakeTables.address },
+  });
   const game = await viem.deployContract(
     'DeepPullGameHarness',
     [seasonStart, seasonEnd, options.playerCap ?? 32],
@@ -35,6 +41,7 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
       libraries: {
         [LAKE_TABLES_LIBRARY]: lakeTables.address,
         [PLAYER_LOGIC_LIBRARY]: playerLogic.address,
+        [CAST_LOGIC_LIBRARY]: castLogic.address,
       },
     },
   );

@@ -105,5 +105,6 @@ library GameTypes {
         mapping(uint8 lakeId => mapping(uint8 zone => euint64[] leaves)) leaves;
         euint8[7] resultCodes; // trivial encryptions of 0 to 6, stored once
         euint64 zero64; // trivial encryption of 0, stored once
+        euint32 zero32; // trivial encryption of 0, stored once
     }
 }

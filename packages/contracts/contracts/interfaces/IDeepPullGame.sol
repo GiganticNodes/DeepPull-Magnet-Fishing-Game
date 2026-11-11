@@ -17,6 +17,8 @@ interface IDeepPullGame {
     event Traveled(address indexed player, uint8 from, uint8 to, uint8 vehicleClass, uint64 arrivalTime);
     /// @notice A player was towed back to Town.
     event Towed(address indexed player, uint8 vehicleClass);
+    /// @notice A player cast at a cell. What the cast produced stays encrypted.
+    event Cast(address indexed player, uint8 lakeId, uint16 cellIndex, uint8 toolClass, uint256 recordId);
     /// @notice The owner stopped new gameplay actions.
     event Paused();
     /// @notice The owner allowed gameplay actions again.
@@ -66,6 +68,20 @@ interface IDeepPullGame {
     error NotAtLake();
     /// @notice The tank still covers the way back to Town.
     error TowNotNeeded();
+    /// @notice The player does not own a magnet of this tool class.
+    error ToolNotOwned(uint8 toolClass);
+    /// @notice A winch or crane tool can be used from its own vehicle only.
+    error ToolNeedsItsVehicle(uint8 toolClass);
+    /// @notice This tool class cannot be used at this lake.
+    error ToolNotAllowed(uint8 lakeId, uint8 toolClass);
+    /// @notice The cell index is outside the 12 by 12 grid.
+    error UnknownCell(uint16 cellIndex);
+    /// @notice The cable does not reach this zone.
+    error CableTooShort(uint8 zone);
+    /// @notice The cell was cast recently and is still murky.
+    error CellCoolingDown(uint64 readyAt);
+    /// @notice The minimum interval between two casts has not passed.
+    error CastTooSoon(uint64 readyAt);
 
     /// @notice Stores the leaf handles of one lake zone table. Anyone may call it, once per table.
     /// @param lakeId Lake, 1 to 4.
@@ -90,6 +106,35 @@ interface IDeepPullGame {
 
     /// @notice Tows the vehicle back to Town when the tank cannot cover the way, for a fee.
     function towToTown() external;
+
+    /// @notice Casts at a cell of the lake the player is at. The result, and the outcome word when
+    /// something left the lakebed, become decryptable by the player's wallet.
+    /// @param cellIndex Target cell, `y * 12 + x`.
+    /// @param toolClass Tool to use, 1 to 4.
+    function cast(uint16 cellIndex, uint8 toolClass) external;
+
+    /// @notice Number of casts a player has made.
+    /// @param player The wallet address.
+    /// @return count The record count.
+    function recordCount(address player) external view returns (uint256 count);
+
+    /// @notice One cast record: public facts and encrypted handles.
+    /// @param player The wallet address.
+    /// @param recordId Position of the record, starting at 0.
+    /// @return record The cast record.
+    function getRecord(address player, uint256 recordId) external view returns (GameTypes.CastRecord memory record);
+
+    /// @notice Public state of a lakebed cell.
+    /// @param owner The player for a private lake, the zero address for the shared lake.
+    /// @param lakeId Lake, 1 to 4.
+    /// @param cellIndex Cell, `y * 12 + x`.
+    /// @return generated Whether the cell has been touched.
+    /// @return lastCastAt Timestamp of the last cast at the cell.
+    function cellStatus(
+        address owner,
+        uint8 lakeId,
+        uint16 cellIndex
+    ) external view returns (bool generated, uint64 lastCastAt);
 
     /// @notice Stops new gameplay actions. Finalize, sell, and reveal functions keep working.
     function pause() external;

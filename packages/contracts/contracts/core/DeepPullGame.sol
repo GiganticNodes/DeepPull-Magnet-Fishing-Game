@@ -9,6 +9,7 @@ import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
 import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
+import {CastLogic} from "../logic/CastLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
 
 /// @title Deep Pull: one season instance
@@ -47,6 +48,9 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
         euint64 zero = FHE.asEuint64(0);
         FHE.allowThis(zero);
         _s.zero64 = zero;
+        euint32 zero32 = FHE.asEuint32(0);
+        FHE.allowThis(zero32);
+        _s.zero32 = zero32;
     }
 
     /// @inheritdoc IDeepPullGame
@@ -74,6 +78,31 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function towToTown() external whenRunning {
         PlayerLogic.towToTown(_s, _player());
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function cast(uint16 cellIndex, uint8 toolClass) external whenRunning {
+        CastLogic.cast(_s, _player(), cellIndex, toolClass);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function recordCount(address player) external view returns (uint256 count) {
+        return _s.records[player].length;
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function getRecord(address player, uint256 recordId) external view returns (GameTypes.CastRecord memory record) {
+        return _s.records[player][recordId];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function cellStatus(
+        address owner,
+        uint8 lakeId,
+        uint16 cellIndex
+    ) external view returns (bool generated, uint64 lastCastAt) {
+        GameTypes.Cell storage cell = _s.cells[owner][lakeId][cellIndex];
+        return (cell.generated, cell.lastCastAt);
     }
 
     /// @inheritdoc IDeepPullGame
