@@ -10,6 +10,7 @@ import { generateSessionKey } from '../../chain/session-account.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatDuration } from '../../lib/format.ts';
+import { FundsCheck, useSessionFunds } from './FundsCheck.tsx';
 
 export interface RegisterScreenProps {
   readonly wallet: `0x${string}`;
@@ -39,6 +40,7 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
   const { mutateAsync: writeContract } = useWriteContract();
   const queryClient = useQueryClient();
   const { state, machine } = useTransactionMachine();
+  const funds = useSessionFunds(wallet, mode);
   const gasMoney = SESSION_GAS_MONEY[network.name];
   const copy = COPY[mode];
 
@@ -71,7 +73,11 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
     <Panel
       title={copy.title}
       actions={
-        <Button busy={isBusy(state)} onClick={() => void start()}>
+        <Button
+          busy={isBusy(state)}
+          disabled={funds.check?.enough === false}
+          onClick={() => void start()}
+        >
           {copy.action}
         </Button>
       }
@@ -83,6 +89,7 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
         your moves, so the wallet stays quiet while you fish. It can only play this game for you,
         and it can never read your coins or your catches.
       </p>
+      <FundsCheck wallet={wallet} funds={funds} />
       {state.phase === 'awaitingSignature' ? <Spinner label="Waiting for your wallet" /> : null}
       {state.phase === 'pending' ? <Spinner label="Waiting for the transaction" /> : null}
       {state.failure === undefined ? null : (

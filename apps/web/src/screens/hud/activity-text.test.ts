@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
+import { CAST_ACTION } from '../../systems/fishing-flow.ts';
+import { OPEN_ACTION } from '../../chain/open-container.ts';
+import { PURCHASE_ACTION } from '../../chain/purchase.ts';
+import { SCAN_ACTION } from '../../chain/scan.ts';
+import { describeActivity } from './activity-text.ts';
+
+describe('describeActivity', () => {
+  it('follows the line of a cast through its phases', () => {
+    expect(describeActivity(CAST_ACTION, 'preparing')).toBe('Casting: winding up');
+    expect(describeActivity(CAST_ACTION, 'pending')).toBe('Casting: the magnet sinks');
+    expect(describeActivity(CAST_ACTION, 'confirmed')).toBe('Casting: the line tightens');
+    expect(describeActivity(CAST_ACTION, 'decrypting')).toBe('Casting: reeling in');
+    expect(describeActivity(CAST_ACTION, 'done')).toBe('Casting: done');
+  });
+
+  it('names the check of a purchase', () => {
+    expect(describeActivity(PURCHASE_ACTION, 'decrypting')).toBe('Buying: checking the payment');
+  });
+
+  it('asks for the wallet whatever the action', () => {
+    expect(describeActivity('register', 'awaitingSignature')).toBe('Waiting for your wallet');
+    expect(describeActivity('topUp', 'awaitingSignature')).toBe('Waiting for your wallet');
+  });
+
+  it('has words for the actions of the client', () => {
+    for (const action of [
+      CAST_ACTION,
+      OPEN_ACTION,
+      PURCHASE_ACTION,
+      SCAN_ACTION,
+      'travel',
+      'tow',
+      'sell',
+      'map',
+      'topUp',
+      'register',
+      'renew',
+      'returnGas',
+      'endSession',
+    ]) {
+      expect(describeActivity(action, 'pending')).not.toMatch(/^Working/);
+    }
+  });
+
+  it('says that a failed action did not go through', () => {
+    expect(describeActivity('sell', 'failed')).toBe('Selling: did not go through');
+  });
+
+  it('falls back to plain words for an action it does not know', () => {
+    expect(describeActivity('somethingNew', 'pending')).toBe('Working: waiting for the block');
+  });
+});

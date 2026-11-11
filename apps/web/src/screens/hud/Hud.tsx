@@ -11,6 +11,7 @@ import { formatCoins, formatPercent, formatWeight, shortAddress } from '../../li
 import { tankShare } from '../../systems/shop-offers.ts';
 import { vehicleOf } from '../../systems/travel.ts';
 import { SessionGas } from './SessionGas.tsx';
+import { TransactionChip } from './TransactionChip.tsx';
 
 /** The coin balance: encrypted on chain, decrypted here for the wallet only. */
 function CoinBalance() {
@@ -108,6 +109,7 @@ export function Hud({ traveling }: { readonly traveling: boolean }) {
             <Badge>{vehicleByClass(vehicleOf(profile)).name}</Badge>
             <DetectorBadge />
             <MapBadge />
+            <TransactionChip />
           </p>
           <CoinBalance />
           <SessionGas />

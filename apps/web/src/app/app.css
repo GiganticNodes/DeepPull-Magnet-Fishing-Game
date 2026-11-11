@@ -456,3 +456,108 @@ body {
 .dp-journal__locked {
   opacity: 0.6;
 }
+
+/* The transaction status chip of the HUD. The slot stays in the page as a live region. */
+.dp-chip-slot {
+  display: inline-flex;
+}
+
+.dp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-1);
+  padding: 2px var(--dp-space-2);
+  border: 1px solid var(--dp-color-water-500);
+  border-radius: 999px;
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-100);
+  font: 600 0.75rem/1.4 var(--dp-font);
+}
+
+.dp-chip--running {
+  border-color: var(--dp-color-brass-400);
+}
+
+.dp-chip--done {
+  border-color: var(--dp-color-moss-500);
+  color: var(--dp-color-moss-500);
+}
+
+.dp-chip--failed {
+  border-color: var(--dp-color-rust-500);
+  color: var(--dp-color-rust-500);
+}
+
+/* The ring turns with the spinner keyframes of @deeppull/ui. */
+.dp-chip__ring {
+  width: 0.8em;
+  height: 0.8em;
+  border: 2px solid var(--dp-color-water-500);
+  border-top-color: var(--dp-color-brass-400);
+  border-radius: 50%;
+  animation: dp-spin 800ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-chip__ring {
+    animation-duration: 3s;
+  }
+}
+
+/* The landing screen: the welcome, then how the secret lakebed works. */
+.dp-landing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-4);
+}
+
+.dp-explainer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--dp-space-4);
+}
+
+.dp-explainer__column > .dp-section {
+  margin-top: 0;
+}
+
+.dp-explainer__list,
+.dp-faucets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  margin: 0;
+  padding-left: var(--dp-space-4);
+  font-size: 0.9rem;
+}
+
+.dp-faucets a {
+  color: var(--dp-color-brass-400);
+}
+
+.dp-seasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-address {
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+/* The settings: one column per action, each with a line that says what it does. */
+.dp-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--dp-space-4);
+  margin-top: var(--dp-space-2);
+}
+
+.dp-settings__hint {
+  color: var(--dp-color-foam-300);
+  font-size: 0.8rem;
+}
