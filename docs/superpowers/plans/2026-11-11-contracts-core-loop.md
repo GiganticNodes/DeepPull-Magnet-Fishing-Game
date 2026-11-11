@@ -48,9 +48,9 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Produces scripts `build` (`hardhat build`), `test` (`hardhat test`), `test:budget`, `typecheck`, `lint`, `clean`. `build` depends on `@deeppull/game-data#codegen` through Turborepo.
 - Produces the Hardhat config: plugins `hardhatToolboxViemPlugin` and `fhevmPlugin`; networks `hardhatMainnet` (simulated), `localhost`, `sepolia` (configuration variables `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`).
 
-- [ ] **Step 1:** Create the package, resolve with `pnpm install --lockfile-only`, check the lockfile against the denylist, install with `--frozen-lockfile`.
-- [ ] **Step 2:** Verify `pnpm --filter @deeppull/contracts build` exits 0 once Task 2 has produced the first contract; `pnpm lint` and `pnpm typecheck` exit 0.
-- [ ] **Step 3: Commit** `chore(contracts): scaffold the Hardhat 3 package`.
+- [x] **Step 1:** Create the package, resolve with `pnpm install --lockfile-only`, check the lockfile against the denylist, install with `--frozen-lockfile`.
+- [x] **Step 2:** Verify `pnpm --filter @deeppull/contracts build` exits 0 once Task 2 has produced the first contract; `pnpm lint` and `pnpm typecheck` exit 0.
+- [x] **Step 3: Commit** `chore(contracts): scaffold the Hardhat 3 package`.
 
 ---
 
@@ -69,11 +69,11 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Produces the deployed library `LakeTables` with `external pure` functions: `entryCount(uint8 lakeId, uint8 zone) returns (uint256)`, `lowerBounds(lakeId, zone) returns (bytes memory)` (2 bytes per entry, big endian), `words(lakeId, zone) returns (bytes memory)` (8 bytes per entry, big endian), `thresholds(lakeId, zone) returns (uint16 tMetal, uint16 tValuable, uint16 tTreasure)`, `lookupPlain(lakeId, zone, uint16 roll) returns (uint64 word)`. Unknown lake or zone reverts with `UnknownLakeZone`.
 - Produces the internal library `Catalog`: constants and `internal pure` lookups for magnet and cargo capacities in grams, minimum cast intervals, cell cooldown, grid size, zone of a cell, cable level of a zone, distances in meters, travel seconds per km, tow time factor, tank size, fuel per km, tow fee, tool masks, shared lake flag, starting coins, session limit, strain factors, hazard code bound, container code bounds, and `skuPrice(uint16 sku) returns (uint64 price, bool sold)`.
 
-- [ ] **Step 1: Write the failing tests:** the emitted sources are deterministic and LF only; `LakeTables.sol` holds 12 tables whose byte strings decode to the in memory tables; `Catalog.sol` holds every shop price; the committed generated files equal the generator output.
-- [ ] **Step 2:** Run and confirm they fail.
-- [ ] **Step 3:** Implement the emitter and extend the CLI.
-- [ ] **Step 4:** Run game-data tests, codegen, and `hardhat build`; all pass.
-- [ ] **Step 5: Commit** `feat(game-data): emit Solidity tables and the catalog`.
+- [x] **Step 1: Write the failing tests:** the emitted sources are deterministic and LF only; `LakeTables.sol` holds 12 tables whose byte strings decode to the in memory tables; `Catalog.sol` holds every shop price; the committed generated files equal the generator output.
+- [x] **Step 2:** Run and confirm they fail.
+- [x] **Step 3:** Implement the emitter and extend the CLI.
+- [x] **Step 4:** Run game-data tests, codegen, and `hardhat build`; all pass.
+- [x] **Step 5: Commit** `feat(game-data): emit Solidity tables and the catalog`.
 
 ---
 
@@ -90,11 +90,11 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Produces `FheLookup.unpack(euint64 word) internal returns (euint8 code, euint32 grams, euint64 value)` and `FheLookup.saturatingSub(euint64 a, euint64 b) internal returns (euint64)`.
 - The harness stores leaves for one lake zone, looks up a plaintext roll that it encrypts trivially, and exposes the handles. It exists for tests only.
 
-- [ ] **Step 1: Write the failing tests:** for every lake zone, the encrypted lookup equals `lookupPlain` of `@deeppull/game-data` and of `LakeTables` at the first and last roll of every entry; `unpack` returns the catalog fields; `saturatingSub` returns 0 when `b > a`; the lookup of the largest table stays below 6,000,000 HCU and 500,000 HCU of depth; a sample of random rolls per lake zone matches the generated distribution (300 by default, 10,000 with `DEEPPULL_FULL_STATS=1`).
-- [ ] **Step 2:** Run and confirm they fail.
-- [ ] **Step 3:** Implement the library and the harness.
-- [ ] **Step 4:** Run the tests; all pass.
-- [ ] **Step 5: Commit** `feat(contracts): add the encrypted select tree`.
+- [x] **Step 1: Write the failing tests:** for every lake zone, the encrypted lookup equals `lookupPlain` of `@deeppull/game-data` and of `LakeTables` at the first and last roll of every entry; `unpack` returns the catalog fields; `saturatingSub` returns 0 when `b > a`; the lookup of the largest table stays below 6,000,000 HCU and 500,000 HCU of depth; a sample of random rolls per lake zone matches the generated distribution (300 by default, 10,000 with `DEEPPULL_FULL_STATS=1`).
+- [x] **Step 2:** Run and confirm they fail.
+- [x] **Step 3:** Implement the library and the harness.
+- [x] **Step 4:** Run the tests; all pass.
+- [x] **Step 5: Commit** `feat(contracts): add the encrypted select tree`.
 
 ---
 
@@ -112,11 +112,11 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Player resolution: the wallet itself, or the wallet whose active, unexpired session key is `msg.sender`. `register` and `setSession` accept the wallet only.
 - `travel` follows PRD 8.3 step by step; a trip is counted when a player arrives back in Town from a lake. `towToTown` needs a lake, an arrived player, and a tank that cannot cover the way back; it takes `TOW_TIME_FACTOR` times the minimum travel time and charges the fee with a saturating subtraction.
 
-- [ ] **Step 1: Write the failing tests** for registration (profile, 50 coins decryptable by the wallet only, cap, season end, tables not ready, session forwarding of ETH), sessions (replace, revoke, expiry, foreign key, wallet as key), travel (each revert of PRD 8.3, fuel, arrival time, vehicle change only in Town, lake masks), towing, and pause.
-- [ ] **Step 2:** Run and confirm they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the tests; all pass.
-- [ ] **Step 5: Commit** `feat(contracts): add registration, session keys, and travel`.
+- [x] **Step 1: Write the failing tests** for registration (profile, 50 coins decryptable by the wallet only, cap, season end, tables not ready, session forwarding of ETH), sessions (replace, revoke, expiry, foreign key, wallet as key), travel (each revert of PRD 8.3, fuel, arrival time, vehicle change only in Town, lake masks), towing, and pause.
+- [x] **Step 2:** Run and confirm they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the tests; all pass.
+- [x] **Step 5: Commit** `feat(contracts): add registration, session keys, and travel`.
 
 ---
 
@@ -133,11 +133,11 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Produces `cast(uint16 cellIndex, uint8 toolClass)` and `CastLogic.cast(State storage, address player, uint16 cellIndex, uint8 toolClass)`, following PRD 8.4 steps 1 to 12. Result codes 0 to 6 are selected from handles stored at construction. Without the kit a hazard that fits subtracts its penalty from the coins, saturating at zero; with the kit it adds the same amount to the cargo value.
 - The harness adds `setCellRoll(owner, lakeId, cellIndex, roll)`, `setCoins(player, amount)`, and `setCargo(player, vehicleClass, grams, value)`, each with the grants of the ACL matrix.
 
-- [ ] **Step 1: Write the failing tests:** each public check reverts with its error; each of the seven results from a set roll, with the decrypted result code, outcome word, cargo, coins, and cell refill; hazard with and without the kit; the shared Quarry cell and its common cooldown; ACL matrix (player decrypts result, outcome, coins, cargo; another account and the session key cannot; nobody decrypts the cell roll or the record roll); identical HCU and gas across the seven results; `cast` below 50 percent of both HCU limits.
-- [ ] **Step 2:** Run and confirm they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the tests; all pass.
-- [ ] **Step 5: Commit** `feat(contracts): add cast with encrypted outcome resolution`.
+- [x] **Step 1: Write the failing tests:** each public check reverts with its error; each of the seven results from a set roll, with the decrypted result code, outcome word, cargo, coins, and cell refill; hazard with and without the kit; the shared Quarry cell and its common cooldown; ACL matrix (player decrypts result, outcome, coins, cargo; another account and the session key cannot; nobody decrypts the cell roll or the record roll); identical HCU and gas across the seven results; `cast` below 50 percent of both HCU limits.
+- [x] **Step 2:** Run and confirm they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the tests; all pass.
+- [x] **Step 5: Commit** `feat(contracts): add cast with encrypted outcome resolution`.
 
 ---
 
@@ -152,14 +152,14 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 **Interfaces:**
 
 - Produces `sellCargo(uint8 vehicleClass)`, `requestPurchase(uint16 sku, uint16 quantity)`, `finalizePurchase(address player, uint256 purchaseId, bytes cleartexts, bytes proof)`.
-- `sellCargo` adds the cargo value to coins and lifetime earnings, clears both cargo handles, and raises the cargo epoch. It works while paused and after the season.
+- `sellCargo` adds the cargo value to coins and lifetime earnings, clears both cargo handles, and raises the cargo epoch. It works while paused and closes when the season ends (see the execution notes).
 - `requestPurchase` checks the public prerequisites of the SKU family, computes `ok = coins >= price`, subtracts with a select, stores one pending purchase per player, and marks `ok` publicly decryptable. `finalizePurchase` builds the handle list from storage, verifies the proof, applies the purchase when `ok` is true, and clears the pending purchase. Anyone may call it, once, also while paused and after the season.
 
-- [ ] **Step 1: Write the failing tests:** selling (balance, earnings, epoch, cleared cargo, only in Town, any owned vehicle); every SKU family with its prerequisite and effect; an unaffordable purchase leaves the balance and the state unchanged; forged cleartext, second finalization, finalization by a stranger, a new request while one is pending; the exploit regressions of PRD 12.9 that the core loop covers.
-- [ ] **Step 2:** Run and confirm they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the tests; all pass.
-- [ ] **Step 5: Commit** `feat(contracts): add selling and two step purchases`.
+- [x] **Step 1: Write the failing tests:** selling (balance, earnings, epoch, cleared cargo, only in Town, any owned vehicle); every SKU family with its prerequisite and effect; an unaffordable purchase leaves the balance and the state unchanged; forged cleartext, second finalization, finalization by a stranger, a new request while one is pending; the exploit regressions of PRD 12.9 that the core loop covers.
+- [x] **Step 2:** Run and confirm they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the tests; all pass.
+- [x] **Step 5: Commit** `feat(contracts): add selling and two step purchases`.
 
 ---
 
@@ -175,7 +175,39 @@ Out, for the next contracts plan: `openContainer`, `scan`, `useTreasureMap`, mis
 - Produces `test:budget`, which measures every FHE function in fixed public states and rewrites `HCU.md` and `GAS.md`, including contract sizes against the 24,576 byte limit.
 - Produces the Ignition module with the parameters `seasonStart`, `seasonEnd`, `playerCap`, the libraries, and the 12 `initLakeZone` calls.
 
-- [ ] **Step 1:** Write the budget test and the module; run `test:budget`; check the files in.
-- [ ] **Step 2:** Write the measured values into PRD sections 12.7, 12.8, and 21.
-- [ ] **Step 3:** `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0 from the root.
-- [ ] **Step 4: Commit** `feat(contracts): record HCU and gas budgets and add the deployment module`.
+- [x] **Step 1:** Write the budget test and the module; run `test:budget`; check the files in.
+- [x] **Step 2:** Write the measured values into PRD sections 12.7, 12.8, and 21.
+- [x] **Step 3:** `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0 from the root.
+- [x] **Step 4: Commit** `feat(contracts): record HCU and gas budgets and add the deployment module`.
+
+---
+
+## Execution notes
+
+Executed inline on November 11, 2026 on the branch `feat/contracts-core-loop`, one commit per task. The package has 105 tests; `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test` exit 0 from the root on Windows. CI has not run yet because the repository has no remote.
+
+Deviations from the plan:
+
+- **Selling after the season.** The plan let `sellCargo` work after the season. It now ignores the pause and reverts with `SeasonEnded` once the season is over. PRD 8.14 says that gameplay functions revert after the season, and a sale after `revealScores` would replace the lifetime earnings handle with one that is not publicly decryptable, which would block `publishScores`. PRD 8.7 states the rule.
+- **Test files of Task 6.** Selling and purchases share one player and one balance, so they live in one file, `test/core/shop.test.ts`, instead of `sell.test.ts` and `purchase.test.ts`. The exploit regressions are in `test/core/exploits.test.ts` as planned. The tests of Task 6 were written together with the implementation, so they were not watched failing first.
+- **Detector and cosmetic SKUs.** `requestPurchase` reverts with `SkuNotAvailable` for them until the next contracts plan adds their systems.
+- **Gas in the constant work test.** The cleartext mock stores every cleartext, so its gas depends on the values. The tests compare HCU, HCU depth, and the number of events across the seven cast results, and only bound the gas. `CLAUDE.md` section 7 rule 3 asks for a gas comparison too: that has to be done on Sepolia.
+- **Writing the reports.** `HCU.md` and `GAS.md` are written only by the `test:budget` script. The normal test run measures the same functions, checks the budgets, and fails when `HCU.md` is out of date. `GAS.md` is not compared, because gas on the mock changes from run to run.
+
+Measured on the mock (`packages/contracts/HCU.md`, `packages/contracts/GAS.md`):
+
+| Function                       | Total HCU       | HCU depth      | Gas                  |
+| ------------------------------ | --------------- | -------------- | -------------------- |
+| `cast`, cell touched before    | 6,633,066 (33%) | 927,032 (19%)  | 7.6 to 8.2 million   |
+| `cast`, first cast at a cell   | 6,656,162 (33%) | 950,032 (19%)  | up to 8.8 million    |
+| `sellCargo`                    | 324,000 (1.6%)  | 162,000 (3.2%) | 0.37 to 0.43 million |
+| `requestPurchase`, `towToTown` | 304,000 (1.5%)  | 188,000 (3.8%) | 0.37 to 0.49 million |
+| `initLakeZone`                 | up to 1,536     | 32             | 3.0 to 5.3 million   |
+
+The largest contract is `CastLogic` with 9,442 of 24,576 bytes. A season costs about 62.8 million gas to deploy. A full core loop progression is 532 transactions and about 3.1 billion gas on the mock, 99% of it in casts.
+
+Open after this plan:
+
+- Sepolia measurements of HCU, gas, and gas equality across cast results, and the per block HCU limit. They need `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` in the Hardhat keystore.
+- The statistical test of PRD 12.9 (10,000 mock casts per lake zone).
+- The season scripts of `CLAUDE.md` section 4 (`deploy:live`, `deploy:showcase`, `reveal:showcase`, `test:sepolia`), which belong to the season operations plan.

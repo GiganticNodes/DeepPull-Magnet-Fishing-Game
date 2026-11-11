@@ -4,6 +4,8 @@ coverage
 artifacts
 cache
 packages/contracts/contracts/generated
+packages/contracts/HCU.md
+packages/contracts/GAS.md
 .turbo
 .superpowers
 pnpm-lock.yaml

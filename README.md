@@ -77,6 +77,25 @@ python tools/economy-sim/reference/economy_sim_reference.py   # the Python refer
 
 Results are deterministic for a seed (`--seed <number>`). The simulator must stay within 5 percent of the reference medians; its tests check that. Any change to an economy number needs a new run, and the new percentiles go into the pull request description.
 
+## Contracts
+
+`@deeppull/contracts` holds one season of the game: `DeepPullGame` with the storage and the external API, and the logic libraries it runs through delegatecall. The tests run on the FHEVM mock of the Hardhat 3 plugin, so they need no network and no key.
+
+```powershell
+pnpm --filter @deeppull/contracts test          # every contract test on the FHEVM mock
+pnpm --filter @deeppull/contracts test:budget   # measure HCU and gas, rewrite HCU.md and GAS.md
+```
+
+`packages/contracts/HCU.md` and `packages/contracts/GAS.md` are written by `test:budget`. The normal test run measures the same functions without writing a file: it fails when a function leaves its budget, when a contract outgrows the code size limit, or when `HCU.md` no longer matches the contracts. After a contract change, run `test:budget` and commit both files.
+
+`packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the libraries, the game, and the 12 lake zone tables. Its parameters are `seasonStart` and `seasonEnd` in Unix seconds and `playerCap`, under the module name `DeepPullGame`:
+
+```powershell
+pnpm --filter @deeppull/contracts exec hardhat ignition deploy ignition/modules/DeepPullGame.ts --network sepolia --parameters <file>
+```
+
+Sepolia needs `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` in the Hardhat keystore: `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. The season scripts and runbooks that wrap this command are not written yet.
+
 ## Dependency policy
 
 - Every dependency is pinned to an exact version and `pnpm-lock.yaml` is committed.

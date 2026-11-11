@@ -1,27 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { getLakeZoneTable, type LakeId, type ZoneId } from '@deeppull/game-data';
 import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
 import { DAY, deployGame, latestTime, namedWallets } from '../helpers/game.ts';
-
-/** Catalog codes used below, all present in Village Pond Shore. The rope level 1 lifts 2 kg. */
-const CODE = {
-  empty: 0,
-  bottleCaps: 1, // 0.05 kg, Junk, sells for 2
-  fencePanel: 6, // 8 kg: Heavy for a 2 kg magnet
-  charcoalIron: 27, // 3.5 kg: Almost for a 2 kg magnet
-  sewingMachine: 31, // 30 kg: Immovable for a 2 kg magnet
-  oldGrenade: 58, // 0.6 kg hazard, penalty 15
-} as const;
-
-function entryOf(lakeId: LakeId, zone: ZoneId, code: number) {
-  const entry = getLakeZoneTable(lakeId, zone).entries.find((candidate) => candidate.code === code);
-  assert.ok(entry, `code ${code} is not in lake ${lakeId} zone ${zone}`);
-  return entry;
-}
+import { entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
 
 void describe('cast', async function () {
   const connection = await network.create();

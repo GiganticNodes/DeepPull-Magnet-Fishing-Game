@@ -1004,22 +1004,29 @@ The Zama Protocol limits FHE work per transaction: the documentation publishes 2
 
 | Function | Main FHE work | Estimated total | Estimated depth | Budget rule |
 |---|---|---|---|---|
-| `cast` | 2 random rolls, up to 47 comparisons and 47 selects (lookup), unpacking, about 30 resolution operations | about 7.1 million (36%) | about 1.2 million (24%) | Below 50% of both limits |
+| `cast` | 2 random rolls, up to 47 comparisons and 47 selects (lookup), unpacking, about 30 resolution operations | Measured: 6.63 million (33.2%); 6.66 million for the first cast at a cell | Measured: 0.93 million (18.5%); 0.95 million for the first cast at a cell | Below 50% of both limits |
 | `openContainer` | 2 random values, select tree over 9 containers, threshold comparisons, tier and value selects, cargo and map updates | about 3 million (15%) | Below 1 million | Below 30% |
 | `scan`, 5 x 5 | Up to 25 random rolls, 50 comparisons, 50 selects | about 6.1 million (30%) | about 0.2 million | Below 50%; if exceeded, split the window into two transactions |
 | `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | about 2.2 million (11%) | about 0.2 million | Below 20% |
 | `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | about 1 million (5%) | Below 1 million | Below 10% |
-| `sellCargo` | 2 additions | about 0.3 million | Small | Constant |
-| `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | about 0.3 million | Small | Constant |
+| `sellCargo` | 2 additions | Measured: 0.32 million (1.6%) | Measured: 0.16 million (3.2%) | Constant |
+| `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | Measured: 0.30 million (1.5%) | Measured: 0.19 million (3.8%) | Constant |
 | `claimMission` | 1 scalar addition | about 0.15 million | Small | Constant |
 
-These are estimates from the price list, not measurements. Every function has an HCU measurement test; measured values replace the estimates in `packages/contracts/HCU.md`. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
+Rows marked "Measured" were measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and are kept current in `packages/contracts/HCU.md`. `cast` was measured for all seven results in the same public state and produced one total and one depth, and so did `requestPurchase` with and without enough coins and `sellCargo` with different cargo values. The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. The other rows are estimates from the price list, not measurements. Every function has an HCU measurement test; measured values replace the estimates in `packages/contracts/HCU.md`. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
 
 ### 12.8 Gas budget
 
 Every FHE operation is also an EVM call, and every stored handle needs ACL writes. A cast performs about 130 FHE calls and writes one record. Gas per function is measured on the mock and on Sepolia from week 1 and recorded in `packages/contracts/GAS.md`, together with:
 - the per transaction gas limit in force on Sepolia and the margin of `cast` and `scan` below it;
 - the Sepolia ETH a full progression needs (about 530 transactions), which sets the amount the client asks the wallet to send to the session key and the funding of judge wallets.
+
+Measured on November 11, 2026 on the Hardhat 3 mock for the core loop (details in `GAS.md`):
+- The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.6 to 8.2 million gas on a cell that was touched before (49% of the cap) and up to about 8.8 million on the first cast at a cell (53%). Gas, not HCU, is the tight budget of a cast.
+- `register`, `towToTown`, `sellCargo`, `requestPurchase`, and `finalizePurchase` stay below 0.5 million gas each; `travel` and `setSession` below 0.1 million.
+- `initLakeZone` needs 3.0 to 5.3 million gas per table and 53.4 million for all 12. Deploying a season costs about 62.8 million gas.
+- A full progression of the core loop is 532 transactions and about 3.1 billion gas, 99% of it in casts. That is 3.1 ETH at a gas price of 1 gwei.
+- The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
 ### 12.9 Testing
 
@@ -1302,9 +1309,9 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 
 These must be measured early and their results written back into this PRD, `HCU.md`, and `GAS.md`. Items 1 to 5 are due in week 1.
 
-1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit.
-2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression.
-3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes follow with the real contracts.
+1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit. Measured on November 11, 2026 on the mock for the core loop (section 12.7, `HCU.md`): every function is within its budget. Still open: the per block limit on Sepolia, which is read from the deployed HCU limit contract once an RPC is configured, and the functions of the remaining systems.
+2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression. Measured on November 11, 2026 on the mock for the core loop (section 12.8, `GAS.md`). Still open: the same measurements on Sepolia.
+3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes after the core loop, against the limit of 24,576 bytes: `CastLogic` 9,442, `DeepPullGame` 8,761, `ShopLogic` 8,604, `PlayerLogic` 5,605, `LakeTables` 4,783 (kept current in `GAS.md`).
 4. Stored leaf handles versus per cast trivial encryption for the select tree. Measured in the same spike for a 48 entry table: 6.45 million gas with stored leaves against 9.10 million with per cast trivial encryption, at the same HCU (5.19 million in total, 0.41 million of depth). Storing the 48 leaves costs 5.31 million gas once per table. Stored leaves are used.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
