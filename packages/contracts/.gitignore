@@ -4,3 +4,7 @@ cache/
 
 # Local Ignition deployments (Sepolia deployments are recorded in deployments/)
 ignition/deployments/chain-31337/
+ignition/deployments/local-*/
+
+# The development season of a local node, written by `pnpm deploy:local`
+deployments/localhost/
