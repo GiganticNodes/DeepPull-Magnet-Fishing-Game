@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:local": "pnpm --filter @deeppull/contracts dev:local",
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",

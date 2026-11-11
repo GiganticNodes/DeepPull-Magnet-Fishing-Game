@@ -15,6 +15,7 @@
     "test:budget": "hardhat test nodejs test/budget/budget.test.ts",
     "node": "hardhat node",
     "deploy:local": "hardhat run tasks/local-season.ts --network localhost",
+    "dev:local": "node tasks/local-stack.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && solhint \"contracts/**/*.sol\"",
     "clean": "rimraf artifacts cache"
