@@ -1,6 +1,5 @@
-import { Button, Notice, Panel, Spinner } from '@deeppull/ui';
+import { Button, Notice, Row, Spinner } from '@deeppull/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatEther } from 'viem';
 import { useWriteContract } from 'wagmi';
 
 import { SESSION_GAS_MONEY, SESSION_SECONDS } from '../../app/config.ts';
@@ -11,6 +10,7 @@ import { generateSessionKey, retiredScope } from '../../chain/session-account.ts
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatDuration } from '../../lib/format.ts';
+import { Step } from '../Step.tsx';
 import { FundsCheck, useSessionFunds } from './FundsCheck.tsx';
 
 export interface RegisterScreenProps {
@@ -22,19 +22,20 @@ export interface RegisterScreenProps {
 const COPY = {
   register: {
     title: 'Join the season',
-    lead: 'Registration creates your angler with 50 coins, a rope magnet, and the starter car.',
+    lead: 'Your wallet signs once, then a session key in this browser plays for you.',
     action: 'Start fishing',
   },
   renew: {
     title: 'Renew your session',
-    lead: 'This browser has no valid session key for your angler.',
+    lead: 'This browser holds no session key for your angler.',
     action: 'Renew the session',
   },
 } as const;
 
 /**
  * Registers the wallet, or gives it a new session key. This is one of the few moments the
- * wallet is asked to sign: after it, the session key plays without a popup.
+ * wallet is asked to sign: after it, the session key plays without a popup. The key holds gas
+ * money only and can never read the player's coins or catches.
  */
 export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
   const { instance, network, client, sessionStore } = useGame();
@@ -80,9 +81,10 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
   };
 
   return (
-    <Panel
+    <Step
       title={copy.title}
-      actions={
+      lead={copy.lead}
+      action={
         <Button
           busy={isBusy(state)}
           disabled={funds.check?.enough === false}
@@ -92,14 +94,9 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
         </Button>
       }
     >
-      <p>{copy.lead}</p>
-      <p>
-        Your wallet signs once and sends {formatEther(gasMoney)} ETH of gas money to a session key
-        that lives in this browser. For the next {formatDuration(SESSION_SECONDS)} that key sends
-        your moves, so the wallet stays quiet while you fish. It can only play this game for you,
-        and it can never read your coins or your catches.
-      </p>
-      <FundsCheck wallet={wallet} funds={funds} />
+      <FundsCheck wallet={wallet} funds={funds}>
+        <Row label="Session" value={formatDuration(SESSION_SECONDS)} />
+      </FundsCheck>
       {state.phase === 'awaitingSignature' ? <Spinner label="Waiting for your wallet" /> : null}
       {state.phase === 'pending' ? <Spinner label="Waiting for the transaction" /> : null}
       {state.failure === undefined ? null : (
@@ -107,6 +104,6 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
           {state.failure.message} {state.failure.hint}
         </Notice>
       )}
-    </Panel>
+    </Step>
   );
 }

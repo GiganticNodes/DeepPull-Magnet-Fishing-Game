@@ -1,5 +1,5 @@
 import { COSMETICS, type CosmeticSlot, type Seller } from '@deeppull/game-data';
-import { Button, Card, Notice, Panel } from '@deeppull/ui';
+import { Button, Notice, Row, RowList } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -26,44 +26,20 @@ interface Change {
 }
 
 const WHERE_SOLD: Readonly<Record<Seller, string>> = {
-  streetVendor: 'The street vendor here sells them.',
-  mechanic: 'The mechanic at the workshop sells them.',
-  merchant: 'The merchant sells them.',
-  fuelAttendant: 'The fuel station sells them.',
+  streetVendor: 'Sold here',
+  mechanic: 'Sold at the workshop',
+  merchant: 'Sold by the merchant',
+  fuelAttendant: 'Sold at the fuel station',
 };
 
 /** Where the cosmetics of a slot are bought, for a slot the player has nothing for. */
-function whereSold(slot: CosmeticSlot): string {
+function whereSold(slot: CosmeticSlot): string | undefined {
   const seller = COSMETICS.find((cosmetic) => cosmetic.category === slot.category)?.seller;
-  return seller === undefined ? '' : WHERE_SOLD[seller];
+  return seller === undefined ? undefined : WHERE_SOLD[seller];
 }
 
-/** The outcome of the last equip, shown in the card of its slot. */
-function ChangeNotice({
-  change,
-  state,
-}: {
-  readonly change: Change;
-  readonly state: TransactionState;
-}) {
-  if (state.phase === 'failed' && state.failure !== undefined) {
-    return (
-      <Notice tone="error">
-        {state.failure.message} {state.failure.hint}
-      </Notice>
-    );
-  }
-  if (state.phase !== 'done') return null;
-  const cosmetic = cosmeticById(change.cosmeticId);
-  return (
-    <Notice tone="success">
-      {cosmetic === undefined ? 'Removed.' : `Now showing: ${cosmetic.name}.`}
-    </Notice>
-  );
-}
-
-/** One equip slot: what it shows now, and the owned cosmetics that fit it. */
-function SlotCard({
+/** One equip slot: what it shows now, and the owned cosmetics that fit it behind a disclosure. */
+function SlotRow({
   slot,
   equippedId,
   ownedMask,
@@ -87,36 +63,45 @@ function SlotCard({
     { id: NOTHING, name: 'Nothing' },
     ...slotOptions(slot.slot, ownedMask).map(({ id, name }) => ({ id, name })),
   ];
+  const bare = choices.length === 1 && equippedId === NOTHING;
+  const failure = change !== undefined && state.phase === 'failed' ? state.failure : undefined;
 
   return (
-    <Card title={label} subtitle={current === undefined ? 'Nothing' : current.name} level={4}>
-      <div className="dp-stack">
-        {choices.length === 1 && equippedId === NOTHING ? (
-          <span>Nothing for this slot yet. {whereSold(slot)}</span>
-        ) : (
-          <div className="dp-row dp-wardrobe__choices" role="group" aria-label={label}>
-            {choices.map((choice) => {
-              const chosen = choice.id === equippedId;
-              return (
-                <Button
-                  key={choice.id}
-                  tone={chosen ? 'primary' : 'quiet'}
-                  aria-pressed={chosen}
-                  busy={busy && change?.cosmeticId === choice.id}
-                  disabled={busy}
-                  onClick={() => {
-                    if (!chosen) onEquip(slot.slot, choice.id);
-                  }}
-                >
-                  {choice.name}
-                </Button>
-              );
-            })}
+    <Row
+      label={label}
+      value={current === undefined ? 'Nothing' : current.name}
+      meta={bare ? whereSold(slot) : undefined}
+      details={
+        bare ? undefined : (
+          <div className="dp-stack">
+            <div className="dp-segments" role="group" aria-label={label}>
+              {choices.map((choice) => {
+                const chosen = choice.id === equippedId;
+                return (
+                  <Button
+                    key={choice.id}
+                    tone="quiet"
+                    aria-pressed={chosen}
+                    busy={busy && change?.cosmeticId === choice.id}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!chosen) onEquip(slot.slot, choice.id);
+                    }}
+                  >
+                    {choice.name}
+                  </Button>
+                );
+              })}
+            </div>
+            {failure === undefined ? null : (
+              <Notice tone="error">
+                {failure.message} {failure.hint}
+              </Notice>
+            )}
           </div>
-        )}
-        {change === undefined ? null : <ChangeNotice change={change} state={state} />}
-      </div>
-    </Card>
+        )
+      }
+    />
   );
 }
 
@@ -155,11 +140,11 @@ export function Wardrobe() {
   };
 
   return (
-    <Panel title="Wardrobe">
-      <p>Change your look and dress up your vehicles. Everyone in town can see it.</p>
-      <div className="dp-cards">
+    <section className="dp-shelf" aria-label="Wardrobe">
+      <h3 className="dp-section">Wardrobe</h3>
+      <RowList label="Wardrobe">
         {wardrobeSlots(profile).map((slot) => (
-          <SlotCard
+          <SlotRow
             key={slot.slot}
             slot={slot}
             equippedId={equipped[slot.slot] ?? NOTHING}
@@ -170,7 +155,7 @@ export function Wardrobe() {
             onEquip={(target, cosmeticId) => void equip(target, cosmeticId)}
           />
         ))}
-      </div>
-    </Panel>
+      </RowList>
+    </section>
   );
 }

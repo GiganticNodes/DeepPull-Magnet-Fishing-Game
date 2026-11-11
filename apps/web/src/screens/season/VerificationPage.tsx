@@ -1,5 +1,5 @@
 import { ZONES, cellZone, isLakeId, lakeById } from '@deeppull/game-data';
-import { Badge, Button, Notice, Panel, Spinner, TIER_TONES, tierLabel } from '@deeppull/ui';
+import { Badge, Button, Notice, Row, RowList, Spinner, TIER_TONES, tierLabel } from '@deeppull/ui';
 import { useMemo, useState } from 'react';
 import type { Address } from 'viem';
 
@@ -27,14 +27,23 @@ function ContentValue({ content }: { readonly content: number }) {
   if (tier === undefined) return <>{name}</>;
   const tone = TIER_TONES[tier];
   return (
-    <span className="dp-row">
+    <>
       {name} <Badge tone={tone}>{tierLabel(tone)}</Badge>
-    </span>
+    </>
   );
 }
 
-/** The on chain check of the record on screen, with its progress and the verdict. */
-function OnChainVerdict({
+/** A consistency verdict as a badge: the word carries it, the color supports it. */
+function Verdict({ consistent }: { readonly consistent: boolean }) {
+  return consistent ? (
+    <Badge tone="good">Consistent</Badge>
+  ) : (
+    <Badge tone="danger">Not consistent</Badge>
+  );
+}
+
+/** The on chain check of the record on screen: a row with its button and the verdict. */
+function OnChainRow({
   player,
   recordId,
   onChain,
@@ -46,35 +55,28 @@ function OnChainVerdict({
   const { state, checked, check } = onChain;
   const busy = isBusy(state);
   const mine = checked?.key === recordKey(player, recordId);
+  const verdict = mine && !busy ? checked.consistent : undefined;
   return (
-    <div className="dp-stack">
-      <Button
-        tone="quiet"
-        busy={busy && mine}
-        disabled={busy}
-        onClick={() => {
-          check(player, recordId);
-        }}
-      >
-        Check on chain
-      </Button>
-      {mine && busy ? <Spinner label="The contract is checking this cast" /> : null}
-      {mine && !busy && state.phase === 'failed' && state.failure !== undefined ? (
-        <Notice tone="error">
-          {state.failure.message} {state.failure.hint}
-        </Notice>
-      ) : null}
-      {mine && !busy && checked.consistent === true ? (
-        <Notice tone="success">The contract checked it too: consistent.</Notice>
-      ) : null}
-      {mine && !busy && checked.consistent === false ? (
-        <Notice tone="warning">The contract found this cast inconsistent.</Notice>
-      ) : null}
-    </div>
+    <Row
+      label="Contract check"
+      value={verdict === undefined ? undefined : <Verdict consistent={verdict} />}
+      action={
+        <Button
+          tone="quiet"
+          busy={busy && mine}
+          disabled={busy}
+          onClick={() => {
+            check(player, recordId);
+          }}
+        >
+          Check on chain
+        </Button>
+      }
+    />
   );
 }
 
-/** One revealed cast: its public facts, its revealed values, and the browser check side by side. */
+/** One revealed cast: its public facts, its revealed values, and the browser check. */
 function RecordVerification({
   player,
   recordId,
@@ -95,20 +97,13 @@ function RecordVerification({
   const lake = lakeById(lakeId).name;
   const zone = ZONES[cellZone(cellIndex)].name;
   const facts = (
-    <dl className="dp-facts">
-      <dt>Lake</dt>
-      <dd>{lake}</dd>
-      <dt>Spot</dt>
-      <dd>
-        {formatCell(cellIndex)} ({zone})
-      </dd>
-      <dt>Magnet</dt>
-      <dd>lifts {formatWeight(capacityGrams)}</dd>
-      <dt>Cast at</dt>
-      <dd>{formatDate(Number(timestamp))}</dd>
-      <dt>Opened</dt>
-      <dd>{opened ? 'Yes' : 'No'}</dd>
-    </dl>
+    <RowList label="The cast">
+      <Row label="Lake" value={lake} />
+      <Row label="Spot" meta={zone} value={formatCell(cellIndex)} />
+      <Row label="Magnet lifts" value={formatWeight(capacityGrams)} />
+      <Row label="Cast at" value={formatDate(Number(timestamp))} />
+      <Row label="Opened" value={opened ? 'Yes' : 'No'} />
+    </RowList>
   );
 
   if (values.isError) {
@@ -130,55 +125,40 @@ function RecordVerification({
 
   const clear = values.data;
   const verdict = checkRecord({ lakeId, cell: cellIndex, capacityGrams, opened }, clear);
+  const { state } = onChain;
+  const failure =
+    onChain.checked?.key === recordKey(player, recordId) && state.phase === 'failed'
+      ? state.failure
+      : undefined;
   return (
-    <>
+    <div className="dp-verify">
       {facts}
-      <div className="dp-verify">
-        <section className="dp-verify__side" aria-label="What the contract stored">
-          <h4 className="dp-verify__title">What the contract stored</h4>
-          <dl className="dp-facts">
-            <dt>Roll</dt>
-            <dd>{clear.roll.toLocaleString('en-US')}</dd>
-            <dt>Result</dt>
-            <dd>{resultName(clear.result)}</dd>
-            <dt>Catch</dt>
-            <dd>{outcomeWords(clear.outcome)}</dd>
-            {clear.content === undefined ? null : (
-              <>
-                <dt>Content</dt>
-                <dd>
-                  <ContentValue content={clear.content} />
-                </dd>
-              </>
-            )}
-          </dl>
-        </section>
-        <section className="dp-verify__side" aria-label="What the published table says">
-          <h4 className="dp-verify__title">What the published table says</h4>
-          <dl className="dp-facts">
-            <dt>Table</dt>
-            <dd>
-              {lake}, {zone}
-            </dd>
-            <dt>Rolls</dt>
-            <dd>{rollRange(verdict.entry)}</dd>
-            <dt>Entry</dt>
-            <dd>{entryName(verdict.entry.code)}</dd>
-            <dt>Allowed</dt>
-            <dd>{verdict.expected}</dd>
-          </dl>
-        </section>
-      </div>
-      <p className="dp-row">
-        Browser check:{' '}
-        {verdict.consistent ? (
-          <Badge tone="good">Consistent</Badge>
-        ) : (
-          <Badge tone="danger">Not consistent</Badge>
+      <h4 className="dp-section">What the contract stored</h4>
+      <RowList label="What the contract stored">
+        <Row label="Roll" value={clear.roll.toLocaleString('en-US')} />
+        <Row label="Result" value={resultName(clear.result)} />
+        <Row label="Catch" value={outcomeWords(clear.outcome)} />
+        {clear.content === undefined ? null : (
+          <Row label="Content" value={<ContentValue content={clear.content} />} />
         )}
-      </p>
-      <OnChainVerdict player={player} recordId={recordId} onChain={onChain} />
-    </>
+      </RowList>
+      <h4 className="dp-section">What the published table says</h4>
+      <RowList label="What the published table says">
+        <Row label="Table" value={`${lake}, ${zone}`} />
+        <Row label="Rolls" value={rollRange(verdict.entry)} />
+        <Row label="Entry" value={entryName(verdict.entry.code)} />
+        <Row label="Allowed" value={verdict.expected} />
+      </RowList>
+      <RowList label="Checks">
+        <Row label="Browser check" value={<Verdict consistent={verdict.consistent} />} />
+        <OnChainRow player={player} recordId={recordId} onChain={onChain} />
+      </RowList>
+      {failure === undefined ? null : (
+        <Notice tone="error">
+          {failure.message} {failure.hint}
+        </Notice>
+      )}
+    </div>
   );
 }
 
@@ -209,12 +189,8 @@ export function VerificationPage() {
   const recordId = pickedRecord < revealed ? pickedRecord : 0n;
 
   return (
-    <Panel title="Verify a cast">
-      <p>
-        Pick any revealed cast. Your browser decrypts it with a public proof, looks its roll up in
-        the published table, and checks the result. The contract can check it as well.
-      </p>
-      <div className="dp-row">
+    <>
+      <div className="dp-fields">
         <label className="dp-field">
           <span>Angler</span>
           <select
@@ -249,7 +225,7 @@ export function VerificationPage() {
         </label>
       </div>
       {revealed === 0n ? (
-        <p>No cast of this angler is revealed yet. Reveal them on the Reveal page.</p>
+        <p className="dp-quiet">No revealed casts yet.</p>
       ) : (
         <RecordVerification
           key={recordKey(picked, recordId)}
@@ -258,6 +234,6 @@ export function VerificationPage() {
           onChain={onChain}
         />
       )}
-    </Panel>
+    </>
   );
 }

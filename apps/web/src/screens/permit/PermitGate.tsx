@@ -1,13 +1,15 @@
-import { Button, Notice, Panel, Spinner } from '@deeppull/ui';
+import { Button, Notice, Spinner } from '@deeppull/ui';
 import { useGrantPermit, useHasPermit } from '@zama-fhe/react-sdk';
 import { useMemo, type ReactNode } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
+import { Step } from '../Step.tsx';
 
 /**
  * Lets the game through once the wallet has signed a decryption permit for this visit. The
  * signature is asked for when the player presses the button, never on its own, and everything
- * below this gate may decrypt without another prompt.
+ * below this gate may decrypt without another prompt. The signature sends nothing and costs
+ * nothing.
  */
 export function PermitGate({ children }: { readonly children: ReactNode }) {
   const { instance } = useGame();
@@ -18,9 +20,10 @@ export function PermitGate({ children }: { readonly children: ReactNode }) {
   if (permit.data === true) return children;
   if (permit.isLoading) return <Spinner label="Looking for your permit" />;
   return (
-    <Panel
+    <Step
       title="Unlock your secrets"
-      actions={
+      lead="Sign once, for free, so this browser can read your coins and catches."
+      action={
         <Button
           busy={grantPermit.isPending}
           onClick={() => {
@@ -31,14 +34,9 @@ export function PermitGate({ children }: { readonly children: ReactNode }) {
         </Button>
       }
     >
-      <p>
-        Your coins, your cargo, and every catch are encrypted on chain, and only your wallet may
-        read them. Sign one permit so that this browser can decrypt them for you during this visit.
-        The signature sends nothing and costs nothing.
-      </p>
       {grantPermit.isError ? (
-        <Notice tone="error">The permit was not signed. You can try again.</Notice>
+        <Notice tone="error">The permit was not signed. Try again.</Notice>
       ) : null}
-    </Panel>
+    </Step>
   );
 }

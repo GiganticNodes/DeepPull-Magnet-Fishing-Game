@@ -1,5 +1,5 @@
 import { vehicleByClass, type LocationId, type ToolClass } from '@deeppull/game-data';
-import { Button, Card, Notice, Panel, Spinner } from '@deeppull/ui';
+import { Button, LockIcon, Notice, Row, RowList, Sheet } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -20,34 +20,39 @@ import {
   vehicleOf,
   type TravelOption,
 } from '../../systems/travel.ts';
+import type { SheetPanelProps } from '../panels.ts';
 
-/** Why a trip cannot start, in the words of the map. */
-function blockerText(option: TravelOption, vehicleName: string, inTown: boolean): string {
+/** Why a trip cannot start, in a few words that follow the facts of the destination. */
+function blockerText(option: TravelOption, vehicleName: string): string | undefined {
   switch (option.blocker) {
     case 'permit':
-      return `You need the ${option.destination.name} permit. The merchant in Town sells it.`;
+      return 'needs its permit';
     case 'vehicle':
-      return `The road to ${option.destination.name} does not take the ${vehicleName}.`;
+      return `closed to the ${vehicleName}`;
     case 'fuel':
-      return inTown
-        ? 'The tank does not cover this trip. Fill up at the workshop.'
-        : 'The tank does not cover this trip.';
+      return 'not enough fuel';
     case undefined:
-      return '';
+      return undefined;
   }
 }
 
-/** How much of a full tank a trip burns. */
-function fuelText(option: TravelOption, tankUnits: number): string {
-  if (option.fuelNeeded === 0 || tankUnits === 0) return 'No fuel needed';
-  return `Burns ${formatPercent(option.fuelNeeded / tankUnits)} of a full tank`;
+/** The facts of a destination under its name: distance, fuel, and what stands in the way. */
+function destinationMeta(option: TravelOption, vehicleName: string, tankUnits: number): string {
+  const parts = [formatDistance(option.meters)];
+  if (option.fuelNeeded > 0 && tankUnits > 0) {
+    parts.push(`${formatPercent(option.fuelNeeded / tankUnits)} of the tank`);
+  }
+  if (option.destination.shared) parts.push('shared lakebed');
+  const blocker = blockerText(option, vehicleName);
+  if (blocker !== undefined) parts.push(blocker);
+  return parts.join(', ');
 }
 
 /**
  * The map: every place the player can set off for, with the distance, the minimum travel
  * time, and the fuel of the chosen vehicle. Setting off is one transaction of the session key.
  */
-export function MapScreen() {
+export function MapScreen({ open, onClose }: SheetPanelProps) {
   const { client } = useGame();
   const { account, profile } = usePlay();
   const refresh = usePlayerRefresh();
@@ -92,13 +97,30 @@ export function MapScreen() {
   };
 
   return (
-    <Panel title="Map">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Map"
+      help="A trip takes at least the time shown."
+      footer={
+        stranded ? (
+          <Button busy={busy} onClick={() => void callTow()}>
+            Call the tow truck
+          </Button>
+        ) : undefined
+      }
+    >
+      {state.failure === undefined ? null : (
+        <Notice tone="error">
+          {state.failure.message} {state.failure.hint}
+        </Notice>
+      )}
       {vehicles.length > 1 ? (
-        <div className="dp-row" role="group" aria-label="Vehicle for the trip">
+        <div className="dp-segments" role="group" aria-label="Vehicle for the trip">
           {vehicles.map((candidate) => (
             <Button
               key={candidate}
-              tone={candidate === vehicleClass ? 'primary' : 'quiet'}
+              tone="quiet"
               aria-pressed={candidate === vehicleClass}
               disabled={busy}
               onClick={() => {
@@ -111,54 +133,43 @@ export function MapScreen() {
         </div>
       ) : null}
 
-      <div className="dp-cards">
+      {stranded ? (
+        <>
+          <Notice tone="warning">The tank does not reach Town.</Notice>
+          <RowList label="Tow truck">
+            <Row
+              label="Tow to Town"
+              meta={formatDuration(towSeconds(from))}
+              value={formatCoins(BigInt(vehicle.towFee))}
+              unit="coins"
+            />
+          </RowList>
+        </>
+      ) : null}
+
+      <RowList label="Destinations">
         {travelOptions(profile, vehicleClass).map((option) => (
-          <Card
+          <Row
             key={option.destination.id}
-            title={option.destination.name}
-            subtitle={`${formatDistance(option.meters)}, at least ${formatDuration(option.seconds)}`}
-          >
-            <div className="dp-stack">
-              <span>{fuelText(option, vehicle.tankUnits)}</span>
-              {option.destination.shared ? (
-                <span>One lakebed for everybody: other anglers fish the same cells.</span>
-              ) : null}
-              {option.blocker === undefined ? (
+            icon={option.blocker === undefined ? undefined : <LockIcon />}
+            label={option.destination.name}
+            meta={destinationMeta(option, vehicle.name, vehicle.tankUnits)}
+            value={formatDuration(option.seconds)}
+            action={
+              option.blocker === undefined ? (
                 <Button
+                  tone="quiet"
                   busy={busy}
                   onClick={() => void drive(option.destination.id)}
                   aria-label={`Drive to ${option.destination.name}`}
                 >
-                  Drive there
+                  Drive
                 </Button>
-              ) : (
-                <Notice tone="warning">{blockerText(option, vehicle.name, from === 0)}</Notice>
-              )}
-            </div>
-          </Card>
+              ) : undefined
+            }
+          />
         ))}
-      </div>
-
-      {stranded ? (
-        <div className="dp-stack">
-          <Notice tone="warning">
-            The tank does not reach Town. The tow truck brings the {vehicle.name} home in{' '}
-            {formatDuration(towSeconds(from))} for {formatCoins(BigInt(vehicle.towFee))} coins.
-          </Notice>
-          <Button tone="quiet" busy={busy} onClick={() => void callTow()}>
-            Call the tow truck
-          </Button>
-        </div>
-      ) : null}
-
-      {state.phase === 'preparing' || state.phase === 'pending' ? (
-        <Spinner label="Setting off" />
-      ) : null}
-      {state.failure === undefined ? null : (
-        <Notice tone="error">
-          {state.failure.message} {state.failure.hint}
-        </Notice>
-      )}
-    </Panel>
+      </RowList>
+    </Sheet>
   );
 }

@@ -2,15 +2,16 @@ import { TIERS, lakeById } from '@deeppull/game-data';
 import {
   Badge,
   Button,
-  Card,
-  Meter,
+  CheckIcon,
   Notice,
-  Panel,
+  Row,
+  RowList,
+  Sheet,
   Spinner,
   TIER_TONES,
   tierLabel,
 } from '@deeppull/ui';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { isAddressEqual } from 'viem';
 
 import { SHARED_LAKE_REFRESH_MS } from '../../app/config.ts';
@@ -19,8 +20,9 @@ import { useContractEvents } from '../../chain/event-log.ts';
 import { useExhibits } from '../../chain/ExhibitProvider.tsx';
 import { isBusy } from '../../chain/transaction-machine.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
-import { useRoster, type MuseumView, type RosterEntry } from '../../chain/use-roster.ts';
+import { useRoster, type MuseumView } from '../../chain/use-roster.ts';
 import {
+  catalogEntry,
   collectionCounts,
   collectionOf,
   exhibitable,
@@ -34,10 +36,12 @@ import {
 import { formatCell } from '../../lib/format.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
+import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 import { Boards } from './Boards.tsx';
+import { ExhibitStatus } from './ExhibitStatus.tsx';
 import { anglerName, formatCount, formatMoment, recordName } from './exhibit-text.ts';
-import { RegisterButton } from './RegisterButton.tsx';
+import { RegisterButton, RegisterConfirm, type PendingRegistration } from './RegisterButton.tsx';
 
 const KINDS: readonly CollectionKind[] = ['item', 'container', 'hazard', 'content'];
 
@@ -48,77 +52,103 @@ const KIND_LABEL: Readonly<Record<CollectionKind, string>> = {
   content: 'Container contents',
 };
 
-/** The card of a find that can be registered, or that has to be opened first. */
-function FindCard({ find, fresh }: { readonly find: Find; readonly fresh: boolean | undefined }) {
+type MuseumPage = 'finds' | 'collection' | 'boards';
+
+const PAGE_LABEL: Readonly<Record<MuseumPage, string>> = {
+  finds: 'Finds',
+  collection: 'Collection',
+  boards: 'Boards',
+};
+
+/** The points the new entries of a find earn. */
+function freshPoints(find: Find, museum: MuseumView): number {
+  return freshCodes(find, museum).reduce((sum, code) => sum + catalogEntry(code).points, 0);
+}
+
+/** The row of a find that can be registered, or that has to be opened first. */
+function FindRow({
+  find,
+  points,
+  onAsk,
+}: {
+  readonly find: Find;
+  /** Points the find would earn; undefined while the collection is read. */
+  readonly points: number | undefined;
+  readonly onAsk: (pending: PendingRegistration) => void;
+}) {
   const openPanel = usePlayerStore((store) => store.openPanel);
   const { record, entry, content, status } = find;
   const title = content === undefined ? entry.name : `${entry.name} with ${content.name}`;
   const tier = content?.tier ?? (entry.kind === 'item' ? entry.tier : undefined);
+  const place = `${lakeById(record.lakeId).name}, ${formatCell(record.cell)}`;
+  const note =
+    status === 'openFirst' ? 'open it first' : status === 'soldClosed' ? 'sold closed' : undefined;
   return (
-    <Card
-      title={title}
-      subtitle={`${lakeById(record.lakeId).name}, cell ${formatCell(record.cell)}`}
-      {...(tier === undefined ? {} : { tier: TIER_TONES[tier] })}
-      level={4}
-    >
-      <div className="dp-stack">
-        {fresh === undefined ? null : (
-          <Badge tone={fresh ? 'good' : 'neutral'}>
-            {fresh ? 'New for your collection' : 'In your collection already'}
-          </Badge>
-        )}
-        {status === 'openFirst' ? (
-          <>
-            <span>
-              Open it first: registered closed, its content can never be registered from this catch.
-            </span>
-            <Button
-              tone="quiet"
-              onClick={() => {
-                openPanel('inventory');
-              }}
-            >
-              Go to the inventory
-            </Button>
-          </>
+    <Row
+      label={title}
+      meta={
+        <>
+          {tier === undefined ? null : (
+            <Badge tone={TIER_TONES[tier]}>{tierLabel(TIER_TONES[tier])}</Badge>
+          )}{' '}
+          {note === undefined ? place : `${place}, ${note}`}
+        </>
+      }
+      value={points === undefined || points === 0 ? undefined : `+${points}`}
+      unit={points === undefined || points === 0 ? undefined : 'pts'}
+      action={
+        status === 'openFirst' ? (
+          <Button
+            tone="quiet"
+            aria-label="Go to the inventory"
+            onClick={() => {
+              openPanel('inventory');
+            }}
+          >
+            Inventory
+          </Button>
         ) : (
-          <>
-            {status === 'soldClosed' ? (
-              <span>It was sold closed, so it registers as the container only.</span>
-            ) : null}
-            <RegisterButton record={record} name={title} />
-          </>
-        )}
-      </div>
-    </Card>
+          <RegisterButton record={record} name={title} onAsk={onAsk} />
+        )
+      }
+    />
   );
 }
 
 /** A registration that waits for its second step. */
-function WaitingCard({ record }: { readonly record: OwnRecord }) {
+function WaitingRow({ record }: { readonly record: OwnRecord }) {
   const { state, recordId, resume } = useExhibits();
   const busy = isBusy(state);
+  const name = recordName(record) ?? 'A catch';
   return (
-    <Card
-      title={recordName(record) ?? 'A catch'}
-      subtitle="Shown to the curator, waiting for the check"
-      level={4}
-    >
-      <Button
-        tone="quiet"
-        busy={busy}
-        onClick={() => {
-          resume(record.id);
-        }}
-      >
-        {busy && recordId === record.id ? 'Registering' : 'Finish the registration'}
-      </Button>
-    </Card>
+    <Row
+      label={name}
+      meta="Waiting for the curator"
+      action={
+        <Button
+          tone="quiet"
+          busy={busy && recordId === record.id}
+          disabled={busy}
+          aria-label={`Finish the registration of the ${name}`}
+          onClick={() => {
+            resume(record.id);
+          }}
+        >
+          Finish
+        </Button>
+      }
+    />
   );
 }
 
-/** Own finds to register, with what registering makes public. */
-function FindsSection({ museum }: { readonly museum: MuseumView | undefined }) {
+/** Own finds to register: those that earn points first, then those already in the collection. */
+function FindsPage({
+  museum,
+  onAsk,
+}: {
+  readonly museum: MuseumView | undefined;
+  readonly onAsk: (pending: PendingRegistration) => void;
+}) {
   const { profile } = usePlay();
   const book = useRecordBook();
 
@@ -129,120 +159,55 @@ function FindsSection({ museum }: { readonly museum: MuseumView | undefined }) {
   const waiting = waitingExhibits(book.records);
   const finds = exhibitable(book.records, profile).map((find) => ({
     find,
-    fresh: museum === undefined ? undefined : freshCodes(find, museum).length > 0,
+    points: museum === undefined ? undefined : freshPoints(find, museum),
   }));
   // Finds that earn points, and closed containers that may, come first.
-  const leading = finds.filter(({ find, fresh }) => fresh !== false || find.status === 'openFirst');
-  const known = finds.filter(({ find, fresh }) => fresh === false && find.status !== 'openFirst');
+  const leading = finds.filter(({ find, points }) => points !== 0 || find.status === 'openFirst');
+  const known = finds.filter(({ find, points }) => points === 0 && find.status !== 'openFirst');
 
   return (
-    <section className="dp-stack dp-museum__section">
-      <h3 className="dp-section">Finds to register</h3>
+    <>
       <RecordBookLag book={book} />
-      <Notice tone="warning">
-        Registering is free but public: everybody sees what you found, in which lake, and at which
-        cell. Only entries new to your collection earn points.
-      </Notice>
-      {waiting.length === 0 ? null : (
-        <div className="dp-cards dp-museum__wide">
-          {waiting.map((record) => (
-            <WaitingCard key={record.id.toString()} record={record} />
-          ))}
-        </div>
-      )}
-      {finds.length === 0 ? (
-        <p>Nothing to register yet. Every catch and every lifted hazard can be shown here.</p>
+      {waiting.length === 0 && finds.length === 0 ? (
+        <p className="dp-quiet">Nothing to register yet.</p>
       ) : null}
-      {leading.length === 0 ? null : (
-        <div className="dp-cards dp-museum__wide">
-          {leading.map(({ find, fresh }) => (
-            <FindCard key={find.record.id.toString()} find={find} fresh={fresh} />
+      {waiting.length === 0 && leading.length === 0 ? null : (
+        <RowList label="Finds to register">
+          {waiting.map((record) => (
+            <WaitingRow key={record.id.toString()} record={record} />
           ))}
-        </div>
+          {leading.map(({ find, points }) => (
+            <FindRow key={find.record.id.toString()} find={find} points={points} onAsk={onAsk} />
+          ))}
+        </RowList>
       )}
       {known.length === 0 ? null : (
-        <details className="dp-museum__wide">
-          <summary>Finds already in your collection ({known.length})</summary>
-          <p className="dp-museum__note">
-            They earn no points, but a registration still counts for the daily mission.
-          </p>
-          <div className="dp-cards">
-            {known.map(({ find, fresh }) => (
-              <FindCard key={find.record.id.toString()} find={find} fresh={fresh} />
-            ))}
-          </div>
-        </details>
-      )}
-    </section>
-  );
-}
-
-/** The own collection: points, tier sets, and the 85 entries. */
-function CollectionSection({ museum }: { readonly museum: MuseumView }) {
-  const counts = collectionCounts(museum);
-  const entries = collectionOf(museum);
-  return (
-    <section className="dp-stack dp-museum__section">
-      <h3 className="dp-section">Your collection</h3>
-      <p className="dp-museum__score">
-        <strong>{formatCount(museum.points)} points</strong>, {counts.registered} of {counts.total}{' '}
-        entries registered.
-      </p>
-      <div className="dp-museum__sets">
-        {tierSets(museum).map((set) => (
-          <Meter
-            key={set.tier}
-            label={`${TIERS[set.tier].name} items`}
-            value={set.registered}
-            max={set.total}
-            valueText={
-              set.complete
-                ? `Complete: +${set.bonus} points`
-                : `${set.registered} of ${set.total}, the full set pays ${set.bonus} points`
+        <RowList label="Already in your collection">
+          <Row
+            label="Already in your collection"
+            meta="No points, but they count for missions"
+            value={known.length}
+            details={
+              <RowList label="Finds already in your collection">
+                {known.map(({ find, points }) => (
+                  <FindRow
+                    key={find.record.id.toString()}
+                    find={find}
+                    points={points}
+                    onAsk={onAsk}
+                  />
+                ))}
+              </RowList>
             }
           />
-        ))}
-      </div>
-      {KINDS.map((kind) => (
-        <details key={kind} className="dp-museum__wide">
-          <summary>
-            {KIND_LABEL[kind]}: {counts.byKind[kind].registered} of {counts.byKind[kind].total}
-          </summary>
-          <ul className="dp-collection">
-            {entries
-              .filter((entry) => entry.kind === kind)
-              .map((entry) => (
-                <li
-                  key={entry.code}
-                  className={
-                    entry.registered
-                      ? 'dp-collection__entry dp-collection__entry--registered'
-                      : 'dp-collection__entry'
-                  }
-                >
-                  <span className="dp-collection__name">{entry.name}</span>
-                  <span className="dp-row">
-                    {entry.tier === undefined ? null : (
-                      <Badge tone={TIER_TONES[entry.tier]}>
-                        {tierLabel(TIER_TONES[entry.tier])}
-                      </Badge>
-                    )}
-                    <span>{entry.points} pts</span>
-                  </span>
-                  <span className="dp-collection__state">
-                    {entry.registered ? 'Registered' : 'Not yet'}
-                  </span>
-                </li>
-              ))}
-          </ul>
-        </details>
-      ))}
-    </section>
+        </RowList>
+      )}
+    </>
   );
 }
 
 /** The plaques of first discoveries, from public `Exhibited` events. */
-function PlaquesSection({ wallet }: { readonly wallet: `0x${string}` }) {
+function Plaques({ wallet }: { readonly wallet: `0x${string}` }) {
   const exhibited = useContractEvents('Exhibited', undefined, {
     refetchInterval: SHARED_LAKE_REFRESH_MS,
   });
@@ -265,89 +230,96 @@ function PlaquesSection({ wallet }: { readonly wallet: `0x${string}` }) {
     [exhibited.logs],
   );
 
+  if (exhibited.isError) {
+    return <Notice tone="error">The plaques could not be read. Trying again.</Notice>;
+  }
+  if (plaques === undefined) return <Spinner label="Reading the plaques" />;
+  if (plaques.length === 0) return <p className="dp-quiet">No plaque yet.</p>;
   return (
-    <section className="dp-stack dp-museum__section">
-      <h3 className="dp-section">Plaques</h3>
-      {exhibited.isError ? (
-        <Notice tone="error">The plaques could not be read. Check your connection.</Notice>
-      ) : plaques === undefined ? (
-        <Spinner label="Reading the plaques" />
-      ) : plaques.length === 0 ? (
-        <p>No plaque yet. The first angler to register a find gets one.</p>
-      ) : (
-        <ul className="dp-plaques">
-          {plaques.map((plaque) => (
-            <li key={plaque.code} className="dp-plaque">
-              <span className="dp-row">
-                <strong>{plaque.name}</strong>
-                {plaque.tier === undefined ? null : (
-                  <Badge tone={TIER_TONES[plaque.tier]}>{tierLabel(TIER_TONES[plaque.tier])}</Badge>
-                )}
-              </span>
-              <span className="dp-plaque__finder">
-                First found by {anglerName(plaque.finder, wallet)}, {formatMoment(plaque.at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <RowList label="Plaques">
+      {plaques.map((plaque) => (
+        <Row
+          key={plaque.code}
+          label={plaque.name}
+          meta={`${anglerName(plaque.finder, wallet)}, ${formatMoment(plaque.at)}`}
+          value={
+            plaque.tier === undefined ? undefined : (
+              <Badge tone={TIER_TONES[plaque.tier]}>{tierLabel(TIER_TONES[plaque.tier])}</Badge>
+            )
+          }
+        />
+      ))}
+    </RowList>
   );
 }
 
-/** The public collections of the other anglers: points and counts, nothing else. */
-function OtherCollections({
-  roster,
+/** The own collection: points, tier sets, the 85 entries by kind, and the plaques. */
+function CollectionPage({
+  museum,
   wallet,
 }: {
-  readonly roster: readonly RosterEntry[];
+  readonly museum: MuseumView;
   readonly wallet: `0x${string}`;
 }) {
-  const others = roster.filter((entry) => !isAddressEqual(entry.player, wallet));
+  const counts = collectionCounts(museum);
+  const entries = collectionOf(museum);
   return (
-    <section className="dp-stack dp-museum__section">
-      <h3 className="dp-section">Other collections</h3>
-      {others.length === 0 ? (
-        <p>No other angler plays this season yet.</p>
-      ) : (
-        <div className="dp-table-wrap">
-          <table className="dp-table">
-            <caption>Registered entries of the other anglers.</caption>
-            <thead>
-              <tr>
-                <th scope="col">Angler</th>
-                <th scope="col">Points</th>
-                {KINDS.map((kind) => (
-                  <th key={kind} scope="col">
-                    {KIND_LABEL[kind]}
-                  </th>
-                ))}
-                <th scope="col">In all</th>
-              </tr>
-            </thead>
-            <tbody>
-              {others.map((entry) => {
-                const counts = collectionCounts(entry.museum);
-                return (
-                  <tr key={entry.player}>
-                    <th scope="row">{anglerName(entry.player, wallet)}</th>
-                    <td>{formatCount(entry.museum.points)}</td>
-                    {KINDS.map((kind) => (
-                      <td key={kind}>
-                        {counts.byKind[kind].registered} of {counts.byKind[kind].total}
-                      </td>
-                    ))}
-                    <td>
-                      {counts.registered} of {counts.total}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <>
+      <RowList label="Your collection">
+        <Row label="Points" value={formatCount(museum.points)} />
+        <Row label="Registered" value={`${counts.registered} / ${counts.total}`} />
+      </RowList>
+
+      <h3 className="dp-section">Tier sets</h3>
+      <RowList label="Tier sets">
+        {tierSets(museum).map((set) => (
+          <Row
+            key={set.tier}
+            icon={set.complete ? <CheckIcon /> : undefined}
+            label={<Badge tone={TIER_TONES[set.tier]}>{TIERS[set.tier].name}</Badge>}
+            meta={set.complete ? `Complete, +${set.bonus} pts` : `Full set pays +${set.bonus} pts`}
+            value={`${set.registered} / ${set.total}`}
+          />
+        ))}
+      </RowList>
+
+      <h3 className="dp-section">Entries</h3>
+      <RowList label="Entries">
+        {KINDS.map((kind) => (
+          <Row
+            key={kind}
+            label={KIND_LABEL[kind]}
+            value={`${counts.byKind[kind].registered} / ${counts.byKind[kind].total}`}
+            details={
+              <ul className="dp-entries">
+                {entries
+                  .filter((entry) => entry.kind === kind)
+                  .map((entry) => (
+                    <li
+                      key={entry.code}
+                      className={entry.registered ? 'dp-entry dp-entry--done' : 'dp-entry'}
+                    >
+                      <span className="dp-entry__name">{entry.name}</span>
+                      <span className="dp-entry__meta">
+                        {entry.tier === undefined ? null : (
+                          <Badge tone={TIER_TONES[entry.tier]}>
+                            {tierLabel(TIER_TONES[entry.tier])}
+                          </Badge>
+                        )}{' '}
+                        {entry.points} pts
+                        {entry.registered ? <CheckIcon title="Registered" /> : null}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            }
+          />
+        ))}
+      </RowList>
+
+      <h3 className="dp-section">Plaques</h3>
+      <Plaques wallet={wallet} />
+    </>
   );
 }
 
@@ -360,34 +332,63 @@ const NOTHING_REGISTERED: MuseumView = {
 };
 
 /**
- * The museum (PRD 8.13 and 8.15): the finds to register with what registering makes public,
- * the own collection, the plaques of first discoveries, the other anglers' collections, and
- * the Curator and Progress boards. Everything about other anglers is public.
+ * The museum (PRD 8.13 and 8.15): the finds to register, the own collection with the plaques of
+ * first discoveries, and the public Curator and Progress boards. A registration shows what
+ * becomes public at the foot of the sheet before anything is sent.
  */
-export function MuseumScreen() {
+export function MuseumScreen({ open, onClose }: SheetPanelProps) {
   const { wallet } = usePlay();
   const roster = useRoster();
   const own = roster.data?.find((entry) => isAddressEqual(entry.player, wallet));
+  const [page, setPage] = useState<MuseumPage>('finds');
+  const [pending, setPending] = useState<PendingRegistration>();
 
   return (
-    <Panel title="Museum">
-      <p className="dp-museum__note">
-        The curator certifies your finds. Every entry new to your collection earns points on the
-        Curator board, and the first angler to register a find gets a plaque.
-      </p>
-      <FindsSection museum={own?.museum} />
-      {roster.isError ? (
-        <Notice tone="error">The museum records could not be read. Check your connection.</Notice>
-      ) : roster.data === undefined ? (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Museum"
+      className="dp-sheet--wide"
+      help="New entries earn points, and the first finder gets a plaque."
+      footer={
+        pending === undefined ? undefined : (
+          <RegisterConfirm
+            pending={pending}
+            onDone={() => {
+              setPending(undefined);
+            }}
+          />
+        )
+      }
+    >
+      <div className="dp-segments" role="group" aria-label="Museum pages">
+        {(Object.keys(PAGE_LABEL) as MuseumPage[]).map((candidate) => (
+          <Button
+            key={candidate}
+            tone="quiet"
+            aria-pressed={candidate === page}
+            onClick={() => {
+              setPage(candidate);
+            }}
+          >
+            {PAGE_LABEL[candidate]}
+          </Button>
+        ))}
+      </div>
+      <ExhibitStatus />
+      {page === 'finds' ? <FindsPage museum={own?.museum} onAsk={setPending} /> : null}
+      {page !== 'finds' && roster.isError ? (
+        <Notice tone="error">The museum records could not be read. Trying again.</Notice>
+      ) : null}
+      {page !== 'finds' && !roster.isError && roster.data === undefined ? (
         <Spinner label="Reading the museum records" />
-      ) : (
-        <>
-          <CollectionSection museum={own?.museum ?? NOTHING_REGISTERED} />
-          <PlaquesSection wallet={wallet} />
-          <OtherCollections roster={roster.data} wallet={wallet} />
-          <Boards roster={roster.data} wallet={wallet} />
-        </>
-      )}
-    </Panel>
+      ) : null}
+      {page === 'collection' && roster.data !== undefined ? (
+        <CollectionPage museum={own?.museum ?? NOTHING_REGISTERED} wallet={wallet} />
+      ) : null}
+      {page === 'boards' && roster.data !== undefined ? (
+        <Boards roster={roster.data} wallet={wallet} />
+      ) : null}
+    </Sheet>
   );
 }

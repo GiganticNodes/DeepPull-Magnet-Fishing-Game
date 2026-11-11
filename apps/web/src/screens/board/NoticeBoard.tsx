@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Meter, Notice, Panel, Spinner } from '@deeppull/ui';
+import { Badge, Button, Notice, Row, RowList, Sheet, Spinner } from '@deeppull/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
@@ -19,6 +19,7 @@ import {
   type DailyMission,
 } from '../../knowledge/missions.ts';
 import { formatCoins, formatDuration } from '../../lib/format.ts';
+import type { SheetPanelProps } from '../panels.ts';
 
 /** Lines of the public feed the board shows. */
 const FEED_LENGTH = 30;
@@ -114,8 +115,8 @@ function useFeed(wallet: string): {
   return { entries, isError };
 }
 
-/** One mission of the day with its progress and the claim. */
-function MissionCard({
+/** One mission of the day: its progress, its reward, and the claim once it is done. */
+function MissionRow({
   entry,
   claiming,
   busy,
@@ -132,17 +133,15 @@ function MissionCard({
   const shown = Math.min(entry.progress, target);
   const reward = formatCoins(BigInt(entry.reward));
   return (
-    <Card title={title} subtitle={`Reward: ${reward} coins`} level={4}>
-      <div className="dp-stack">
-        <Meter
-          label="Progress today"
-          value={shown}
-          max={target}
-          valueText={`${shown} of ${target}`}
-        />
-        {entry.claimed ? <Badge tone="good">Claimed</Badge> : null}
-        {!entry.claimed && entry.done ? (
+    <Row
+      label={title}
+      meta={`${shown} / ${target}`}
+      value={entry.claimed ? <Badge tone="good">Claimed</Badge> : `+${reward}`}
+      unit={entry.claimed ? undefined : 'coins'}
+      action={
+        !entry.claimed && entry.done ? (
           <Button
+            tone="quiet"
             busy={claiming}
             disabled={busy}
             aria-label={`Claim ${reward} coins for the mission ${title}`}
@@ -150,11 +149,11 @@ function MissionCard({
               onClaim(entry);
             }}
           >
-            Claim {reward} coins
+            Claim
           </Button>
-        ) : null}
-      </div>
-    </Card>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -168,7 +167,7 @@ function age(at: number, now: number): string {
  * against public counters like the contract measures them, and the public feed of every
  * player. A claim is one transaction of the session key.
  */
-export function NoticeBoard() {
+export function NoticeBoard({ open, onClose }: SheetPanelProps) {
   const { client } = useGame();
   const { wallet, account, profile } = usePlay();
   const now = useChainNow();
@@ -203,23 +202,32 @@ export function NoticeBoard() {
 
   const busy = isBusy(state);
   return (
-    <Panel title="Notice board">
-      <section aria-label="Missions of the day">
-        <h3 className="dp-section">Today's missions</h3>
-        <p>
-          The kid pins up three new missions every day at 00:00 UTC. The next ones come in{' '}
-          {formatDuration(secondsUntilNextMissionDay(now))}.
-        </p>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Notice board"
+      help="Three new missions go up every day at 00:00 UTC."
+    >
+      <section className="dp-shelf" aria-label="Missions of the day">
+        <div className="dp-shelf__head">
+          <h3 className="dp-section">Today</h3>
+          <span className="dp-quiet">New in {formatDuration(secondsUntilNextMissionDay(now))}</span>
+        </div>
+        {state.failure === undefined ? null : (
+          <Notice tone="error">
+            {state.failure.message} {state.failure.hint}
+          </Notice>
+        )}
         {missions === undefined && missionState.isError ? (
-          <Notice tone="error">The missions could not be read. The board tries again soon.</Notice>
+          <Notice tone="error">The missions could not be read. Trying again.</Notice>
         ) : null}
         {missions === undefined && !missionState.isError ? (
           <Spinner label="Reading today's missions" />
         ) : null}
         {missions === undefined ? null : (
-          <div className="dp-cards">
+          <RowList label="Missions of the day">
             {missions.map((entry) => (
-              <MissionCard
+              <MissionRow
                 key={`${day}-${entry.index}`}
                 entry={entry}
                 claiming={busy && claiming?.index === entry.index}
@@ -227,40 +235,33 @@ export function NoticeBoard() {
                 onClaim={(chosen) => void claim(chosen)}
               />
             ))}
-          </div>
-        )}
-        {state.phase === 'done' && claiming !== undefined ? (
-          <Notice tone="success">
-            Mission done: {formatCoins(BigInt(claiming.reward))} coins went to your balance.
-          </Notice>
-        ) : null}
-        {state.failure === undefined ? null : (
-          <Notice tone="error">
-            {state.failure.message} {state.failure.hint}
-          </Notice>
+          </RowList>
         )}
       </section>
 
-      <section aria-label="Around town">
+      <section className="dp-shelf" aria-label="Around town">
         <h3 className="dp-section">Around town</h3>
         {feed.isError ? (
-          <Notice tone="error">The news could not be read. The board tries again soon.</Notice>
+          <Notice tone="error">The news could not be read. Trying again.</Notice>
         ) : null}
         {feed.entries === undefined && !feed.isError ? <Spinner label="Reading the news" /> : null}
-        {feed.entries?.length === 0 ? <p>Nothing new around town yet.</p> : null}
+        {feed.entries?.length === 0 ? <p className="dp-quiet">Nothing yet.</p> : null}
         {feed.entries !== undefined && feed.entries.length > 0 ? (
-          <ol className="dp-feed">
+          <RowList label="Around town">
             {feed.entries.map((entry) => (
-              <li key={entry.key} className="dp-feed__entry">
-                <span>{entry.text}</span>
-                <time className="dp-feed__age" dateTime={new Date(entry.at * 1_000).toISOString()}>
-                  {age(entry.at, now)}
-                </time>
-              </li>
+              <Row
+                key={entry.key}
+                label={entry.text}
+                meta={
+                  <time dateTime={new Date(entry.at * 1_000).toISOString()}>
+                    {age(entry.at, now)}
+                  </time>
+                }
+              />
             ))}
-          </ol>
+          </RowList>
         ) : null}
       </section>
-    </Panel>
+    </Sheet>
   );
 }

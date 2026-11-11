@@ -1,20 +1,16 @@
 import { shopItemBySku } from '@deeppull/game-data';
-import { Button, Notice, Spinner } from '@deeppull/ui';
+import { Button, Notice } from '@deeppull/ui';
 
 import { usePurchases } from '../../chain/PurchaseProvider.tsx';
-import { isBusy } from '../../chain/transaction-machine.ts';
 
 /**
- * The one progress indicator of a purchase. A purchase takes two transactions and a public
- * decryption in between; the player sees one action that runs and then succeeds or not.
+ * What a counter says about the purchase flow: only a failure, with the way to finish a
+ * purchase that waits between its two steps, or a refused payment. While a purchase runs, the
+ * transaction chip and the busy buy button show it; once it is paid, the row shows it owned.
  */
 export function PurchaseStatus() {
   const { state, last, stuck, resume } = usePurchases();
 
-  if (isBusy(state)) {
-    const paying = state.phase === 'preparing' || state.phase === 'pending';
-    return <Spinner label={paying ? 'Paying at the counter' : 'Checking the payment'} />;
-  }
   if (state.phase === 'failed' && state.failure !== undefined) {
     return (
       <div className="dp-stack">
@@ -29,13 +25,10 @@ export function PurchaseStatus() {
       </div>
     );
   }
-  if (state.phase === 'done' && last !== undefined) {
-    const label = shopItemBySku(last.sku).label;
-    return last.paid ? (
-      <Notice tone="success">Bought: {label}.</Notice>
-    ) : (
-      <Notice tone="warning">
-        Not enough coins for: {label}. Nothing was taken from your balance.
+  if (state.phase === 'done' && last !== undefined && !last.paid) {
+    return (
+      <Notice tone="error">
+        Not enough coins for the {shopItemBySku(last.sku).label}. Nothing was paid.
       </Notice>
     );
   }

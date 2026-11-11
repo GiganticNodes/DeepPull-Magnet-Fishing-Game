@@ -1,47 +1,81 @@
-import { LOCATIONS, cargoCapacityGrams, isLevel, vehicleByClass } from '@deeppull/game-data';
-import { Badge, Button, Meter, Notice, Panel, Spinner } from '@deeppull/ui';
-import { useDisconnect } from 'wagmi';
+import { cargoCapacityGrams, isLevel, vehicleByClass } from '@deeppull/game-data';
+import {
+  Badge,
+  CargoIcon,
+  CoinIcon,
+  DetectorIcon,
+  FuelIcon,
+  Gauge,
+  MapIcon,
+  Notice,
+  Stat,
+} from '@deeppull/ui';
+import type { ReactNode } from 'react';
+import { useConnectors } from 'wagmi';
 
+import { useGame } from '../../app/GameContext.tsx';
+import { isJudgeConnector } from '../../app/judge-connector.ts';
 import { usePlay } from '../../app/PlayContext.tsx';
 import { useScanCharges } from '../../chain/use-player.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useCargo, useCoins } from '../../chain/use-secrets.ts';
+import { formatCoins, formatPercent, formatWeight } from '../../lib/format.ts';
 import { detectorOf } from '../../systems/lake-tools.ts';
-import { formatCoins, formatPercent, formatWeight, shortAddress } from '../../lib/format.ts';
 import { tankShare } from '../../systems/shop-offers.ts';
 import { vehicleOf } from '../../systems/travel.ts';
-import { SessionGas } from './SessionGas.tsx';
+import { GasWarning } from './SessionGas.tsx';
 import { TransactionChip } from './TransactionChip.tsx';
+
+/** A value that is still being decrypted: a turning ring, named for screen readers. */
+function Decrypting() {
+  return (
+    <span className="dp-hud__wait">
+      <span className="dp-chip__ring" aria-hidden="true" />
+      <span className="dp-sr-only">decrypting</span>
+    </span>
+  );
+}
 
 /** The coin balance: encrypted on chain, decrypted here for the wallet only. */
 function CoinBalance() {
   const coins = useCoins();
-  if (coins.isError) return <Notice tone="error">Your coins could not be decrypted.</Notice>;
-  return coins.value === undefined ? (
-    <Spinner label="Decrypting your coins" />
-  ) : (
-    <strong>{formatCoins(coins.value)} coins</strong>
+  if (coins.isError) return <Notice tone="error">Coins could not be decrypted. Retrying.</Notice>;
+  return (
+    <Stat
+      label="Coins"
+      icon={<CoinIcon />}
+      value={coins.value === undefined ? <Decrypting /> : formatCoins(coins.value)}
+      size="xl"
+      tone="brass"
+    />
   );
 }
 
 /** The hold of the vehicle the player drives: weight against capacity, and what it is worth. */
-function CargoBar() {
+function CargoLine() {
   const { profile } = usePlay();
   const vehicleClass = vehicleOf(profile);
   const cargo = useCargo(vehicleClass);
   const level = profile.cargoLevel[vehicleClass - 1] ?? 0;
   const capacity = isLevel(level) ? cargoCapacityGrams(vehicleClass, level) : 0;
 
-  if (cargo.isError) return <Notice tone="error">Your cargo could not be decrypted.</Notice>;
-  if (cargo.value === undefined) return <Spinner label="Decrypting your cargo" />;
+  if (cargo.isError) return <Notice tone="error">Cargo could not be decrypted. Retrying.</Notice>;
+  if (cargo.value === undefined) {
+    return <Stat label="Cargo" icon={<CargoIcon />} value={<Decrypting />} />;
+  }
   const grams = Number(cargo.value.grams);
   return (
-    <Meter
-      label="Cargo"
-      value={grams}
-      max={capacity}
-      valueText={`${formatWeight(grams)} of ${formatWeight(capacity)}, worth ${formatCoins(cargo.value.value)} coins`}
-    />
+    <div className="dp-hud__line">
+      <Gauge
+        label="Cargo"
+        icon={<CargoIcon />}
+        value={grams}
+        max={capacity}
+        valueText={`${formatWeight(grams)} / ${formatWeight(capacity)}`}
+        showValue
+      />
+      <Stat label="Cargo value" icon={<CoinIcon />} value={formatCoins(cargo.value.value)} />
+    </div>
   );
 }
 
@@ -51,74 +85,76 @@ function FuelGauge() {
   const vehicleClass = vehicleOf(profile);
   if (vehicleByClass(vehicleClass).tankUnits === 0) return null;
   const share = tankShare(profile, vehicleClass);
-  return <Meter label="Fuel" value={share} max={1} valueText={formatPercent(share)} />;
+  return (
+    <Gauge
+      label="Fuel"
+      icon={<FuelIcon />}
+      value={Math.round(share * 100)}
+      max={100}
+      valueText={formatPercent(share)}
+    />
+  );
 }
 
-/** The detector charges, public, once the player owns a detector. */
-function DetectorBadge() {
+/** Detector charges once the player owns a detector, and the treasure maps once there are any. */
+function ToolStats() {
   const { wallet, profile } = usePlay();
   const charges = useScanCharges(wallet);
-  const detector = detectorOf(profile.detectorLevel);
-  if (detector === undefined || charges.data === undefined) return null;
-  return (
-    <Badge tone={charges.data.charges === 0 ? 'warning' : 'neutral'}>
-      {detector.name}: {charges.data.charges} of {detector.maxCharges}
-    </Badge>
-  );
-}
-
-/** The treasure maps the player holds: decrypted, shown to this player only. */
-function MapBadge() {
   const { mapCount } = useRecordBook();
-  if (mapCount === undefined || mapCount === 0n) return null;
+  const detector = detectorOf(profile.detectorLevel);
+  const scans =
+    detector === undefined || charges.data === undefined ? null : (
+      <Stat
+        label="Detector charges"
+        icon={<DetectorIcon />}
+        value={`${charges.data.charges} / ${detector.maxCharges}`}
+      />
+    );
+  const maps =
+    mapCount === undefined || mapCount === 0n ? null : (
+      <Stat label="Treasure maps" icon={<MapIcon />} value={mapCount.toString()} />
+    );
+  if (scans === null && maps === null) return null;
   return (
-    <Badge tone="good">
-      {mapCount.toString()} treasure {mapCount === 1n ? 'map' : 'maps'}
-    </Badge>
+    <div className="dp-hud__line">
+      {scans}
+      {maps}
+    </div>
   );
 }
 
-/** Who is playing, where they are, what they drive, and what they own. */
-export function Hud({ traveling }: { readonly traveling: boolean }) {
-  const { wallet, profile } = usePlay();
-  const { mutate: disconnect } = useDisconnect();
-  const location = LOCATIONS.find((candidate) => candidate.id === profile.location);
-  const place = location?.name ?? 'Somewhere';
+/** What the player must keep in mind about this tab: a judge wallet, or a chain without FHE. */
+function TabMarks() {
+  const { network } = useGame();
+  const judge = useConnectors().some(isJudgeConnector);
   return (
-    <Panel
-      title="Your angler"
-      className="dp-hud"
-      actions={
-        <Button
-          tone="quiet"
-          onClick={() => {
-            disconnect();
-          }}
-        >
-          Disconnect
-        </Button>
-      }
-    >
-      <div className="dp-hud__grid">
-        <div className="dp-stack">
-          <p className="dp-row">
-            <Badge>{shortAddress(wallet)}</Badge>
-            <Badge tone={traveling ? 'warning' : 'good'}>
-              {traveling ? `On the road to ${place}` : place}
-            </Badge>
-            <Badge>{vehicleByClass(vehicleOf(profile)).name}</Badge>
-            <DetectorBadge />
-            <MapBadge />
-            <TransactionChip />
-          </p>
-          <CoinBalance />
-          <SessionGas />
-        </div>
-        <div className="dp-hud__meters">
-          <CargoBar />
-          <FuelGauge />
-        </div>
+    <>
+      {network.encrypted ? null : <Badge tone="warning">Local chain, not encrypted</Badge>}
+      {judge ? <Badge tone="warning">Judge wallet</Badge> : null}
+    </>
+  );
+}
+
+/**
+ * The HUD (ADR 0004): the player's values at the top left, the transaction chip and the time of
+ * day at the top right, and between them whatever the game board puts there (the trip under
+ * way, the season start). The gas warning shows only when the session key runs low.
+ */
+export function Hud({ children }: { readonly children?: ReactNode }) {
+  return (
+    <div className="dp-top">
+      <section className="dp-hud" aria-label="Your angler">
+        <CoinBalance />
+        <CargoLine />
+        <FuelGauge />
+        <ToolStats />
+        <GasWarning />
+      </section>
+      <div className="dp-top__center">{children}</div>
+      <div className="dp-status">
+        <TabMarks />
+        <TransactionChip />
       </div>
-    </Panel>
+    </div>
   );
 }

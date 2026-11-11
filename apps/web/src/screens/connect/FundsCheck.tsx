@@ -1,4 +1,5 @@
-import { Notice, Spinner } from '@deeppull/ui';
+import { Notice, Row, RowList, Spinner } from '@deeppull/ui';
+import type { ReactNode } from 'react';
 import { useBalance, useGasPrice } from 'wagmi';
 
 import {
@@ -50,63 +51,80 @@ export function useSessionFunds(
 }
 
 /**
- * What setting up costs against what the wallet holds. When it is too little on Sepolia, two
- * faucets are linked; a local node funds its accounts, so it needs none.
+ * What setting up costs against what the wallet holds, as values. When it is too little on
+ * Sepolia, two faucets are linked; a local node funds its accounts, so it needs none.
+ *
+ * @param children Rows to show before the costs, such as how long the session lasts.
  */
 export function FundsCheck({
   wallet,
   funds,
+  children,
 }: {
   readonly wallet: `0x${string}`;
   readonly funds: SessionFunds;
+  readonly children?: ReactNode;
 }) {
   const { network } = useGame();
+  const gasMoney = SESSION_GAS_MONEY[network.name];
+  const { check, balance } = funds;
+
+  const rows = (
+    <RowList label="Setting up">
+      {children}
+      <Row label="Gas money" value={formatEth(gasMoney)} unit="ETH" />
+      {check === undefined ? null : (
+        <Row label="In all, about" value={formatEth(check.needed, 'up')} unit="ETH" />
+      )}
+      {balance === undefined ? null : (
+        <Row label="Your wallet" value={formatEth(balance)} unit="ETH" />
+      )}
+    </RowList>
+  );
+
   if (funds.failed) {
     return (
-      <Notice tone="warning">
-        Your wallet balance could not be read. You can still try: your wallet checks it too.
-      </Notice>
+      <>
+        {rows}
+        <Notice tone="warning">Your wallet balance could not be read. You can still try.</Notice>
+      </>
     );
   }
-  if (funds.check === undefined || funds.balance === undefined) {
-    return <Spinner label="Checking your wallet balance" />;
+  if (check === undefined || balance === undefined) {
+    return (
+      <>
+        {rows}
+        <Spinner label="Checking your wallet" />
+      </>
+    );
   }
+  if (check.enough) return rows;
 
-  const { check, balance } = funds;
   const missing = formatEth(check.needed - balance, 'up');
+  if (network.name !== 'sepolia') {
+    return (
+      <>
+        {rows}
+        <Notice tone="warning">Send about {missing} ETH to this wallet from a node account.</Notice>
+      </>
+    );
+  }
   return (
-    <div className="dp-stack">
-      <p>
-        Setting up costs about {formatEth(check.needed, 'up')} ETH:{' '}
-        {formatEth(SESSION_GAS_MONEY[network.name])} ETH of gas money for the session key and about{' '}
-        {formatEth(check.gasCost, 'up')} ETH for this transaction. Your wallet holds{' '}
-        {formatEth(balance)} ETH.
+    <>
+      {rows}
+      <Notice tone="warning">Add about {missing} Sepolia ETH to this wallet.</Notice>
+      <p className="dp-address">
+        <code>{wallet}</code>
       </p>
-      {check.enough ? null : network.name === 'sepolia' ? (
-        <>
-          <Notice tone="warning">
-            Your wallet needs about {missing} ETH more. Sepolia ETH is free test money: ask a faucet
-            for some, then come back. This screen notices the new balance by itself.
-          </Notice>
-          <p>
-            Your address: <code className="dp-address">{wallet}</code>
-          </p>
-          <ul className="dp-faucets">
-            {SEPOLIA_FAUCETS.map((faucet) => (
-              <li key={faucet.url}>
-                <a href={faucet.url} target="_blank" rel="noopener noreferrer">
-                  {faucet.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <Notice tone="warning">
-          Your wallet needs about {missing} ETH more. Send some from a funded account of the local
-          node.
-        </Notice>
-      )}
-    </div>
+      <ul className="dp-links" aria-label="Faucets">
+        {SEPOLIA_FAUCETS.map((faucet) => (
+          <li key={faucet.url}>
+            <a href={faucet.url} target="_blank" rel="noopener noreferrer">
+              {faucet.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

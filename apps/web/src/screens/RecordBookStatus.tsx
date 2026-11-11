@@ -22,7 +22,7 @@ export function RecordBookPending({
   readonly subject: string;
 }) {
   return book.failed ? (
-    <Notice tone="error">{subject} could not be read. The game tries again in a moment.</Notice>
+    <Notice tone="error">{subject} could not be read. Trying again.</Notice>
   ) : (
     <Spinner label={reading} />
   );
@@ -31,8 +31,6 @@ export function RecordBookPending({
 /** Shown above a loaded screen when newer records could not be read: it may be behind. */
 export function RecordBookLag({ book }: { readonly book: RecordBookFlags }) {
   return book.ready && book.failed ? (
-    <Notice tone="warning">
-      Your newest catches could not be read yet. The game tries again in a moment.
-    </Notice>
+    <Notice tone="warning">Your newest catches could not be read. Trying again.</Notice>
   ) : null;
 }

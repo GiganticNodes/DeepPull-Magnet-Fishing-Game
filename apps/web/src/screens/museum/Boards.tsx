@@ -1,8 +1,14 @@
 import { COLLECTION_SIZE, LAKE_IDS, TOOL_CLASSES, vehicleByClass } from '@deeppull/game-data';
+import { LockIcon, Row, RowList } from '@deeppull/ui';
 import { isAddressEqual } from 'viem';
 
 import type { RosterEntry } from '../../chain/use-roster.ts';
-import { curatorBoard, progressBoard } from '../../knowledge/museum.ts';
+import {
+  collectionCounts,
+  curatorBoard,
+  progressBoard,
+  type CollectionKind,
+} from '../../knowledge/museum.ts';
 import { anglerName, formatCount } from './exhibit-text.ts';
 
 /**
@@ -16,86 +22,82 @@ export interface BoardsProps {
   readonly wallet: `0x${string}`;
 }
 
-/** The magnets of an angler in words: `Rope magnet level 3, Winch magnet level 1`. */
+const KIND_LABEL: Readonly<Record<CollectionKind, string>> = {
+  item: 'Items',
+  container: 'Containers',
+  hazard: 'Hazards',
+  content: 'Contents',
+};
+
+const KINDS = Object.keys(KIND_LABEL) as CollectionKind[];
+
+/** The magnets of an angler in words: `Rope Magnet level 3, Winch Magnet level 1`. */
 function magnetsText(levels: readonly number[]): string {
   const owned = TOOL_CLASSES.flatMap((toolClass) => {
     const level = levels[toolClass - 1] ?? 0;
     return level > 0 ? [`${vehicleByClass(toolClass).toolName} level ${level}`] : [];
   });
-  return owned.length === 0 ? 'None' : owned.join(', ');
+  return owned.length === 0 ? 'No magnet' : owned.join(', ');
 }
 
-function rowClass(player: `0x${string}`, wallet: `0x${string}`): string | undefined {
-  return isAddressEqual(player, wallet) ? 'dp-table__row--self' : undefined;
+/** The rank and the angler of a board row. */
+function Ranked({ rank, name }: { readonly rank: number; readonly name: string }) {
+  return (
+    <>
+      <span className="dp-rank">{rank}</span>
+      {name}
+    </>
+  );
 }
 
+/** Museum points; a row opens on the collection by kind. A tie goes to who reached it first. */
 export function CuratorBoard({ roster, wallet }: BoardsProps) {
   return (
-    <div className="dp-table-wrap">
-      <table className="dp-table">
-        <caption>Museum points. A tie goes to the angler who reached the score first.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Rank</th>
-            <th scope="col">Angler</th>
-            <th scope="col">Points</th>
-            <th scope="col">Registered</th>
-          </tr>
-        </thead>
-        <tbody>
-          {curatorBoard(roster).map((row) => (
-            <tr key={row.player} className={rowClass(row.player, wallet)}>
-              <td>{row.rank}</td>
-              <th scope="row">{anglerName(row.player, wallet)}</th>
-              <td>{formatCount(row.points)}</td>
-              <td>
-                {row.registered} of {COLLECTION_SIZE}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <RowList label="Curator board">
+      {curatorBoard(roster).map((row) => {
+        const entry = roster.find((candidate) => isAddressEqual(candidate.player, row.player));
+        const counts = entry === undefined ? undefined : collectionCounts(entry.museum);
+        return (
+          <Row
+            key={row.player}
+            label={<Ranked rank={row.rank} name={anglerName(row.player, wallet)} />}
+            meta={`${row.registered} / ${COLLECTION_SIZE} registered`}
+            value={formatCount(row.points)}
+            unit="pts"
+            details={
+              counts === undefined
+                ? undefined
+                : KINDS.map(
+                    (kind) =>
+                      `${KIND_LABEL[kind]} ${counts.byKind[kind].registered} / ${counts.byKind[kind].total}`,
+                  ).join(', ')
+            }
+          />
+        );
+      })}
+    </RowList>
   );
 }
 
+/** The biggest vehicle first, then magnet levels, lake permits, and casts. */
 export function ProgressBoard({ roster, wallet }: BoardsProps) {
   return (
-    <div className="dp-table-wrap">
-      <table className="dp-table">
-        <caption>The biggest vehicle first, then magnet levels, lake permits, and casts.</caption>
-        <thead>
-          <tr>
-            <th scope="col">Rank</th>
-            <th scope="col">Angler</th>
-            <th scope="col">Vehicle</th>
-            <th scope="col">Magnets</th>
-            <th scope="col">Permits</th>
-            <th scope="col">Casts</th>
-          </tr>
-        </thead>
-        <tbody>
-          {progressBoard(roster).map((row) => (
-            <tr key={row.player} className={rowClass(row.player, wallet)}>
-              <td>{row.rank}</td>
-              <th scope="row">{anglerName(row.player, wallet)}</th>
-              <td>
-                {row.vehicleClass === undefined ? 'None' : vehicleByClass(row.vehicleClass).name}
-              </td>
-              <td>{magnetsText(row.magnetLevels)}</td>
-              <td>
-                {row.permits} of {LAKE_IDS.length}
-              </td>
-              <td>{formatCount(row.casts)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <RowList label="Progress board">
+      {progressBoard(roster).map((row) => (
+        <Row
+          key={row.player}
+          label={<Ranked rank={row.rank} name={anglerName(row.player, wallet)} />}
+          meta={`${row.vehicleClass === undefined ? 'No vehicle' : vehicleByClass(row.vehicleClass).name}, ${row.permits} / ${LAKE_IDS.length} permits`}
+          value={formatCount(row.casts)}
+          unit="casts"
+          details={magnetsText(row.magnetLevels)}
+        />
+      ))}
+    </RowList>
   );
 }
 
-/** Both public boards with their headings. */
+/** Both public boards, and the one that stays secret until the end. */
 export function Boards({ roster, wallet }: BoardsProps) {
   return (
     <>
@@ -103,9 +105,9 @@ export function Boards({ roster, wallet }: BoardsProps) {
       <CuratorBoard roster={roster} wallet={wallet} />
       <h3 className="dp-section">Progress board</h3>
       <ProgressBoard roster={roster} wallet={wallet} />
-      <p className="dp-museum__note">
-        The Tycoon board of earnings stays encrypted until the season ends.
-      </p>
+      <RowList label="Tycoon board">
+        <Row icon={<LockIcon />} label="Tycoon board" meta="Secret until the season ends" />
+      </RowList>
     </>
   );
 }

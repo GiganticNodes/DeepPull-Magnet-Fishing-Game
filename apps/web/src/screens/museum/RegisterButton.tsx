@@ -1,59 +1,68 @@
 import { Button, Notice } from '@deeppull/ui';
-import { useState } from 'react';
 
 import { useExhibits } from '../../chain/ExhibitProvider.tsx';
 import { isBusy } from '../../chain/transaction-machine.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
 import { publicityWarning } from './exhibit-text.ts';
 
-export interface RegisterButtonProps {
+/** A registration the player asked for and has not confirmed yet. */
+export interface PendingRegistration {
   readonly record: OwnRecord;
   /** What the record holds, as the player knows it. */
   readonly name: string;
 }
 
-/**
- * Registers a find at the museum after the player has read what becomes public: the find, the
- * lake, and the cell. Registering costs no coins but tells every rival where it came from.
- */
-export function RegisterButton({ record, name }: RegisterButtonProps) {
-  const { state, register } = useExhibits();
-  const [confirming, setConfirming] = useState(false);
-  const busy = isBusy(state);
+export interface RegisterButtonProps extends PendingRegistration {
+  /** Asks the sheet to show what becomes public before anything is sent. */
+  readonly onAsk: (pending: PendingRegistration) => void;
+}
 
-  if (!confirming) {
-    return (
-      <Button
-        tone="quiet"
-        busy={busy}
-        aria-label={`Register the ${name} at the museum`}
-        onClick={() => {
-          setConfirming(true);
-        }}
-      >
-        Register
-      </Button>
-    );
-  }
+/** The quiet button of a row that asks to register a find at the museum. */
+export function RegisterButton({ record, name, onAsk }: RegisterButtonProps) {
+  const { state } = useExhibits();
   return (
-    <div className="dp-stack">
-      <Notice tone="warning">{publicityWarning(name, record.lakeId, record.cell)}</Notice>
-      <div className="dp-row">
+    <Button
+      tone="quiet"
+      busy={isBusy(state)}
+      aria-label={`Register the ${name} at the museum`}
+      onClick={() => {
+        onAsk({ record, name });
+      }}
+    >
+      Register
+    </Button>
+  );
+}
+
+/**
+ * The foot of a sheet while a registration waits for the player's word: what becomes public
+ * (the find, the lake, and the cell), then register publicly or keep it secret. Registering
+ * costs no coins but tells every rival where the find came from.
+ */
+export function RegisterConfirm({
+  pending,
+  onDone,
+}: {
+  readonly pending: PendingRegistration;
+  readonly onDone: () => void;
+}) {
+  const { state, register } = useExhibits();
+  return (
+    <div className="dp-confirm">
+      <Notice tone="warning">
+        {publicityWarning(pending.name, pending.record.lakeId, pending.record.cell)}
+      </Notice>
+      <div className="dp-confirm__actions">
         <Button
-          busy={busy}
+          busy={isBusy(state)}
           onClick={() => {
-            setConfirming(false);
-            register(record.id);
+            onDone();
+            register(pending.record.id);
           }}
         >
           Register publicly
         </Button>
-        <Button
-          tone="quiet"
-          onClick={() => {
-            setConfirming(false);
-          }}
-        >
+        <Button tone="quiet" onClick={onDone}>
           Keep it secret
         </Button>
       </div>

@@ -4,7 +4,7 @@ import {
   type Container,
   type ContainerContent,
 } from '@deeppull/game-data';
-import { Badge, Notice, tierLabel, TIER_TONES } from '@deeppull/ui';
+import { ChestIcon, Notice, TIER_TONES, Tag } from '@deeppull/ui';
 
 import { isBusy, type TransactionState } from '../../chain/transaction-machine.ts';
 import { formatCoins } from '../../lib/format.ts';
@@ -17,8 +17,9 @@ export interface ContainerOpeningProps {
 }
 
 /**
- * The opening of a container (PRD 14): the box shakes while the transaction runs, then lights
- * up in the color of the content's tier and shows what was inside.
+ * The opening of a container (PRD 14): the chest shakes while the transaction runs, then what
+ * was inside hangs on a catch tag in the color of its tier. Mount it with a new key per opening
+ * so that its tag swings.
  */
 export function ContainerOpening({ container, state, content }: ContainerOpeningProps) {
   if (state.phase === 'failed') {
@@ -30,29 +31,22 @@ export function ContainerOpening({ container, state, content }: ContainerOpening
   }
   if (isBusy(state) || content === undefined) {
     return (
-      <div className="dp-opening dp-opening--shaking" role="status">
-        <span className="dp-opening__box" aria-hidden="true" />
-        <span>Opening the {container.name}...</span>
-      </div>
+      <p className="dp-opening" role="status">
+        <ChestIcon />
+        <span>Opening the {container.name}</span>
+      </p>
     );
   }
 
-  const tone = TIER_TONES[content.tier];
-  const value = contentValue(content.code);
+  const map = content.code === TREASURE_MAP_CODE;
   return (
-    <div className={`dp-opening dp-opening--open dp-opening--${tone}`} role="status">
-      <span className="dp-opening__box" aria-hidden="true" />
-      <div className="dp-stack">
-        <strong>
-          The {container.name} held: {content.name}
-        </strong>
-        <Badge tone={tone}>{tierLabel(tone)}</Badge>
-        <span>
-          {content.code === TREASURE_MAP_CODE
-            ? 'A Torn Treasure Map: use it on a cell of a private lake to raise an Epic or Legendary find there.'
-            : `Worth ${formatCoins(BigInt(value))} coins, added to the cargo.`}
-        </span>
-      </div>
+    <div className="dp-tag-slot" role="status">
+      <Tag
+        title={content.name}
+        value={map ? '+1' : formatCoins(BigInt(contentValue(content.code)))}
+        unit={map ? 'map' : 'coins'}
+        tier={TIER_TONES[content.tier]}
+      />
     </div>
   );
 }

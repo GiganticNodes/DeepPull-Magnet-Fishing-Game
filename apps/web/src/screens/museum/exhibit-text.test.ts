@@ -1,58 +1,63 @@
 import { describe, expect, it } from 'vitest';
 
-import { anglerName, formatCount, publicityWarning, registeredText } from './exhibit-text.ts';
+import { anglerName, findTag, formatCount, publicityWarning } from './exhibit-text.ts';
 
 const WRENCH = 16;
 const TIN_COIN_BOX = 49;
 const COPPER_COINS = 105;
 
-describe('registeredText', () => {
-  it('names the find with its points', () => {
+describe('findTag', () => {
+  it('hangs the find on a tag with its points and tier', () => {
     expect(
-      registeredText({
+      findTag({
         recordId: 1n,
         code: WRENCH,
         contentCode: 0,
         award: { points: 2, firstDiscovery: false },
       }),
-    ).toBe('Registered: Wrench. +2 points.');
+    ).toEqual({ title: 'Wrench', points: 2, tier: 'common', firstDiscovery: false });
   });
 
-  it('celebrates a first discovery of the season', () => {
+  it('names a container with its content and takes the tier of the content', () => {
     expect(
-      registeredText({
+      findTag({
         recordId: 1n,
         code: TIN_COIN_BOX,
         contentCode: COPPER_COINS,
         award: { points: 24, firstDiscovery: true },
       }),
-    ).toBe(
-      'Registered: Tin Coin Box with Copper Coins. +24 points, and a plaque: you found it first this season!',
-    );
+    ).toEqual({
+      title: 'Tin Coin Box with Copper Coins',
+      points: 24,
+      tier: 'common',
+      firstDiscovery: true,
+    });
   });
 
-  it('says why a known find earns nothing', () => {
+  it('keeps a known find on its tag, with no new points', () => {
     expect(
-      registeredText({
+      findTag({
         recordId: 1n,
         code: WRENCH,
         contentCode: 0,
         award: { points: 0, firstDiscovery: false },
+      })?.points,
+    ).toBe(0);
+  });
+
+  it('hangs no tag when the award was not read or the catch held nothing', () => {
+    expect(
+      findTag({ recordId: 1n, code: WRENCH, contentCode: 0, award: undefined }),
+    ).toBeUndefined();
+    expect(
+      findTag({
+        recordId: 1n,
+        code: 0,
+        contentCode: 0,
+        award: { points: 0, firstDiscovery: false },
       }),
-    ).toBe('Registered: Wrench. It was in your collection already, so no new points.');
-  });
-
-  it('names the find without points when somebody else finished the registration', () => {
-    expect(registeredText({ recordId: 1n, code: WRENCH, contentCode: 0, award: undefined })).toBe(
-      'Registered: Wrench.',
-    );
-    expect(registeredText(undefined)).toBe('Your find is registered.');
-  });
-
-  it('says so when the record held nothing', () => {
-    expect(registeredText({ recordId: 1n, code: 0, contentCode: 0, award: undefined })).toBe(
-      'The curator found nothing in this catch to register.',
-    );
+    ).toBeUndefined();
+    expect(findTag(undefined)).toBeUndefined();
   });
 });
 
@@ -76,7 +81,7 @@ describe('formatCount', () => {
 describe('publicityWarning', () => {
   it('names what everybody will see: the find, the lake, and the cell', () => {
     expect(publicityWarning('Wrench', 3, 25)).toBe(
-      'Registering is public: everybody will see that you found the Wrench in City River, at cell B3.',
+      'Everybody will see that the Wrench came from City River, cell B3.',
     );
   });
 });
