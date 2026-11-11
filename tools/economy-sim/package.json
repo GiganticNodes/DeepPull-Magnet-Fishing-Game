@@ -4,6 +4,9 @@
   "private": true,
   "description": "Economy simulator for Deep Pull: per cast analytics and the Monte Carlo progression of PRD section 9",
   "type": "module",
+  "exports": {
+    ".": "./src/analytics.ts"
+  },
   "scripts": {
     "start": "pnpm --filter @deeppull/game-data build && node src/cli.ts",
     "test": "vitest run",
