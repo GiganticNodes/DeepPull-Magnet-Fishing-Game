@@ -59,6 +59,16 @@ export interface PublicFlagProof {
   readonly decryptionProof: Hex;
 }
 
+/** Publicly decryptable values with the proof a contract verifies. */
+export interface PublicValuesProof {
+  /** The clear values in the order of the handles; a flag reads as 1n or 0n. */
+  readonly values: readonly bigint[];
+  /** The clear values, ABI encoded in the order of the handles, as `FHE.checkSignatures` expects. */
+  readonly abiEncodedCleartexts: Hex;
+  /** The KMS signatures for those clear values. */
+  readonly decryptionProof: Hex;
+}
+
 /** Decryption on demand, for values a transaction has just produced. */
 export interface GameDecryption {
   /**
@@ -68,6 +78,11 @@ export interface GameDecryption {
   readonly decryptOwn: (handles: readonly Hex[]) => Promise<bigint[]>;
   /** Decrypts a flag that the contract marked publicly decryptable, with its KMS proof. */
   readonly provePublicFlag: (handle: Hex) => Promise<PublicFlagProof>;
+  /**
+   * Decrypts several publicly decryptable values with one KMS proof. Pass the handles in the
+   * order the contract lists them for `FHE.checkSignatures`.
+   */
+  readonly provePublicValues: (handles: readonly Hex[]) => Promise<PublicValuesProof>;
 }
 
 /**
@@ -101,6 +116,14 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
         const result = await retrying(() => decryptPublicValues([handle]), FRESH_HANDLE_RETRY);
         return {
           flag: clearBoolean(result.clearValues[handle]),
+          abiEncodedCleartexts: result.abiEncodedClearValues,
+          decryptionProof: result.decryptionProof,
+        };
+      },
+      async provePublicValues(handles) {
+        const result = await retrying(() => decryptPublicValues([...handles]), FRESH_HANDLE_RETRY);
+        return {
+          values: handles.map((handle) => clearInteger(result.clearValues[handle])),
           abiEncodedCleartexts: result.abiEncodedClearValues,
           decryptionProof: result.decryptionProof,
         };
