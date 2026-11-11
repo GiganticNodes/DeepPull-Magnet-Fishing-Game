@@ -310,6 +310,8 @@ const NAMED_SOUNDS = {
   'ambience-museum': { channel: 'ambience', loop: true },
   'ambience-night': { channel: 'ambience', loop: true },
   'ambience-rain': { channel: 'ambience', loop: true },
+  // Positional world sounds (PRD 16.1).
+  waterfall: { channel: 'ambience', loop: true },
   // Music per area (PRD 16.3).
   'music-town': { channel: 'music', loop: true },
   'music-village-pond': { channel: 'music', loop: true },

@@ -25,6 +25,9 @@ import { formatDuration, shortAddress } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
 import { isAnyRunning, useActivityStore } from '../../state/activity-store.ts';
 import { SessionGas } from '../hud/SessionGas.tsx';
+import { AudioSettings } from './AudioSettings.tsx';
+import { ControlSettings } from './ControlSettings.tsx';
+import { GraphicsSettings } from './GraphicsSettings.tsx';
 import { confirmationText, type SessionEnding } from './settings-text.ts';
 
 const RETURN_ACTION = 'returnGas';
@@ -154,6 +157,9 @@ export function SettingsScreen() {
 
   return (
     <Panel title="Settings">
+      <AudioSettings />
+      <GraphicsSettings />
+      <ControlSettings />
       <h3 className="dp-section">Session key</h3>
       <p>
         Your moves are sent by a session key that lives in this browser. It holds gas money only,

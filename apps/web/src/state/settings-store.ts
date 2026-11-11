@@ -22,7 +22,16 @@ export const VOLUME_CHANNELS = [
 
 /** What a key can do. Task 7's input system resolves keys to these actions. */
 export type InputAction =
-  'forward' | 'back' | 'left' | 'right' | 'interact' | 'inventory' | 'map' | 'journal' | 'close';
+  | 'forward'
+  | 'back'
+  | 'left'
+  | 'right'
+  | 'interact'
+  | 'inventory'
+  | 'map'
+  | 'journal'
+  | 'close'
+  | 'debug';
 
 export const INPUT_ACTIONS = [
   'forward',
@@ -34,12 +43,16 @@ export const INPUT_ACTIONS = [
   'map',
   'journal',
   'close',
+  'debug',
 ] as const satisfies readonly InputAction[];
 
 /** Keys per action, as `KeyboardEvent.code` values: physical keys, whatever the layout. */
 export type Bindings = Readonly<Record<InputAction, readonly string[]>>;
 
-/** PRD 13.7: WASD or arrows to drive, E to interact, Tab for the inventory, M for the map. */
+/**
+ * PRD 13.7: WASD or arrows to drive, E to interact, Tab for the inventory, M for the map. F3
+ * shows the debug overlay of ADR 0003.
+ */
 export const DEFAULT_BINDINGS: Bindings = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
@@ -50,6 +63,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   map: ['KeyM'],
   journal: ['KeyJ'],
   close: ['Escape'],
+  debug: ['F3'],
 };
 
 /** Keys one action may hold at most. */

@@ -1,0 +1,91 @@
+/*
+ * Touch controls (PRD 13.7): the joystick at the bottom left, above the dock, and the action
+ * buttons at the bottom right. Both stay inside the safe area in portrait and landscape and sit
+ * under the sheets (z-index 40), which cover them while a panel is open.
+ */
+
+.dp-stick {
+  --dp-stick-size: 128px;
+
+  position: fixed;
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 64px);
+  left: max(var(--dp-space-4), env(safe-area-inset-left));
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: var(--dp-stick-size);
+  height: var(--dp-stick-size);
+  border: 2px solid var(--dp-shoal);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dp-silt) 55%, transparent);
+
+  /* The pad owns the finger: no scroll, no zoom, no text selection, no callout. */
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.dp-stick__knob {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--dp-reed);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.dp-touch-actions {
+  position: fixed;
+  right: max(var(--dp-space-4), env(safe-area-inset-right));
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 64px);
+  z-index: 30;
+  display: grid;
+  grid-template-areas:
+    '. map'
+    'bag act';
+  gap: var(--dp-space-3);
+  align-items: end;
+  justify-items: end;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dp-touch-actions__map {
+  grid-area: map;
+}
+
+.dp-touch-actions__bag {
+  grid-area: bag;
+}
+
+.dp-touch-actions__interact {
+  grid-area: act;
+}
+
+.dp-touch-actions .dp-icon-button {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--dp-shoal);
+}
+
+.dp-touch-actions__interact .dp-icon-button {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--dp-brass);
+  color: var(--dp-silt);
+}
+
+.dp-touch-actions__interact .dp-icon-button .dp-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* A phone on its side has little height: a smaller pad leaves the HUD above it clear. */
+@media (orientation: landscape) and (height <= 480px) {
+  .dp-stick {
+    --dp-stick-size: 108px;
+  }
+}

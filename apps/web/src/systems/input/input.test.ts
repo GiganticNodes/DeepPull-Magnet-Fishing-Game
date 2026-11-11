@@ -7,10 +7,12 @@ import {
   handleKeyUp,
   isHeld,
   isTypingTarget,
+  movesFocus,
   onAction,
   readMove,
   releaseAll,
   setAnalogMove,
+  triggerAction,
 } from './input.ts';
 
 function key(code: string, init: KeyboardEventInit = {}, target?: EventTarget): KeyboardEvent {
@@ -83,5 +85,61 @@ describe('input', () => {
     setAnalogMove({ x: 1, y: 0 });
     releaseAll();
     expect(readMove()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('keeps one analog value per device, so a pad at rest never cancels the joystick', () => {
+    setAnalogMove({ x: 0.4, y: 0.2 }, 'touch');
+    setAnalogMove({ x: 0, y: 0 }, 'gamepad');
+    expect(readMove().x).toBeCloseTo(0.4);
+    setAnalogMove({ x: 0.4, y: 0.9 }, 'gamepad');
+    expect(readMove()).toEqual({ x: 0.8, y: 1 });
+    setAnalogMove({ x: 0, y: 0 }, 'touch');
+    expect(readMove().x).toBeCloseTo(0.4);
+    releaseAll();
+    expect(readMove()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('lets Tab move the focus while a control of the page has focus', () => {
+    const inventory = vi.fn();
+    const stop = onAction('inventory', inventory);
+    const button = document.createElement('button');
+    document.body.append(button);
+    const onButton = key('Tab', {}, button);
+    handleKeyDown(onButton, DEFAULT_BINDINGS);
+    expect(onButton.defaultPrevented).toBe(false);
+    const back = key('Tab', { shiftKey: true }, document.body);
+    handleKeyDown(back, DEFAULT_BINDINGS);
+    expect(back.defaultPrevented).toBe(false);
+    expect(inventory).not.toHaveBeenCalled();
+
+    // On the page itself, where the focus rests while the player looks at the world.
+    const onPage = key('Tab', {}, document.body);
+    handleKeyDown(onPage, DEFAULT_BINDINGS);
+    expect(onPage.defaultPrevented).toBe(true);
+    expect(inventory).toHaveBeenCalledTimes(1);
+    expect(movesFocus(key('KeyE', {}, button))).toBe(false);
+    button.remove();
+    stop();
+  });
+
+  it('toggles the debug overlay with F3 and keeps F3 from searching the page', () => {
+    expect(DEFAULT_BINDINGS.debug).toEqual(['F3']);
+    const debug = vi.fn();
+    const stop = onAction('debug', debug);
+    const f3 = key('F3');
+    handleKeyDown(f3, DEFAULT_BINDINGS);
+    expect(debug).toHaveBeenCalledTimes(1);
+    expect(f3.defaultPrevented).toBe(true);
+    stop();
+  });
+
+  it('fires the handlers of an action from a gamepad or touch button', () => {
+    const map = vi.fn();
+    const stop = onAction('map', map);
+    triggerAction('map');
+    expect(map).toHaveBeenCalledTimes(1);
+    stop();
+    triggerAction('map');
+    expect(map).toHaveBeenCalledTimes(1);
   });
 });
