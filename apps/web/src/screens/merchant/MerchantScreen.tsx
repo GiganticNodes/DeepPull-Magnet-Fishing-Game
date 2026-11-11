@@ -13,19 +13,24 @@ import { usePlay } from '../../app/PlayContext.tsx';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
+import { useChainNow } from '../../chain/use-chain-now.ts';
+import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useCargo, useCoins } from '../../chain/use-secrets.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
-import { formatCoins, formatWeight } from '../../lib/format.ts';
+import { inventoryOf, saleWarnings } from '../../knowledge/inventory.ts';
+import { formatCoins, formatDuration, formatWeight } from '../../lib/format.ts';
 import { offersOf } from '../../systems/shop-offers.ts';
 import { ownedVehicles } from '../../systems/travel.ts';
 import { OfferList } from '../shop/OfferList.tsx';
 
 /** The hold of one vehicle at the merchant's scale, with the button that sells all of it. */
 function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
-  const { client } = useGame();
+  const { client, instance } = useGame();
   const { account, profile } = usePlay();
   const refresh = usePlayerRefresh();
   const cargo = useCargo(vehicleClass);
+  const book = useRecordBook();
+  const now = useChainNow();
   const { state, machine } = useTransactionMachine();
   const [soldFor, setSoldFor] = useState<bigint>();
 
@@ -34,6 +39,13 @@ function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
   const capacity = isLevel(level) ? cargoCapacityGrams(vehicleClass, level) : 0;
   const held = cargo.value;
   const empty = held?.grams === 0n && held.value === 0n;
+  const hold = inventoryOf(book.records, profile).find(
+    (candidate) => candidate.vehicleClass === vehicleClass,
+  );
+  const warnings =
+    hold === undefined || held === undefined
+      ? []
+      : saleWarnings(hold, !empty, now, instance.seasonEnd);
 
   const sell = async (): Promise<void> => {
     if (held === undefined) return;
@@ -63,6 +75,13 @@ function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
             valueText={`${formatWeight(Number(held.grams))} of ${formatWeight(capacity)}, worth ${formatCoins(held.value)} coins`}
           />
         )}
+        {warnings.map((warning) => (
+          <Notice key={warning.kind} tone="warning">
+            {warning.kind === 'unopened'
+              ? `${warning.count === 1 ? 'One container is' : `${warning.count} containers are`} still closed. A closed container sells for nothing: open it in your inventory first.`
+              : `The season ends in ${formatDuration(warning.secondsLeft)}. Cargo that is not sold by then does not count.`}
+          </Notice>
+        ))}
         <Button
           busy={isBusy(state)}
           disabled={held === undefined || empty}

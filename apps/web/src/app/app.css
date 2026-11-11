@@ -254,6 +254,80 @@ body {
   opacity: 0.4;
 }
 
+/* The opening of a container: the box shakes, then lights up in the tier color. */
+.dp-opening {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-4);
+  margin-bottom: var(--dp-space-3);
+  padding: var(--dp-space-3);
+  border: 1px solid var(--dp-color-water-700);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+}
+
+.dp-opening__box {
+  flex: none;
+  width: 48px;
+  height: 36px;
+  border: 3px solid var(--dp-color-brass-600);
+  border-radius: 4px;
+  background: #6b4a2b;
+}
+
+.dp-opening--shaking .dp-opening__box {
+  animation: dp-shake 400ms ease-in-out infinite;
+}
+
+.dp-opening--open .dp-opening__box {
+  box-shadow: 0 0 18px 6px var(--dp-opening-light, var(--dp-tier-common));
+}
+
+.dp-opening--junk {
+  --dp-opening-light: var(--dp-tier-junk);
+}
+
+.dp-opening--common {
+  --dp-opening-light: var(--dp-tier-common);
+}
+
+.dp-opening--uncommon {
+  --dp-opening-light: var(--dp-tier-uncommon);
+}
+
+.dp-opening--rare {
+  --dp-opening-light: var(--dp-tier-rare);
+}
+
+.dp-opening--epic {
+  --dp-opening-light: var(--dp-tier-epic);
+}
+
+.dp-opening--legendary {
+  --dp-opening-light: var(--dp-tier-legendary);
+}
+
+@keyframes dp-shake {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(-6deg);
+  }
+
+  75% {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-opening--shaking .dp-opening__box {
+    animation: none;
+  }
+}
+
 .dp-legend {
   display: flex;
   flex-wrap: wrap;

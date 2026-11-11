@@ -49,6 +49,26 @@ describe('describeFailure', () => {
     }
   });
 
+  it('knows the contract errors of the town systems and the reveal', () => {
+    for (const name of [
+      'RecordSold',
+      'AlreadyOpened',
+      'NoScanCharge',
+      'MapsNotAllowedHere',
+      'MissionNotComplete',
+      'CosmeticDoesNotFit',
+      'AlreadyExhibited',
+      'ExhibitNotRequested',
+      'SeasonNotOver',
+      'RevealOutOfOrder',
+      'RecordNotRevealed',
+    ]) {
+      const failure = describeFailure(revert(name));
+      expect(failure.code, name).toBe(name);
+      expect(failure.message, name).not.toContain('refused this action');
+    }
+  });
+
   it('names a contract error it has no words for', () => {
     const failure = describeFailure(revert('SomethingNew'));
     expect(failure.code).toBe('SomethingNew');

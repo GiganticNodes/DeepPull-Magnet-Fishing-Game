@@ -7,6 +7,7 @@ import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { locationOf } from '../systems/travel.ts';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
 import { Hud } from './hud/Hud.tsx';
+import { InventoryScreen } from './inventory/InventoryScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
@@ -17,12 +18,13 @@ const PANEL_LABEL: Readonly<Record<GamePanel, string>> = {
   fishing: 'Fishing',
   merchant: 'Merchant',
   workshop: 'Workshop',
+  inventory: 'Inventory',
   map: 'Map',
 };
 
 /** What a player can do in Town, and at a lake: the first panel opens on arrival. */
-const TOWN_PANELS: readonly GamePanel[] = ['merchant', 'workshop', 'map'];
-const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'map'];
+const TOWN_PANELS: readonly GamePanel[] = ['merchant', 'workshop', 'inventory', 'map'];
+const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'map'];
 
 /**
  * The game of a registered player with a session key and a permit: the HUD, the trip that is
@@ -45,7 +47,11 @@ export function GameBoard() {
       <Hud traveling={traveling} />
       <PurchaseStatus />
       {traveling ? (
-        <TravelProgress remaining={remaining} />
+        <>
+          <TravelProgress remaining={remaining} />
+          {/* Containers can be opened on the road too. */}
+          <InventoryScreen />
+        </>
       ) : (
         <>
           <nav className="dp-row" aria-label="Places">
@@ -65,6 +71,7 @@ export function GameBoard() {
           {open === 'fishing' && location !== 0 ? <FishingScreen lakeId={location} /> : null}
           {open === 'merchant' ? <MerchantScreen /> : null}
           {open === 'workshop' ? <WorkshopScreen /> : null}
+          {open === 'inventory' ? <InventoryScreen /> : null}
           {open === 'map' ? <MapScreen /> : null}
         </>
       )}
