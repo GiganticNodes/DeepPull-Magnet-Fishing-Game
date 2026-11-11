@@ -41,4 +41,11 @@ export default defineConfig({
       accounts: [configVariable('SEPOLIA_PRIVATE_KEY')],
     },
   },
+  // The season scripts verify every deployed contract on Etherscan, and on Etherscan only, so
+  // that a verification run does not depend on a second explorer (CLAUDE.md section 16).
+  verify: {
+    etherscan: { apiKey: configVariable('ETHERSCAN_API_KEY') },
+    blockscout: { enabled: false },
+    sourcify: { enabled: false },
+  },
 });
