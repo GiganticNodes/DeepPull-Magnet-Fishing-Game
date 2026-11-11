@@ -2,13 +2,17 @@
   "name": "@deeppull/fhe-client",
   "version": "0.0.0",
   "private": true,
-  "description": "Zama SDK configuration, typed contract bindings, season instances, and React hooks for Deep Pull",
+  "description": "Zama SDK configuration, typed contract bindings, season instances, React hooks, and Node decryption for Deep Pull",
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
     }
   },
   "files": [
