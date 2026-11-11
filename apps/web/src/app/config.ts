@@ -23,6 +23,39 @@ export const SESSION_GAS_MONEY: Readonly<Record<NetworkName, bigint>> = {
 };
 
 /**
+ * Gas budgeted for the wallet transaction that sets up a session, in the funds check before
+ * it is sent (PRD 8.19). `packages/contracts/GAS.md` measures `register` at 390,258 gas and
+ * `setSession` at 69,666 on the mock; the budget leaves headroom for the gas limit a wallet
+ * sets above its estimate.
+ */
+export const SESSION_SETUP_GAS: Readonly<Record<'register' | 'renew', bigint>> = {
+  register: 500_000n,
+  renew: 100_000n,
+};
+
+/** A public faucet that hands out test ETH. */
+export interface Faucet {
+  readonly name: string;
+  readonly url: string;
+}
+
+/**
+ * Sepolia faucets the funds check links when the wallet holds too little ETH. Both are run by
+ * well known infrastructure providers (Google Cloud and Alchemy); their pages were checked on
+ * November 11, 2026. A local node needs no faucet: its accounts are funded.
+ */
+export const SEPOLIA_FAUCETS: readonly Faucet[] = [
+  {
+    name: 'Google Cloud Web3 faucet',
+    url: 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia',
+  },
+  { name: 'Alchemy Sepolia faucet', url: 'https://www.alchemy.com/faucets/ethereum-sepolia' },
+];
+
+/** How often the funds check reads the wallet balance again, in milliseconds. */
+export const WALLET_BALANCE_REFRESH_MS = 10_000;
+
+/**
  * Account 1 of a Hardhat node, offered as a test wallet when the season runs on a local node.
  * The node signs for it; the account is public knowledge and worthless on any real network.
  */

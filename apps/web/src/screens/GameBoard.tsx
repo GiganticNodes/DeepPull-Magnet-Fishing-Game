@@ -11,6 +11,7 @@ import { InventoryScreen } from './inventory/InventoryScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
+import { SettingsScreen } from './settings/SettingsScreen.tsx';
 import { PurchaseStatus } from './shop/PurchaseStatus.tsx';
 import { WorkshopScreen } from './workshop/WorkshopScreen.tsx';
 
@@ -96,7 +97,7 @@ export function GameBoard() {
 
           {/* Panel slot: journal. */}
 
-          {/* Panel slot: settings. */}
+          {open === 'settings' ? <SettingsScreen /> : null}
         </>
       )}
     </div>
