@@ -1,0 +1,1337 @@
+# Deep Pull: Product Requirements Document
+
+| Field | Value |
+|---|---|
+| Product | Deep Pull (working title): confidential 3D magnet fishing |
+| Version | 2.0 |
+| Date | November 11, 2026 |
+| Target | Zama Developer Program Mainnet Season 5: Confidential Gaming |
+| Submission deadline | December 14, 2026, 23:59 AOE |
+| Network | Ethereum Sepolia with the Zama Protocol (FHEVM v0.13 on testnet at time of writing) |
+| Platform | Web browser (desktop first, mobile supported) |
+| Scale | 3 to 8 concurrent players per season instance, 32 registered players maximum |
+| Repository | pnpm + Turborepo monorepo (see `CLAUDE.md`) |
+
+---
+
+## What changed in version 2.0
+
+Version 1.0 had design defects that leaked confidential state, broke the fairness proof, or left systems without any effect on play. Version 2.0 replaces them. The list below is the reading guide for anyone who knew version 1.0.
+
+| Area | Version 1.0 | Version 2.0 |
+|---|---|---|
+| Cell refill | `REFILL` sentinel, instant refill, no cooldown | Eager refill with a second random roll, 15 minute public cooldown per cell |
+| Lookup | Three select chains, about 30 entries assumed | One packed `euint64` output, balanced select tree, 27 to 48 entries measured from the catalog |
+| Cast result | Stuck gave no information | Stuck returns a strain level (Almost, Heavy, Immovable) |
+| Selling | Record batches, cargo reset per call | Encrypted running cargo value per vehicle, one constant cost sale, cargo epochs |
+| Verification | Revealed cells (overwritten on refill) | Every cast record stores the roll it used; records are revealed and can be checked on chain |
+| Trust | Travel, fuel, crane pads, town selling enforced by the client | Public on chain location, travel time lock, fuel, and per lake tool masks |
+| Lakes | Four private instances, unliftable items could spawn | Three private lakes and one shared lake (Quarry); no lake spawns an item its allowed tools cannot lift |
+| Wallet UX | One wallet popup per transaction | Session key authorized at registration |
+| Detector | Daily limit, level 1 equal to a cast, level 3 dominant | Recharging charges, metal signal at levels 1 and 2, valuable signal at level 3 |
+| Treasure map | Record based, sellable, undefined storage | Encrypted map counter, private lakes only, not sellable |
+| Seasons | One contract, owner starts seasons | One immutable contract instance per season, 32 player cap |
+| Endgame | None after the last purchase | Museum registry with public, KMS proven finds and first discovery plaques |
+| Judges | Unspecified | Finished showcase season, judge links to pre-progressed wallets |
+| Economy | 45,840 coins main path | 34,280 coins main path, re-simulated with the new rules (median 5 h 00 min) |
+
+---
+
+## Table of contents
+
+1. Product overview
+2. Competition requirements and judging alignment
+3. Players and scale
+4. Design pillars
+5. World
+6. Core gameplay loop
+7. Confidentiality design
+8. Game systems
+9. Economy and balancing
+10. Item catalog
+11. Container contents
+12. Smart contract architecture
+13. Client architecture
+14. Screens and UX
+15. 3D assets
+16. Audio
+17. Milestones
+18. Submission deliverables
+19. Non functional requirements
+20. Risks and mitigations
+21. Validation items
+22. Glossary
+
+---
+
+## 1. Product overview
+
+Deep Pull is a browser based, low poly 3D open world game about magnet fishing. Players drive around a small region with four lakes, throw magnets into the water, and pull up whatever iron or steel is hiding on the lakebed: junk, antiques, sunken vehicles, safes, and treasure chests. They sell their finds in town and reinvest the coins into bigger equipment: from a hand thrown magnet on a rope, to a pickup truck with a winch, to a heavy truck with a hydraulic winch, and finally a crane truck with an electromagnet that can lift a sunken car.
+
+The lakebed is confidential. Every cell's contents, every catch, every container roll, and every coin balance is encrypted with fully homomorphic encryption (FHE) on the Zama Protocol. Nobody can read the lakebed: not other players, not chain observers, not the deployer, and not the player who is fishing it. Players only ever learn what their own actions earn them: the result of a cast, a strain reading on a stuck line, a private detector signal. In the shared Quarry Lake those private pieces of knowledge become an advantage over other players, which is only possible because the state underneath stays encrypted.
+
+On a transparent chain this game cannot exist: a player would read the storage and cast only where the treasure is, simulate transactions and discard bad outcomes, and track every competitor's balance.
+
+### 1.1 Goals
+
+1. Win the Zama Season 5 Confidential Gaming bounty by delivering a game whose fun depends on encrypted state.
+2. Deliver a complete, polished, production grade web game with a main progression of about five hours and a museum collection endgame that lasts the whole season.
+3. Demonstrate FHE patterns clearly: encrypted randomness, encrypted table lookup, encrypted comparisons, encrypted balances, user decryption, selective public disclosure with KMS proofs, and a verifiable end of season reveal.
+
+### 1.2 Non goals
+
+- Real money value. Coins exist only inside the game and cannot be transferred.
+- Trading or transferring items or coins between players.
+- Real time position sync between players. Presence is derived only from public chain events (section 13.6).
+- Mainnet deployment during the competition window.
+
+---
+
+## 2. Competition requirements and judging alignment
+
+### 2.1 Required deliverables (from the Season 5 announcement)
+
+| Requirement | How Deep Pull satisfies it |
+|---|---|
+| A game that only works because its state stays encrypted | Encrypted lakebed, catches, container rolls, balances, detector signals (section 7) |
+| Built on the Zama Protocol, deployed to Sepolia | All confidential state is FHEVM encrypted types; season instances deployed and verified on Sepolia |
+| Smart contract and frontend | `packages/contracts` and `apps/web` in a public monorepo |
+| A working end to end game where a full round can be played and verified | Live season instance for play; finished showcase season with the reveal completed; museum registry proofs available at any time (sections 8.13, 8.14, 18.3) |
+| Clear documentation | README, this PRD, ADRs, inline NatSpec, `HCU.md`, `GAS.md` |
+| 3 minute pitch video with a real person, no AI video or voice | Recorded by the developer (section 18.1) |
+| An X post introducing the project | Section 18.2 |
+
+### 2.2 Judging criteria mapping
+
+| Criterion | What we deliver |
+|---|---|
+| Gameplay and UX | Cast and pull loop with real decisions (which cell, which tool, when to return), visible equipment progression, no wallet popup during play, animation that covers transaction latency |
+| Confidentiality design | A documented list of what stays encrypted, who can decrypt it, and why the game breaks without it; private knowledge that matters against other players in the shared lake (section 7) |
+| Fairness | Onchain FHE randomness for every chance event, published odds, constant work per cast, no admin powers over outcomes, every cast verifiable on chain after the season |
+| Functionality | A full round (register, travel, cast, catch, open, sell, upgrade, register a find at the museum) playable end to end on Sepolia |
+| Demo quality | A scripted 3 minute pitch showing the crane lifting a sunken car, the encrypted state behind it, and an on chain verification |
+| Code quality | Monorepo, generated tables, ACL matrix, tests with ACL, HCU, and gas checks, linting, documentation |
+
+---
+
+## 3. Players and scale
+
+- **Concurrent players**: 3 to 8 per season instance. Registration is capped at 32 addresses per instance so that reveal loops are bounded and judges always find a free slot next to competitors and demo wallets. No backend server, no indexer service, no database. The chain and the Zama relayer are the only backends.
+- **Personas**:
+  - *The competitor*: a Zama community member who plays to top the season leaderboards.
+  - *The judge*: evaluates the game in minutes. Uses a judge link to a pre-progressed wallet and the finished showcase season (section 18.3).
+  - *The casual explorer*: enjoys driving, the scenery, the museum, and the journals.
+- **Session length**: 10 to 40 minutes. The main progression takes about 5 hours (median); the museum collection and cosmetics extend play across the 30 day season.
+
+---
+
+## 4. Design pillars
+
+1. **Every pull is a surprise.** Nobody can know what is under the water, so every cast has real tension.
+2. **What you learn is yours alone.** Strain readings, detector signals, and treasure maps are private knowledge. Using them well is the skill of the game.
+3. **Bigger tools, bigger finds.** Progression is visible: rope, pickup, heavy truck, crane.
+4. **Waiting is part of the fun.** Transaction and decryption time is covered by sinking, tugging, and reeling animation, and no wallet popup interrupts play.
+5. **Fair and provable.** Odds are public, outcomes are encrypted random, the owner cannot touch them, and every cast can be verified on chain after the season.
+
+---
+
+## 5. World
+
+### 5.1 Region layout
+
+A single low poly region of about 3 km by 3 km with streamed terrain chunks. All roads meet at the town junction, so the road distance between two lakes is the sum of their distances from town.
+
+| Id | Location | Role | Distance from town | Instance | Tool classes allowed | Access |
+|---|---|---|---|---|---|---|
+| 0 | Town | Merchant, workshop, fuel station, museum, garage, street stall, notice board | 0 | Public | None | Always |
+| 1 | Village Pond | Starter lake, mostly light items | 0.8 km | Private per player | 1, 2, 3 | Free |
+| 2 | Forest Lake | Camping and antique finds | 1.5 km | Private per player | 1, 2 | Permit |
+| 3 | City River | Urban junk, safes, sunken vehicles, dock with crane pad | 1.2 km | Private per player | 1, 2, 3, 4 | Permit |
+| 4 | Quarry Lake | Industrial heavy items, crane pad at the quarry edge | 2.5 km | Shared by all players | 1, 2, 3, 4 | Permit |
+
+Road rules (enforced on chain by the per lake tool class mask, section 8.3):
+- Forest Lake is reached by narrow forest roads: starter car and pickup only.
+- Village Pond is reached over an old weight limited bridge: the crane truck cannot cross.
+- Crane fishing needs a crane pad, which exists only at the City River dock and the Quarry Lake edge.
+- No lake ever spawns an item that its allowed tools cannot lift at magnet level 3 (section 8.5).
+
+### 5.2 Lake grid, zones, and cooldown
+
+Each lake is a 12 by 12 grid of cells (144 cells). The cell index is `y * 12 + x`. Zones are rings measured from the shoreline: `ring = min(x, y, 11 - x, 11 - y)`.
+
+| Zone | Rings | Cells | Unlocked by |
+|---|---|---|---|
+| Shore | 0 to 1 | 80 | Cable level 1 |
+| Mid | 2 to 3 | 48 | Cable level 2 |
+| Deep | 4 to 5 | 16 | Cable level 3 |
+
+- **Generation**: a cell is generated lazily on first contact (cast, scan, or map use). When its contents are removed, the same transaction refills it with a fresh encrypted roll.
+- **Cooldown**: after any cast, a cell cannot be cast again for **15 minutes** (`CELL_COOLDOWN = 900 s`, a public check on a public timestamp). The water is murky where it was disturbed; the grid overlay shows it. The cooldown is what makes the grid matter: the 16 Deep cells support about one cast per minute in total, so players spread across zones and choose their cells.
+- **Private lakes**: every player has their own copy of Village Pond, Forest Lake, and City River.
+- **Shared lake**: Quarry Lake has a single lakebed for the whole season instance. Cell contents and cooldowns are common to all players (section 8.12).
+
+### 5.3 Living world (client side only)
+
+- Day and night cycle (one in game day equals 24 real minutes): morning fog, day, golden hour, night with street lamps and fireflies.
+- Weather: clear, overcast, rain with ripples on lakes. Purely visual.
+- Animals: decorative, idle, walk, and flee from vehicles (section 15).
+
+Day, night, weather, animals, and NPC behavior never depend on confidential state and never influence outcomes. Client code is public, so any coupling would leak lakebed contents.
+
+### 5.4 Town and characters
+
+Every purchase uses the same contract flow (section 8.8). The split between counters is presentation: the player must be in Town on chain, and the client opens the matching counter when the player walks up to the character.
+
+| Character | Place | Function | Lines of dialogue |
+|---|---|---|---|
+| Merchant | Scrap and antiques shop | Buys cargo, sells lake permits | Greeting, 4 idle lines, reactions to each tier sold, first sale tip |
+| Mechanic | Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, metal detector, Bomb Disposal Kit, paint, stickers, magnet skins; vehicle selection | Greeting, 4 idle lines, one line per upgrade family |
+| Fuel attendant | Fuel station | Fuel, tow service | Greeting, 3 idle lines, low fuel warning, tow line |
+| Curator | Museum | Registers finds, shows the collection, plaques, and both leaderboards | Greeting, 4 idle lines, first discovery line, set completed line |
+| Street vendor | Market stall | Hats, vests, boots | Greeting, 3 idle lines |
+| Kid | Town square notice board | Daily missions | Greeting, one line per mission, claim line |
+| Angler | Village Pond jetty | Tutorial guide, contextual tips (zones, strain, cooldown, cargo) | Tutorial script (section 8.19), 6 tips |
+
+All dialogue lives in `packages/game-data` and is shown with subtitles. Characters speak about public facts only.
+
+---
+
+## 6. Core gameplay loop
+
+1. Connect a wallet on Sepolia and register. One wallet transaction registers the player, authorizes a session key, and funds it; one signature grants the decryption permit. The player receives **50 coins**, the starter car, a **Class 1** rope and magnet, and the Village Pond permit.
+2. In Town, pick a vehicle from the garage and travel to a lake. Travel is an on chain action with a minimum travel time; the drive itself is played in 3D.
+3. At the lake, pick a target cell that the cable reaches and that is off cooldown. Detector signals, known stuck cells, and treasure map cells are shown on the grid from the player's private knowledge.
+4. Cast. The contract generates or reads the cell's encrypted contents and resolves one outcome: **Empty**, **Caught**, **Hazard**, **Cargo Full**, or **Stuck** with a strain level.
+5. The player decrypts the result. Caught items go to the cargo hold of the current vehicle. A stuck item stays in the cell; the strain level tells the player how much stronger the tool must be.
+6. Containers (chests, safes, coin boxes) can be opened in the field. An encrypted random roll decides the contents.
+7. Travel back to Town and sell the cargo. The encrypted coin balance increases.
+8. Buy magnet levels, vehicles, cable, lake permits, cargo upgrades, the metal detector, the Bomb Disposal Kit, fuel, and cosmetics.
+9. Return to lift items that were too heavy before, or unlock the next lake. At Quarry Lake, compete with other players for the same cells.
+10. Register the best finds at the museum: a public, KMS proven disclosure that earns museum points and first discovery plaques.
+11. At season end, all scores and all cast records are publicly decryptable, and any cast can be verified on chain.
+
+---
+
+## 7. Confidentiality design
+
+### 7.1 What is encrypted
+
+| Data | Type | Who can decrypt | Why it must be encrypted |
+|---|---|---|---|
+| Cell roll per lakebed cell | `euint16` | Nobody, ever (only the roll copied into a cast record is revealed after season end) | If readable, players cast only at valuable cells |
+| Roll used by a cast (stored in the cast record) | `euint16` | Nobody during the season, public after season end | Proves each result after the fact without revealing live cells |
+| Cast result code | `euint8` | Owning player | The outcome would reveal the cell |
+| Cast outcome word: item code, weight, value | `euint64` | Owning player (public if the player registers it at the museum) | Hides what was found and where the good spots are |
+| Container content code | `euint16` | Owning player (public if registered) | Prevents peeking before deciding to keep playing |
+| Coin balance | `euint64` | Owning player | Balance jumps would reveal what was sold |
+| Lifetime earnings (score) | `euint64` | Owning player, public after season end | Keeps standings secret until the reveal |
+| Cargo weight and cargo value per vehicle | `euint32`, `euint64` | Owning player | Would leak catch weights and values |
+| Treasure map count | `euint8` | Owning player | Whether a container held a map is private |
+| Detector signals | `euint8` per scanned cell | Scanning player | The hint is private knowledge, also in the shared lake |
+| Purchase success flag | `ebool` | Public after request (two step reveal) | Needed to apply a public upgrade |
+
+### 7.2 What is public
+
+- Published odds tables, prices, item catalog, capacities, and all contract code.
+- Registration, session key address, owned vehicles, magnet levels, cable level, lake permits, cargo upgrade levels, detector level, Bomb Disposal Kit, cosmetics, fuel, location, current vehicle.
+- Which lake and cell a player cast at, with which tool, and when. Which cells are on cooldown.
+- That a container open, a sale, a scan, or a map use happened (not what it produced).
+- Museum registrations, museum points, first discovery plaques.
+
+### 7.3 Why the game breaks without FHE
+
+1. **Storage reading**: with plaintext cells, a script would scan storage and cast only at Legendary items.
+2. **Preview and revert**: with public randomness, a player could simulate the transaction and discard bad outcomes. FHE random values are produced inside the transaction and stay encrypted, and decryption rights are granted only by the committed transaction, so there is nothing to preview.
+3. **Persistent hidden state**: a random oracle could hide a single roll, but not a lakebed that persists between casts, keeps a stuck item in place, answers a detector, and is shared by several players. That needs encrypted state that the contract can still compute on.
+4. **Balance tracking**: with a public balance, observers could infer each sale's value and therefore each catch.
+5. **Leaderboard sniping**: with public scores, competitors could time their play. Earnings are revealed together at season end.
+
+### 7.4 Accepted, documented leaks
+
+| Observable | What it reveals | Why acceptable |
+|---|---|---|
+| Purchase success flag | The balance was at least the price | Already implied by the upgrade becoming visible |
+| Cast location and time | Where a player is fishing | Public by design; in the shared lake it is part of the competition |
+| A container open call | The player believes that record is a container | The type and contents stay hidden; opening anything else does nothing |
+| A treasure map call | The player believes they hold a map, and the target cell | Maps work only in private lakes; nobody else can fish that cell |
+| Returning to a cell after a Stuck result | The player likely found something heavy there | In private lakes nobody else can use it; in the shared lake it is a readable tell, which is intended |
+| Museum registration | Item code, weight, and value of that one catch | Voluntary disclosure by the owner; the item has already left the lakebed |
+| Mission claims | A public coin amount was added | The amount is public by rule and independent of catches |
+
+### 7.5 Constant work rule
+
+For a given public state (lake, zone, tool class, whether the cell was generated, whether the player owns the Bomb Disposal Kit), every cast performs exactly the same FHE operations regardless of the encrypted outcome. Gas and HCU usage therefore never leak the result. The same rule applies to container opening, scanning, and map use.
+
+### 7.6 Trust boundaries
+
+On chain and enforced: everything that determines outcomes or income (generation, lookup, comparisons, rolls, balances, prices), and everything that limits pace (location, minimum travel time, fuel, tool class masks, cell cooldown, minimum interval between casts).
+
+Client only: driving physics, camera, where exactly the vehicle is parked, animations, sound, journals, badges. A modified client gains nothing: it cannot fish faster, fish from town, skip fuel, or use a tool where it is not allowed.
+
+---
+
+## 8. Game systems
+
+### 8.1 Registration, session key, and permits
+
+- `register(sessionKey, sessionExpiry)` is sent once from the player's wallet and is payable. It creates the player profile: coins = 50 (encrypted), starter car, Class 1 magnet level 1, cable level 1, Village Pond permit, location Town. It authorizes `sessionKey` until `sessionExpiry` (at most 30 days ahead) and forwards the attached Sepolia ETH to it for gas.
+- **Session key**: a key pair generated in the browser. It may call every gameplay function on behalf of the player, so play never opens a wallet popup. It can only act inside the game; coins have no value outside it. The wallet can replace or revoke it at any time with `setSession(sessionKey, sessionExpiry)`.
+- **Encrypted handles are always granted to the player's wallet address, never to the session key.** Decryption uses one EIP-712 permit signed by the wallet through the Zama SDK (`useGrantPermit`), covering the game contract address.
+- Registration reverts when 32 players are registered or when the season has ended.
+- Wallet interactions needed to play a whole season: one transaction (register) and one signature (permit). Gas top ups for the session key are optional plain transfers.
+
+### 8.2 Tools and vehicles
+
+| Class | Tool | Vehicle | Level 1 | Level 2 | Level 3 | Cast cycle (target) | Minimum interval on chain |
+|---|---|---|---|---|---|---|---|
+| 1 | Rope + magnet, thrown by hand | Starter car | 2 kg | 3.5 kg | 5 kg | about 20 s | 15 s |
+| 2 | Winch magnet | Pickup + winch | 10 kg | 17 kg | 25 kg | about 25 s | 20 s |
+| 3 | Large winch magnet | Heavy truck + hydraulic winch | 45 kg | 70 kg | 100 kg | about 30 s | 25 s |
+| 4 | Electromagnet | Crane truck | 400 kg | 900 kg | 1,500 kg | about 40 s | 35 s |
+
+- Buying a vehicle grants its Level 1 magnet and a full tank. Vehicle class k requires owning class k-1.
+- **Garage**: every owned vehicle stays owned. The vehicle can be changed only in Town.
+- **Tool rule**: the hand rope (Class 1) is always carried and can be used from any vehicle. Winch and crane tools need their vehicle: the tool class must equal the current vehicle class. The tool class must also be allowed at the lake (section 5.1).
+- **Why the rope stays useful**: it has the shortest interval. Where light items dominate, the rope out-earns a crane per minute; a strain reading of Almost tells the player when to switch.
+- **Cable**: one global upgrade. Level 1 reaches Shore, Level 2 adds Mid, Level 3 adds Deep.
+- Cast cycle times are targets for the full loop (send, confirm, decrypt, animate) and must be validated on Sepolia (section 21). The minimum interval is enforced on chain per player, so a script cannot fish faster than a person.
+
+### 8.3 Travel, fuel, and towing
+
+Location is public state: `location` (Town or a lake), `vehicleClass`, and `arrivalTime`.
+
+`travel(destination, vehicleClass)`:
+1. The player has arrived at the current location (`block.timestamp >= arrivalTime`) and the destination is different.
+2. The vehicle is owned. It may be changed only when the current location is Town.
+3. If the destination is a lake: the permit is owned and `vehicleClass` is allowed there.
+4. `distance = distanceFromTown[current] + distanceFromTown[destination]`.
+5. Fuel is deducted: `distance * fuelPerKm[vehicleClass]`. The call reverts if the tank does not hold enough.
+6. `arrivalTime = block.timestamp + distance * 45 s per km`. Location and vehicle are updated.
+
+The client sends `travel` when the player sets off; the 3D drive at normal speed (about 72 s per km) takes longer than the on chain minimum, so an honest driver never waits on arrival. All lake actions require being at that lake and arrived; selling, purchases, and vehicle changes require being in Town and arrived.
+
+| Vehicle | Tank (fuel units) | Fuel per km | Range | Full tank price | Tow fee |
+|---|---|---|---|---|---|
+| Starter car | None needed | 0 | Unlimited | Free | Never towed |
+| Pickup | 200 | 10 | 20 km | 200 | 150 |
+| Heavy truck | 600 | 30 | 20 km | 600 | 450 |
+| Crane truck | 1,600 | 80 | 20 km | 1,600 | 1,200 |
+
+- Fuel costs 1 coin per unit, bought at the fuel station through the purchase flow (section 8.8). The UI shows a gauge and a "Fill up" button, never raw units.
+- Fuel is public. A full Quarry round trip (5 km) costs 50, 150, or 400 coins by vehicle, a few percent of what the trip earns. In the reference simulation a full progression spends about 2,500 coins on fuel.
+- **Towing**: if the tank cannot cover the way back to Town, `towToTown()` brings the vehicle home at twice the minimum travel time and charges the tow fee from the encrypted balance (saturating at zero).
+- **No dead end**: the starter car needs no fuel and casting costs no coins, so a player with an empty wallet can always fish again.
+
+### 8.4 Casting and outcome resolution
+
+`cast(cellIndex, toolClass)`. The lake is the player's current location.
+
+**Public checks**
+1. The caller is a registered player or that player's active session key. The season is running and the game is not paused.
+2. The player is at a lake and has arrived.
+3. Tool rule of section 8.2: owned magnet, `toolClass == 1` or `toolClass == vehicleClass`, class allowed at the lake.
+4. The cell's zone is reachable with the cable level.
+5. The cell cooldown has elapsed, and the player's minimum interval for that tool class has elapsed.
+
+**Encrypted steps** (the same operations for every outcome, section 7.5)
+6. Roll: the stored cell roll, or `FHE.randEuint16()` if the cell was never generated (a public fact).
+7. Lookup: map the roll to one packed outcome word through the lake zone table (section 12.4), then unpack `code`, `grams`, `value`.
+8. Flags: `isEmpty = (code == 0)`, `isHazard = (code >= 58)`, `fits = (grams <= capacity)`, `cargoOk = (cargo + grams <= cargoCapacity)`, `almost = (grams <= 2 * capacity)`, `heavy = (grams <= 8 * capacity)`.
+9. `caught = not isEmpty and not isHazard and fits and cargoOk`; `boom = isHazard and fits`; `removed = isEmpty or boom or caught`.
+10. Result code:
+
+| Code | Result | Condition | Effect |
+|---|---|---|---|
+| 0 | Empty | The cell holds nothing | Cell refills |
+| 1 | Caught | Not a hazard, fits, cargo has room | Cargo weight and cargo value increase; cell refills |
+| 2 | Hazard | Hazard and fits | Penalty or bounty (section 8.11); cell refills |
+| 3 | Cargo Full | Not a hazard, fits, cargo would overflow | Nothing; the item stays in the cell |
+| 4 | Stuck: Almost | Does not fit, weight at most 2 times the capacity | Nothing; the item stays |
+| 5 | Stuck: Heavy | Weight at most 8 times the capacity | Nothing; the item stays |
+| 6 | Stuck: Immovable | Heavier than 8 times the capacity | Nothing; the item stays |
+
+A hazard that does not fit is reported as Stuck like any other object; the player cannot tell what it is.
+
+11. Cell update: `roll = select(removed, FHE.randEuint16(), roll)`. The second random value is always drawn. The cell is marked generated and its `lastCastAt` is set.
+12. Record: a cast record is always appended, so the record count reveals nothing. It stores the roll that was used (readable by nobody until the season reveal), the encrypted result code, and the encrypted outcome word, which is zero unless the result is Caught or Hazard. ACL follows the matrix in section 12.3.
+
+**Strain levels are the main source of player knowledge.** With a 5 kg rope, Almost means at most 10 kg (a pickup winch will do), Heavy means at most 40 kg, Immovable means more. The client remembers every stuck cell with its bound and marks the cell as liftable when the player returns with enough capacity.
+
+### 8.5 Lakebed generation
+
+- A cell's contents are fully determined by its encrypted 16 bit roll and the public lake zone table.
+- The table for each lake and zone is generated by `@deeppull/game-data` from three authored distributions (denominator 256) combined into one cumulative table (denominator 65,536):
+  1. Category by zone (Empty, Item, Container, Hazard).
+  2. Class by lake (1 to 4).
+  3. Tier by zone (Junk to Legendary).
+- Within a (lake, class, tier) combination the probability is split evenly across the items whose home lakes include that lake. If the lake has no item for that combination, the global pool for (class, tier) is used. Containers and hazards follow the same rule by class. If no hazard of the drawn class exists in the whole catalog (currently Class 3), the hazard slot resolves to Empty. The "Lakes" column in section 10 lists home lakes; through the fallback rule an object can also appear in other lakes.
+- **Rounding**: probabilities are converted to slots of 65,536 with the largest remainder method; every entry gets at least one slot. The rarest entry in the current data holds 8 slots.
+- **Order inside the roll range**, from 0 upward: Empty, hazards, Junk, Common, and Uncommon items, Rare items, containers, Epic items, Legendary items. This gives three public thresholds per lake zone:
+  - `T_metal`: first non empty slot. `roll >= T_metal` means something is there.
+  - `T_valuable`: first Rare slot. `roll >= T_valuable` means a Rare or better item or any container.
+  - `T_treasure`: first Epic slot. Rolls from `T_treasure` to 65,535 are Epic and Legendary items; treasure maps draw from this range.
+- **Table sizes** with the current catalog: 42 entries per zone for Village Pond, 27 for Forest Lake, 48 for City River, 45 for Quarry Lake (including Empty).
+
+**Zone category weights (out of 256)**
+
+| Zone | Empty | Item | Container | Hazard |
+|---|---|---|---|---|
+| Shore | 52 | 170 | 22 | 12 |
+| Mid | 46 | 162 | 34 | 14 |
+| Deep | 40 | 152 | 48 | 16 |
+
+**Zone tier weights for items (out of 256)**
+
+| Zone | Junk | Common | Uncommon | Rare | Epic | Legendary |
+|---|---|---|---|---|---|---|
+| Shore | 100 | 90 | 44 | 16 | 5 | 1 |
+| Mid | 76 | 90 | 56 | 24 | 8 | 2 |
+| Deep | 56 | 84 | 66 | 34 | 12 | 4 |
+
+**Lake class weights (out of 256)**. A class that cannot be used at a lake has weight 0 there, so nothing unliftable ever spawns.
+
+| Lake | Class 1 | Class 2 | Class 3 | Class 4 |
+|---|---|---|---|---|
+| Village Pond | 200 | 44 | 12 | 0 |
+| Forest Lake | 144 | 112 | 0 | 0 |
+| City River | 48 | 96 | 72 | 40 |
+| Quarry Lake | 16 | 48 | 104 | 88 |
+
+Resulting chance that a cell is valuable: 14.3% in Shore, 21.7% in Mid, 30.3% in Deep, in every lake.
+
+### 8.6 Containers
+
+- Nine container types (section 10.3). A container is caught like any item. Its outcome word carries value 0, so it adds weight but no value until it is opened.
+- `openContainer(recordId)` can be called anywhere while the record is still in the cargo (same cargo epoch, section 8.7) and has not been opened:
+  1. `isContainer` is computed from the encrypted item code, so opening any other record produces nothing.
+  2. The container's tier thresholds (section 11.1) are selected homomorphically from the encrypted container code.
+  3. `tierRoll = FHE.randEuint8()` picks the tier; `variant = FHE.randEuint8(4)` picks one of four contents.
+  4. `contentCode = 101 + tier * 4 + variant`.
+  5. If the content is the Torn Treasure Map (code 116), the encrypted map counter increases by one and no coin value is added. Otherwise the tier's content value is added to the vehicle's encrypted cargo value.
+  6. The record keeps the encrypted content code. The player decrypts it and sees the opening animation with the tier light and jingle.
+- A record can be opened once. The container type never becomes public: the client does not pass it as a parameter.
+
+### 8.7 Cargo and selling
+
+- Each vehicle has an encrypted cargo weight, an encrypted cargo value, and a public cargo epoch. Catches go into the cargo of the current vehicle.
+- `sellCargo(vehicleClass)` works in Town for any owned vehicle (they all park at the garage). It adds the vehicle's cargo value to the coin balance and to lifetime earnings, sets cargo weight and value to zero, and increases the cargo epoch. The cost is constant: two encrypted additions, whatever the cargo holds.
+- A cast record remembers the cargo epoch it was caught in. Once the epoch has moved on, that record is sold and can no longer be opened.
+- Unopened containers sell for nothing. The UI lists them and asks the player to open them before selling.
+
+### 8.8 Purchases (two step reveal)
+
+Upgrade levels are public, while coins are encrypted. A public effect cannot depend directly on an encrypted condition, so purchases use the reveal pattern:
+
+1. `requestPurchase(sku, quantity)` in Town: public prerequisite checks, `ok = coins >= price`, `coins = select(ok, coins - price, coins)`, store a pending purchase with the `ok` handle, call `FHE.makePubliclyDecryptable(ok)`.
+2. The client decrypts `ok` with the SDK (`useDecryptPublicValues`).
+3. `finalizePurchase(player, purchaseId, abiEncodedCleartexts, decryptionProof)`: verifies with `FHE.checkSignatures`, then applies the purchase if `ok` is true. Anyone may submit it; a purchase can be finalized once and from anywhere, also while the game is paused or after the season.
+
+The client checks the decrypted balance before step 1 so failed requests are rare. One pending purchase per player at a time. Fuel uses the same flow with `quantity` in fuel units, limited to the free space in the tank.
+
+### 8.9 Metal detector
+
+The detector turns hidden state into private knowledge. A scan reads a window of cells around a center cell in the current lake and returns one encrypted signal per cell, decryptable only by the scanning player.
+
+| Signal | Meaning |
+|---|---|
+| 0 | Nothing there |
+| 1 | Metal: an ordinary item or a hazard |
+| 2 | Valuable: a Rare or better item, or any container |
+
+| Level | Name | Window | Charges held | Recharge | Price |
+|---|---|---|---|---|---|
+| 1 | Pinpointer | 3 x 3 cells | 2 | One charge per 30 minutes | 400 |
+| 2 | Coil detector | 5 x 5 cells | 2 | One charge per 30 minutes | 1,500 |
+| 3 | Deep seeker | 5 x 5 cells | 3 | One charge per 15 minutes | 6,000 |
+
+- `scan(centerCell)`: the player is at the lake and holds a charge. The window is clipped at the grid edge and may include zones the cable cannot reach yet.
+- Cells that were never generated are generated during the scan and persisted, so a signal always describes the real cell.
+- Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. Buying or upgrading the detector fills them. A returning player always has scans waiting.
+- A signal describes the cell at scan time. The client marks it stale as soon as a later `Cast` event hits that cell, which in Quarry Lake includes casts by other players.
+- Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
+- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 5% (level 1), 15% (level 2), and 25% (level 3) faster.
+
+### 8.10 Treasure maps
+
+- One of the four Rare container contents is the Torn Treasure Map (code 116). It has no sale value. Opening it increases the player's encrypted map counter.
+- `useTreasureMap(cellIndex)` in a **private** lake, on a reachable cell: the contract computes `hasMap = mapCount > 0`, decreases the counter if true, and replaces the cell's roll with `T_treasure + (FHE.randEuint16() mod span)`, where `span = 65,536 - T_treasure` for that lake zone. If the player has no map, the cell keeps its roll. The call does the same work either way.
+- The player then knows an Epic or Legendary item sits in that cell, but not which one or how heavy it is. Expected value of such a cell ranges from about 350 coins (Village Pond Shore with the rope) to about 3,500 coins (City River Deep with the crane), so maps are worth saving for the right lake and tool.
+- Maps cannot be used in Quarry Lake: the call is public and other players could take the cell.
+- The modulo adds a bias below 4% toward the lower rolls of the range; it is documented in the published odds.
+
+### 8.11 Hazards and the Bomb Disposal Kit
+
+Old ordnance lies in every lake. Lifting it sets it off: a small explosion effect and an encrypted, saturating coin penalty (15, 45, 120, or 300 coins by hazard class, roughly half a minute of income at the matching stage).
+
+The **Bomb Disposal Kit** (2,500 coins, bought once at the workshop, public) changes the outcome: the hazard is defused, no coins are lost, and the same amount is paid as a bounty into the vehicle's cargo value without adding weight. Kit ownership is public, so the two code paths do not leak anything.
+
+### 8.12 Quarry Lake: the shared lake
+
+- One lakebed per season instance. Every player with the permit fishes the same cells; a cell's contents, cooldown, and refill are common.
+- What a player learns stays private: their own results, strain readings, and detector signals. Other players only see the public facts: who cast where, with which tool, and when.
+- This creates information play that is impossible on a transparent chain: holding back a known heavy item until the crane is bought, reading a rival's repeated returns to one cell, scanning before others disturb the water, deciding whether a signal is still fresh.
+- Two casts on the same cell in one block: the second reverts on the cooldown check. The client refreshes cooldowns from events and greys the cell out.
+- Treasure maps are disabled here. The Deep zone supports about one cast per minute in total, so contention is real once several crane owners are present; City River is the private fallback.
+
+### 8.13 Museum registry
+
+The museum is the public face of a private game and the season's long goal.
+
+- `exhibit(recordId)`: the owner asks the curator to certify one of their casts. The contract marks that record's outcome word (and content code, if the record was opened) as publicly decryptable. Only removed items carry a non zero outcome, so nothing about any live cell is revealed.
+- `finalizeExhibit(player, recordId, abiEncodedCleartexts, decryptionProof)`: anyone may submit the KMS proof. The contract verifies it with `FHE.checkSignatures`, reads the item code (and content code), and updates the public museum state.
+- **Collection**: each player has a public collection of the codes they have registered (85 possible entries). A code counts once per player.
+- **Points**:
+
+| Entry | Points |
+|---|---|
+| Direct item or container content, by tier | Junk 1, Common 2, Uncommon 5, Rare 15, Epic 50, Legendary 200 |
+| Container | 10 |
+| Hazard | 10 |
+| First discovery of a code in the season | The entry's points again, and a plaque with the player's address |
+| Completing all direct items of a tier | Junk 20, Common 30, Uncommon 50, Rare 100, Epic 200, Legendary 500 |
+
+  A complete collection is worth 3,312 points before first discovery bonuses.
+- **The choice**: registering is free of coin cost but public. It tells rivals what was found, in which lake, and at which cell. Players decide what to show and when.
+- Registration works at any time, also after the item was sold and after the season ended.
+
+### 8.14 Season, reveal, and verification
+
+- **One contract instance per season.** Start and end timestamps and the player cap are constructor arguments and cannot change. The live season runs 30 days.
+- The owner can only pause and unpause new gameplay actions. The owner cannot mint coins, read encrypted data, change odds, or change the season. Pausing never blocks `finalizePurchase`, `sellCargo`, `finalizeExhibit`, or the reveal functions.
+- After the season ends, gameplay functions revert and the reveal opens:
+  1. `revealScores()`: marks every player's lifetime earnings as publicly decryptable (at most 32 handles).
+  2. `publishScores(abiEncodedCleartexts, decryptionProof)`: anyone submits the decrypted earnings; the contract verifies with `FHE.checkSignatures` and stores the final earnings.
+  3. `revealRecords(player, fromRecord, count)`: marks the roll, result, outcome, and content code of cast records as publicly decryptable, in batches of at most 40 records. Anyone may call it.
+  4. `verifyRecord(player, recordId, abiEncodedCleartexts, decryptionProof)`: verifies the KMS proof for one record, looks the roll up in the public table in plaintext, and checks that the stored result and outcome are consistent with it and with the capacity snapshot in the record. It emits `RecordVerified(player, recordId, consistent)`.
+- The **Verification page** decrypts revealed records, recomputes every result from the published tables in the browser, shows roll, table entry, and result side by side, and offers the on chain check for any record.
+- **Showcase season**: a 48 hour season instance is run and fully revealed before submission, so the complete reveal and verification flow can be inspected at judging time (section 18.3).
+
+### 8.15 Leaderboards
+
+| Board | Metric | Visibility |
+|---|---|---|
+| Curator | Museum points | Public and live during the season |
+| Tycoon | Lifetime earnings from sales | Encrypted during the season, revealed and proven at season end |
+| Progress | Highest vehicle class, magnet levels, permits, casts | Public and live |
+
+Ties: Tycoon ties are broken by museum points, then by earlier registration. Curator ties are broken by who reached the score first. Mission rewards add to coins only and never count toward Tycoon.
+
+### 8.16 Journal and badges
+
+- **Item journal**: 85 entries (48 items, 9 containers, 4 hazards, 24 container contents). Built in the client from the player's own decrypted records; private. Undiscovered entries show silhouettes. Each entry shows whether it is registered at the museum.
+- **Wildlife journal**: 12 species, marked as seen when the player gets close (client side).
+- **Badges** (client side, computed from decrypted history and public data):
+
+| Badge | Condition |
+|---|---|
+| First Pull | First Caught result |
+| Junk Collector | 50 Junk items |
+| Safe Cracker | Open 10 safes |
+| Heavy Lifter | Lift an item of 900 kg or more |
+| Crane Operator | Buy the crane truck |
+| Lake Explorer | Cast in all four lakes |
+| Bomb Squad | Defuse 5 hazards with the Bomb Disposal Kit |
+| Legend Hunter | Find any Legendary |
+| Second Try | Lift an item that was Stuck before |
+| Signal Reader | Catch 10 items from cells flagged Valuable |
+| Night Owl | Cast at night (in game time) |
+| Rainmaker | Cast during rain |
+| Archivist | Complete the item journal |
+| Naturalist | Complete the wildlife journal |
+
+### 8.17 Daily missions
+
+Three missions per UTC day, posted on the notice board by the kid. They are verified on chain against public counters only and claimed with `claimMission(day, index)`. Progress counts actions made during that day: the contract snapshots the player's counters at their first action of each day.
+
+| Id | Mission | Public counter |
+|---|---|---|
+| 0 | Make 20 casts | Casts |
+| 1 | Make 10 casts in the Mid or Deep zone | Casts per zone |
+| 2 | Cast in two different lakes | Casts per lake |
+| 3 | Complete 3 round trips to a lake and back | Trips |
+| 4 | Finalize one purchase other than fuel | Purchases |
+| 5 | Register one find at the museum | Exhibits |
+
+Day `d` offers missions `d mod 6`, `(d + 2) mod 6`, and `(d + 4) mod 6`, so the two sets alternate. Every mission needs real play: casts are rate limited, trips take travel time, purchases cost coins, exhibits need a real catch. Reward by the player's highest vehicle class at claim time: 100, 300, 900, or 2,000 coins, added to the encrypted balance.
+
+### 8.18 Cosmetics
+
+Visual only, bought through the purchase flow, equipped publicly.
+
+| Category | Item | Price | Sold by |
+|---|---|---|---|
+| Hat | Bucket Hat | 500 | Street vendor |
+| Hat | Hard Hat | 1,500 | Street vendor |
+| Hat | Captain Hat | 5,000 | Street vendor |
+| Vest | Fishing Vest | 800 | Street vendor |
+| Vest | Hi-Vis Vest | 2,000 | Street vendor |
+| Boots | Rubber Boots | 600 | Street vendor |
+| Vehicle paint (per vehicle) | Solid color | 1,000 | Mechanic |
+| Vehicle paint (per vehicle) | Metallic | 3,000 | Mechanic |
+| Vehicle paint (per vehicle) | Pattern | 8,000 | Mechanic |
+| Vehicle sticker | Each of 8 designs | 500 | Mechanic |
+| Magnet skin | Rusty Gold | 4,000 | Mechanic |
+| Magnet skin | Neon | 6,000 | Mechanic |
+| Magnet skin | Diamond Plate | 10,000 | Mechanic |
+| Magnet skin | Golden Magnet | 25,000 | Mechanic |
+
+### 8.19 Tutorial and onboarding
+
+The tutorial runs on real transactions; it never fakes an outcome.
+
+| Step | What happens |
+|---|---|
+| 1. Landing | Short pitch, "How the secret lakebed works" panel, connect wallet, season instance selector |
+| 2. Funds check | The client checks the wallet's Sepolia ETH, shows the estimated gas for one session, and links two faucets if the balance is too low |
+| 3. Register | One transaction: register, authorize the session key, fund it |
+| 4. Permit | One signature: decryption permit |
+| 5. Drive to the pond | The angler waves from the jetty; first `travel` |
+| 6. First casts | The angler explains the grid, zones, and cooldown. The player casts until the first Caught, Empty, and Stuck results have each been explained when they occur |
+| 7. Strain | On the first Stuck, the angler explains Almost, Heavy, and Immovable and the stuck marker on the grid |
+| 8. Cargo and sale | When the first purchase is affordable, the angler sends the player to the merchant; first `sellCargo` |
+| 9. First upgrade | The mechanic sells magnet level 2; the two step purchase is shown as one action |
+| 10. Museum | The curator invites the player to register a first find |
+
+Tips can be replayed from the angler. Every step can be skipped.
+
+---
+
+## 9. Economy and balancing
+
+All numbers live in `packages/game-data`. The economy in this document was tuned with the reference simulation `tools/economy-sim/reference/economy_sim_reference.py`: a cell level Monte Carlo run of 500 players that uses the exact tables, cooldown, travel, fuel, and cargo rules of this document. The TypeScript simulator in `tools/economy-sim` must reproduce its medians within 5% while reading `packages/game-data`.
+
+### 9.1 Sale prices
+
+**Direct item price = tier base value x class multiplier**
+
+| Tier | Base value |
+|---|---|
+| Junk | 2 |
+| Common | 8 |
+| Uncommon | 25 |
+| Rare | 80 |
+| Epic | 300 |
+| Legendary | 1,200 |
+
+| Class | Multiplier |
+|---|---|
+| 1 | x1 |
+| 2 | x3 |
+| 3 | x8 |
+| 4 | x20 |
+
+**Container content value by tier**: Junk 5, Common 25, Uncommon 80, Rare 300, Epic 1,200, Legendary 5,000. The Torn Treasure Map is the exception: it has no coin value.
+
+### 9.2 Main progression (prices and simulated timing)
+
+The player starts with 50 coins and the Village Pond permit.
+
+| # | Purchase | Price | Median time reached |
+|---|---|---|---|
+| 1 | Class 1 magnet Level 2 | 80 | 5 min |
+| 2 | Class 1 magnet Level 3 | 160 | 13 min |
+| 3 | Cable Level 2 | 240 | 21 min |
+| 4 | Pickup + Winch (Class 2) | 650 | 39 min |
+| 5 | Forest Lake permit | 450 | 49 min |
+| 6 | Class 2 magnet Level 2 | 550 | 1 h 02 min |
+| 7 | City River permit | 700 | 1 h 16 min |
+| 8 | Class 2 magnet Level 3 | 850 | 1 h 29 min |
+| 9 | Cable Level 3 | 1,000 | 1 h 43 min |
+| 10 | Heavy Truck + Winch (Class 3) | 1,800 | 2 h 03 min |
+| 11 | Class 3 magnet Level 2 | 2,200 | 2 h 23 min |
+| 12 | Class 3 magnet Level 3 | 2,600 | 2 h 48 min |
+| 13 | Quarry Lake permit | 2,800 | 3 h 06 min |
+| 14 | Crane Truck (Class 4) | 4,800 | 3 h 38 min |
+| 15 | Class 4 magnet Level 2 | 6,400 | 4 h 17 min |
+| 16 | Class 4 magnet Level 3 | 9,000 | 4 h 57 min |
+| | **Total** | **34,280** | |
+
+Simulation results (500 players, baseline policy):
+- Final level reached: 3 h 45 min (10th percentile), 4 h 57 min (median), 6 h 15 min (90th percentile).
+- Income while fishing grows from about 29 coins per minute (Village Pond Shore, rope level 1) to about 550 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 20 coins per minute over the first three purchases and about 225 in the last stage.
+- A median run makes 373 casts, opens 48 containers, drives 25 round trips, and spends about 2,500 coins on fuel: about 530 transactions in total, all sent by the session key.
+- Outcomes over a whole run: Caught 67%, Empty 18%, Stuck 10%, Hazard 4%, Cargo Full 1%.
+
+Simulation assumptions: cast cycles of 20, 25, 30, and 40 seconds by class; 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone that has a cell off cooldown, returns to stuck cells when the strain bound says the tool is strong enough, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
+
+### 9.3 Outcome rates by stage
+
+Per cast, on a fresh cell, before cargo limits. Values are rounded.
+
+| Stage | Lake and zone | Empty | Stuck | Hazard | Caught | Coins per cast |
+|---|---|---|---|---|---|---|
+| Start, rope level 1 | Village Pond, Shore | 21% | 27% | 2% | 50% | 9.6 |
+| Rope level 3 | Village Pond, Mid | 18% | 18% | 4% | 60% | 24.8 |
+| Pickup level 3 | Forest Lake, Deep | 16% | 0% | 6% | 78% | 78.4 |
+| Pickup level 3 | City River, Deep | 17% | 35% | 4% | 44% | 55.6 |
+| Heavy truck level 3 | City River, Deep | 17% | 13% | 4% | 66% | 144.0 |
+| Crane level 1 | Quarry Lake, Deep | 18% | 1% | 4% | 77% | 268.4 |
+| Crane level 3 | Quarry Lake, Deep | 18% | 0% | 4% | 78% | 402.4 |
+
+Reading the table: a Stuck result is not a wasted cast. It marks a cell worth returning to, with a weight bound. Forest Lake is the pickup's best lake; City River only pays off once the heavy truck arrives.
+
+### 9.4 Optional purchases
+
+**Cargo capacity** (capacity, and the price of that level in coins)
+
+| Vehicle | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| Starter car | 15 kg (included) | 22 kg (60) | 30 kg (140) |
+| Pickup | 150 kg (included) | 225 kg (600) | 300 kg (1,200) |
+| Heavy truck | 600 kg (included) | 900 kg (2,000) | 1,200 kg (4,000) |
+| Crane truck | 2,000 kg (included) | 3,000 kg (5,000) | 4,000 kg (9,000) |
+
+A Level 1 hold carries roughly 15 to 40 catches depending on the lake and the tool, so cargo upgrades trade coins for fewer trips.
+
+**Metal detector**: Level 1 400, Level 2 1,500, Level 3 6,000 (section 8.9).
+
+**Bomb Disposal Kit**: 2,500 (section 8.11).
+
+Totals: cargo 22,000, detector 7,900, kit 2,500: 32,400 coins of optional upgrades. Cosmetics: 107,400 coins. At the final stage net income this is about 2.5 hours for the optional upgrades and about 8 hours for every cosmetic, on top of the museum collection.
+
+### 9.5 Fuel, towing, and penalties
+
+- Fuel and tow fees: section 8.3.
+- Hazard penalty, or bounty with the Bomb Disposal Kit, by hazard class: Class 1: 15, Class 2: 45, Class 3: 120, Class 4: 300.
+- Mission rewards by highest vehicle class: 100, 300, 900, 2,000 (section 8.17).
+- Empty, Stuck, and Cargo Full results cost nothing except the cast.
+
+### 9.6 Rules
+
+- Coins are encrypted, non transferable, and only usable inside the game.
+- No paid shortcuts, no real money, no token.
+- Any change to these numbers requires re-running `tools/economy-sim` and updating this section (see `CLAUDE.md`).
+
+---
+
+## 10. Item catalog
+
+Physics rule: magnets attract only ferromagnetic metals (iron, steel, nickel, cobalt). Gold, silver, copper, brass, aluminium, and stainless steel do not stick. All valuables made of those materials appear only inside containers.
+
+Item codes are stable. Code 0 means Empty. Direct items are ordered by tier so that "Rare or better" is a contiguous code range (34 to 48). Containers are 49 to 57 and hazards 58 to 61, so `code >= 58` identifies a hazard.
+
+"Min tool" is the smallest class and magnet level that can lift the item. "Lakes" are home lakes (section 8.5).
+
+### 10.1 Direct items (codes 1 to 48)
+
+| Code | Item | Class | Weight (kg) | Tier | Lakes | Min tool | Sell price |
+|---|---|---|---|---|---|---|---|
+| 1 | Bottle Caps | 1 | 0.05 | Junk | All | C1 L1 | 2 |
+| 2 | Rusty Nails | 1 | 0.1 | Junk | All | C1 L1 | 2 |
+| 3 | Bent Cutlery | 1 | 0.2 | Junk | Village Pond | C1 L1 | 2 |
+| 4 | Tangled Wire | 1 | 0.3 | Junk | All | C1 L1 | 2 |
+| 5 | Steel Paint Can | 1 | 0.6 | Junk | Village Pond, City River | C1 L1 | 2 |
+| 6 | Broken Fence Panel | 2 | 8 | Junk | Village Pond | C2 L1 | 6 |
+| 7 | Car Rim | 2 | 10 | Junk | City River | C2 L1 | 6 |
+| 8 | Shopping Cart | 2 | 15 | Junk | City River | C2 L2 | 6 |
+| 9 | Steel Drum | 3 | 26 | Junk | Quarry Lake | C3 L1 | 16 |
+| 10 | Old Fridge | 3 | 40 | Junk | City River | C3 L1 | 16 |
+| 11 | Scrap Metal Pile | 4 | 150 | Junk | Quarry Lake | C4 L1 | 40 |
+| 12 | Pocket Knife | 1 | 0.15 | Common | Forest Lake | C1 L1 | 8 |
+| 13 | Door Hinge | 1 | 0.4 | Common | City River | C1 L1 | 8 |
+| 14 | Bike Chain | 1 | 0.5 | Common | City River | C1 L1 | 8 |
+| 15 | Padlock | 1 | 0.6 | Common | City River | C1 L1 | 8 |
+| 16 | Wrench | 1 | 0.8 | Common | All | C1 L1 | 8 |
+| 17 | Steel Jerry Can | 2 | 5.5 | Common | Village Pond | C2 L1 | 24 |
+| 18 | Kick Scooter | 2 | 6 | Common | City River | C2 L1 | 24 |
+| 19 | Toolbox | 2 | 7 | Common | All | C2 L1 | 24 |
+| 20 | Rusty Bicycle | 2 | 15 | Common | City River | C2 L2 | 24 |
+| 21 | Outboard Motor | 3 | 30 | Common | City River | C3 L1 | 64 |
+| 22 | Rail Segment | 3 | 60 | Common | Quarry Lake | C3 L2 | 64 |
+| 23 | Boat Engine Block | 4 | 200 | Common | City River | C4 L1 | 160 |
+| 24 | Skeleton Key | 1 | 0.2 | Uncommon | Village Pond, Forest Lake | C1 L1 | 25 |
+| 25 | Horseshoe | 1 | 0.6 | Uncommon | Village Pond | C1 L1 | 25 |
+| 26 | Iron Lantern | 1 | 1.5 | Uncommon | Forest Lake | C1 L1 | 25 |
+| 27 | Charcoal Iron | 1 | 3.5 | Uncommon | Village Pond | C1 L2 | 25 |
+| 28 | Cast Iron Camp Stove | 2 | 8 | Uncommon | Forest Lake | C2 L1 | 75 |
+| 29 | Bear Trap | 2 | 9 | Uncommon | Forest Lake | C2 L1 | 75 |
+| 30 | Antique Street Lamp | 2 | 12 | Uncommon | City River | C2 L2 | 75 |
+| 31 | Antique Sewing Machine | 3 | 30 | Uncommon | Village Pond | C3 L1 | 200 |
+| 32 | Heavy Chain | 3 | 40 | Uncommon | Quarry Lake, City River | C3 L1 | 200 |
+| 33 | Mine Engine | 4 | 400 | Uncommon | Quarry Lake | C4 L1 | 500 |
+| 34 | Old Dagger | 1 | 0.8 | Rare | Forest Lake | C1 L1 | 80 |
+| 35 | Small Cannonball | 1 | 3 | Rare | City River | C1 L2 | 80 |
+| 36 | Vintage Road Sign | 2 | 6 | Rare | City River | C2 L1 | 240 |
+| 37 | Cast Iron Cauldron | 2 | 10 | Rare | Village Pond | C2 L1 | 240 |
+| 38 | Mine Cart | 3 | 80 | Rare | Quarry Lake | C3 L3 | 640 |
+| 39 | Sunken Motorbike | 3 | 90 | Rare | City River | C3 L3 | 640 |
+| 40 | Ship Anchor | 4 | 300 | Rare | City River | C4 L1 | 1,600 |
+| 41 | Knight Gauntlet | 1 | 1.2 | Epic | Forest Lake | C1 L1 | 300 |
+| 42 | Antique Typewriter | 2 | 12 | Epic | City River | C2 L2 | 900 |
+| 43 | Vintage Cash Register | 3 | 35 | Epic | City River | C3 L1 | 2,400 |
+| 44 | Sunken Car | 4 | 900 | Epic | City River | C4 L2 | 6,000 |
+| 45 | Meteorite Fragment (iron nickel) | 1 | 2.5 | Legendary | Quarry Lake | C1 L2 | 1,200 |
+| 46 | Armor Chestplate | 2 | 14 | Legendary | Forest Lake | C2 L2 | 3,600 |
+| 47 | Fort Cannon | 3 | 95 | Legendary | City River | C3 L3 | 9,600 |
+| 48 | Steam Tractor | 4 | 1,200 | Legendary | Quarry Lake | C4 L3 | 24,000 |
+
+### 10.2 Hazards (codes 58 to 61)
+
+| Code | Hazard | Class | Weight (kg) | Lakes | Min tool to lift | Penalty or bounty |
+|---|---|---|---|---|---|---|
+| 58 | Old Grenade | 1 | 0.6 | Forest Lake | C1 L1 | 15 |
+| 59 | Mortar Shell | 1 | 4 | Forest Lake, Quarry Lake | C1 L3 | 15 |
+| 60 | Rusty Landmine | 2 | 7 | Quarry Lake | C2 L1 | 45 |
+| 61 | Aerial Bomb | 4 | 250 | City River | C4 L1 | 300 |
+
+### 10.3 Containers (codes 49 to 57)
+
+A container's own value is 0 until opened. "Expected coin value" is the average content value from section 11.1, counting the Torn Treasure Map as 0 coins.
+
+| Code | Container | Class | Weight (kg) | Lakes | Min tool | Expected coin value | Map chance |
+|---|---|---|---|---|---|---|---|
+| 49 | Tin Coin Box | 1 | 1.2 | Village Pond, City River | C1 L1 | 66 | 2.0% |
+| 50 | Small Wooden Chest (iron banded) | 1 | 4 | All | C1 L3 | 89 | 2.1% |
+| 51 | Wooden Chest (iron banded) | 2 | 12 | Forest Lake, City River | C2 L2 | 143 | 3.1% |
+| 52 | Ammo Crate (steel, locked) | 2 | 8 | Forest Lake | C2 L1 | 144 | 3.3% |
+| 53 | Small Safe | 2 | 20 | City River | C2 L3 | 223 | 4.3% |
+| 54 | Iron Chest | 3 | 45 | Quarry Lake, City River | C3 L1 | 297 | 5.1% |
+| 55 | Medium Safe | 3 | 80 | City River | C3 L3 | 371 | 5.9% |
+| 56 | Golden Chest (iron frame, gold trim) | 4 | 180 | Quarry Lake | C4 L1 | 649 | 7.2% |
+| 57 | Vault Safe | 4 | 700 | City River | C4 L2 | 881 | 7.8% |
+
+---
+
+## 11. Container contents
+
+### 11.1 Tier odds per container (out of 256)
+
+| Container | Junk | Common | Uncommon | Rare | Epic | Legendary |
+|---|---|---|---|---|---|---|
+| Tin Coin Box | 64 | 112 | 56 | 20 | 4 | 0 |
+| Small Wooden Chest | 80 | 96 | 52 | 22 | 5 | 1 |
+| Wooden Chest | 60 | 90 | 62 | 32 | 10 | 2 |
+| Ammo Crate | 70 | 80 | 60 | 34 | 10 | 2 |
+| Small Safe | 40 | 80 | 72 | 44 | 16 | 4 |
+| Iron Chest | 30 | 70 | 76 | 52 | 22 | 6 |
+| Medium Safe | 20 | 60 | 80 | 60 | 28 | 8 |
+| Golden Chest | 10 | 40 | 70 | 74 | 44 | 18 |
+| Vault Safe | 0 | 30 | 60 | 80 | 60 | 26 |
+
+### 11.2 Contents (codes 101 to 124)
+
+`contentCode = 101 + tierIndex * 4 + variant`, where tierIndex is 0 (Junk) to 5 (Legendary) and variant is 0 to 3. Each variant of a tier is equally likely.
+
+| Tier (value) | Code 101+4t | +1 | +2 | +3 |
+|---|---|---|---|---|
+| Junk (5) | 101 Soggy Letter | 102 Broken Glasses | 103 Rubber Duck | 104 Old Sock |
+| Common (25) | 105 Copper Coins | 106 Brass Buttons | 107 Old Photograph | 108 Glass Marbles |
+| Uncommon (80) | 109 Silver Coins | 110 Brass Pocket Watch | 111 Silver Spoon Set | 112 Pearl Earrings |
+| Rare (300) | 113 Gold Coin | 114 Silver Ring | 115 Pearl Necklace | 116 Torn Treasure Map (no coin value, section 8.10) |
+| Epic (1,200) | 117 Gold Pocket Watch | 118 Ruby Ring | 119 Small Gold Bar | 120 Jeweled Brooch |
+| Legendary (5,000) | 121 Royal Crown | 122 Giant Diamond | 123 Golden Idol | 124 Ancient Gold Mask |
+
+---
+
+## 12. Smart contract architecture
+
+### 12.1 Contracts
+
+| Contract or library | Responsibility |
+|---|---|
+| `core/DeepPullGame.sol` | One season instance: storage, access control, the external API. Inherits `ZamaEthereumConfig` and `Ownable2Step`. Not upgradeable. Constructor: season start, season end, player cap |
+| `logic/CastLogic.sol`, `logic/ContainerLogic.sol`, `logic/ShopLogic.sol`, `logic/MuseumLogic.sol`, `logic/RevealLogic.sol` | Deployed libraries that hold the large function bodies. They run through `delegatecall`, so storage and ACL ownership stay with `DeepPullGame` and the main contract stays under the 24 KB code size limit |
+| `libraries/FheLookup.sol` | Select tree lookup, outcome word unpacking, saturating subtraction |
+| `generated/LakeTables.sol` | Per lake zone: sorted thresholds, packed outcome words, `T_metal`, `T_valuable`, `T_treasure`; plaintext lookup used by `verifyRecord` |
+| `generated/ContainerTables.sol` | Packed tier thresholds per container, content values |
+| `generated/Catalog.sol` | Capacities, prices, SKUs, distances, fuel, tool class masks, cooldowns, mission definitions, museum points, tier masks |
+| `interfaces/IDeepPullGame.sol` | External API, events, custom errors |
+
+Whether the Zama library works unchanged inside deployed libraries is confirmed on the FHEVM mock in week 1 (section 21). If it does not, the fallback is separate contracts that share encrypted handles through explicit ACL grants, recorded in an ADR.
+
+### 12.2 Storage model
+
+```solidity
+struct PlayerPublic {
+    bool registered;
+    uint8 location;              // 0 Town, 1..4 lakes
+    uint8 vehicleClass;          // current vehicle, 1..4
+    uint64 arrivalTime;
+    uint64 lastCastAt;
+    address sessionKey;
+    uint64 sessionExpiry;
+    uint8 cableLevel;            // 1..3
+    uint8 lakePermits;           // bitmask: pond, forest, river, quarry
+    uint8[4] magnetLevel;        // per class, 0 = not owned
+    uint8[4] cargoLevel;         // per vehicle, 1..3
+    uint16[4] fuel;              // per vehicle, fuel units (starter car unused)
+    uint32[4] cargoEpoch;        // increases on every sale of that vehicle's cargo
+    uint8 detectorLevel;         // 0..3
+    uint8 scanCharges;
+    uint64 scanChargeTime;
+    bool bombKit;
+    uint32 casts;
+    uint32[4] castsPerLake;
+    uint32[3] castsPerZone;
+    uint32 trips;
+    uint32 sales;
+    uint32 purchases;            // finalized, fuel excluded
+    uint32 exhibits;
+    uint64 cosmeticsOwned;       // bitmask
+    uint64 cosmeticsEquipped;    // packed slots
+}
+
+struct PlayerSecret {
+    euint64 coins;
+    euint64 lifetimeEarnings;
+    euint32[4] cargoGrams;
+    euint64[4] cargoValue;
+    euint8 mapCount;
+}
+
+struct Cell {
+    bool generated;
+    uint64 lastCastAt;
+    euint16 roll;                // contract only, never revealed
+}
+
+struct CastRecord {
+    uint8 lakeId;
+    uint16 cellIndex;
+    uint8 toolClass;
+    uint8 vehicleClass;
+    uint32 capacityGrams;        // public snapshot, used by verifyRecord
+    uint32 cargoEpoch;
+    uint64 timestamp;
+    bool opened;
+    uint8 exhibitState;          // 0 none, 1 requested, 2 finalized
+    euint16 roll;                // the roll this cast used; contract only until the season reveal
+    euint8 result;               // 0..6, section 8.4
+    euint64 outcome;             // [value:24][grams:24][code:8]; zero unless Caught or Hazard
+    euint16 contentCode;         // zero unless an opened container
+}
+
+struct ScanRecord {
+    uint8 lakeId;
+    uint16 centerCell;
+    uint8 radius;
+    uint64 timestamp;
+    euint8[] signals;            // row by row over the clipped window
+}
+
+struct Museum {
+    uint64 itemMask;             // codes 1..61
+    uint32 contentMask;          // codes 101..124
+    uint32 points;
+    uint64 pointsReachedAt;
+}
+```
+
+Mappings: `players[address]`, `secrets[address]`, `playerList[]`, `sessionOwner[sessionKey]`, `cells[owner][lakeId][cellIndex]` (owner is the player for private lakes and `address(0)` for Quarry Lake), `records[address][]`, `scans[address][]`, `pendingPurchase[address]`, `museum[address]`, `firstFinder[code]`, `daySnapshot[address]`, `missionClaimed[address][day]`, `finalEarnings[address]`.
+
+### 12.3 ACL matrix
+
+Permissions belong to a handle, not to a storage slot. Every write produces a new handle, so the grants below are applied again after every write. A grant that is not in this table must not exist.
+
+| Handle | Contract (`allowThis`) | Player wallet (`allow`) | Public (`makePubliclyDecryptable`) |
+|---|---|---|---|
+| Cell roll | Yes | Never | Never |
+| Cast record roll | Yes | Never | After season end, through `revealRecords` |
+| Cast record result | Yes | Yes | After season end |
+| Cast record outcome | Yes | Yes | On `exhibit`, and after season end |
+| Cast record content code | Yes | Yes | On `exhibit`, and after season end |
+| Coins, cargo weight, cargo value, map count | Yes | Yes | Never |
+| Lifetime earnings | Yes | Yes | After season end, through `revealScores` |
+| Scan signals | Yes | Scanning player only | Never |
+| Purchase success flag | Yes | No | At request time |
+| Intermediate values (lookup word, flags, unpacked fields) | Not stored | Never | Never |
+
+Session keys never receive a grant.
+
+### 12.4 Encrypted lookup design
+
+**Table data.** For each lake zone, codegen emits `n` entries sorted by roll range: `lowerBound[k]` (16 bit, `lowerBound[0] = 0`) and `word[k]` (the packed outcome: value in bits 32 to 55, grams in bits 8 to 31, code in bits 0 to 7). Containers carry value 0; hazards carry their penalty as value. Tables are emitted as packed `bytes` constants, not as code.
+
+**Select tree.** The lookup is a balanced binary search over the lower bounds:
+
+```
+node(lo, hi):
+    if lo == hi: return word[lo]
+    mid = (lo + hi + 1) / 2
+    return FHE.select(FHE.ge(roll, lowerBound[mid]), node(mid, hi), node(lo, mid - 1))
+```
+
+This uses `n - 1` scalar comparisons and `n - 1` selects, and its sequential depth is one comparison plus `ceil(log2 n)` selects, instead of `n` selects in a chain. The current tables need at most 47 of each. The function is generic and iterative (it walks the arrays level by level); only the data is generated.
+
+**Leaves.** `FHE.select` needs encrypted operands, so each leaf word is a trivially encrypted constant. The leaf handles are created once per lake zone by an initialization call during deployment, stored, and reused by every cast. Whether stored leaves or per cast trivial encryption costs less gas is decided by measurement and recorded in `GAS.md`.
+
+**Unpacking.** `code = asEuint8(word)`, `grams = asEuint32(and(shr(word, 8), 0xFFFFFF))`, `value = shr(word, 32)`. Scalar shifts and masks are cheap.
+
+**Classification.** `isEmpty = (code == 0)`, `isHazard = (code >= 58)`, `isContainer = (code >= 49) and (code <= 57)`. The detector and the treasure map compare the roll itself against `T_metal`, `T_valuable`, and `T_treasure`, with no lookup.
+
+**Containers.** Each container's five cumulative tier thresholds (9 bits each) are packed into one constant. The constant is chosen with a select tree over the nine container codes, unpacked with scalar shifts and masks, and compared with the tier roll (cast to 16 bits). The tier index is the number of thresholds reached; the tier's value is chosen from six constants. The container type never becomes public.
+
+**Plaintext twin.** `LakeTables.lookupPlain(lakeId, zone, roll)` performs the same search on cleartext. `verifyRecord` and the Verification page use it, and a test asserts that both lookups agree for every table entry.
+
+### 12.5 External functions
+
+Caller: W = the player's wallet only, P = the player's wallet or active session key, A = anyone, O = owner.
+
+| Function | Caller | Purpose |
+|---|---|---|
+| `register(address sessionKey, uint64 sessionExpiry)` payable | W | Create the player, authorize and fund the session key (section 8.1) |
+| `setSession(address sessionKey, uint64 sessionExpiry)` payable | W | Replace or revoke the session key |
+| `travel(uint8 destination, uint8 vehicleClass)` | P | Move between Town and lakes (section 8.3) |
+| `towToTown()` | P | Return to Town when fuel cannot cover the way back |
+| `cast(uint16 cellIndex, uint8 toolClass)` | P | Resolve one cast at the current lake (section 8.4) |
+| `openContainer(uint256 recordId)` | P | Roll container contents (section 8.6) |
+| `sellCargo(uint8 vehicleClass)` | P | Sell a vehicle's whole cargo in Town (section 8.7) |
+| `requestPurchase(uint16 sku, uint16 quantity)` | P | Start a purchase in Town (section 8.8) |
+| `finalizePurchase(address player, uint256 purchaseId, bytes cleartexts, bytes proof)` | A | Apply a purchase after KMS proof verification |
+| `scan(uint16 centerCell)` | P | Detector scan at the current lake (section 8.9) |
+| `useTreasureMap(uint16 cellIndex)` | P | Seed a high value cell in a private lake (section 8.10) |
+| `claimMission(uint32 day, uint8 index)` | P | Claim a verified daily mission |
+| `equipCosmetic(uint8 slot, uint8 cosmeticId)` | P | Equip an owned cosmetic |
+| `exhibit(uint256 recordId)` | P | Ask for a public reveal of one catch (section 8.13) |
+| `finalizeExhibit(address player, uint256 recordId, bytes cleartexts, bytes proof)` | A | Verify the proof and update the museum |
+| `revealScores()` | A | After season end, mark lifetime earnings publicly decryptable |
+| `publishScores(bytes cleartexts, bytes proof)` | A | Verify and store final earnings |
+| `revealRecords(address player, uint256 fromRecord, uint16 count)` | A | After season end, reveal cast records in batches of at most 40 |
+| `verifyRecord(address player, uint256 recordId, bytes cleartexts, bytes proof)` | A | Check one revealed record against the public table |
+| `pause()` / `unpause()` | O | Emergency stop for new gameplay actions only |
+
+View functions return public structs and encrypted handles (`bytes32`) for client side decryption. Every function that takes cleartexts and a proof builds the handle list itself from storage, in a fixed documented order, and never accepts handles from the caller.
+
+### 12.6 Events
+
+Events carry only public data: `PlayerRegistered(player, sessionKey)`, `SessionChanged(player, sessionKey, expiry)`, `Traveled(player, from, to, vehicleClass, arrivalTime)`, `Towed(player, vehicleClass)`, `Cast(player, lakeId, cellIndex, toolClass, recordId)`, `ContainerOpened(player, recordId)`, `CargoSold(player, vehicleClass, cargoEpoch)`, `PurchaseRequested(player, purchaseId, sku, quantity)`, `PurchaseFinalized(player, purchaseId, success)`, `Scanned(player, lakeId, centerCell, radius, scanId)`, `MapUsed(player, lakeId, cellIndex)`, `MissionClaimed(player, day, index, reward)`, `CosmeticEquipped(player, slot, cosmeticId)`, `ExhibitRequested(player, recordId)`, `Exhibited(player, recordId, code, contentCode, points, firstDiscovery)`, `ScoresRevealed()`, `ScoresPublished()`, `RecordsRevealed(player, fromRecord, count)`, `RecordVerified(player, recordId, consistent)`, `Paused()`, `Unpaused()`.
+
+### 12.7 HCU budget
+
+The Zama Protocol limits FHE work per transaction: the documentation publishes 20,000,000 HCU in total and 5,000,000 HCU of sequential depth for the current devnet. FHEVM v0.12 also introduced a per block limit; its value on Sepolia must be confirmed (section 21). The estimates below use the published price list: random value 23,000; 16 bit scalar comparison 55,000; select 55,000; 64 bit scalar shift or mask 34,000; 32 bit scalar comparison 84,000; 32 bit addition 125,000; 64 bit addition 133,000 to 162,000; 16 bit scalar remainder 580,000.
+
+| Function | Main FHE work | Estimated total | Estimated depth | Budget rule |
+|---|---|---|---|---|
+| `cast` | 2 random rolls, up to 47 comparisons and 47 selects (lookup), unpacking, about 30 resolution operations | about 7.1 million (36%) | about 1.2 million (24%) | Below 50% of both limits |
+| `openContainer` | 2 random values, select tree over 9 containers, threshold comparisons, tier and value selects, cargo and map updates | about 3 million (15%) | Below 1 million | Below 30% |
+| `scan`, 5 x 5 | Up to 25 random rolls, 50 comparisons, 50 selects | about 6.1 million (30%) | about 0.2 million | Below 50%; if exceeded, split the window into two transactions |
+| `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | about 2.2 million (11%) | about 0.2 million | Below 20% |
+| `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | about 1 million (5%) | Below 1 million | Below 10% |
+| `sellCargo` | 2 additions | about 0.3 million | Small | Constant |
+| `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | about 0.3 million | Small | Constant |
+| `claimMission` | 1 scalar addition | about 0.15 million | Small | Constant |
+
+These are estimates from the price list, not measurements. Every function has an HCU measurement test; measured values replace the estimates in `packages/contracts/HCU.md`. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
+
+### 12.8 Gas budget
+
+Every FHE operation is also an EVM call, and every stored handle needs ACL writes. A cast performs about 130 FHE calls and writes one record. Gas per function is measured on the mock and on Sepolia from week 1 and recorded in `packages/contracts/GAS.md`, together with:
+- the per transaction gas limit in force on Sepolia and the margin of `cast` and `scan` below it;
+- the Sepolia ETH a full progression needs (about 530 transactions), which sets the amount the client asks the wallet to send to the session key and the funding of judge wallets.
+
+### 12.9 Testing
+
+- Hardhat tests on the FHEVM mock for every function: success paths, failure paths, HCU, and gas.
+- ACL tests for every row of section 12.3: the player can decrypt what the matrix allows, other accounts and session keys cannot, and nobody can decrypt a cell roll or a record roll before the reveal.
+- Constant work tests: for a fixed public state, HCU and gas of `cast` are identical across all seven results.
+- Statistical tests: 10,000 mock casts per lake zone; the observed distribution matches the generated table within tolerance.
+- Lookup tests: the encrypted and plaintext lookups agree for the first and last roll of every entry of every table.
+- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting on a cooling cell, using a tool class the lake forbids, using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
+- Sepolia smoke tests for register, travel, cast, open, sell, purchase, scan, exhibit, and the full reveal on a short season.
+- `tools/economy-sim` reads the same generated tables as the contract.
+
+---
+
+## 13. Client architecture
+
+### 13.1 Stack
+
+React 19, Vite, React Three Fiber 9.8, drei 10.7, three 0.187, `@react-three/rapier` 2.2, wagmi 3, viem 2, `@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7, TanStack Query 5, Zustand 5. Do not use `@zama-fhe/relayer-sdk` in the client (deprecated, unsupported from November 6, 2026).
+
+### 13.2 Scenes
+
+| Scene | Contents |
+|---|---|
+| World | Terrain chunks, roads, vegetation, sky, weather, animals, streamed by distance |
+| Town | Scrap and antiques shop, workshop and garage, fuel station, museum, market stall, notice board, houses |
+| Lake (x4) | Water shader, shoreline, fishing camera, cell grid overlay (cooldown murk, stuck markers, detector signals, map marks), crane pads where applicable, ripples from other players' casts in Quarry Lake |
+| Fishing mode | Cast aiming, rope or cable physics, magnet, strain animation, reeling and lifting sequences |
+| Interiors | Shop counter, workshop, museum hall with display cases and plaques |
+
+### 13.3 Transaction state machine
+
+Every chain action follows: `idle -> preparing -> awaitingSignature -> pending -> confirmed -> decrypting -> done` (or `failed`). `awaitingSignature` occurs only for wallet transactions (`register`, `setSession`); session key transactions skip it. `decrypting` is skipped by actions that return nothing encrypted.
+
+| State | Fishing animation |
+|---|---|
+| preparing | Player winds up or the crane swings out |
+| pending | Magnet flies, sinks, bubbles, cable sways |
+| confirmed | Cable tightens, tension builds |
+| decrypting | Slow reel in, water churns |
+| done | Item breaks the surface, or empty magnet, or strain creak and snap back (three intensities), or hazard explosion or defusal |
+
+### 13.4 Session account
+
+- The session key is a viem local account created in the browser at registration and stored in IndexedDB. It holds only gas money.
+- The client watches its balance, warns before it runs low, and offers a top up (a plain transfer from the wallet) and a "Return unused gas" action.
+- Judge links (section 18.3) carry a key in the URL fragment, which never reaches the server. The client imports it as the active account for that tab and shows a "Judge wallet" banner.
+
+### 13.5 Decryption
+
+- Permit gating with `useHasPermit` and `useGrantPermit` before the first decrypt; the permit is signed by the wallet, not the session key.
+- Player data decrypted with `useDecryptValues`: per cast the result and the outcome word in one batch; coins, cargo, and map count on change.
+- Public reveal values (purchase flags, exhibits, scores, records) with `useDecryptPublicValues`.
+- Decrypted values live only in memory and the SDK credential store.
+- The private knowledge layer (stuck cells with strain bounds, detector signals, map cells, journal) is rebuilt from the player's own decrypted records and scans plus public events at every load. Nothing confidential is written to disk.
+
+### 13.6 Presence without a backend
+
+Other players exist in the world through public events only:
+- **Notice board feed** in Town: registrations, purchases, museum registrations, first discoveries, mission claims.
+- **Quarry Lake**: a ripple and a small boat marker where another player just cast, and murk on cells that are cooling down.
+- **Museum**: every player's collection, plaques, and the Curator board.
+
+No positions are synced and no confidential value is ever shown for another player.
+
+### 13.7 Input and devices
+
+- Desktop: WASD or arrows to drive, mouse to aim casts, E to interact, Tab for inventory, M for the map.
+- Mobile: virtual joystick, tap to aim, large touch targets.
+- Gamepad: supported for driving and casting.
+
+---
+
+## 14. Screens and UX
+
+| Screen | Contents |
+|---|---|
+| Landing | Title, short pitch, "How the secret lakebed works" panel, season instance selector (live, showcase), connect wallet |
+| Onboarding | Funds check with faucet links, register and session key, permit, tutorial (section 8.19) |
+| HUD | Coins (decrypted), vehicle, fuel gauge, cargo bar with cargo value, time of day, minimap, current zone, detector charges, map count, transaction status chip, session gas indicator |
+| Map and travel | Destinations with distance, fuel needed, allowed vehicles, minimum travel time |
+| Fishing panel | Grid with cooldowns, stuck markers and strain bounds, detector signals with freshness, target cell, tool selector, magnet capacity, cast button, last results |
+| Result card | Item model, name, tier color, weight, value; or Empty, Cargo Full, Hazard, Defused; or Stuck with the strain level and the weight bound in kg |
+| Container opening | Shake, light in tier color, lid opens, item reveal, tier jingle |
+| Inventory and cargo | Records per vehicle and cargo epoch, open actions, cargo value, unopened container warning |
+| Merchant | Sell cargo per vehicle, buy lake permits |
+| Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, detector, Bomb Disposal Kit, paint, stickers, magnet skins, vehicle selection |
+| Fuel station | Gauge per vehicle, fill up, tow information |
+| Market stall | Hats, vests, boots |
+| Museum | Own collection (85 entries), register a find, plaques, other players' collections, Curator and Tycoon boards |
+| Notice board | Daily missions with progress and claim, public feed |
+| Journal | Items (85 entries), wildlife (12), badges |
+| Verification | After season end: every cast with roll, table entry, and result side by side, recomputed in the browser, with an on chain check button |
+| Settings | Volume per channel (music, SFX, ambience), graphics quality, controls, session key management, language (English) |
+| Credits | Every third party asset with license |
+
+UI copy rules: English, short, friendly, consistent tier names and colors: Junk (gray), Common (white), Uncommon (green), Rare (blue), Epic (purple), Legendary (gold). A two step purchase is always presented as one action with one progress indicator.
+
+---
+
+## 15. 3D assets
+
+### 15.1 Style guide
+
+- Low poly, flat shading, one shared palette texture (256 x 256), no per asset textures unless required.
+- Scale: 1 unit = 1 meter. Y up on export. Origin at the base center.
+- Poly budgets (triangles): small item 800, container 1,500, magnet 1,200, vehicle 8,000, character 5,000, animal 3,000, building 6,000.
+- Every custom asset is a Blender Python script in `assets-src/blender/`, run through the Blender MCP server, exported to GLB, and optimized with glTF Transform.
+
+### 15.2 Sources
+
+| Source | License | Used for |
+|---|---|---|
+| Kenney Nature Kit | CC0 | Trees, rocks, foliage, waterfall, camping props, canoe, fences |
+| Kenney Car Kit | CC0 | Starter car, ambient cars, base meshes for the work vehicles |
+| Quaternius animated animal packs | CC0 | Ducks, chickens, buffalo, deer, dogs, cats, eagle (verify each species, section 21) |
+| Kenney and Quaternius building packs | CC0 | Town buildings |
+| Custom (Blender + MCP) | Original | Everything listed as custom below |
+
+### 15.3 Asset list
+
+| # | Group | Assets | Production |
+|---|---|---|---|
+| 1 | Terrain | Terrain chunks, wide roads, narrow forest roads, the weight limited pond bridge, mud patches, lake shores for 4 biomes | Custom |
+| 2 | Vegetation and props | Trees, bushes, rocks, waterfall, fences, benches, lamp posts, road signs (weight limit, narrow road) | Kenney + custom |
+| 3 | Town | Scrap and antiques shop, workshop with garage, fuel station with pumps, museum, market stall, notice board, 4 houses | Kenney/Quaternius + custom |
+| 4 | Museum interior | Hall, 85 display slots (pedestals and wall cases), plaque frames, leaderboard boards | Custom |
+| 5 | Landmarks | City River dock, lighthouse, quarry structures, rails, 2 crane pads, Village Pond jetty | Custom |
+| 6 | Vehicles | Starter car, pickup with winch, heavy truck with hydraulic winch, crane truck, tow truck, 3 ambient cars | Kenney base + custom |
+| 7 | Magnets and lines | 4 magnet sizes x 3 levels, hand rope, winch cable, crane steel cable | Custom |
+| 8 | Player character | Rigged; animations: idle, walk, cast, reel, strain (3 intensities), operate winch, operate crane, sweep detector, celebrate, disappointed | Custom |
+| 9 | Cosmetics | 3 hats, 2 vests, boots, 3 paint finishes, 8 stickers, 4 magnet skins | Custom |
+| 10 | Characters | Merchant (idle, talk, weigh), mechanic, fuel attendant, curator, street vendor, kid, angler | Custom |
+| 11 | Animals | Duck, chicken, water buffalo, deer, dog, cat, eagle (Quaternius); mouse deer, monitor lizard, macaque, kingfisher, fireflies (custom, adapted from Quaternius rigs) | Mixed |
+| 12 | Direct items | 48 models (section 10.1) | Custom |
+| 13 | Containers | 9 models with shake and open animations (shared base meshes for chests and safes) | Custom |
+| 14 | Hazards | 4 models, each with an armed and a defused state | Custom |
+| 15 | Container contents | 24 models for the reveal animation and the museum | Custom |
+| 16 | Tools | Metal detector (3 levels), Bomb Disposal Kit, map case with the Torn Treasure Map | Custom |
+| 17 | Icons | 85 item icons, 12 animal icons, UI icons, rendered from models | Custom (rendered in Blender) |
+| 18 | Effects | Water shader (4 biome presets), ripples, cooldown murk, splash, bubbles, tier glow and sparkles, detector pulse, explosion, defusal puff, dust, rain | Three.js shaders and particles |
+| 19 | Sky and light | Day and night cycle, overcast, street lights | Three.js |
+| 20 | Branding | Logo, favicon, X thumbnail, video cover | Custom 2D |
+
+### 15.4 Production order
+
+Assets are produced in the order a judge meets them, not by category. Each batch is complete and shippable on its own.
+
+| Batch | Contents | Why first |
+|---|---|---|
+| A | Village Pond scene and jetty, town exteriors, starter car, rope and Class 1 magnets, player character with cast, reel, and strain animations, angler, merchant, mechanic, Class 1 items, Tin Coin Box, Small Wooden Chest, water shader and core effects; crane truck, electromagnet, City River dock with crane pad, Sunken Car, Vault Safe, Royal Crown | Everything in the pitch video and in the first ten minutes of play |
+| B | Pickup, heavy truck, winch magnets, Forest Lake, City River, Quarry Lake scenes, remaining direct items lake by lake, remaining containers, hazards, detector, Bomb Disposal Kit, fuel station, tow truck | The rest of the progression |
+| C | Remaining container contents, museum interior, curator, street vendor, kid, fuel attendant, cosmetics, animals, icons, branding | Collection, endgame, and world life |
+
+---
+
+## 16. Audio
+
+### 16.1 Sources and processing
+
+- **SFX**: ElevenLabs Text to Sound Effects on a paid plan (commercial license). Use `loop: true` for continuous sounds. Generate 3 to 4 variations for frequently played sounds and pick randomly at runtime.
+- **Music**: CC0 only: FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0. Eleven Music is not used unless the account is on the Pro plan or higher (Music terms restrict game use on lower plans).
+- **Processing**: FFmpeg `loudnorm`, MP3 output, recorded in `CREDITS.md`.
+- **Spatial audio**: Three.js `AudioListener` and `PositionalAudio` for world sounds (waterfall, animals, engines, crane).
+- **Prompt style**: one consistent descriptor for all SFX, for example "bright, clean, slightly cartoony, game ready".
+
+### 16.2 Sound effects
+
+| Group | Sounds |
+|---|---|
+| Vehicles | Starter car engine, pickup engine, heavy truck engine, crane engine (loops), horn, brakes, gravel tires, mud, refuel, low fuel chime, tow truck |
+| Class 1 fishing | Rope swing, splash, bubbles, hand reeling |
+| Class 2 and 3 fishing | Winch motor, hydraulic pump, cable strain |
+| Class 4 fishing | Crane creak, electromagnet hum, heavy metal clang |
+| Outcomes | Empty magnet, heavy item breaking the surface, cargo full buzzer, strain creak in three intensities (Almost, Heavy, Immovable), cable snap back |
+| Containers | Rattle, hinge creak, safe door, 6 tier jingles (same root note, rising grandeur), map unfold |
+| Detector | Sweep loop, metal tone, valuable tone, empty tick, charge ready |
+| Hazards | Warning alarm, small explosion, defusal click and sigh of relief |
+| Town | Door bell, scale, sell, buy, level up, cosmetic equipped, notice board pin |
+| Museum | Stamp, display case glass, plaque fanfare for a first discovery, set completed |
+| UI | Click, hover, transaction success, transaction failed, panel open and close, badge unlocked, mission complete |
+| Animals | Duck, chicken, buffalo, bird calls, wing flaps, twig snap |
+
+### 16.3 Ambience and music
+
+| Area | Ambience loop | Music |
+|---|---|---|
+| Town | Light street bustle | Relaxed acoustic |
+| Village Pond | Chickens, breeze | Soft flute or slow guitar |
+| Forest Lake | Birds, insects | Gentle ambient |
+| City River | Flowing water | Relaxed acoustic |
+| Quarry Lake | Cold wind, echoes | Mysterious, low register |
+| Shop and workshop interiors | Door bell, tools | Cheerful loop |
+| Museum | Quiet hall, footsteps | Soft piano |
+| Night and rain | Crickets, rain | Follows the area |
+
+---
+
+## 17. Milestones
+
+Today is November 11, 2026. Internal submission target: **December 13, 2026**, one day before the deadline. The loop stays playable end to end on Sepolia from the end of week 2; asset batches run in parallel with code from week 1.
+
+| Week | Dates | Deliverables |
+|---|---|---|
+| 1 | Nov 11 to Nov 17 | Monorepo scaffold and CI; game-data and codegen (tables, thresholds, catalog); contract core: register with session key, travel and fuel, cast with the select tree, sell, purchases; ACL, constant work, and lookup tests; first HCU and gas measurements on the mock and on Sepolia (validation items 1 to 5); TypeScript economy simulator reproducing the reference; Sepolia deployment pipeline. Asset batch A starts |
+| 2 | Nov 18 to Nov 24 | Containers, detector, treasure maps, Bomb Disposal Kit, missions, museum, reveal and `verifyRecord`; full test suite; web client: providers, session account, permit, world blockout, driving, travel, fishing flow, HUD, all wired to Sepolia. Asset batch A complete |
+| 3 | Nov 25 to Dec 1 | Town counters (merchant, workshop, fuel station, market stall), inventory, tutorial, journal, private knowledge layer on the grid; SFX generation; `tools/demo-bot`. Asset batch B |
+| 4 | Dec 2 to Dec 8 | Museum, notice board, presence, leaderboards, Verification page, badges, day and night, weather, performance pass. **Showcase season**: deploy Dec 3, ends Dec 5, full reveal and verification Dec 6. Asset batch C |
+| 5 | Dec 9 to Dec 13 | **Live season** deployed Dec 9 (30 days, ends Jan 8, 2027); judge wallets progressed; Sepolia QA on all supported browsers; documentation; pitch video recorded Dec 10 to Dec 11; X post Dec 12; submission Dec 13 |
+
+---
+
+## 18. Submission deliverables
+
+### 18.1 Pitch video (3 minutes, real person, no AI voice or video)
+
+| Time | Content |
+|---|---|
+| 0:00 to 0:20 | Hook: the crane lifts a sunken car out of City River |
+| 0:20 to 0:45 | The problem: on a public chain anyone could read the lakebed, fish only the treasure, and replay bad casts |
+| 0:45 to 1:35 | Gameplay: cast, encrypted result, a Stuck line with a strain reading, coming back with the crane, a container opening with a Legendary reveal, selling, upgrading from rope to crane |
+| 1:35 to 2:05 | Private knowledge in the shared Quarry Lake: a detector scan only the player can read, rivals visible only as ripples |
+| 2:05 to 2:35 | Under the hood: encrypted roll, encrypted table lookup, encrypted balance, session key so there is no popup, two step purchase reveal |
+| 2:35 to 2:50 | Fairness: published odds, a museum registration with its KMS proof, the showcase season's Verification page and one on chain `verifyRecord` |
+| 2:50 to 3:00 | Call to action: play link, repo, X handle |
+
+### 18.2 X post
+
+Introduce the game, show a GIF of the crane lift, explain in one post what is encrypted and why, link the demo and repository, tag Zama.
+
+### 18.3 Judge access
+
+Judges must be able to see the late game and the verification within minutes.
+
+- **Judge links**: three pre-progressed testnet wallets on the live season (one at the rope stage, one with the heavy truck, one with the crane truck and a level 3 detector), each funded with Sepolia ETH. Their keys are given only in the submission form as one click links (`/play#judge=<key>`). They are never committed to the repository. The client shows a "Judge wallet" banner while one is active.
+- **Showcase season**: the finished 48 hour season is selectable on the landing page. Its scores are published and its records are revealed, so the Verification page and `verifyRecord` work immediately.
+- **Fresh start**: judges can also register their own wallet; the 32 player cap leaves room next to competitors and demo wallets.
+- Demo and judge wallets are progressed manually and with `tools/demo-bot`, which plays through the same contract functions as any player and obeys the same on chain limits.
+
+### 18.4 Documentation
+
+README (overview, setup on Windows, architecture diagram, deployed addresses of both season instances, how to verify a cast), this PRD, ADRs, `HCU.md`, `GAS.md`, `CREDITS.md`, the season runbook (deploy, reveal, publish).
+
+---
+
+## 19. Non functional requirements
+
+| Area | Requirement |
+|---|---|
+| Performance | 60 fps on a mid range laptop with integrated graphics, 30 fps on a mid range phone; at most 300 draw calls and 500,000 triangles per frame |
+| Loading | Initial payload at most 12 MB compressed; lake and region assets streamed on demand |
+| Browser support | Latest Chrome, Edge, Firefox, Safari (desktop and mobile) with WebGL2 |
+| Wallet UX | One wallet transaction and one signature to start a season; no wallet popup during play (optional gas top ups excepted) |
+| Accessibility | Colorblind safe tier colors and detector signals (shape and label in addition to color), remappable keys, subtitles for all dialogue, separate volume sliders |
+| Security | No secrets in the repository, no admin minting, immutable contracts, no confidential data in events or logs, ACL exactly as in section 12.3 |
+| Reliability | Every transaction failure shows a clear message and a retry; pending purchases and exhibits can always be finalized later, by anyone |
+| Observability | Client side error boundary with a copyable error report (no confidential values) |
+
+---
+
+## 20. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| A function exceeds HCU or gas limits | Measure from week 1 (section 21); budgets leave half of each limit free; split work across transactions; merge adjacent table entries to shrink the tree |
+| The Zama library does not work inside deployed libraries | Tested in week 1; fallback to separate contracts with explicit ACL grants |
+| Cast latency longer than the 20 to 40 second targets | Animation covers the wait; scale all prices by the measured ratio and re-run the simulation; raise the minimum intervals to match |
+| Sepolia ETH needed per player is too high | Measure in week 1; reduce record writes; fund judge wallets generously; show the cost before registration |
+| `@fhevm/hardhat-plugin` and `@fhevm/solidity` version mismatch with the testnet | Follow the official template pins; check the Zama skills and docs; record the decision in an ADR |
+| Quarry Lake crowded or empty | Cooldown and Deep scarcity are tuned in the simulator with contention; City River stays a private alternative; presence feed makes a quiet lake feel alive |
+| A session key leaks | It can only play the game; the wallet revokes it with `setSession`; it never holds decryption rights |
+| Large asset workload | Scripted Blender pipeline, shared base meshes, CC0 packs where possible, production order by judge visibility (section 15.4) |
+| Unclear license of AI generated meshes | Use them only after confirming terms; otherwise model by script |
+| Sepolia congestion or faucet limits | Keep funded backup wallets; the showcase season is finished before the final week |
+| Browser performance on phones | Quality presets, chunk streaming, aggressive mesh compression |
+
+---
+
+## 21. Validation items
+
+These must be measured early and their results written back into this PRD, `HCU.md`, and `GAS.md`. Items 1 to 5 are due in week 1.
+
+1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit.
+2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression.
+3. The Zama library inside deployed (delegatecall) libraries; contract sizes.
+4. Stored leaf handles versus per cast trivial encryption for the select tree.
+5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles.
+6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
+7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers.
+8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention.
+9. Availability and quality of each Quaternius animal species.
+10. License terms of any AI generated mesh before use.
+
+---
+
+## 22. Glossary
+
+| Term | Meaning |
+|---|---|
+| FHE | Fully homomorphic encryption: computing on encrypted data without decrypting it |
+| FHEVM | Zama's EVM integration of FHE |
+| HCU | Homomorphic Complexity Unit, Zama's per transaction FHE cost metric |
+| ACL | Access control list deciding which addresses can use or decrypt a ciphertext handle |
+| KMS proof | Signatures from the Zama key management network that a public decryption result is correct |
+| Roll | The encrypted 16 bit random number that defines a lakebed cell |
+| Outcome word | One encrypted 64 bit value packing item code, weight in grams, and value |
+| Zone | Shore, Mid, or Deep ring of a lake |
+| Class | Tool and vehicle tier from 1 (rope) to 4 (crane) |
+| Tier | Rarity: Junk, Common, Uncommon, Rare, Epic, Legendary |
+| Strain | The level reported with a Stuck result: Almost, Heavy, or Immovable |
+| Record | One stored cast with its encrypted roll, result, and outcome |
+| Cargo epoch | Public counter per vehicle that increases on every sale; tells whether a record is still in the cargo |
+| Session key | Browser key authorized by the wallet to send gameplay transactions |
+| Exhibit | Voluntary public reveal of one catch at the museum, proven by the KMS |
+| Season instance | One immutable deployment of the game contract with fixed start, end, and player cap |
+| Showcase season | A short finished season kept online so the reveal can be inspected |
+| Crane pad | Fixed location where the crane truck can operate |
