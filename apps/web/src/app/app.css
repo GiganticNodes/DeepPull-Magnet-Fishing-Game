@@ -353,3 +353,31 @@ body {
   border-radius: 3px;
   background: #3a7485;
 }
+
+/* The public feed of the notice board: newest first, with how long ago in a quiet column. */
+.dp-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  margin: var(--dp-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-feed__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dp-space-1) var(--dp-space-3);
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border: 1px solid var(--dp-color-water-700);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+}
+
+.dp-feed__age {
+  flex: none;
+  color: var(--dp-color-foam-300);
+  font-size: 0.8rem;
+}
