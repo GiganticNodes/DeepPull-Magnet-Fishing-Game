@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@deeppull/game-data#codegen"],
+      "inputs": ["contracts/**", "hardhat.config.ts", "package.json"],
+      "outputs": ["artifacts/**", "cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["build"]
+    },
+    "lint": {
+      "dependsOn": ["build"]
+    },
+    "test": {
+      "dependsOn": ["build"]
+    }
+  }
+}

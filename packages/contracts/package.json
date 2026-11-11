@@ -1,0 +1,34 @@
+{
+  "name": "@deeppull/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deep Pull season contracts: Solidity on the Zama Protocol (FHEVM), built and tested with Hardhat 3",
+  "type": "module",
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && solhint \"contracts/**/*.sol\"",
+    "clean": "rimraf artifacts cache"
+  },
+  "dependencies": {
+    "@fhevm/solidity": "0.13.4",
+    "@openzeppelin/contracts": "5.6.1",
+    "encrypted-types": "0.0.4"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@deeppull/game-data": "workspace:*",
+    "@fhevm/hardhat-plugin-v3": "0.13.1",
+    "@fhevm/sdk": "0.13.8",
+    "@nomicfoundation/hardhat-ignition": "3.1.9",
+    "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "hardhat": "3.21.2",
+    "rimraf": "6.1.4",
+    "solhint": "6.2.5",
+    "typescript": "5.9.3",
+    "viem": "2.55.19"
+  }
+}

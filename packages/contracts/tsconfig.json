@@ -1,0 +1,7 @@
+{
+  "extends": "@deeppull/config/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["hardhat.config.ts", "test", "ignition", "tasks"]
+}

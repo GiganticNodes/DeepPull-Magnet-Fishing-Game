@@ -1,0 +1,6 @@
+# Hardhat build output
+artifacts/
+cache/
+
+# Local Ignition deployments (Sepolia deployments are recorded in deployments/)
+ignition/deployments/chain-31337/

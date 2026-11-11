@@ -20,6 +20,7 @@
   "dependencies": {
     "@eslint/js": "10.0.1",
     "globals": "17.14.0",
+    "prettier-plugin-solidity": "2.4.1",
     "typescript-eslint": "8.72.1"
   },
   "devDependencies": {
