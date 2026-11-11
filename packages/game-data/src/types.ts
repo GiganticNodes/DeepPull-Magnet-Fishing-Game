@@ -35,6 +35,23 @@ export const LAKE = {
   quarryLake: 4,
 } as const satisfies Record<string, LakeId>;
 
+/** Narrows a number read from the chain or from user input to a tool or vehicle class. */
+export function isToolClass(value: number): value is ToolClass {
+  return (TOOL_CLASSES as readonly number[]).includes(value);
+}
+
+export function isLakeId(value: number): value is LakeId {
+  return (LAKE_IDS as readonly number[]).includes(value);
+}
+
+export function isLocationId(value: number): value is LocationId {
+  return value === 0 || isLakeId(value);
+}
+
+export function isLevel(value: number): value is Level {
+  return (MAGNET_LEVELS as readonly number[]).includes(value);
+}
+
 /** One value per tier, indexed by `TierIndex`. */
 export type PerTier<T> = readonly [T, T, T, T, T, T];
 /** One value per zone, indexed by `ZoneId`. */

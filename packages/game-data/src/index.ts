@@ -4,6 +4,7 @@ export * from './detector.ts';
 export * from './missions.ts';
 export * from './museum.ts';
 export * from './odds.ts';
+export * from './results.ts';
 export * from './rules.ts';
 export * from './shop.ts';
 export * from './tables/apportion.ts';
