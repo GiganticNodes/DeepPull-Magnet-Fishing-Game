@@ -7,6 +7,8 @@ packages/contracts/contracts/generated
 packages/fhe-client/src/generated
 packages/contracts/HCU.md
 packages/contracts/GAS.md
+# Hardhat Ignition journals of the Sepolia seasons, written by Ignition and committed as they are
+packages/contracts/ignition/deployments
 .turbo
 .superpowers
 pnpm-lock.yaml

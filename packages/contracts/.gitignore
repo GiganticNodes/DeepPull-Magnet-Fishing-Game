@@ -2,9 +2,10 @@
 artifacts/
 cache/
 
-# Local Ignition deployments (Sepolia deployments are recorded in deployments/)
+# Local Ignition deployments. The Ignition folders of the Sepolia seasons
+# (ignition/deployments/sepolia-<season>/) are committed with their record in deployments/sepolia/.
 ignition/deployments/chain-31337/
 ignition/deployments/local-*/
 
-# The development season of a local node, written by `pnpm deploy:local`
+# Seasons on a local node: `pnpm deploy:local` and the `rehearse:<season>` scripts
 deployments/localhost/

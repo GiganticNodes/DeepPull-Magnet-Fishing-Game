@@ -93,13 +93,15 @@ pnpm --filter @deeppull/contracts test:budget   # measure HCU and gas, rewrite H
 
 `packages/contracts/HCU.md` and `packages/contracts/GAS.md` are written by `test:budget`. The normal test run measures the same functions without writing a file: it fails when a function leaves its budget, when a contract outgrows the code size limit, or when `HCU.md` no longer matches the contracts. After a contract change, run `test:budget` and commit both files.
 
-`packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the nine libraries, the game, and the 12 lake zone tables. Its parameters are `seasonStart` and `seasonEnd` in Unix seconds and `playerCap`, under the module name `DeepPullGame`:
+`packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the nine libraries, the game, and the 12 lake zone tables. The season scripts wrap it: they work out the window from `@deeppull/game-data`, refuse a season that is already recorded, write `packages/contracts/deployments/sepolia/<season>.json`, and verify every contract on Etherscan. The procedure, from the keystore setup to the commit of the record, is [docs/runbooks/season-deploy.md](docs/runbooks/season-deploy.md).
 
 ```powershell
-pnpm --filter @deeppull/contracts exec hardhat ignition deploy ignition/modules/DeepPullGame.ts --network sepolia --parameters <file>
+pnpm --filter @deeppull/contracts deploy:showcase     # the 48 hour showcase season on Sepolia
+pnpm --filter @deeppull/contracts deploy:live         # the 30 day live season on Sepolia
+pnpm --filter @deeppull/contracts rehearse:showcase   # the same script on a local node (LOCAL_RPC_URL)
 ```
 
-Sepolia needs `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` in the Hardhat keystore: `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. The season scripts and runbooks that wrap this command are not written yet.
+Sepolia needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, and `ETHERSCAN_API_KEY` in the Hardhat keystore: `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`.
 
 ## Client
 
