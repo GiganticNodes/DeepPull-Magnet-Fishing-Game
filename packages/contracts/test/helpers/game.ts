@@ -12,6 +12,9 @@ export const CAST_LOGIC_LIBRARY = 'project/contracts/logic/CastLogic.sol:CastLog
 /** Fully qualified name under which Hardhat 3 links the shop logic library. */
 export const SHOP_LOGIC_LIBRARY = 'project/contracts/logic/ShopLogic.sol:ShopLogic';
 
+/** Fully qualified name under which Hardhat 3 links the reveal logic library. */
+export const REVEAL_LOGIC_LIBRARY = 'project/contracts/logic/RevealLogic.sol:RevealLogic';
+
 /** Fully qualified name under which Hardhat 3 links the museum logic library. */
 export const MUSEUM_LOGIC_LIBRARY = 'project/contracts/logic/MuseumLogic.sol:MuseumLogic';
 
@@ -56,6 +59,9 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
   });
   const townLogic = await viem.deployContract('TownLogic');
   const museumLogic = await viem.deployContract('MuseumLogic');
+  const revealLogic = await viem.deployContract('RevealLogic', [], {
+    libraries: { [LAKE_TABLES_LIBRARY]: lakeTables.address },
+  });
   const game = await viem.deployContract(
     'DeepPullGameHarness',
     [seasonStart, seasonEnd, options.playerCap ?? 32],
@@ -69,6 +75,7 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
         [LAKEBED_LOGIC_LIBRARY]: lakebedLogic.address,
         [TOWN_LOGIC_LIBRARY]: townLogic.address,
         [MUSEUM_LOGIC_LIBRARY]: museumLogic.address,
+        [REVEAL_LOGIC_LIBRARY]: revealLogic.address,
       },
     },
   );

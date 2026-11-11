@@ -48,6 +48,14 @@ interface IDeepPullGame {
     event PurchaseRequested(address indexed player, uint256 purchaseId, uint16 sku, uint16 quantity);
     /// @notice A purchase was finalized with a KMS proof of its success flag.
     event PurchaseFinalized(address indexed player, uint256 purchaseId, bool success);
+    /// @notice The lifetime earnings of all players are now publicly decryptable.
+    event ScoresRevealed();
+    /// @notice The final earnings were verified and stored.
+    event ScoresPublished();
+    /// @notice A batch of cast records of a player is now publicly decryptable.
+    event RecordsRevealed(address indexed player, uint256 fromRecord, uint16 count);
+    /// @notice A revealed cast record was checked against the published tables.
+    event RecordVerified(address indexed player, uint256 recordId, bool consistent);
     /// @notice The owner stopped new gameplay actions.
     event Paused();
     /// @notice The owner allowed gameplay actions again.
@@ -141,6 +149,22 @@ interface IDeepPullGame {
     error AlreadyExhibited(uint256 recordId);
     /// @notice No reveal of this record waits for its finalization.
     error ExhibitNotRequested(uint256 recordId);
+    /// @notice The reveal opens when the season is over.
+    error SeasonNotOver();
+    /// @notice The scores were revealed before.
+    error ScoresAlreadyRevealed();
+    /// @notice The scores have not been revealed yet.
+    error ScoresNotRevealed();
+    /// @notice The scores were published before.
+    error ScoresAlreadyPublished();
+    /// @notice A batch reveals 1 to 40 records.
+    error InvalidRevealBatch(uint16 count);
+    /// @notice Records are revealed in order: the batch has to start at this record.
+    error RevealOutOfOrder(uint256 nextRecord);
+    /// @notice Every record of the player is revealed already.
+    error NothingToReveal();
+    /// @notice This record has not been revealed yet.
+    error RecordNotRevealed(uint256 recordId);
     /// @notice Selling and buying happen in Town.
     error NotInTown();
     /// @notice The player already has a purchase that waits for its finalization.
@@ -338,6 +362,54 @@ interface IDeepPullGame {
     function pendingPurchaseOf(
         address player
     ) external view returns (bool exists, uint64 purchaseId, uint16 sku, uint16 quantity, ebool ok);
+
+    /// @notice After the season: marks the lifetime earnings of every player as publicly
+    /// decryptable. Anyone may call it, once.
+    function revealScores() external;
+
+    /// @notice After `revealScores`: verifies the decrypted earnings and stores them as the final
+    /// scores. Anyone may call it, once.
+    /// @param abiEncodedCleartexts The earnings of the players who sold at least once, in
+    /// registration order, ABI encoded.
+    /// @param decryptionProof The KMS signatures for those cleartexts.
+    function publishScores(bytes calldata abiEncodedCleartexts, bytes calldata decryptionProof) external;
+
+    /// @notice After the season: marks roll, result, outcome, and content code of the next cast
+    /// records of a player as publicly decryptable. Anyone may call it.
+    /// @param player The player whose records are revealed.
+    /// @param fromRecord First record of the batch: the number of records already revealed.
+    /// @param count Records to reveal, 1 to 40. The batch ends with the last record.
+    function revealRecords(address player, uint256 fromRecord, uint16 count) external;
+
+    /// @notice Verifies the KMS proof of one revealed cast record, looks its roll up in the
+    /// public table, and reports whether result, outcome, and content code are consistent with it
+    /// and with the capacity snapshot of the record. Anyone may call it.
+    /// @param player The player who cast.
+    /// @param recordId The cast record.
+    /// @param abiEncodedCleartexts Roll, result, and outcome word, followed by the content code
+    /// when the record was opened, ABI encoded.
+    /// @param decryptionProof The KMS signatures for those cleartexts.
+    function verifyRecord(
+        address player,
+        uint256 recordId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external;
+
+    /// @notice Progress of the score reveal.
+    /// @return scoresRevealed Whether the earnings are publicly decryptable.
+    /// @return scoresPublished Whether the final earnings are stored.
+    function revealState() external view returns (bool scoresRevealed, bool scoresPublished);
+
+    /// @notice The final lifetime earnings of a player, valid once the scores are published.
+    /// @param player The wallet address.
+    /// @return earnings The verified earnings.
+    function finalEarningsOf(address player) external view returns (uint64 earnings);
+
+    /// @notice Number of cast records of a player that are revealed.
+    /// @param player The wallet address.
+    /// @return count Records 0 to `count - 1` are publicly decryptable.
+    function recordsRevealedOf(address player) external view returns (uint256 count);
 
     /// @notice Stops new gameplay actions. Finalize, sell, and reveal functions keep working.
     function pause() external;

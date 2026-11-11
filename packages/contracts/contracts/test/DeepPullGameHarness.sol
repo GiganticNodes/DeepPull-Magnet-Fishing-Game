@@ -115,6 +115,39 @@ contract DeepPullGameHarness is DeepPullGame {
         FHE.allow(outcome, player);
     }
 
+    /// @notice Appends a complete cast record at Village Pond with chosen values, whether they
+    /// agree with each other or not, for the verification tests.
+    /// @param player The wallet address.
+    /// @param cellIndex Cell of the cast, `y * 12 + x`.
+    /// @param capacityGrams Capacity snapshot of the record.
+    /// @param roll The roll the record claims.
+    /// @param result The result the record claims, 0 to 6.
+    /// @param outcomeWord The outcome word the record claims.
+    /// @param contentCode The content code of an opened record, 0 for a record that was not opened.
+    function pushFullRecord(
+        address player,
+        uint16 cellIndex,
+        uint32 capacityGrams,
+        uint16 roll,
+        uint8 result,
+        uint64 outcomeWord,
+        uint16 contentCode
+    ) external {
+        pushRecord(player, 1, outcomeWord);
+        GameTypes.CastRecord storage record = _s.records[player][_s.records[player].length - 1];
+        record.cellIndex = cellIndex;
+        record.capacityGrams = capacityGrams;
+        record.roll = FHE.asEuint16(roll);
+        FHE.allowThis(record.roll);
+        record.result = FHE.asEuint8(result);
+        FHE.allowThis(record.result);
+        if (contentCode != 0) {
+            record.opened = true;
+            record.contentCode = FHE.asEuint16(contentCode);
+            FHE.allowThis(record.contentCode);
+        }
+    }
+
     /// @notice Appends a cast record and opens it with a chosen tier roll and variant.
     /// @param player The wallet address.
     /// @param vehicleClass Vehicle whose cargo holds the catch, 1 to 4.

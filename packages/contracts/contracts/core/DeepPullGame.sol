@@ -16,6 +16,7 @@ import {ContainerLogic} from "../logic/ContainerLogic.sol";
 import {LakebedLogic} from "../logic/LakebedLogic.sol";
 import {MuseumLogic} from "../logic/MuseumLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
+import {RevealLogic} from "../logic/RevealLogic.sol";
 import {ShopLogic} from "../logic/ShopLogic.sol";
 import {TownLogic} from "../logic/TownLogic.sol";
 
@@ -242,6 +243,46 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     ) external view returns (bool generated, uint64 lastCastAt) {
         GameTypes.Cell storage cell = _s.cells[owner][lakeId][cellIndex];
         return (cell.generated, cell.lastCastAt);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function revealScores() external {
+        RevealLogic.revealScores(_s);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function publishScores(bytes calldata abiEncodedCleartexts, bytes calldata decryptionProof) external {
+        RevealLogic.publishScores(_s, abiEncodedCleartexts, decryptionProof);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function revealRecords(address player, uint256 fromRecord, uint16 count) external {
+        RevealLogic.revealRecords(_s, player, fromRecord, count);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function verifyRecord(
+        address player,
+        uint256 recordId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external {
+        RevealLogic.verifyRecord(_s, player, recordId, abiEncodedCleartexts, decryptionProof);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function revealState() external view returns (bool scoresRevealed, bool scoresPublished) {
+        return (_s.scoresRevealed, _s.scoresPublished);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function finalEarningsOf(address player) external view returns (uint64 earnings) {
+        return _s.finalEarnings[player];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function recordsRevealedOf(address player) external view returns (uint256 count) {
+        return _s.recordsRevealed[player];
     }
 
     /// @inheritdoc IDeepPullGame

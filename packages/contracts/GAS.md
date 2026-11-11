@@ -12,20 +12,20 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 
 | Function | Public state | Gas | Of the cap |
 | --- | --- | --- | --- |
-| `initLakeZone` | Smallest table, 27 entries | 3,001,008 | 17.9% |
-| `initLakeZone` | Largest table, 48 entries | 5,267,354 | 31.4% |
-| `register` | With a session key and gas money for it | 390,234 | 2.3% |
-| `setSession` | Replaces the session key, with gas money for the new one | 69,707 | 0.4% |
-| `travel` | Starter car, which burns no fuel, to a lake and back | 49,130 to 73,409 | 0.4% |
-| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,501 | 0.3% |
-| `towToTown` | Pickup at Quarry Lake with an empty tank | 366,014 | 2.2% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,619,915 | 51.4% |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,626,475 to 8,239,213 | 49.1% |
-| `sellCargo` | Loaded hold, two cargo values | 374,406 | 2.2% |
-| `sellCargo` | Hold not loaded since the last sale | 425,140 | 2.5% |
-| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,149 to 485,111 | 2.9% |
-| `finalizePurchase` | Proof of a paid magnet upgrade | 270,855 | 1.6% |
-| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,331 | 1.5% |
+| `initLakeZone` | Smallest table, 27 entries | 3,001,390 | 17.9% |
+| `initLakeZone` | Largest table, 48 entries | 5,267,988 | 31.4% |
+| `register` | With a session key and gas money for it | 390,258 | 2.3% |
+| `setSession` | Replaces the session key, with gas money for the new one | 69,666 | 0.4% |
+| `travel` | Starter car, which burns no fuel, to a lake and back | 49,210 to 73,489 | 0.4% |
+| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,581 | 0.3% |
+| `towToTown` | Pickup at Quarry Lake with an empty tank | 366,062 | 2.2% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 9,057,665 | 54.0% |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,686,233 to 8,239,271 | 49.1% |
+| `sellCargo` | Loaded hold, two cargo values | 374,442 | 2.2% |
+| `sellCargo` | Hold not loaded since the last sale | 425,176 | 2.5% |
+| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,185 to 485,147 | 2.9% |
+| `finalizePurchase` | Proof of a paid magnet upgrade | 270,913 | 1.6% |
+| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,401 | 1.5% |
 
 ## Contracts
 
@@ -35,15 +35,16 @@ A deployed contract may hold at most 24,576 bytes of code (EIP-170).
 | --- | --- | --- | --- |
 | `LakeTables` | 4,783 | 19.5% | 1,079,341 |
 | `PlayerLogic` | 6,281 | 25.6% | 1,408,367 |
-| `CastLogic` | 10,379 | 42.2% | 2,295,422 |
+| `CastLogic` | 10,379 | 42.2% | 2,295,410 |
 | `ShopLogic` | 10,273 | 41.8% | 2,272,870 |
 | `ContainerLogic` | 5,464 | 22.2% | 1,234,302 |
 | `LakebedLogic` | 6,051 | 24.6% | 1,361,566 |
 | `TownLogic` | 4,847 | 19.7% | 1,099,591 |
 | `MuseumLogic` | 5,066 | 20.6% | 1,145,933 |
-| `DeepPullGame` | 12,270 | 49.9% | 5,561,967 |
+| `RevealLogic` | 6,364 | 25.9% | 1,428,851 |
+| `DeepPullGame` | 13,227 | 53.8% | 5,768,965 |
 
-Deploying one season costs 70,954,582 gas: 17,459,359 for the contracts above and 53,495,223 for the 12 `initLakeZone` transactions.
+Deploying one season costs 72,596,947 gas: 19,095,196 for the contracts above and 53,501,751 for the 12 `initLakeZone` transactions.
 
 ## Gas of a full progression
 
@@ -51,12 +52,12 @@ An estimate for funding session keys and judge wallets. The counts are the media
 
 | Transaction | Count | Gas each | Gas |
 | --- | --- | --- | --- |
-| `register` | 1 | 390,234 | 390,234 |
-| `cast` | 374 | 8,239,213 | 3,081,465,662 |
-| `travel`, 25 round trips | 50 | 73,409 | 3,670,450 |
-| `sellCargo` | 25 | 374,406 | 9,360,150 |
-| `requestPurchase`, 16 upgrades and 25 fuel purchases | 41 | 485,111 | 19,889,551 |
-| `finalizePurchase` | 41 | 270,855 | 11,105,055 |
-| Total | 532 |  | 3,125,881,102 |
+| `register` | 1 | 390,258 | 390,258 |
+| `cast` | 374 | 8,239,271 | 3,081,487,354 |
+| `travel`, 25 round trips | 50 | 73,489 | 3,674,450 |
+| `sellCargo` | 25 | 374,442 | 9,361,050 |
+| `requestPurchase`, 16 upgrades and 25 fuel purchases | 41 | 485,147 | 19,891,027 |
+| `finalizePurchase` | 41 | 270,913 | 11,107,433 |
+| Total | 532 |  | 3,125,911,572 |
 
 At a gas price of 1 gwei this is 3.13 ETH, and the cost scales with the gas price. Container openings, detector scans, treasure maps, missions, and museum exhibits are added to this estimate when their functions exist.
