@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { useSettingsStore } from '../state/settings-store.ts';
+
 const QUERY = '(prefers-reduced-motion: reduce)';
 
 function subscribe(onChange: () => void): () => void {
@@ -15,9 +17,12 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * True when the player asked the system for less motion. Scenes then keep the movement that
- * carries meaning and drop shakes, pulses, and flashes.
+ * True when the player asked for less motion: in the game settings, or, while the settings
+ * follow the system, in the operating system. Scenes then keep the movement that carries
+ * meaning and drop shakes, pulses, and flashes.
  */
 export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, prefersReducedMotion, () => false);
+  const setting = useSettingsStore((state) => state.reducedMotion);
+  const system = useSyncExternalStore(subscribe, prefersReducedMotion, () => false);
+  return setting === 'system' ? system : setting === 'on';
 }

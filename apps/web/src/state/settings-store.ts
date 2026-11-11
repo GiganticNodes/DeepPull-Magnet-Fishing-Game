@@ -1,0 +1,221 @@
+import { create } from 'zustand';
+
+import { guessQuality, isQuality, readDeviceHints, type Quality } from '../systems/quality.ts';
+
+/**
+ * The player's settings: volume per channel, graphics quality, key bindings, and reduced
+ * motion. They are conveniences of this browser and hold nothing confidential, so they are kept
+ * in `localStorage` under one versioned key (open world plan ruling 7). Every read and write is
+ * guarded: a private window, blocked storage, or a full quota leaves the defaults in place and
+ * the game playable.
+ */
+
+/** The storage key. A change of shape gets a new version, and old values are dropped. */
+export const SETTINGS_STORAGE_KEY = 'deeppull:settings:v1';
+
+export type VolumeChannel = 'music' | 'sfx' | 'ambience';
+export const VOLUME_CHANNELS = [
+  'music',
+  'sfx',
+  'ambience',
+] as const satisfies readonly VolumeChannel[];
+
+/** What a key can do. Task 7's input system resolves keys to these actions. */
+export type InputAction =
+  'forward' | 'back' | 'left' | 'right' | 'interact' | 'inventory' | 'map' | 'journal' | 'close';
+
+export const INPUT_ACTIONS = [
+  'forward',
+  'back',
+  'left',
+  'right',
+  'interact',
+  'inventory',
+  'map',
+  'journal',
+  'close',
+] as const satisfies readonly InputAction[];
+
+/** Keys per action, as `KeyboardEvent.code` values: physical keys, whatever the layout. */
+export type Bindings = Readonly<Record<InputAction, readonly string[]>>;
+
+/** PRD 13.7: WASD or arrows to drive, E to interact, Tab for the inventory, M for the map. */
+export const DEFAULT_BINDINGS: Bindings = {
+  forward: ['KeyW', 'ArrowUp'],
+  back: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  interact: ['KeyE'],
+  inventory: ['Tab'],
+  map: ['KeyM'],
+  journal: ['KeyJ'],
+  close: ['Escape'],
+};
+
+/** Keys one action may hold at most. */
+export const MAX_KEYS_PER_ACTION = 4;
+
+/** `system` follows the operating system setting; `on` and `off` override it. */
+export type ReducedMotionSetting = 'system' | 'on' | 'off';
+const REDUCED_MOTION_SETTINGS: readonly ReducedMotionSetting[] = ['system', 'on', 'off'];
+
+export interface Settings {
+  /** Volume per channel, 0 to 1. */
+  readonly volume: Readonly<Record<VolumeChannel, number>>;
+  /** The preset the player chose. The world may render below it when frames drop. */
+  readonly quality: Quality;
+  readonly bindings: Bindings;
+  readonly reducedMotion: ReducedMotionSetting;
+}
+
+export const DEFAULT_VOLUME: Settings['volume'] = { music: 0.6, sfx: 0.8, ambience: 0.7 };
+
+/** The settings of a first visit, with the quality guessed from the device. */
+export function defaultSettings(quality: Quality): Settings {
+  return { volume: DEFAULT_VOLUME, quality, bindings: DEFAULT_BINDINGS, reducedMotion: 'system' };
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function clampVolume(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(1, Math.max(0, value));
+}
+
+/** Key codes as a short list without repeats; anything else gives undefined. */
+function keyList(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const keys = value.filter(
+    (key): key is string => typeof key === 'string' && key.length > 0 && key.length <= 32,
+  );
+  return [...new Set(keys)].slice(0, MAX_KEYS_PER_ACTION);
+}
+
+/**
+ * Settings from stored JSON, checked field by field. A field that is missing or malformed
+ * keeps its value from `fallback`, so a stored value from an older build never breaks a load.
+ */
+export function parseSettings(raw: unknown, fallback: Settings): Settings {
+  if (!isRecord(raw)) return fallback;
+  const volume = isRecord(raw.volume) ? raw.volume : {};
+  const bindings = isRecord(raw.bindings) ? raw.bindings : {};
+  const reducedMotion = REDUCED_MOTION_SETTINGS.find((setting) => setting === raw.reducedMotion);
+  return {
+    volume: {
+      music: clampVolume(volume.music, fallback.volume.music),
+      sfx: clampVolume(volume.sfx, fallback.volume.sfx),
+      ambience: clampVolume(volume.ambience, fallback.volume.ambience),
+    },
+    quality: isQuality(raw.quality) ? raw.quality : fallback.quality,
+    bindings: Object.fromEntries(
+      INPUT_ACTIONS.map((action) => [
+        action,
+        keyList(bindings[action]) ?? fallback.bindings[action],
+      ]),
+    ) as Record<InputAction, readonly string[]>,
+    reducedMotion: reducedMotion ?? fallback.reducedMotion,
+  };
+}
+
+/** The part of `Storage` the settings use. */
+export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Reads the stored settings. Anything unreadable gives `fallback`. */
+export function loadSettings(storage: SettingsStorage | undefined, fallback: Settings): Settings {
+  if (storage === undefined) return fallback;
+  try {
+    const stored = storage.getItem(SETTINGS_STORAGE_KEY);
+    return stored === null ? fallback : parseSettings(JSON.parse(stored), fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+/** Writes the settings. Returns false when the browser refused. */
+export function saveSettings(storage: SettingsStorage | undefined, settings: Settings): boolean {
+  if (storage === undefined) return false;
+  try {
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `localStorage`, when this browser lets the page use it. */
+export function browserStorage(): SettingsStorage | undefined {
+  try {
+    return typeof window === 'undefined' ? undefined : window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface SettingsState extends Settings {
+  /** Sets the volume of a channel, clamped to 0 to 1. */
+  readonly setVolume: (channel: VolumeChannel, value: number) => void;
+  readonly setQuality: (quality: Quality) => void;
+  /**
+   * Binds keys to an action. The keys leave every other action, so that one key never means
+   * two things. At most `MAX_KEYS_PER_ACTION` keys are kept.
+   */
+  readonly bind: (action: InputAction, keys: readonly string[]) => void;
+  readonly resetBindings: () => void;
+  readonly setReducedMotion: (setting: ReducedMotionSetting) => void;
+}
+
+function settingsOf(state: SettingsState): Settings {
+  return {
+    volume: state.volume,
+    quality: state.quality,
+    bindings: state.bindings,
+    reducedMotion: state.reducedMotion,
+  };
+}
+
+/**
+ * A settings store over a storage. The store reads the storage once when it is created and
+ * writes it after every change.
+ *
+ * @param storage Where settings live: `browserStorage()` in the app, a fake in tests.
+ * @param fallback The settings of a first visit.
+ */
+export function createSettingsStore(storage: SettingsStorage | undefined, fallback: Settings) {
+  const store = create<SettingsState>()((set, get) => ({
+    ...loadSettings(storage, fallback),
+    setVolume(channel, value) {
+      set({ volume: { ...get().volume, [channel]: clampVolume(value, get().volume[channel]) } });
+    },
+    setQuality(quality) {
+      set({ quality });
+    },
+    bind(action, keys) {
+      const chosen = keyList(keys) ?? [];
+      const bindings = Object.fromEntries(
+        INPUT_ACTIONS.map((other) => [
+          other,
+          other === action ? chosen : get().bindings[other].filter((key) => !chosen.includes(key)),
+        ]),
+      ) as Record<InputAction, readonly string[]>;
+      set({ bindings });
+    },
+    resetBindings() {
+      set({ bindings: DEFAULT_BINDINGS });
+    },
+    setReducedMotion(reducedMotion) {
+      set({ reducedMotion });
+    },
+  }));
+  store.subscribe((state) => {
+    saveSettings(storage, settingsOf(state));
+  });
+  return store;
+}
+
+/** The settings of this browser. */
+export const useSettingsStore = createSettingsStore(
+  browserStorage(),
+  defaultSettings(guessQuality(readDeviceHints())),
+);

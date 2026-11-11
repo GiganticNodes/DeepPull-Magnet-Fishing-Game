@@ -1,12 +1,16 @@
 import { seasonPhase } from '@deeppull/fhe-client';
 import { Button } from '@deeppull/ui';
+import { useEffect } from 'react';
 
 import { useGame } from '../app/GameContext.tsx';
 import { usePlay } from '../app/PlayContext.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { secondsUntil } from '../lib/time.ts';
+import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
+import { useWorldStore, useWorldSync } from '../state/world-store.ts';
 import { locationOf } from '../systems/travel.ts';
+import { focusOf } from '../systems/world-sync.ts';
 import { NoticeBoard } from './board/NoticeBoard.tsx';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
 import { Hud } from './hud/Hud.tsx';
@@ -57,9 +61,15 @@ const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'journal', 'm
  */
 const ENDED_PANELS: readonly GamePanel[] = ['season', 'museum', 'inventory', 'journal', 'settings'];
 
+/** Keeps the 3D world on the place and the trip the chain says. */
+function WorldSync() {
+  useWorldSync();
+  return null;
+}
+
 /**
- * The game of a registered player with a session key and a permit: the HUD, the trip that is
- * under way, or the panels of the place the player is at.
+ * The game of a registered player with a session key and a permit: the 3D world behind
+ * everything, the HUD, the trip that is under way, or the panels of the place the player is at.
  */
 export function GameBoard() {
   const { instance } = useGame();
@@ -76,14 +86,25 @@ export function GameBoard() {
   const traveling = remaining > 0;
   const panels = ended ? ENDED_PANELS : location === 0 ? TOWN_PANELS : LAKE_PANELS;
   const open = panel !== undefined && panels.includes(panel) ? panel : panels[0];
+  const onTheRoad = traveling && !ended;
+  // The fishing panel still draws the lake in a canvas of its own: the world waits meanwhile,
+  // so that two canvases never render at once.
+  const fishingOpen = !onTheRoad && open === 'fishing' && location !== 0;
+  const setFocus = useWorldStore((store) => store.setFocus);
+
+  useEffect(() => {
+    setFocus(focusOf(open, onTheRoad));
+  }, [open, onTheRoad, setFocus]);
 
   return (
     <div className="dp-board">
+      <WorldLayer paused={fishingOpen} />
+      <WorldSync />
       <Hud traveling={traveling} />
       <PurchaseStatus />
       <ExhibitStatus />
       {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
-      {traveling && !ended ? (
+      {onTheRoad ? (
         <>
           <TravelProgress remaining={remaining} />
           {/* Containers can be opened on the road too. */}
@@ -105,7 +126,7 @@ export function GameBoard() {
               </Button>
             ))}
           </nav>
-          {open === 'fishing' && location !== 0 ? <FishingScreen lakeId={location} /> : null}
+          {fishingOpen ? <FishingScreen lakeId={location} /> : null}
           {open === 'merchant' ? <MerchantScreen /> : null}
           {open === 'workshop' ? <WorkshopScreen /> : null}
           {open === 'inventory' ? <InventoryScreen /> : null}

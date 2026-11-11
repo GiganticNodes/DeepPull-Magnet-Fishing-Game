@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_BINDINGS,
+  DEFAULT_VOLUME,
+  INPUT_ACTIONS,
+  MAX_KEYS_PER_ACTION,
+  SETTINGS_STORAGE_KEY,
+  createSettingsStore,
+  defaultSettings,
+  loadSettings,
+  parseSettings,
+  saveSettings,
+  type SettingsStorage,
+} from './settings-store.ts';
+
+/** A storage in memory that can be told to refuse reads or writes. */
+function memoryStorage(initial: Record<string, string> = {}) {
+  const items = new Map(Object.entries(initial));
+  const flags = { refuseReads: false, refuseWrites: false };
+  const storage: SettingsStorage = {
+    getItem(key) {
+      if (flags.refuseReads) throw new Error('SecurityError');
+      return items.get(key) ?? null;
+    },
+    setItem(key, value) {
+      if (flags.refuseWrites) throw new Error('QuotaExceededError');
+      items.set(key, value);
+    },
+  };
+  return { storage, items, flags };
+}
+
+const FIRST_VISIT = defaultSettings('medium');
+
+describe('settings defaults', () => {
+  it('bind WASD and arrows, E, Tab, M, J, and Escape', () => {
+    expect(DEFAULT_BINDINGS.forward).toEqual(['KeyW', 'ArrowUp']);
+    expect(DEFAULT_BINDINGS.left).toEqual(['KeyA', 'ArrowLeft']);
+    expect(DEFAULT_BINDINGS.interact).toEqual(['KeyE']);
+    expect(DEFAULT_BINDINGS.inventory).toEqual(['Tab']);
+    expect(DEFAULT_BINDINGS.map).toEqual(['KeyM']);
+    expect(DEFAULT_BINDINGS.journal).toEqual(['KeyJ']);
+    expect(DEFAULT_BINDINGS.close).toEqual(['Escape']);
+    // No key means two things.
+    const keys = INPUT_ACTIONS.flatMap((action) => DEFAULT_BINDINGS[action]);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('start with the guessed quality and the system motion setting', () => {
+    const { storage } = memoryStorage();
+    const store = createSettingsStore(storage, defaultSettings('low'));
+    expect(store.getState().quality).toBe('low');
+    expect(store.getState().volume).toEqual(DEFAULT_VOLUME);
+    expect(store.getState().reducedMotion).toBe('system');
+  });
+});
+
+describe('parseSettings', () => {
+  it('keeps every valid field and falls back field by field', () => {
+    const parsed = parseSettings(
+      {
+        volume: { music: 0.2, sfx: 'loud', ambience: 4 },
+        quality: 'ultra',
+        bindings: { forward: ['KeyI'], back: 'KeyK', unknown: ['KeyZ'] },
+        reducedMotion: 'on',
+      },
+      FIRST_VISIT,
+    );
+    expect(parsed.volume).toEqual({ music: 0.2, sfx: DEFAULT_VOLUME.sfx, ambience: 1 });
+    expect(parsed.quality).toBe('medium');
+    expect(parsed.bindings.forward).toEqual(['KeyI']);
+    expect(parsed.bindings.back).toEqual(DEFAULT_BINDINGS.back);
+    expect(parsed.bindings).not.toHaveProperty('unknown');
+    expect(parsed.reducedMotion).toBe('on');
+  });
+
+  it('gives the fallback for anything that is not an object', () => {
+    for (const raw of [null, 3, 'settings', [1, 2], undefined]) {
+      expect(parseSettings(raw, FIRST_VISIT)).toBe(FIRST_VISIT);
+    }
+  });
+
+  it('drops repeated keys and keeps at most four per action', () => {
+    const parsed = parseSettings(
+      { bindings: { map: ['KeyM', 'KeyM', 'KeyN', '', 7, 'KeyB', 'KeyV', 'KeyC'] } },
+      FIRST_VISIT,
+    );
+    expect(parsed.bindings.map).toEqual(['KeyM', 'KeyN', 'KeyB', 'KeyV']);
+    expect(parsed.bindings.map.length).toBeLessThanOrEqual(MAX_KEYS_PER_ACTION);
+  });
+});
+
+describe('settings persistence', () => {
+  it('writes one versioned key after a change and reads it back on the next visit', () => {
+    const { storage, items } = memoryStorage();
+    const store = createSettingsStore(storage, FIRST_VISIT);
+    store.getState().setVolume('music', 0.25);
+    store.getState().setQuality('high');
+    expect([...items.keys()]).toEqual([SETTINGS_STORAGE_KEY]);
+    expect(SETTINGS_STORAGE_KEY).toMatch(/:v\d+$/);
+
+    const next = createSettingsStore(storage, defaultSettings('low'));
+    expect(next.getState().volume.music).toBe(0.25);
+    expect(next.getState().quality).toBe('high');
+  });
+
+  it('ignores stored text that is not JSON', () => {
+    const { storage } = memoryStorage({ [SETTINGS_STORAGE_KEY]: '{not json' });
+    expect(loadSettings(storage, FIRST_VISIT)).toBe(FIRST_VISIT);
+  });
+
+  it('keeps playing when the browser refuses the storage', () => {
+    const { storage, flags } = memoryStorage();
+    flags.refuseReads = true;
+    flags.refuseWrites = true;
+    expect(loadSettings(storage, FIRST_VISIT)).toBe(FIRST_VISIT);
+    expect(saveSettings(storage, FIRST_VISIT)).toBe(false);
+    const store = createSettingsStore(storage, FIRST_VISIT);
+    expect(() => {
+      store.getState().setVolume('sfx', 0.1);
+    }).not.toThrow();
+    expect(store.getState().volume.sfx).toBe(0.1);
+    expect(loadSettings(undefined, FIRST_VISIT)).toBe(FIRST_VISIT);
+    expect(saveSettings(undefined, FIRST_VISIT)).toBe(false);
+  });
+});
+
+describe('settings actions', () => {
+  it('clamp volumes to 0 to 1', () => {
+    const store = createSettingsStore(memoryStorage().storage, FIRST_VISIT);
+    store.getState().setVolume('ambience', 3);
+    expect(store.getState().volume.ambience).toBe(1);
+    store.getState().setVolume('ambience', -1);
+    expect(store.getState().volume.ambience).toBe(0);
+    store.getState().setVolume('ambience', Number.NaN);
+    expect(store.getState().volume.ambience).toBe(0);
+  });
+
+  it('move a key to the action it was bound to last', () => {
+    const store = createSettingsStore(memoryStorage().storage, FIRST_VISIT);
+    store.getState().bind('interact', ['KeyM', 'KeyF']);
+    expect(store.getState().bindings.interact).toEqual(['KeyM', 'KeyF']);
+    expect(store.getState().bindings.map).toEqual([]);
+    store.getState().resetBindings();
+    expect(store.getState().bindings).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('override the system motion setting', () => {
+    const store = createSettingsStore(memoryStorage().storage, FIRST_VISIT);
+    store.getState().setReducedMotion('off');
+    expect(store.getState().reducedMotion).toBe('off');
+  });
+});

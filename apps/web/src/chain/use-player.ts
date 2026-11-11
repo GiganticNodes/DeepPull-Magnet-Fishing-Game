@@ -48,11 +48,16 @@ export function usePlayerRefresh(): () => Promise<void> {
   }, [queryClient]);
 }
 
+/** The query key of a wallet's public profile, to look at the query without observing it. */
+export function playerQueryKey(game: string, wallet: `0x${string}`) {
+  return ['player', game, wallet] as const;
+}
+
 /** The public profile of a wallet in the open season, read again every few seconds. */
 export function usePlayerProfile(wallet: `0x${string}`) {
   const { client, instance } = useGame();
   return useQuery({
-    queryKey: ['player', instance.game, wallet],
+    queryKey: playerQueryKey(instance.game, wallet),
     queryFn: () => client.read('getPlayer', [wallet]),
     refetchInterval: PLAYER_REFRESH_MS,
   });
