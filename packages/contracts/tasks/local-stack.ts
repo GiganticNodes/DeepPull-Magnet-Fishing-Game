@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { localRpcPort, localRpcUrl } from './local-rpc.ts';
+
 /**
  * One command for a local development season:
  *
@@ -16,7 +18,8 @@ import path from 'node:path';
  * this node: it is a development and test target only.
  */
 
-const RPC_URL = 'http://127.0.0.1:8545';
+const RPC_URL = localRpcUrl();
+const RPC_PORT = localRpcPort();
 const READY_TIMEOUT_MS = 60_000;
 const POLL_MS = 500;
 
@@ -85,7 +88,7 @@ async function main(): Promise<void> {
 
   const cli = await hardhatCli();
   console.log('Starting a Hardhat node with the cleartext FHEVM stack...');
-  const node = spawn(process.execPath, [cli, 'node'], {
+  const node = spawn(process.execPath, [cli, 'node', '--port', String(RPC_PORT)], {
     cwd: packageDirectory,
     stdio: ['ignore', verbose ? 'inherit' : 'ignore', 'inherit'],
   });

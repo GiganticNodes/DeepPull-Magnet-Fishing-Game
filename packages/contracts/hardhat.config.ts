@@ -2,11 +2,15 @@ import fhevmPlugin from '@fhevm/hardhat-plugin-v3';
 import hardhatToolboxViemPlugin from '@nomicfoundation/hardhat-toolbox-viem';
 import { configVariable, defineConfig } from 'hardhat/config';
 
+import { localRpcUrl } from './tasks/local-rpc.ts';
+
 /**
  * Hardhat 3 configuration, modeled on the official FHEVM Hardhat 3 example
  * (docs/adr/0001-hardhat-3-toolchain.md). Tests run on the in process FHEVM
  * mock. Secrets are configuration variables in the encrypted keystore:
  * `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`.
+ * `LOCAL_RPC_URL` moves the local node off port 8545, for example to run two at once; it is
+ * an address on this machine, not a secret.
  */
 export default defineConfig({
   plugins: [hardhatToolboxViemPlugin, fhevmPlugin],
@@ -27,7 +31,7 @@ export default defineConfig({
       type: 'http',
       chainType: 'l1',
       chainId: 31337,
-      url: 'http://127.0.0.1:8545',
+      url: localRpcUrl(),
     },
     sepolia: {
       type: 'http',
