@@ -7,6 +7,7 @@ export * from './odds.ts';
 export * from './rules.ts';
 export * from './shop.ts';
 export * from './tables/apportion.ts';
+export * from './tables/container-tables.ts';
 export * from './tables/lake-tables.ts';
 export * from './tables/outcome-word.ts';
 export * from './tiers.ts';
