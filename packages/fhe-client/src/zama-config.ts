@@ -1,5 +1,5 @@
 import { createConfig } from '@zama-fhe/react-sdk/wagmi';
-import type { RelayerConfig, ZamaConfig } from '@zama-fhe/sdk';
+import { memoryStorage, type RelayerConfig, type ZamaConfig } from '@zama-fhe/sdk';
 import { cleartext } from '@zama-fhe/sdk/cleartext';
 import { web } from '@zama-fhe/sdk/web';
 import type { Config } from 'wagmi';
@@ -26,5 +26,9 @@ export function createGameZamaConfig(wagmiConfig: Config, network: GameNetwork):
     chains: [network.fheChain],
     wagmiConfig,
     relayers: { [network.fheChain.id]: relayerFor(network.name) },
+    // The client keeps nothing the player decrypted outside memory. The SDK stores permits,
+    // transport keys, and its decrypt cache in one place, so that place is memory too: a
+    // new visit asks for one permit signature.
+    storage: memoryStorage,
   });
 }

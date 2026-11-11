@@ -26,9 +26,27 @@ export interface GameNetwork {
   readonly encrypted: boolean;
 }
 
+/**
+ * The local node runs the cleartext stack that `@fhevm/hardhat-plugin-v3` 0.13.1 installs. Its
+ * gateway chain id and its EIP-712 verifying contracts are not the ones of the SDK's `hardhat`
+ * preset, and its KMS verifier refuses a permit signed for another domain. The values are the
+ * constants `GATEWAY_CHAIN_ID`, `DECRYPTION_ADDRESS`, and `INPUT_VERIFICATION_ADDRESS` of
+ * `LocalHostBootstrap.sol` in `@fhevm/host-contracts-cleartext` 0.13.1. Check them when the
+ * plugin is upgraded.
+ */
+export const LOCAL_STACK_DOMAIN = {
+  gatewayChainId: 100_733_346_448_153,
+  verifyingContractAddressDecryption: '0xEaaA2FC6BC259dF015Aa7Dc8e59e0B67df622721',
+  verifyingContractAddressInputVerification: '0x6189F6c0c3E40B4a3c72ec86262295D78d845297',
+} as const;
+
 const PRESETS = {
   sepolia: { chain: sepolia, fheChain: sepoliaFheChain, encrypted: true },
-  localhost: { chain: hardhat, fheChain: hardhatFheChain, encrypted: false },
+  localhost: {
+    chain: hardhat,
+    fheChain: { ...hardhatFheChain, ...LOCAL_STACK_DOMAIN },
+    encrypted: false,
+  },
 } as const satisfies Record<NetworkName, Omit<GameNetwork, 'name'>>;
 
 export function isNetworkName(value: string): value is NetworkName {
