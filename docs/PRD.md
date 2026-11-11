@@ -415,6 +415,7 @@ Resulting chance that a cell is valuable: 14.3% in Shore, 21.7% in Mid, 30.3% in
 
 - Each vehicle has an encrypted cargo weight, an encrypted cargo value, and a public cargo epoch. Catches go into the cargo of the current vehicle.
 - `sellCargo(vehicleClass)` works in Town for any owned vehicle (they all park at the garage). It adds the vehicle's cargo value to the coin balance and to lifetime earnings, sets cargo weight and value to zero, and increases the cargo epoch. The cost is constant: two encrypted additions, whatever the cargo holds.
+- Selling is never blocked by a pause, and it closes when the season ends. Lifetime earnings are therefore final at the season end, before `revealScores` runs, and a cargo that is still unsold at that moment does not count. The UI warns about unsold cargo during the last day of a season.
 - A cast record remembers the cargo epoch it was caught in. Once the epoch has moved on, that record is sold and can no longer be opened.
 - Unopened containers sell for nothing. The UI lists them and asks the player to open them before selling.
 

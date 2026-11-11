@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, euint8, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
@@ -11,6 +11,7 @@ import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 import {CastLogic} from "../logic/CastLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
+import {ShopLogic} from "../logic/ShopLogic.sol";
 
 /// @title Deep Pull: one season instance
 /// @notice Holds the storage and the external API of a season. Large bodies live in deployed logic
@@ -24,8 +25,14 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @dev New gameplay actions need a running season that is not paused.
     modifier whenRunning() {
         if (_s.paused) revert GamePaused();
-        if (block.timestamp < _s.seasonStart) revert SeasonNotStarted();
-        if (block.timestamp >= _s.seasonEnd) revert SeasonEnded();
+        _requireSeason();
+        _;
+    }
+
+    /// @dev Selling needs a running season and ignores the pause. The owner can therefore never
+    /// keep a cargo out of the standings, and lifetime earnings are final when the season ends.
+    modifier duringSeason() {
+        _requireSeason();
         _;
     }
 
@@ -83,6 +90,34 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function cast(uint16 cellIndex, uint8 toolClass) external whenRunning {
         CastLogic.cast(_s, _player(), cellIndex, toolClass);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function sellCargo(uint8 vehicleClass) external duringSeason {
+        ShopLogic.sellCargo(_s, _player(), vehicleClass);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function requestPurchase(uint16 sku, uint16 quantity) external whenRunning {
+        ShopLogic.requestPurchase(_s, _player(), sku, quantity);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function finalizePurchase(
+        address player,
+        uint256 purchaseId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external {
+        ShopLogic.finalizePurchase(_s, player, purchaseId, abiEncodedCleartexts, decryptionProof);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function pendingPurchaseOf(
+        address player
+    ) external view returns (bool exists, uint64 purchaseId, uint16 sku, uint16 quantity, ebool ok) {
+        GameTypes.PendingPurchase storage pending = _s.pendingPurchase[player];
+        return (pending.exists, pending.id, pending.sku, pending.quantity, pending.ok);
     }
 
     /// @inheritdoc IDeepPullGame
@@ -156,6 +191,12 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function lifetimeEarningsOf(address player) external view returns (euint64 earnings) {
         return _s.secrets[player].lifetimeEarnings;
+    }
+
+    /// @dev Reverts outside the season.
+    function _requireSeason() internal view {
+        if (block.timestamp < _s.seasonStart) revert SeasonNotStarted();
+        if (block.timestamp >= _s.seasonEnd) revert SeasonEnded();
     }
 
     /// @dev The player a call acts for: the wallet itself, or the wallet whose active, unexpired

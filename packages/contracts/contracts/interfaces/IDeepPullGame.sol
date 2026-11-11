@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {ebool, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title External API of one Deep Pull season instance
@@ -19,6 +19,12 @@ interface IDeepPullGame {
     event Towed(address indexed player, uint8 vehicleClass);
     /// @notice A player cast at a cell. What the cast produced stays encrypted.
     event Cast(address indexed player, uint8 lakeId, uint16 cellIndex, uint8 toolClass, uint256 recordId);
+    /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
+    event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
+    /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
+    event PurchaseRequested(address indexed player, uint256 purchaseId, uint16 sku, uint16 quantity);
+    /// @notice A purchase was finalized with a KMS proof of its success flag.
+    event PurchaseFinalized(address indexed player, uint256 purchaseId, bool success);
     /// @notice The owner stopped new gameplay actions.
     event Paused();
     /// @notice The owner allowed gameplay actions again.
@@ -82,6 +88,20 @@ interface IDeepPullGame {
     error CellCoolingDown(uint64 readyAt);
     /// @notice The minimum interval between two casts has not passed.
     error CastTooSoon(uint64 readyAt);
+    /// @notice Selling and buying happen in Town.
+    error NotInTown();
+    /// @notice The player already has a purchase that waits for its finalization.
+    error PurchasePending();
+    /// @notice The player has no pending purchase with this id.
+    error NoSuchPurchase();
+    /// @notice No such SKU is sold.
+    error UnknownSku(uint16 sku);
+    /// @notice This SKU cannot be bought in this contract version.
+    error SkuNotAvailable(uint16 sku);
+    /// @notice The quantity must be 1, or for fuel fit into the free space of the tank.
+    error InvalidQuantity(uint16 quantity);
+    /// @notice The public prerequisite of this SKU is not met, or it is already owned.
+    error PrerequisiteMissing(uint16 sku);
 
     /// @notice Stores the leaf handles of one lake zone table. Anyone may call it, once per table.
     /// @param lakeId Lake, 1 to 4.
@@ -135,6 +155,40 @@ interface IDeepPullGame {
         uint8 lakeId,
         uint16 cellIndex
     ) external view returns (bool generated, uint64 lastCastAt);
+
+    /// @notice Sells the whole cargo of one owned vehicle in Town. Works while paused. Closes when
+    /// the season ends: lifetime earnings are final from then on.
+    /// @param vehicleClass Vehicle whose cargo is sold, 1 to 4.
+    function sellCargo(uint8 vehicleClass) external;
+
+    /// @notice First step of a purchase in Town. The success flag becomes publicly decryptable.
+    /// @param sku What to buy.
+    /// @param quantity 1, or the number of fuel units.
+    function requestPurchase(uint16 sku, uint16 quantity) external;
+
+    /// @notice Second step of a purchase: verifies the KMS proof and applies the purchase. Anyone
+    /// may call it, once, also while paused and after the season.
+    /// @param player The player whose purchase is finalized.
+    /// @param purchaseId Id of the pending purchase.
+    /// @param abiEncodedCleartexts The decrypted success flag, ABI encoded.
+    /// @param decryptionProof The KMS signatures for that cleartext.
+    function finalizePurchase(
+        address player,
+        uint256 purchaseId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external;
+
+    /// @notice The purchase of a player that waits for its finalization.
+    /// @param player The wallet address.
+    /// @return exists Whether a purchase is pending.
+    /// @return purchaseId Its id.
+    /// @return sku What is bought.
+    /// @return quantity 1, or the number of fuel units.
+    /// @return ok Handle of the publicly decryptable success flag.
+    function pendingPurchaseOf(
+        address player
+    ) external view returns (bool exists, uint64 purchaseId, uint16 sku, uint16 quantity, ebool ok);
 
     /// @notice Stops new gameplay actions. Finalize, sell, and reveal functions keep working.
     function pause() external;

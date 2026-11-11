@@ -33,6 +33,16 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.players[player].fuel[vehicleClass - 1] = units;
     }
 
+    /// @notice Puts a player at a location with a vehicle, arrived, whatever the roads allow.
+    /// @param player The wallet address.
+    /// @param location 0 Town, 1 to 4 lakes.
+    /// @param vehicleClass Vehicle the player stands there with, 1 to 4.
+    function setPosition(address player, uint8 location, uint8 vehicleClass) external {
+        _s.players[player].location = location;
+        _s.players[player].vehicleClass = vehicleClass;
+        _s.players[player].arrivalTime = 0;
+    }
+
     /// @notice Grants a lake permit.
     /// @param player The wallet address.
     /// @param lakeId Lake, 1 to 4.
