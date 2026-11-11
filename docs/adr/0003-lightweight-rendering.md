@@ -1,7 +1,9 @@
 # 0003: Lightweight rendering rules for the 3D world
 
-- Status: accepted
+- Status: accepted, amended by ADR 0007 on 2026-11-12
 - Date: 2026-11-11
+
+> **Amended.** The art direction changed to grounded realism (ADR 0007). Its rules replace the ones below on the palette material, flat colors, no post processing on medium, no reflection passes, and the triangle budget of the high preset. Every other rule here still holds.
 
 ## Context
 

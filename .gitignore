@@ -14,6 +14,11 @@ coverage/
 # Agent scratch space
 .superpowers/
 
+# Blender working files and raw exports; the asset pipeline writes what ships (docs/style-guide-3d.md)
+*.blend
+*.blend1
+assets-src/build/
+
 # Operating system
 .DS_Store
 Thumbs.db

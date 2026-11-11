@@ -1138,19 +1138,19 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 
 ### 15.1 Style guide
 
-- Low poly, flat shading, one shared palette texture (256 x 256), no per asset textures unless required.
+- Grounded realism (ADR 0007): real proportions, smooth shading with weighted normals, PBR materials from a shared library of tiling texture sets, own texture sets only for hero assets seen up close, baked ambient occlusion in vertex colors. Never flat faceting or cartoon exaggeration.
 - Scale: 1 unit = 1 meter. Y up on export. Origin at the base center.
-- Poly budgets (triangles): small item 800, container 1,500, magnet 1,200, vehicle 8,000, character 5,000, animal 3,000, building 6,000.
-- Every custom asset is a Blender Python script in `assets-src/blender/`, run through the Blender MCP server, exported to GLB, and optimized with glTF Transform.
+- Poly budgets (triangles, LOD0): small item 2,500, container 4,000, magnet 3,000, vehicle 25,000, character 15,000, animal 8,000, building 20,000, tree 3,000, each with the lower levels of ADR 0007.
+- Every custom asset is a Blender Python script in `assets-src/blender/`, run through the Blender MCP server, exported to GLB, and optimized with glTF Transform (Meshopt geometry, KTX2 textures). The full rules are in `docs/style-guide-3d.md`.
 
 ### 15.2 Sources
 
 | Source | License | Used for |
 |---|---|---|
-| Kenney Nature Kit | CC0 | Trees, rocks, foliage, waterfall, camping props, canoe, fences |
-| Kenney Car Kit | CC0 | Starter car, ambient cars, base meshes for the work vehicles |
-| Quaternius animated animal packs | CC0 | Ducks, chickens, buffalo, deer, dogs, cats, eagle (verify each species, section 21) |
-| Kenney and Quaternius building packs | CC0 | Town buildings |
+| Poly Haven | CC0 | HDR environments, PBR texture sets for the material library, realistic props |
+| ambientCG | CC0 | PBR texture sets for the material library and the terrain |
+| Quaternius animated animal packs | CC0 | Ducks, chickens, buffalo, deer, dogs, cats, eagle, only where a species fits ADR 0007 after smooth shading and re texturing (verify each species, section 21) |
+| Kenney and Quaternius kits | CC0 | Base meshes only, re shaded and re textured to ADR 0007; never shipped in their original cartoon look |
 | Custom (Blender + MCP) | Original | Everything listed as custom below |
 
 ### 15.3 Asset list
@@ -1283,7 +1283,8 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 
 | Area | Requirement |
 |---|---|
-| Performance | 60 fps on a mid range laptop with integrated graphics, 30 fps on a mid range phone; at most 300 draw calls and 500,000 triangles per frame |
+| Performance | 60 fps on a mid range laptop with integrated graphics, 30 fps on a mid range phone; at most 300 draw calls and 500,000 triangles per frame on the medium preset, 500 draw calls and 1,500,000 triangles on the high preset (ADR 0007) |
+| Memory | At most 1.2 GB per browser tab on the high preset (desktop) and 600 MB on the low preset (phone), shown by the debug overlay |
 | Loading | Initial payload at most 12 MB compressed; lake and region assets streamed on demand |
 | Browser support | Latest Chrome, Edge, Firefox, Safari (desktop and mobile) with WebGL2 |
 | Wallet UX | One wallet transaction and one signature to start a season; no wallet popup during play (optional gas top ups excepted) |

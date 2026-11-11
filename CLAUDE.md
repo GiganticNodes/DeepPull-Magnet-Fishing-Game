@@ -295,11 +295,11 @@ The plugin provides `zama-protocol`, `zama-solidity`, and `zama-typescript`. Con
 
 ## 10. Asset rules
 
-- Style: low poly, flat shading, shared palette texture, 1 Blender unit = 1 meter, Y up on export.
+- Style: grounded realism (ADR 0007): real proportions, smooth shading with weighted normals, PBR materials from the shared material library, baked ambient occlusion in vertex colors, never flat faceting or cartoon looks. 1 Blender unit = 1 meter, Y up on export. Budgets, materials, LODs, rigs, and export settings are in `docs/style-guide-3d.md`; read it before modeling.
 - Every custom asset is produced by a script in `assets-src/blender/`. Agents using the Blender MCP server must save the script, not only the `.blend` result. Re-running the script must reproduce the asset.
-- Export GLB, then run `tools/asset-pipeline` (glTF Transform: dedup, prune, weld, quantize, Meshopt compression). Only pipeline output is committed under `apps/web/public/assets/`.
+- Export GLB, then run `tools/asset-pipeline` (glTF Transform: dedup, prune, weld, quantize, Meshopt compression, KTX2 textures). Only pipeline output is committed under `apps/web/public/assets/`.
 - Produce assets in the batch order of PRD section 15.4 (A, B, C). Do not start a later batch while an earlier one has missing assets.
-- Third party assets: CC0 only by default (Kenney, Quaternius, FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0). Any other license needs an ADR. Never use assets whose license forbids redistributing source files, because this repository is public.
+- Third party assets: CC0 only by default (Poly Haven, ambientCG, Quaternius, Kenney, FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0). Cartoon style packs are used as base meshes only, re shaded and re textured to ADR 0007. Any other license needs an ADR. Never use assets whose license forbids redistributing source files, because this repository is public.
 - Record every third party file in `CREDITS.md` and store license proof in `assets-src/licenses/`.
 - AI generated meshes (Hyper3D Rodin, Hunyuan3D via Blender MCP) are allowed only after their license terms are confirmed and recorded, and only after retopology to the poly budget.
 - Audio: SFX exported as MP3 at 44.1 kHz; music as MP3. Normalize with FFmpeg `loudnorm` (music around -16 LUFS integrated, SFX peaks at or below -1 dBTP).
