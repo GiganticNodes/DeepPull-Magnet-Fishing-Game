@@ -130,6 +130,24 @@ export interface JudgePage {
   readonly history: Pick<History, 'state' | 'replaceState'>;
 }
 
+/** The parts of `window` that watch for a judge link pasted into an open tab. */
+export interface JudgeWatchPage {
+  readonly location: Pick<Location, 'hash' | 'reload'>;
+  addEventListener(type: 'hashchange', listener: () => void): void;
+}
+
+/**
+ * Reloads the page when a judge entry arrives in the fragment of a page that is already open.
+ * Pasting a link that differs only in its fragment does not load the page again, so without
+ * this the key would stay in the address bar unused; after the reload the start of the page
+ * takes it out and uses it like any judge link.
+ */
+export function reloadOnJudgeFragment(page: JudgeWatchPage): void {
+  page.addEventListener('hashchange', () => {
+    if (parseJudgeFragment(page.location.hash).kind !== 'none') page.location.reload();
+  });
+}
+
 /**
  * Takes the judge entry out of the page address and returns the judge wallet it carries.
  *

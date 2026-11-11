@@ -6,6 +6,7 @@ import {
   addressWithoutJudge,
   holdJudgeWallet,
   parseJudgeFragment,
+  reloadOnJudgeFragment,
   takeJudgeLink,
   type JudgePage,
 } from './judge.ts';
@@ -79,6 +80,43 @@ describe('parseJudgeFragment', () => {
       rest: 'tab=map',
     });
     expect(parseJudgeFragment('#journal&JUDGE=nope')).toEqual({ kind: 'invalid', rest: 'journal' });
+  });
+});
+
+describe('reloadOnJudgeFragment', () => {
+  function watchedPage() {
+    let listener: (() => void) | undefined;
+    const page = {
+      location: { hash: '', reload: vi.fn() },
+      addEventListener: (_type: 'hashchange', handler: () => void) => {
+        listener = handler;
+      },
+    };
+    reloadOnJudgeFragment(page);
+    const change = (hash: string): void => {
+      page.location.hash = hash;
+      listener?.();
+    };
+    return { page, change };
+  }
+
+  it('reloads when a judge link is pasted into an open tab, so the start takes the key', () => {
+    const { page, change } = watchedPage();
+    change(`#judge=${KEY}`);
+    expect(page.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('also reloads for a malformed judge entry, so the start removes it', () => {
+    const { page, change } = watchedPage();
+    change('#tab=x&judge=1234');
+    expect(page.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves other fragment changes alone', () => {
+    const { page, change } = watchedPage();
+    change('#tab=map');
+    change('');
+    expect(page.location.reload).not.toHaveBeenCalled();
   });
 });
 
