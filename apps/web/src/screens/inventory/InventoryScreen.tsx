@@ -18,7 +18,6 @@ import { useRecordBook, useRecordRefresh } from '../../chain/use-record-book.ts'
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
-import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
 
@@ -117,7 +116,6 @@ export function InventoryScreen() {
   const empty = holds.every((hold) => hold.items.length === 0);
   return (
     <Panel title="Inventory">
-      <ExhibitStatus />
       {opening === undefined ? null : (
         <ContainerOpening container={opening.container} state={state} content={opening.content} />
       )}

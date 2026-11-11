@@ -15,6 +15,7 @@ import { JournalScreen } from './journal/JournalScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
+import { ExhibitStatus } from './museum/ExhibitStatus.tsx';
 import { MuseumScreen } from './museum/MuseumScreen.tsx';
 import { SeasonScreen, SeasonStartNotice } from './season/SeasonScreen.tsx';
 import { SettingsScreen } from './settings/SettingsScreen.tsx';
@@ -72,6 +73,7 @@ export function GameBoard() {
     <div className="dp-board">
       <Hud traveling={traveling} />
       <PurchaseStatus />
+      <ExhibitStatus />
       {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
       {phase === 'ended' ? (
         <SeasonScreen />
@@ -103,13 +105,9 @@ export function GameBoard() {
           {open === 'inventory' ? <InventoryScreen /> : null}
           {open === 'map' ? <MapScreen /> : null}
           {open === 'board' ? <NoticeBoard /> : null}
-
           {open === 'stall' ? <MarketStall /> : null}
-
           {open === 'museum' ? <MuseumScreen /> : null}
-
           {open === 'journal' ? <JournalScreen /> : null}
-
           {open === 'settings' ? <SettingsScreen /> : null}
         </>
       )}

@@ -1,7 +1,6 @@
 import {
   CAST_RESULT,
   CONTAINER_CONTENTS,
-  CONTENT_BASE_CODE,
   LAKEBED_ENTRIES,
   lakebedEntryByCode,
   unpackOutcomeWord,
@@ -9,9 +8,9 @@ import {
   type LakebedEntry,
 } from '@deeppull/game-data';
 
-import type { MuseumView } from '../chain/use-roster.ts';
 import type { OwnRecord } from '../state/record-book.ts';
 import { heldItem } from './inventory.ts';
+import { isRegistered, type MuseumMasks } from './museum.ts';
 
 /**
  * The item journal (PRD 8.16): every code a player can find, built from the player's own
@@ -29,9 +28,6 @@ export interface JournalEntry {
   /** True when the player registered it at the museum (public). */
   readonly registered: boolean;
 }
-
-/** The public museum masks of a player. */
-export type MuseumMasks = Pick<MuseumView, 'itemMask' | 'contentMask'>;
 
 /** The 85 journal subjects in code order: 61 lakebed entries, then 24 contents. */
 export const JOURNAL_SUBJECTS: readonly JournalSubject[] = [
@@ -66,17 +62,6 @@ export function findCounts(records: readonly OwnRecord[]): Map<number, number> {
     for (const code of codesOf(record)) counts.set(code, (counts.get(code) ?? 0) + 1);
   }
   return counts;
-}
-
-/**
- * Whether a code is in a museum collection: lakebed code `c` is bit `c` of the item mask,
- * content code `c` is bit `c - 101` of the content mask.
- */
-export function isRegistered(museum: MuseumMasks, code: number): boolean {
-  if (code >= CONTENT_BASE_CODE) {
-    return ((museum.contentMask >>> (code - CONTENT_BASE_CODE)) & 1) === 1;
-  }
-  return ((museum.itemMask >> BigInt(code)) & 1n) === 1n;
 }
 
 /**

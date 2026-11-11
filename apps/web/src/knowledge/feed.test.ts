@@ -1,4 +1,11 @@
-import { CONTENT_BASE_CODE, fuelSku, vehicleByClass, vehicleSku } from '@deeppull/game-data';
+import {
+  CONTENT_BASE_CODE,
+  COSMETICS,
+  cosmeticSku,
+  fuelSku,
+  vehicleByClass,
+  vehicleSku,
+} from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { formatCoins } from '../lib/format.ts';
@@ -85,6 +92,24 @@ describe('feedEntries', () => {
   it('names fuel without an article and without the amount', () => {
     const events = [requested(SELF, 4n, fuelSku(2)), finalized(SELF, 4n, true)];
     expect(texts(events)).toEqual(['You bought Pickup fuel.']);
+  });
+
+  it('calls a magnet skin a magnet skin', () => {
+    const skin = (name: string): number => {
+      const cosmetic = COSMETICS.find((candidate) => candidate.name === name);
+      if (cosmetic === undefined) throw new Error(`No cosmetic named ${name}.`);
+      return cosmeticSku(cosmetic.id);
+    };
+    const events = [
+      requested(SELF, 5n, skin('Neon')),
+      finalized(SELF, 5n, true),
+      requested(SELF, 6n, skin('Golden Magnet')),
+      finalized(SELF, 6n, true),
+    ];
+    expect(texts(events)).toEqual([
+      'You bought the Golden Magnet skin.',
+      'You bought the Neon magnet skin.',
+    ]);
   });
 
   it('names a museum registration by its public code only', () => {

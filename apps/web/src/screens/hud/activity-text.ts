@@ -1,7 +1,9 @@
-import type { TransactionPhase } from '../../chain/transaction-machine.ts';
+import { EXHIBIT_ACTION } from '../../chain/exhibit.ts';
 import { OPEN_ACTION } from '../../chain/open-container.ts';
 import { PURCHASE_ACTION } from '../../chain/purchase.ts';
+import { RECORDS_ACTION, SCORES_ACTION, VERIFY_ACTION } from '../../chain/reveal.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
+import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 
 /** The words of the transaction status chip: what runs, and how far it got (PRD 13.3 and 14). */
@@ -56,6 +58,18 @@ const ACTION_WORDS: Readonly<Record<string, ActionWords>> = {
   renew: { label: 'Renewing the session' },
   returnGas: { label: 'Returning gas', phases: { pending: 'sending it to your wallet' } },
   endSession: { label: 'Ending the session' },
+  [EXHIBIT_ACTION]: {
+    label: 'Registering a find',
+    phases: { pending: 'showing it to the curator', decrypting: 'the curator checks it' },
+  },
+  claimMission: { label: 'Claiming a mission' },
+  equip: { label: 'Changing your look' },
+  [SCORES_ACTION]: {
+    label: 'Revealing the scores',
+    phases: { decrypting: 'proving the earnings' },
+  },
+  [RECORDS_ACTION]: { label: 'Revealing casts' },
+  [VERIFY_ACTION]: { label: 'Checking a cast on chain' },
 };
 
 const FALLBACK: ActionWords = { label: 'Working' };

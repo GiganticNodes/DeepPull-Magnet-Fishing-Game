@@ -1,4 +1,5 @@
 import {
+  COSMETICS,
   EMPTY_CODE,
   MISSIONS,
   SKU_FAMILY,
@@ -83,6 +84,14 @@ function withArticle(name: string): string {
   return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
 }
 
+/** What a purchase is called in a sentence: a magnet skin is named as one. */
+function purchaseName(family: number, index: number, label: string): string {
+  if (family !== SKU_FAMILY.cosmetic) return label;
+  const cosmetic = COSMETICS.find((candidate) => candidate.id === index);
+  if (cosmetic?.category !== 'magnetSkin') return label;
+  return label.endsWith('Magnet') ? `${label} skin` : `${label} magnet skin`;
+}
+
 function purchaseText(who: string, sku: number | undefined): string | undefined {
   if (sku === undefined) return undefined;
   const item = known(() => shopItemBySku(sku));
@@ -90,7 +99,7 @@ function purchaseText(who: string, sku: number | undefined): string | undefined 
   // Fuel is bought by the unit: neither the amount nor any price shows.
   return item.family === SKU_FAMILY.fuel
     ? `${who} bought ${item.label}.`
-    : `${who} bought the ${item.label}.`;
+    : `${who} bought the ${purchaseName(item.family, item.index, item.label)}.`;
 }
 
 function exhibitText(

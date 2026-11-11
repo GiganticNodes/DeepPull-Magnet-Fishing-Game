@@ -2,6 +2,7 @@ import {
   COSMETIC_SLOT_BITS,
   COSMETIC_SLOTS,
   COSMETICS,
+  cosmeticFitsSlot,
   vehicleByClass,
   type Cosmetic,
   type CosmeticSlot,
@@ -36,23 +37,12 @@ export function ownsCosmetic(ownedMask: bigint, id: number): boolean {
   return ((ownedMask >> BigInt(id)) & 1n) === 1n;
 }
 
-/**
- * True when the cosmetic goes into the slot: same category, and a paint only on its own
- * vehicle. This is `Catalog.cosmeticSlotMask`, the check behind `CosmeticDoesNotFit`.
- */
-function fits(cosmetic: Cosmetic, slot: CosmeticSlot): boolean {
-  return (
-    cosmetic.category === slot.category &&
-    (cosmetic.vehicleClass === undefined || cosmetic.vehicleClass === slot.vehicleClass)
-  );
-}
-
 /** The owned cosmetics that can be equipped in a slot, in catalog order. */
 export function slotOptions(slot: number, ownedMask: bigint): Cosmetic[] {
   const target = COSMETIC_SLOTS[slot];
   if (target === undefined) return [];
   return COSMETICS.filter(
-    (cosmetic) => ownsCosmetic(ownedMask, cosmetic.id) && fits(cosmetic, target),
+    (cosmetic) => ownsCosmetic(ownedMask, cosmetic.id) && cosmeticFitsSlot(cosmetic, target),
   );
 }
 

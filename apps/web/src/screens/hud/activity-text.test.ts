@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAST_ACTION } from '../../systems/fishing-flow.ts';
+import { EXHIBIT_ACTION } from '../../chain/exhibit.ts';
 import { OPEN_ACTION } from '../../chain/open-container.ts';
 import { PURCHASE_ACTION } from '../../chain/purchase.ts';
+import { RECORDS_ACTION, SCORES_ACTION, VERIFY_ACTION } from '../../chain/reveal.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
+import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 import { describeActivity } from './activity-text.ts';
 
 describe('describeActivity', () => {
@@ -39,6 +41,12 @@ describe('describeActivity', () => {
       'renew',
       'returnGas',
       'endSession',
+      EXHIBIT_ACTION,
+      'claimMission',
+      'equip',
+      SCORES_ACTION,
+      RECORDS_ACTION,
+      VERIFY_ACTION,
     ]) {
       expect(describeActivity(action, 'pending')).not.toMatch(/^Working/);
     }

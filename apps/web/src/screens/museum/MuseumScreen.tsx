@@ -36,7 +36,6 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
 import { Boards } from './Boards.tsx';
 import { anglerName, formatCount, formatMoment, recordName } from './exhibit-text.ts';
-import { ExhibitStatus } from './ExhibitStatus.tsx';
 import { RegisterButton } from './RegisterButton.tsx';
 
 const KINDS: readonly CollectionKind[] = ['item', 'container', 'hazard', 'content'];
@@ -373,7 +372,6 @@ export function MuseumScreen() {
 
   return (
     <Panel title="Museum">
-      <ExhibitStatus />
       <p className="dp-museum__note">
         The curator certifies your finds. Every entry new to your collection earns points on the
         Curator board, and the first angler to register a find gets a plaque.
