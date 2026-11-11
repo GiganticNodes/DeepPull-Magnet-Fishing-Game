@@ -85,3 +85,211 @@
   background: var(--dp-color-rust-500);
   color: var(--dp-color-foam-100);
 }
+
+.dp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  padding: var(--dp-space-4);
+  border: 1px solid var(--dp-color-water-700);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-800);
+  color: var(--dp-color-foam-100);
+  font-family: var(--dp-font);
+  box-shadow: var(--dp-shadow);
+}
+
+.dp-panel__title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.dp-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-2);
+}
+
+.dp-card {
+  padding: var(--dp-space-3);
+  border: 1px solid var(--dp-color-water-700);
+  border-left: 4px solid var(--dp-color-water-500);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-100);
+  font-family: var(--dp-font);
+}
+
+.dp-card--junk {
+  border-left-color: var(--dp-tier-junk);
+}
+
+.dp-card--common {
+  border-left-color: var(--dp-tier-common);
+}
+
+.dp-card--uncommon {
+  border-left-color: var(--dp-tier-uncommon);
+}
+
+.dp-card--rare {
+  border-left-color: var(--dp-tier-rare);
+}
+
+.dp-card--epic {
+  border-left-color: var(--dp-tier-epic);
+}
+
+.dp-card--legendary {
+  border-left-color: var(--dp-tier-legendary);
+}
+
+.dp-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dp-space-2);
+}
+
+.dp-card__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dp-card__subtitle {
+  margin: var(--dp-space-1) 0 0;
+  color: var(--dp-color-foam-300);
+  font-size: 0.85rem;
+}
+
+.dp-card__body {
+  margin-top: var(--dp-space-2);
+}
+
+.dp-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  font: 0.85rem var(--dp-font);
+  color: var(--dp-color-foam-100);
+}
+
+.dp-meter__caption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--dp-space-2);
+}
+
+.dp-meter__track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dp-color-water-700);
+  overflow: hidden;
+}
+
+.dp-meter__fill {
+  height: 100%;
+  background: var(--dp-color-brass-400);
+  transition: width 200ms ease;
+}
+
+.dp-badge {
+  display: inline-block;
+  padding: 2px var(--dp-space-2);
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font: 600 0.75rem/1.4 var(--dp-font);
+  color: var(--dp-color-foam-300);
+}
+
+.dp-badge--good {
+  color: var(--dp-color-moss-500);
+}
+
+.dp-badge--warning {
+  color: var(--dp-color-brass-400);
+}
+
+.dp-badge--danger {
+  color: var(--dp-color-rust-500);
+}
+
+.dp-badge--junk {
+  color: var(--dp-tier-junk);
+}
+
+.dp-badge--common {
+  color: var(--dp-tier-common);
+}
+
+.dp-badge--uncommon {
+  color: var(--dp-tier-uncommon);
+}
+
+.dp-badge--rare {
+  color: var(--dp-tier-rare);
+}
+
+.dp-badge--epic {
+  color: var(--dp-tier-epic);
+}
+
+.dp-badge--legendary {
+  color: var(--dp-tier-legendary);
+}
+
+.dp-spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-2);
+  font: 0.9rem var(--dp-font);
+  color: var(--dp-color-foam-100);
+}
+
+.dp-spinner__ring {
+  width: 1em;
+  height: 1em;
+  border: 2px solid var(--dp-color-water-500);
+  border-top-color: var(--dp-color-brass-400);
+  border-radius: 50%;
+  animation: dp-spin 800ms linear infinite;
+}
+
+@keyframes dp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-spinner__ring {
+    animation-duration: 3s;
+  }
+
+  .dp-button,
+  .dp-meter__fill {
+    transition: none;
+  }
+}
+
+.dp-notice {
+  margin: 0;
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border-left: 4px solid var(--dp-color-water-500);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-100);
+  font: 0.9rem var(--dp-font);
+}
+
+.dp-notice--success {
+  border-left-color: var(--dp-color-moss-500);
+}
+
+.dp-notice--warning {
+  border-left-color: var(--dp-color-brass-400);
+}
+
+.dp-notice--error {
+  border-left-color: var(--dp-color-rust-500);
+}
