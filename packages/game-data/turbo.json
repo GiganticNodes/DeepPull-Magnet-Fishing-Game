@@ -7,8 +7,7 @@
       "outputs": ["dist/**", "!dist/generated/**"]
     },
     "codegen": {
-      "inputs": ["src/**", "package.json"],
-      "outputs": ["dist/generated/**"]
+      "cache": false
     }
   }
 }

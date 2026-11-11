@@ -135,28 +135,39 @@ describe('codegen CLI', () => {
     execFileSync(process.execPath, [cliPath, ...args], { stdio: 'pipe' });
   }
 
-  function temporaryOutDir(): string {
+  /** Two output folders inside a fresh temporary folder, both with spaces in their path. */
+  function temporaryDirs(): { outDir: string; contractsDir: string } {
     const root = mkdtempSync(path.join(tmpdir(), 'deep pull '));
     temporaryRoots.push(root);
-    return path.join(root, 'generated files');
+    return {
+      outDir: path.join(root, 'generated files'),
+      contractsDir: path.join(root, 'generated contracts'),
+    };
   }
 
-  it('writes into an output folder whose path contains spaces', () => {
-    const outDir = temporaryOutDir();
-    runCli('--out', outDir);
+  it('writes into output folders whose paths contain spaces', () => {
+    const { outDir, contractsDir } = temporaryDirs();
+    runCli('--out', outDir, '--contracts', contractsDir);
     expect(readdirSync(outDir).sort()).toEqual([
       'catalog.json',
       'container-tables.json',
       'lake-tables.json',
     ]);
+    expect(readdirSync(contractsDir).sort()).toEqual(['Catalog.sol', 'LakeTables.sol']);
   });
 
   it('writes exactly the bytes that buildGeneratedFiles returns', () => {
-    const outDir = temporaryOutDir();
-    runCli('--out', outDir);
+    const { outDir, contractsDir } = temporaryDirs();
+    runCli('--out', outDir, '--contracts', contractsDir);
     for (const file of buildGeneratedFiles()) {
       expect(readFileSync(path.join(outDir, file.path), 'utf8'), file.path).toBe(file.content);
     }
+  });
+
+  it('fails when --contracts has no value', () => {
+    expect(() => {
+      runCli('--contracts');
+    }).toThrow();
   });
 
   it('fails when --out has no value', () => {
