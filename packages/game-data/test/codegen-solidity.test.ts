@@ -11,10 +11,22 @@ import {
 } from '../src/codegen/emit-solidity.ts';
 import {
   BOMB_KIT_SKU,
+  CONTAINER_CONTENTS,
+  COSMETICS,
+  DETECTOR_LEVELS,
+  DIRECT_ITEMS,
+  LAKEBED_ENTRIES,
   LAKES,
+  MISSIONS,
+  MISSION_COUNTERS,
+  MISSION_REWARD_BY_CLASS,
   SHOP_ITEMS,
+  TIERS,
+  containerTables,
   getLakeZoneTable,
   lakeZoneTables,
+  missionsForDay,
+  museumEntryPoints,
   toolMask,
 } from '../src/index.ts';
 
@@ -43,7 +55,7 @@ describe('Solidity emitter', () => {
       buildSolidityFiles()
         .map((file) => file.path)
         .sort(),
-    ).toEqual(['Catalog.sol', 'LakeTables.sol']);
+    ).toEqual(['Catalog.sol', 'ContainerTables.sol', 'LakeTables.sol']);
   });
 
   it('emits identical sources on every call', () => {
@@ -126,6 +138,106 @@ describe('Catalog.sol', () => {
     expect(source).toContain('uint64 internal constant STARTING_COINS = 50;');
     expect(source).toContain('uint8 internal constant FIRST_HAZARD_CODE = 58;');
     expect(source).toContain(`uint16 internal constant BOMB_KIT_SKU = ${BOMB_KIT_SKU};`);
+  });
+
+  it('embeds window, charges, and recharge time of every detector level', () => {
+    const source = sourceOf('Catalog.sol');
+    for (const detector of DETECTOR_LEVELS) {
+      const branch = `if (level == ${detector.level}) return`;
+      expect(source).toContain(`${branch} ${detector.radius};`);
+      expect(source).toContain(`${branch} ${detector.maxCharges};`);
+      expect(source).toContain(`${branch} ${detector.rechargeSeconds};`);
+    }
+  });
+
+  it('embeds the missions: counter, target, the ids of a day, and the rewards', () => {
+    const source = sourceOf('Catalog.sol');
+    expect(source).toContain(`uint8 internal constant MISSION_COUNT = ${MISSIONS.length};`);
+    expect(source).toContain('uint8 internal constant MISSIONS_PER_DAY = 3;');
+    expect(source).toContain('uint8 internal constant MISSION_ID_STEP = 2;');
+    expect(source).toContain('uint64 internal constant MISSION_DAY_SECONDS = 86400;');
+    expect(source).toContain('uint8 internal constant MISSION_COUNTER_CASTS_MID_OR_DEEP = 1;');
+    // Solidity derives the ids of a day from the step; they must be what the data package posts.
+    expect(missionsForDay(7)).toEqual([7 % 6, (7 + 2) % 6, (7 + 4) % 6]);
+    for (const mission of MISSIONS) {
+      const branch = `if (missionId == ${mission.id}) return`;
+      expect(source).toContain(`${branch} ${MISSION_COUNTERS.indexOf(mission.counter)};`);
+      expect(source).toContain(`${branch} ${mission.target};`);
+    }
+    for (const [index, reward] of MISSION_REWARD_BY_CLASS.entries()) {
+      expect(source).toContain(`if (vehicleClass == ${index + 1}) return ${reward};`);
+    }
+  });
+
+  it('embeds the museum points of all 85 codes in one byte each', () => {
+    const match = /MUSEUM_POINTS =\s+hex"([0-9a-f]+)";/.exec(sourceOf('Catalog.sol'));
+    const points = decode(match?.[1] ?? '', 1).map(Number);
+    expect(points).toHaveLength(125);
+    const collection = [...LAKEBED_ENTRIES, ...CONTAINER_CONTENTS].map((entry) => entry.code);
+    expect(collection).toHaveLength(85);
+    for (const [code, value] of points.entries()) {
+      expect(value, `code ${code}`).toBe(collection.includes(code) ? museumEntryPoints(code) : 0);
+    }
+  });
+
+  it('embeds one item mask and one set bonus per tier', () => {
+    const source = sourceOf('Catalog.sol');
+    let union = 0n;
+    for (const tier of TIERS) {
+      const mask = DIRECT_ITEMS.filter((item) => item.tier === tier.index).reduce(
+        (bits, item) => bits | (1n << BigInt(item.code)),
+        0n,
+      );
+      union |= mask;
+      expect(source).toContain(`if (tier == ${tier.index}) return ${mask};`);
+      expect(source).toContain(`if (tier == ${tier.index}) return ${tier.setBonus};`);
+    }
+    // Codes 1 to 48, each in exactly one tier.
+    expect(union).toBe((1n << 49n) - 2n);
+  });
+
+  it('embeds the slots and the vehicle of every cosmetic', () => {
+    const source = sourceOf('Catalog.sol');
+    expect(source).toContain(`uint8 internal constant COSMETIC_COUNT = ${COSMETICS.length};`);
+    expect(source).toContain('uint8 internal constant COSMETIC_SLOT_COUNT = 12;');
+    const slotMask = (id: number): string => `if (cosmeticId == ${id}) return`;
+    // Hat in slot 0, boots in slot 2, the pickup paints in slot 4, a sticker on any vehicle,
+    // a magnet skin in slot 11.
+    expect(source).toContain(`${slotMask(1)} ${1 << 0};`);
+    expect(source).toContain(`${slotMask(6)} ${1 << 2};`);
+    expect(source).toContain(`${slotMask(10)} ${1 << 4};`);
+    expect(source).toContain(`${slotMask(19)} ${0b1111 << 7};`);
+    expect(source).toContain(`${slotMask(30)} ${1 << 11};`);
+    for (const cosmetic of COSMETICS) {
+      expect(source).toContain(
+        `if (cosmeticId == ${cosmetic.id}) return ${cosmetic.vehicleClass ?? 0};`,
+      );
+    }
+  });
+});
+
+describe('ContainerTables.sol', () => {
+  const hexOf = (name: string): string => {
+    const match = new RegExp(`function ${name}\\(\\)[^{]+\\{\\s+return hex"([0-9a-f]+)";`).exec(
+      sourceOf('ContainerTables.sol'),
+    );
+    return match?.[1] ?? '';
+  };
+
+  it('keys the threshold lookup by the item code: 0, then 50 to 57', () => {
+    expect(decode(hexOf('lowerBounds'), 2)).toEqual([0n, 50n, 51n, 52n, 53n, 54n, 55n, 56n, 57n]);
+  });
+
+  it('packs the five thresholds of every container into one word', () => {
+    expect(decode(hexOf('thresholdWords'), 8)).toEqual(
+      containerTables().map((table) => table.packedThresholds),
+    );
+  });
+
+  it('packs one word per tier: the value above the first content code', () => {
+    expect(decode(hexOf('tierWords'), 8)).toEqual(
+      TIERS.map((tier) => (BigInt(tier.contentValue) << 8n) | BigInt(101 + 4 * tier.index)),
+    );
   });
 });
 

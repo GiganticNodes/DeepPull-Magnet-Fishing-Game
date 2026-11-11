@@ -29,9 +29,16 @@ library Catalog {
     uint32 internal constant STRAIN_ALMOST_FACTOR = 2;
     uint32 internal constant STRAIN_HEAVY_FACTOR = 8;
 
+    uint8 internal constant LAST_ITEM_CODE = 48;
     uint8 internal constant FIRST_CONTAINER_CODE = 49;
     uint8 internal constant LAST_CONTAINER_CODE = 57;
     uint8 internal constant FIRST_HAZARD_CODE = 58;
+    uint8 internal constant LAST_HAZARD_CODE = 61;
+    uint8 internal constant FIRST_CONTENT_CODE = 101;
+    uint8 internal constant LAST_CONTENT_CODE = 124;
+    uint8 internal constant CONTENT_VARIANT_COUNT = 4;
+    uint8 internal constant TREASURE_MAP_CODE = 116;
+    uint8 internal constant TIER_COUNT = 6;
 
     uint8 internal constant SKU_FAMILY_MAGNET = 1;
     uint8 internal constant SKU_FAMILY_VEHICLE = 2;
@@ -44,6 +51,28 @@ library Catalog {
     uint8 internal constant SKU_FAMILY_COSMETIC = 9;
     uint16 internal constant SKU_INDEX_LIMIT = 256;
     uint16 internal constant BOMB_KIT_SKU = 1792;
+
+    uint8 internal constant DETECTOR_LEVEL_COUNT = 3;
+
+    uint8 internal constant MISSION_COUNT = 6;
+    uint8 internal constant MISSIONS_PER_DAY = 3;
+    uint8 internal constant MISSION_ID_STEP = 2;
+    uint64 internal constant MISSION_DAY_SECONDS = 86400;
+    uint8 internal constant MISSION_COUNTER_CASTS = 0;
+    uint8 internal constant MISSION_COUNTER_CASTS_MID_OR_DEEP = 1;
+    uint8 internal constant MISSION_COUNTER_LAKES_CAST = 2;
+    uint8 internal constant MISSION_COUNTER_TRIPS = 3;
+    uint8 internal constant MISSION_COUNTER_PURCHASES = 4;
+    uint8 internal constant MISSION_COUNTER_EXHIBITS = 5;
+
+    uint8 internal constant COSMETIC_COUNT = 30;
+    uint8 internal constant COSMETIC_SLOT_COUNT = 12;
+    uint8 internal constant COSMETIC_SLOT_BITS = 5;
+
+    /// @dev Museum points by code, one byte per code from 0 to LAST_CONTENT_CODE. A code outside
+    /// the collection carries 0.
+    bytes private constant MUSEUM_POINTS =
+        hex"000101010101010101010101020202020202020202020202050505050505050505050f0f0f0f0f0f0f32323232c8c8c8c80a0a0a0a0a0a0a0a0a0a0a0a0a0000000000000000000000000000000000000000000000000000000000000000000000000000000101010102020202050505050f0f0f0f32323232c8c8c8c8";
 
     /// @notice Weight in grams a magnet lifts, by tool class and magnet level.
     function magnetCapacityGrams(uint8 toolClass, uint8 level) internal pure returns (uint32) {
@@ -247,5 +276,158 @@ library Catalog {
         if (sku == 2333) return (10000, true);
         if (sku == 2334) return (25000, true);
         return (0, false);
+    }
+
+    /// @notice Cells a detector scans on each side of the center cell: 1 is a 3 x 3 window, 2 is 5 x 5.
+    function detectorRadius(uint8 level) internal pure returns (uint8) {
+        if (level == 1) return 1;
+        if (level == 2) return 2;
+        if (level == 3) return 2;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Scan charges a detector holds.
+    function detectorMaxCharges(uint8 level) internal pure returns (uint8) {
+        if (level == 1) return 2;
+        if (level == 2) return 2;
+        if (level == 3) return 3;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Seconds until one scan charge comes back.
+    function detectorRechargeSeconds(uint8 level) internal pure returns (uint64) {
+        if (level == 1) return 1800;
+        if (level == 2) return 1800;
+        if (level == 3) return 900;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Kind of public counter a mission is verified against, one of the MISSION_COUNTER constants.
+    function missionCounter(uint8 missionId) internal pure returns (uint8) {
+        if (missionId == 0) return 0;
+        if (missionId == 1) return 1;
+        if (missionId == 2) return 2;
+        if (missionId == 3) return 3;
+        if (missionId == 4) return 4;
+        if (missionId == 5) return 5;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Progress a mission needs within one day.
+    function missionTarget(uint8 missionId) internal pure returns (uint32) {
+        if (missionId == 0) return 20;
+        if (missionId == 1) return 10;
+        if (missionId == 2) return 2;
+        if (missionId == 3) return 3;
+        if (missionId == 4) return 1;
+        if (missionId == 5) return 1;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Coins a claimed mission adds, by the highest vehicle class the player owns.
+    function missionReward(uint8 vehicleClass) internal pure returns (uint64) {
+        if (vehicleClass == 1) return 100;
+        if (vehicleClass == 2) return 300;
+        if (vehicleClass == 3) return 900;
+        if (vehicleClass == 4) return 2000;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Museum points for registering a code once. 0 for a code outside the collection.
+    function museumPoints(uint8 code) internal pure returns (uint32) {
+        if (code > LAST_CONTENT_CODE) return 0;
+        return uint8(MUSEUM_POINTS[code]);
+    }
+
+    /// @notice Direct item codes of a tier as a bit mask: code c is bit c.
+    function tierItemMask(uint8 tier) internal pure returns (uint64) {
+        if (tier == 0) return 4094;
+        if (tier == 1) return 16773120;
+        if (tier == 2) return 17163091968;
+        if (tier == 3) return 2181843386368;
+        if (tier == 4) return 32985348833280;
+        if (tier == 5) return 527765581332480;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Museum points for registering every direct item of a tier.
+    function tierSetBonus(uint8 tier) internal pure returns (uint32) {
+        if (tier == 0) return 20;
+        if (tier == 1) return 30;
+        if (tier == 2) return 50;
+        if (tier == 3) return 100;
+        if (tier == 4) return 200;
+        if (tier == 5) return 500;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Equip slots a cosmetic fits as a bit mask: slot s is bit s.
+    function cosmeticSlotMask(uint8 cosmeticId) internal pure returns (uint16) {
+        if (cosmeticId == 1) return 1;
+        if (cosmeticId == 2) return 1;
+        if (cosmeticId == 3) return 1;
+        if (cosmeticId == 4) return 2;
+        if (cosmeticId == 5) return 2;
+        if (cosmeticId == 6) return 4;
+        if (cosmeticId == 7) return 8;
+        if (cosmeticId == 8) return 8;
+        if (cosmeticId == 9) return 8;
+        if (cosmeticId == 10) return 16;
+        if (cosmeticId == 11) return 16;
+        if (cosmeticId == 12) return 16;
+        if (cosmeticId == 13) return 32;
+        if (cosmeticId == 14) return 32;
+        if (cosmeticId == 15) return 32;
+        if (cosmeticId == 16) return 64;
+        if (cosmeticId == 17) return 64;
+        if (cosmeticId == 18) return 64;
+        if (cosmeticId == 19) return 1920;
+        if (cosmeticId == 20) return 1920;
+        if (cosmeticId == 21) return 1920;
+        if (cosmeticId == 22) return 1920;
+        if (cosmeticId == 23) return 1920;
+        if (cosmeticId == 24) return 1920;
+        if (cosmeticId == 25) return 1920;
+        if (cosmeticId == 26) return 1920;
+        if (cosmeticId == 27) return 2048;
+        if (cosmeticId == 28) return 2048;
+        if (cosmeticId == 29) return 2048;
+        if (cosmeticId == 30) return 2048;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Vehicle a cosmetic is bought for, 0 when it belongs to no vehicle.
+    function cosmeticVehicle(uint8 cosmeticId) internal pure returns (uint8) {
+        if (cosmeticId == 1) return 0;
+        if (cosmeticId == 2) return 0;
+        if (cosmeticId == 3) return 0;
+        if (cosmeticId == 4) return 0;
+        if (cosmeticId == 5) return 0;
+        if (cosmeticId == 6) return 0;
+        if (cosmeticId == 7) return 1;
+        if (cosmeticId == 8) return 1;
+        if (cosmeticId == 9) return 1;
+        if (cosmeticId == 10) return 2;
+        if (cosmeticId == 11) return 2;
+        if (cosmeticId == 12) return 2;
+        if (cosmeticId == 13) return 3;
+        if (cosmeticId == 14) return 3;
+        if (cosmeticId == 15) return 3;
+        if (cosmeticId == 16) return 4;
+        if (cosmeticId == 17) return 4;
+        if (cosmeticId == 18) return 4;
+        if (cosmeticId == 19) return 0;
+        if (cosmeticId == 20) return 0;
+        if (cosmeticId == 21) return 0;
+        if (cosmeticId == 22) return 0;
+        if (cosmeticId == 23) return 0;
+        if (cosmeticId == 24) return 0;
+        if (cosmeticId == 25) return 0;
+        if (cosmeticId == 26) return 0;
+        if (cosmeticId == 27) return 0;
+        if (cosmeticId == 28) return 0;
+        if (cosmeticId == 29) return 0;
+        if (cosmeticId == 30) return 0;
+        revert UnknownCatalogEntry();
     }
 }

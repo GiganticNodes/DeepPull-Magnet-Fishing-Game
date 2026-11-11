@@ -153,7 +153,11 @@ describe('codegen CLI', () => {
       'container-tables.json',
       'lake-tables.json',
     ]);
-    expect(readdirSync(contractsDir).sort()).toEqual(['Catalog.sol', 'LakeTables.sol']);
+    expect(readdirSync(contractsDir).sort()).toEqual([
+      'Catalog.sol',
+      'ContainerTables.sol',
+      'LakeTables.sol',
+    ]);
   });
 
   it('writes exactly the bytes that buildGeneratedFiles returns', () => {

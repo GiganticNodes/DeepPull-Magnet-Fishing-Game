@@ -1,5 +1,24 @@
-import { CODE_RANGES } from '../catalog/index.ts';
-import { ROLL_SLOTS } from '../odds.ts';
+import {
+  CODE_RANGES,
+  CONTAINER_CONTENTS,
+  CONTENT_BASE_CODE,
+  CONTENT_VARIANTS,
+  DIRECT_ITEMS,
+  LAKEBED_ENTRIES,
+  TREASURE_MAP_CODE,
+} from '../catalog/index.ts';
+import { COSMETICS, COSMETIC_SLOTS, COSMETIC_SLOT_BITS, type Cosmetic } from '../cosmetics.ts';
+import { DETECTOR_LEVELS } from '../detector.ts';
+import {
+  MISSIONS,
+  MISSIONS_PER_DAY,
+  MISSION_COUNTERS,
+  MISSION_DAY_SECONDS,
+  MISSION_ID_STEP,
+  MISSION_REWARD_BY_CLASS,
+} from '../missions.ts';
+import { museumEntryPoints } from '../museum.ts';
+import { ROLL_SLOTS, WEIGHT_DENOMINATOR } from '../odds.ts';
 import {
   LIVE_SEASON_SECONDS,
   RECORD_REVEAL_BATCH_MAX,
@@ -7,7 +26,9 @@ import {
   STARTING_COINS,
 } from '../rules.ts';
 import { BOMB_KIT_SKU, SHOP_ITEMS, SKU_FAMILY } from '../shop.ts';
+import { CONTAINER_THRESHOLD_BITS, containerTables } from '../tables/container-tables.ts';
 import { lakeZoneTables, type LakeZoneTable } from '../tables/lake-tables.ts';
+import { TIERS } from '../tiers.ts';
 import {
   MAGNET_CAPACITY_GRAMS,
   MIN_CAST_INTERVAL_SECONDS,
@@ -184,7 +205,7 @@ function keyedLookup(
   doc: string,
   parameter: string,
   returnType: string,
-  pairs: readonly (readonly [number, number | boolean])[],
+  pairs: readonly (readonly [number, number | bigint | boolean])[],
 ): string {
   const branches = pairs
     .map(([key, value]) => `        if (${parameter} == ${key}) return ${String(value)};`)
@@ -217,13 +238,56 @@ ${branches}
     }`;
 }
 
+/** `castsMidOrDeep` becomes `CASTS_MID_OR_DEEP`. */
+function constantCase(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase();
+}
+
+/** Museum points by code: one byte per code from 0 to the last content code, 0 outside the collection. */
+function encodeMuseumPoints(): string {
+  const points = new Map<number, number>(
+    [...LAKEBED_ENTRIES, ...CONTAINER_CONTENTS].map((entry) => [
+      entry.code,
+      museumEntryPoints(entry.code),
+    ]),
+  );
+  let hex = '';
+  for (let code = 0; code <= CODE_RANGES.content.last; code += 1) {
+    const value = points.get(code) ?? 0;
+    if (value > 0xff) throw new RangeError(`Museum points of code ${code} do not fit one byte.`);
+    hex += hexOf(value, 1);
+  }
+  return hex;
+}
+
+/** The direct item codes of a tier as a bit mask: code `c` is bit `c`. */
+function tierItemMask(tier: number): bigint {
+  return DIRECT_ITEMS.filter((item) => item.tier === tier).reduce(
+    (mask, item) => mask | (1n << BigInt(item.code)),
+    0n,
+  );
+}
+
+/** The equip slots a cosmetic fits as a bit mask: slot `s` is bit `s`. */
+function cosmeticSlotMask(cosmetic: Cosmetic): number {
+  return COSMETIC_SLOTS.filter(
+    (slot) =>
+      slot.category === cosmetic.category &&
+      (cosmetic.vehicleClass === undefined || slot.vehicleClass === cosmetic.vehicleClass),
+  ).reduce((mask, slot) => mask | (1 << slot.slot), 0);
+}
+
 function buildCatalogSource(): string {
   const familyConstants = Object.entries(SKU_FAMILY)
-    .map(([family, id]) => {
-      const constantName = family.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase();
-      return `    uint8 internal constant SKU_FAMILY_${constantName} = ${id};`;
-    })
+    .map(
+      ([family, id]) => `    uint8 internal constant SKU_FAMILY_${constantCase(family)} = ${id};`,
+    )
     .join('\n');
+
+  const counterConstants = MISSION_COUNTERS.map(
+    (counter, kind) =>
+      `    uint8 internal constant MISSION_COUNTER_${constantCase(counter)} = ${kind};`,
+  ).join('\n');
 
   // Every zone but the outermost gets a ring test; the last one is the fall through.
   const [shoreZone, midZone, lastZone] = ZONES;
@@ -263,13 +327,37 @@ library Catalog {
     uint32 internal constant STRAIN_ALMOST_FACTOR = ${STRAIN_ALMOST_FACTOR};
     uint32 internal constant STRAIN_HEAVY_FACTOR = ${STRAIN_HEAVY_FACTOR};
 
+    uint8 internal constant LAST_ITEM_CODE = ${CODE_RANGES.item.last};
     uint8 internal constant FIRST_CONTAINER_CODE = ${CODE_RANGES.container.first};
     uint8 internal constant LAST_CONTAINER_CODE = ${CODE_RANGES.container.last};
     uint8 internal constant FIRST_HAZARD_CODE = ${CODE_RANGES.hazard.first};
+    uint8 internal constant LAST_HAZARD_CODE = ${CODE_RANGES.hazard.last};
+    uint8 internal constant FIRST_CONTENT_CODE = ${CODE_RANGES.content.first};
+    uint8 internal constant LAST_CONTENT_CODE = ${CODE_RANGES.content.last};
+    uint8 internal constant CONTENT_VARIANT_COUNT = ${CONTENT_VARIANTS.length};
+    uint8 internal constant TREASURE_MAP_CODE = ${TREASURE_MAP_CODE};
+    uint8 internal constant TIER_COUNT = ${TIERS.length};
 
 ${familyConstants}
     uint16 internal constant SKU_INDEX_LIMIT = 256;
     uint16 internal constant BOMB_KIT_SKU = ${BOMB_KIT_SKU};
+
+    uint8 internal constant DETECTOR_LEVEL_COUNT = ${DETECTOR_LEVELS.length};
+
+    uint8 internal constant MISSION_COUNT = ${MISSIONS.length};
+    uint8 internal constant MISSIONS_PER_DAY = ${MISSIONS_PER_DAY};
+    uint8 internal constant MISSION_ID_STEP = ${MISSION_ID_STEP};
+    uint64 internal constant MISSION_DAY_SECONDS = ${MISSION_DAY_SECONDS};
+${counterConstants}
+
+    uint8 internal constant COSMETIC_COUNT = ${COSMETICS.length};
+    uint8 internal constant COSMETIC_SLOT_COUNT = ${COSMETIC_SLOTS.length};
+    uint8 internal constant COSMETIC_SLOT_BITS = ${COSMETIC_SLOT_BITS};
+
+    /// @dev Museum points by code, one byte per code from 0 to LAST_CONTENT_CODE. A code outside
+    /// the collection carries 0.
+    bytes private constant MUSEUM_POINTS =
+        hex"${encodeMuseumPoints()}";
 
 ${classLevelLookup(
   'magnetCapacityGrams',
@@ -369,6 +457,162 @@ ${zoneBranches}
 ${skuBranches}
         return (0, false);
     }
+
+${keyedLookup(
+  'detectorRadius',
+  'Cells a detector scans on each side of the center cell: 1 is a 3 x 3 window, 2 is 5 x 5.',
+  'level',
+  'uint8',
+  DETECTOR_LEVELS.map((detector) => [detector.level, detector.radius]),
+)}
+
+${keyedLookup(
+  'detectorMaxCharges',
+  'Scan charges a detector holds.',
+  'level',
+  'uint8',
+  DETECTOR_LEVELS.map((detector) => [detector.level, detector.maxCharges]),
+)}
+
+${keyedLookup(
+  'detectorRechargeSeconds',
+  'Seconds until one scan charge comes back.',
+  'level',
+  'uint64',
+  DETECTOR_LEVELS.map((detector) => [detector.level, detector.rechargeSeconds]),
+)}
+
+${keyedLookup(
+  'missionCounter',
+  'Kind of public counter a mission is verified against, one of the MISSION_COUNTER constants.',
+  'missionId',
+  'uint8',
+  MISSIONS.map((mission) => [mission.id, MISSION_COUNTERS.indexOf(mission.counter)]),
+)}
+
+${keyedLookup(
+  'missionTarget',
+  'Progress a mission needs within one day.',
+  'missionId',
+  'uint32',
+  MISSIONS.map((mission) => [mission.id, mission.target]),
+)}
+
+${keyedLookup(
+  'missionReward',
+  'Coins a claimed mission adds, by the highest vehicle class the player owns.',
+  'vehicleClass',
+  'uint64',
+  TOOL_CLASSES.map((toolClass) => [toolClass, forClass(MISSION_REWARD_BY_CLASS, toolClass)]),
+)}
+
+    /// @notice Museum points for registering a code once. 0 for a code outside the collection.
+    function museumPoints(uint8 code) internal pure returns (uint32) {
+        if (code > LAST_CONTENT_CODE) return 0;
+        return uint8(MUSEUM_POINTS[code]);
+    }
+
+${keyedLookup(
+  'tierItemMask',
+  'Direct item codes of a tier as a bit mask: code c is bit c.',
+  'tier',
+  'uint64',
+  TIERS.map((tier) => [tier.index, tierItemMask(tier.index)]),
+)}
+
+${keyedLookup(
+  'tierSetBonus',
+  'Museum points for registering every direct item of a tier.',
+  'tier',
+  'uint32',
+  TIERS.map((tier) => [tier.index, tier.setBonus]),
+)}
+
+${keyedLookup(
+  'cosmeticSlotMask',
+  'Equip slots a cosmetic fits as a bit mask: slot s is bit s.',
+  'cosmeticId',
+  'uint16',
+  COSMETICS.map((cosmetic) => [cosmetic.id, cosmeticSlotMask(cosmetic)]),
+)}
+
+${keyedLookup(
+  'cosmeticVehicle',
+  'Vehicle a cosmetic is bought for, 0 when it belongs to no vehicle.',
+  'cosmeticId',
+  'uint8',
+  COSMETICS.map((cosmetic) => [cosmetic.id, cosmetic.vehicleClass ?? 0]),
+)}
+}
+`;
+}
+
+/** The container tables as hex strings, in the layout `ContainerTables.sol` documents. */
+function buildContainerTablesSource(): string {
+  const tables = containerTables();
+  const firstCode = CODE_RANGES.container.first;
+  // Entry k holds container `first + k`. The first lower bound is 0, as every lookup needs.
+  const lowerBounds = tables.map((table, index) => hexOf(index === 0 ? 0 : table.code, 2)).join('');
+  const thresholdWords = tables.map((table) => hexOf(table.packedThresholds, 8)).join('');
+  const tierWords = TIERS.map((tier) =>
+    hexOf(
+      (BigInt(tier.contentValue) << 8n) |
+        BigInt(CONTENT_BASE_CODE + tier.index * CONTENT_VARIANTS.length),
+      8,
+    ),
+  ).join('');
+  const thresholdCount = TIERS.length - 1;
+
+  return `${HEADER}
+/// @title Container tables of Deep Pull
+/// @notice The published tier odds of the nine containers (PRD section 11.1) and the value of each
+/// content tier. A container holds five cumulative thresholds over the ${WEIGHT_DENOMINATOR} values of an 8 bit tier
+/// roll: the content tier is the number of thresholds the roll has reached.
+/// @dev An internal library: the compiler inlines what a contract uses. The data is packed bytes,
+/// big endian.
+library ContainerTables {
+    /// @notice The code is not a container.
+    error UnknownContainer(uint8 code);
+
+    uint8 internal constant THRESHOLD_COUNT = ${thresholdCount};
+    uint8 internal constant THRESHOLD_BITS = ${CONTAINER_THRESHOLD_BITS};
+    uint16 internal constant THRESHOLD_MASK = ${2 ** CONTAINER_THRESHOLD_BITS - 1};
+    uint16 internal constant TIER_ROLL_VALUES = ${WEIGHT_DENOMINATOR};
+    uint8 internal constant TIER_VALUE_SHIFT = 8;
+
+    /// @notice Lower bounds of the threshold lookup, keyed by the item code, 2 bytes each. Entry k
+    /// holds container ${firstCode} + k, and the first bound is 0.
+    function lowerBounds() internal pure returns (bytes memory) {
+        return hex"${lowerBounds}";
+    }
+
+    /// @notice Packed thresholds of the containers in code order, 8 bytes each: threshold i sits at
+    /// bit ${CONTAINER_THRESHOLD_BITS} * i.
+    function thresholdWords() internal pure returns (bytes memory) {
+        return hex"${thresholdWords}";
+    }
+
+    /// @notice One word per content tier from Junk to Legendary, 8 bytes each: the coin value above
+    /// bit 8, the first content code of the tier in bits 0 to 7.
+    function tierWords() internal pure returns (bytes memory) {
+        return hex"${tierWords}";
+    }
+
+    /// @notice The cumulative thresholds of a container in plaintext.
+    /// @param code Container code, ${firstCode} to ${CODE_RANGES.container.last}.
+    /// @return thresholds Threshold i is the weight of the tiers 0 to i.
+    function thresholdsOf(uint8 code) internal pure returns (uint16[${thresholdCount}] memory thresholds) {
+        if (code < ${firstCode} || code > ${CODE_RANGES.container.last}) revert UnknownContainer(code);
+        bytes memory words = thresholdWords();
+        uint256 index = code - ${firstCode};
+        uint64 packed;
+        assembly ("memory-safe") {
+            packed := shr(192, mload(add(add(words, 32), mul(index, 8))))
+        }
+        for (uint256 i = 0; i < THRESHOLD_COUNT; ++i) {
+            thresholds[i] = uint16(packed >> (i * THRESHOLD_BITS)) & THRESHOLD_MASK;
+        }
+    }
 }
 `;
 }
@@ -381,5 +625,6 @@ export function buildSolidityFiles(): readonly GeneratedFile[] {
   return [
     { path: 'LakeTables.sol', content: buildLakeTablesSource() },
     { path: 'Catalog.sol', content: buildCatalogSource() },
+    { path: 'ContainerTables.sol', content: buildContainerTablesSource() },
   ];
 }
