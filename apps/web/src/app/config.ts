@@ -47,3 +47,12 @@ export const MIN_BLOCK_SECONDS: Readonly<Record<NetworkName, number>> = {
   sepolia: 12,
   localhost: 1,
 };
+
+/**
+ * Blocks one log query may span. Public Sepolia endpoints refuse wide ranges, so a season is
+ * read in chunks of 10,000 blocks. A local node answers any range.
+ */
+export const LOG_CHUNK_BLOCKS: Readonly<Record<NetworkName, bigint | undefined>> = {
+  sepolia: 10_000n,
+  localhost: undefined,
+};

@@ -7,11 +7,19 @@ import { PlayContext, type Play } from '../app/PlayContext.tsx';
 import { PurchaseProvider } from '../chain/PurchaseProvider.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { usePlayerProfile, useSessionStatus } from '../chain/use-player.ts';
+import { useRecordBookLoader } from '../chain/use-record-book.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
+import { useRecordBookStore } from '../state/record-book.ts';
 import { ConnectScreen } from './connect/ConnectScreen.tsx';
 import { RegisterScreen } from './connect/RegisterScreen.tsx';
 import { GameBoard } from './GameBoard.tsx';
 import { PermitGate } from './permit/PermitGate.tsx';
+
+/** Keeps the record book of the player current. It needs the permit, so it sits below the gate. */
+function RecordBookLoader() {
+  useRecordBookLoader();
+  return null;
+}
 
 /** The game of a connected wallet: registration, the session key, the permit, then play. */
 function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
@@ -36,6 +44,7 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
   return (
     <PlayContext value={play}>
       <PermitGate>
+        <RecordBookLoader />
         <PurchaseProvider>
           <GameBoard />
         </PurchaseProvider>
@@ -50,12 +59,20 @@ export function GameScreens() {
   const { address } = useConnection();
   const enter = usePlayerStore((state) => state.enter);
   const leave = usePlayerStore((state) => state.leave);
+  const enterBook = useRecordBookStore((state) => state.enter);
+  const leaveBook = useRecordBookStore((state) => state.leave);
 
   // What one player decrypted must never be shown to another wallet, chain, or season.
   useEffect(() => {
-    if (address === undefined) leave();
-    else enter(playerScope(instance.chainId, instance.game, address));
-  }, [address, instance.chainId, instance.game, enter, leave]);
+    if (address === undefined) {
+      leave();
+      leaveBook();
+    } else {
+      const scope = playerScope(instance.chainId, instance.game, address);
+      enter(scope);
+      enterBook(scope);
+    }
+  }, [address, instance.chainId, instance.game, enter, leave, enterBook, leaveBook]);
 
   return address === undefined ? <ConnectScreen /> : <PlayerGame key={address} wallet={address} />;
 }

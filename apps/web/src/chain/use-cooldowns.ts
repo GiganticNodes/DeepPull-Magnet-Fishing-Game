@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MIN_BLOCK_SECONDS, SHARED_LAKE_REFRESH_MS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
 import { cooldownWindowBlocks, lastCastTimes } from './cooldowns.ts';
+import { blockTime } from './event-log.ts';
 
 const NO_COOLDOWNS: ReadonlyMap<number, number> = new Map();
 
@@ -38,21 +39,10 @@ export function useCooldowns(lakeId: LakeId, wallet: `0x${string}`): ReadonlyMap
         strict: true,
       });
       const here = logs.filter((log) => log.args.lakeId === lakeId);
-
-      // A block never changes its timestamp, so each one is read once.
-      const blockTime = (blockNumber: bigint): Promise<number> =>
-        queryClient.query({
-          queryKey: ['block-time', instance.chainId, blockNumber.toString()],
-          queryFn: async () => {
-            const block = await client.publicClient.getBlock({ blockNumber });
-            return Number(block.timestamp);
-          },
-          staleTime: 'static',
-        });
       const sightings = await Promise.all(
         here.map(async (log) => ({
           cell: log.args.cellIndex,
-          at: await blockTime(log.blockNumber),
+          at: await blockTime({ client, instance }, queryClient, log.blockNumber),
         })),
       );
       return lastCastTimes(sightings);
