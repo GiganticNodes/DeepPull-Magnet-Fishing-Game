@@ -137,11 +137,58 @@ The local node encrypts nothing, and the client says so in its header. It is a d
 
 Copy `apps/web/.env.example` to `apps/web/.env.local` and set `VITE_SEPOLIA_RPC_URL` (empty: the public endpoint of the SDK preset) and `VITE_DEFAULT_SEASON` (`live` or `showcase`). The client opens a Sepolia season once its deployment file exists under `packages/contracts/deployments/sepolia/`.
 
+## Hosting
+
+The client is a static site on Vercel ([ADR 0002](docs/adr/0002-hosting.md)). `apps/web/vercel.json` holds the build, the single page app fallback, and the response headers.
+
+To deploy it:
+
+1. Import the repository into Vercel and set the Root Directory to `apps/web`. Keep "Include files outside the root directory in the Build Step" on (the default): the build needs the whole workspace.
+2. Add the environment variables `ENABLE_EXPERIMENTAL_COREPACK=1` (Vercel then installs with the pnpm version of the `packageManager` field), `VITE_DEFAULT_SEASON` (`live` or `showcase`), and, if you have a private endpoint, `VITE_SEPOLIA_RPC_URL`.
+3. Deploy. A production build lists the Sepolia seasons recorded in `packages/contracts/deployments/sepolia/`, so deploy after a season deployment file is committed.
+
+The build runs `pnpm install --frozen-lockfile`, then `turbo run build --filter=@deeppull/web` from the repository root. It uses Node.js 24 (`engines` in `apps/web/package.json`) and never installs with a pnpm other than the `packageManager` version (see Dependency policy).
+
+| Path          | Headers                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| every path    | `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
+| `/immutable/` | also `Cache-Control: public, max-age=31536000, immutable`                                                                                                                         |
+
+- **No cross origin isolation.** The Zama SDK needs no response header. Its docs call `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` a performance setting for multi-threaded encryption, and Deep Pull encrypts nothing in the browser. Those headers would break wallets that sign in a popup and block cross-origin assets. The browser console may show the SDK's warning about threads; it is harmless.
+- **No framing.** The session key sends moves without a confirmation, so no other site may show the game in a frame.
+- **Long cache for hashed files only.** Vite writes every content-hashed file to `dist/immutable/`. Models and audio in `public/assets/` carry no hash and are revalidated.
+
+`vite preview` sends the same headers, read from `vercel.json`; the dev server sends none of them. To check a production build locally:
+
+```powershell
+pnpm build
+pnpm --filter @deeppull/web preview   # http://localhost:4173
+```
+
+Before the hosting goes live, check under these headers, on `vite preview` and then on the Vercel preview deployment, with a wallet extension on Sepolia: connect the wallet, register with a session key, sign the decryption permit, read the decrypted balance, and play one cast without a wallet popup. In the browser console, `self.crossOriginIsolated` is `false`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request, on every push to `main`, and on demand. It runs on `windows-latest` and `ubuntu-latest`:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test
+```
+
+- Node.js comes from `.nvmrc` and pnpm from the `packageManager` field. The pnpm store and the Solidity compiler that Hardhat downloads are cached between runs.
+- The workflow can only read the repository (`permissions: contents: read`). A new push to a pull request cancels the run it supersedes.
+- Every action is pinned to a full commit SHA, with its tag in a comment. To move to a new tag, read its commit with `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag> refs/tags/<tag>^{}`, take the `^{}` line when there is one (an annotated tag), and wait until the release is at least seven days old.
+
 ## Dependency policy
 
 - Every dependency is pinned to an exact version and `pnpm-lock.yaml` is committed.
 - pnpm does not resolve versions that were published less than seven days ago (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 - Dependency lifecycle scripts are disabled. Do not allow a build script without reviewing the package first.
+- pnpm installs only with the `packageManager` version: pnpm 10 switches to it on its own, and any pnpm that does not stops instead of installing (`package-manager-strict-version` in `.npmrc`). An older pnpm would run lifecycle scripts.
 
 ## Windows notes
 
