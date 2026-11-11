@@ -289,6 +289,37 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15))
 
+  tools/demo-bot:
+    dependencies:
+      '@deeppull/economy-sim':
+        specifier: workspace:*
+        version: link:../economy-sim
+      '@deeppull/fhe-client':
+        specifier: workspace:*
+        version: link:../../packages/fhe-client
+      '@deeppull/game-data':
+        specifier: workspace:*
+        version: link:../../packages/game-data
+      viem:
+        specifier: 2.55.19
+        version: 2.55.19(typescript@5.9.3)(zod@4.6.7)
+    devDependencies:
+      '@deeppull/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      eslint:
+        specifier: 10.14.0
+        version: 10.14.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15))
+
   tools/economy-sim:
     dependencies:
       '@deeppull/game-data':

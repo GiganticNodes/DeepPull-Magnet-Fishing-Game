@@ -43,7 +43,7 @@ import {
   type ZoneId,
 } from '@deeppull/game-data';
 
-import { ZONE_CELLS, castOutcome, fishingBlend, reachableZones } from './analytics.ts';
+import { ZONE_CELLS, castOutcome, reachableZones, roundTripRate } from './analytics.ts';
 import { createRandom, drawSeed, type Random } from './random.ts';
 
 /**
@@ -313,18 +313,12 @@ class PlayerSimulation {
   /** Estimated net coins per minute of a round trip to the lake. */
   private lakeRate(lakeId: LakeId): number {
     const { toolClass, capacityGrams } = this.tool(lakeId);
-    const blend = fishingBlend(lakeId, toolClass, capacityGrams, this.cableLevel);
-    const fillMinutes = Math.min(
-      blend.gramsPerMinute > 0
-        ? cargoCapacityGrams(toolClass, 1) / blend.gramsPerMinute
-        : Number.POSITIVE_INFINITY,
-      ASSUMPTIONS.maxFillMinutes,
-    );
-    const tripMinutes = (2 * this.driveSeconds(lakeId) + ASSUMPTIONS.shopSeconds) / 60;
-    return (
-      (blend.coinsPerMinute * fillMinutes - this.roundTripFuel(lakeId, toolClass)) /
-      (fillMinutes + tripMinutes)
-    );
+    return roundTripRate(lakeId, toolClass, capacityGrams, this.cableLevel, {
+      tripSeconds: 2 * this.driveSeconds(lakeId) + ASSUMPTIONS.shopSeconds,
+      fuelCoins: this.roundTripFuel(lakeId, toolClass),
+      cargoCapacityGrams: cargoCapacityGrams(toolClass, 1),
+      maxFillMinutes: ASSUMPTIONS.maxFillMinutes,
+    });
   }
 
   private bestLake(): LakeId {

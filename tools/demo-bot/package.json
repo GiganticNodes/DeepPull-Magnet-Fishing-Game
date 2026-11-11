@@ -1,0 +1,27 @@
+{
+  "name": "@deeppull/demo-bot",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Scripted player for the Deep Pull demo and judge wallets: plays through the same contract functions as any player",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/cli.ts",
+    "status": "node --env-file-if-exists=.env src/cli.ts --status",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@deeppull/economy-sim": "workspace:*",
+    "@deeppull/fhe-client": "workspace:*",
+    "@deeppull/game-data": "workspace:*",
+    "viem": "2.55.19"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}
