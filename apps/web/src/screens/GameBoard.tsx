@@ -8,6 +8,7 @@ import { locationOf } from '../systems/travel.ts';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
 import { Hud } from './hud/Hud.tsx';
 import { InventoryScreen } from './inventory/InventoryScreen.tsx';
+import { JournalScreen } from './journal/JournalScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
@@ -94,7 +95,7 @@ export function GameBoard() {
 
           {/* Panel slot: museum. */}
 
-          {/* Panel slot: journal. */}
+          {open === 'journal' ? <JournalScreen /> : null}
 
           {/* Panel slot: settings. */}
         </>

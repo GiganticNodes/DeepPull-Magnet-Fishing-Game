@@ -353,3 +353,67 @@ body {
   border-radius: 3px;
   background: #3a7485;
 }
+
+/* The item journal: found entries as cards, the others as dark silhouettes. */
+.dp-journal__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--dp-space-2);
+  margin-top: var(--dp-space-2);
+}
+
+.dp-journal__hint {
+  margin: 0;
+  color: var(--dp-color-foam-300);
+  font-size: 0.85rem;
+}
+
+.dp-journal__unknown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-1);
+  min-height: 88px;
+  padding: var(--dp-space-3);
+  border: 1px dashed var(--dp-color-water-700);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-300);
+  font-size: 0.8rem;
+}
+
+.dp-journal__number {
+  font-weight: 600;
+}
+
+/* A shape that hints at the kind of entry without naming it. */
+.dp-journal__silhouette {
+  width: 28px;
+  height: 24px;
+  background: var(--dp-color-water-700);
+}
+
+.dp-journal__silhouette--item {
+  border-radius: 40% 60% 45% 55%;
+}
+
+.dp-journal__silhouette--container {
+  border-radius: 4px 4px 2px 2px;
+}
+
+.dp-journal__silhouette--hazard {
+  width: 24px;
+  border-radius: 50%;
+}
+
+.dp-journal__silhouette--content {
+  width: 20px;
+  height: 20px;
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+
+.dp-journal__locked {
+  opacity: 0.6;
+}
