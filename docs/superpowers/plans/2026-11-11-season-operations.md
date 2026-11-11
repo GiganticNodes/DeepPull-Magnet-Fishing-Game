@@ -24,6 +24,7 @@
 3. **Measurements on Sepolia** are written to `packages/contracts/SEPOLIA.md` by `test:sepolia` and copied into PRD section 21.
 4. **Judge links** carry the judge wallet's key in the URL fragment. The client reads it once, removes it from the address bar with `history.replaceState`, holds the account in memory, and signs with it as the wallet (a custom wagmi connector over a viem local account). It is never logged, stored, or sent.
 5. **Hosting headers** follow the Zama SDK documentation for its worker; the wallet connection is checked under those headers before merging (`CLAUDE.md` 3.3).
+6. **No dependency cycle.** `@deeppull/fhe-client` depends on `@deeppull/contracts` for its codegen, so the contracts package cannot import `@deeppull/fhe-client/node`. The scripts that decrypt (reveal, smoke test) live in a new `tools/season-ops` workspace, which needs an ADR (`CLAUDE.md` 2.4); the contracts package keeps the script names of `CLAUDE.md` section 4 (`reveal:showcase`, `test:sepolia`) as thin wrappers that run them. The deployment needs no decryption and stays in the contracts package.
 
 ## Review Focus
 
@@ -50,13 +51,13 @@
 
 ### Task 3: Season reveal
 
-**Files:** Create `packages/contracts/tasks/reveal-season.ts`, tests of the step planner; modify `package.json` (`reveal:showcase`, `reveal:live`); create `docs/runbooks/season-reveal.md`.
+**Files:** Create `tools/season-ops/**` (workspace `@deeppull/season-ops`, `src/reveal-season.ts`, tests of the step planner), `docs/adr/NNNN-season-ops-workspace.md`; modify `packages/contracts/package.json` (`reveal:showcase`, `reveal:live` as wrappers, ruling 6); create `docs/runbooks/season-reveal.md`.
 
 - [ ] Planner tests (ruling 2); the script runs `revealScores`, the public decryption and `publishScores`, then `revealRecords` in batches of `RECORD_REVEAL_BATCH_MAX` for every player; rehearsal on the local node after `evm_increaseTime`; runbook. Commit `feat(contracts): reveal a season with one command`.
 
 ### Task 4: Sepolia smoke test and measurements
 
-**Files:** Create `packages/contracts/tasks/sepolia-smoke.ts`, `packages/contracts/SEPOLIA.md` (written by the script); modify `package.json` (`test:sepolia`), `docs/PRD.md` section 21.
+**Files:** Create `tools/season-ops/src/sepolia-smoke.ts`, `packages/contracts/SEPOLIA.md` (written by the script); modify `packages/contracts/package.json` (`test:sepolia` as a wrapper, ruling 6), `docs/PRD.md` section 21.
 
 - [ ] Register with a session key, travel, cast with each result class reachable, sell, buy; measure gas per function, the cast cycle time (send, mine, decrypt), and read the per block HCU limit; write `SEPOLIA.md`. Commit `test(contracts): smoke test and measure on Sepolia`.
 
