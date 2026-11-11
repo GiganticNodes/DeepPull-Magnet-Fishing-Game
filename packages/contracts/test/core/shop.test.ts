@@ -5,7 +5,7 @@ import {
   BOMB_KIT_SKU,
   cableSku,
   cargoSku,
-  detectorSku,
+  cosmeticSku,
   fuelSku,
   magnetSku,
   permitSku,
@@ -188,7 +188,7 @@ void describe('selling and purchases', async function () {
       game.write.requestPurchase([sku, quantity], { account: aliceKey.account });
 
     await viem.assertions.revertWithCustomError(attempt(999), game, 'UnknownSku');
-    await viem.assertions.revertWithCustomError(attempt(detectorSku(1)), game, 'SkuNotAvailable');
+    await viem.assertions.revertWithCustomError(attempt(cosmeticSku(1)), game, 'SkuNotAvailable');
     await viem.assertions.revertWithCustomError(attempt(cableSku(2), 2), game, 'InvalidQuantity');
     await viem.assertions.revertWithCustomError(attempt(cableSku(2), 0), game, 'InvalidQuantity');
     // In this order: a winch magnet level needs the pickup, the heavy truck needs the pickup,

@@ -21,6 +21,11 @@ interface IDeepPullGame {
     event Cast(address indexed player, uint8 lakeId, uint16 cellIndex, uint8 toolClass, uint256 recordId);
     /// @notice A player opened a cast record. Whether it held a container stays encrypted.
     event ContainerOpened(address indexed player, uint256 recordId);
+    /// @notice A player scanned a window of cells. The signals stay encrypted.
+    event Scanned(address indexed player, uint8 lakeId, uint16 centerCell, uint8 radius, uint256 scanId);
+    /// @notice A player called for a treasure map on a cell. Whether a map was spent stays
+    /// encrypted.
+    event MapUsed(address indexed player, uint8 lakeId, uint16 cellIndex);
     /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
     event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
     /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
@@ -96,6 +101,12 @@ interface IDeepPullGame {
     error RecordSold(uint256 recordId);
     /// @notice The record was opened before.
     error AlreadyOpened(uint256 recordId);
+    /// @notice The player owns no metal detector.
+    error DetectorNotOwned();
+    /// @notice The detector holds no charge.
+    error NoScanCharge(uint64 nextChargeAt);
+    /// @notice Treasure maps cannot be used at the shared lake.
+    error MapsNotAllowedHere(uint8 lakeId);
     /// @notice Selling and buying happen in Town.
     error NotInTown();
     /// @notice The player already has a purchase that waits for its finalization.
@@ -174,6 +185,38 @@ interface IDeepPullGame {
     /// @param player The wallet address.
     /// @return maps The counter handle, decryptable by the wallet only.
     function mapCountOf(address player) external view returns (euint8 maps);
+
+    /// @notice Scans the cells around a center cell of the lake the player is at and spends one
+    /// detector charge. The window is clipped at the grid edge. Each signal (0 nothing, 1 metal,
+    /// 2 valuable) becomes decryptable by the player's wallet only.
+    /// @param centerCell Center of the window, `y * 12 + x`.
+    function scan(uint16 centerCell) external;
+
+    /// @notice Number of scans a player has made.
+    /// @param player The wallet address.
+    /// @return count The scan count.
+    function scanCount(address player) external view returns (uint256 count);
+
+    /// @notice One scan: public facts and the signal handles, row by row over the clipped window.
+    /// @param player The wallet address.
+    /// @param scanId Position of the scan, starting at 0.
+    /// @return scanRecord The scan record.
+    function getScan(
+        address player,
+        uint256 scanId
+    ) external view returns (GameTypes.ScanRecord memory scanRecord);
+
+    /// @notice Scan charges a player's detector holds now.
+    /// @param player The wallet address.
+    /// @return charges Charges ready to use.
+    /// @return nextChargeAt Time the next charge arrives, 0 when the detector is full or missing.
+    function scanChargesOf(address player) external view returns (uint8 charges, uint64 nextChargeAt);
+
+    /// @notice Uses one Torn Treasure Map on a reachable cell of the private lake the player is
+    /// at: the cell then holds an Epic or Legendary item. Without a map nothing changes, and the
+    /// call does the same work either way.
+    /// @param cellIndex Target cell, `y * 12 + x`.
+    function useTreasureMap(uint16 cellIndex) external;
 
     /// @notice Sells the whole cargo of one owned vehicle in Town. Works while paused. Closes when
     /// the season ends: lifetime earnings are final from then on.

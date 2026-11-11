@@ -5,6 +5,7 @@ import {FHE, ebool, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {Catalog} from "../generated/Catalog.sol";
 import {ContainerTables} from "../generated/ContainerTables.sol";
 import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
@@ -12,6 +13,7 @@ import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 import {CastLogic} from "../logic/CastLogic.sol";
 import {ContainerLogic} from "../logic/ContainerLogic.sol";
+import {LakebedLogic} from "../logic/LakebedLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
 import {ShopLogic} from "../logic/ShopLogic.sol";
 
@@ -109,6 +111,40 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function mapCountOf(address player) external view returns (euint8 maps) {
         return _s.secrets[player].mapCount;
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function scan(uint16 centerCell) external whenRunning {
+        LakebedLogic.scan(_s, _player(), centerCell);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function scanCount(address player) external view returns (uint256 count) {
+        return _s.scans[player].length;
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function getScan(
+        address player,
+        uint256 scanId
+    ) external view returns (GameTypes.ScanRecord memory scanRecord) {
+        return _s.scans[player][scanId];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function scanChargesOf(address player) external view returns (uint8 charges, uint64 nextChargeAt) {
+        GameTypes.PlayerPublic storage profile = _s.players[player];
+        uint64 since;
+        (charges, since) = LakebedLogic.charges(profile);
+        uint8 level = profile.detectorLevel;
+        if (level != 0 && charges < Catalog.detectorMaxCharges(level)) {
+            nextChargeAt = since + Catalog.detectorRechargeSeconds(level);
+        }
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function useTreasureMap(uint16 cellIndex) external whenRunning {
+        LakebedLogic.useTreasureMap(_s, _player(), cellIndex);
     }
 
     /// @inheritdoc IDeepPullGame

@@ -31,6 +31,7 @@ import {
   CONTAINER_LOGIC_LIBRARY,
   DAY,
   deployGame,
+  LAKEBED_LOGIC_LIBRARY,
   latestTime,
   namedWallets,
   PLAYER_LOGIC_LIBRARY,
@@ -155,6 +156,12 @@ void describe('HCU and gas budgets', async function () {
       'ContainerLogic',
       await viem.sendDeploymentTransaction('ContainerLogic'),
     );
+    const lakebedLogic = await deployed(
+      'LakebedLogic',
+      await viem.sendDeploymentTransaction('LakebedLogic', [], {
+        libraries: { [LAKE_TABLES_LIBRARY]: lakeTables },
+      }),
+    );
     const seasonStart = await latestTime(connection);
     await deployed(
       'DeepPullGame',
@@ -168,6 +175,7 @@ void describe('HCU and gas budgets', async function () {
             [CAST_LOGIC_LIBRARY]: castLogic,
             [SHOP_LOGIC_LIBRARY]: shopLogic,
             [CONTAINER_LOGIC_LIBRARY]: containerLogic,
+            [LAKEBED_LOGIC_LIBRARY]: lakebedLogic,
           },
         },
       ),
@@ -360,7 +368,15 @@ void describe('HCU and gas budgets', async function () {
 
     assert.deepEqual(
       contracts.map((contract) => contract.name),
-      ['LakeTables', 'PlayerLogic', 'CastLogic', 'ShopLogic', 'ContainerLogic', 'DeepPullGame'],
+      [
+        'LakeTables',
+        'PlayerLogic',
+        'CastLogic',
+        'ShopLogic',
+        'ContainerLogic',
+        'LakebedLogic',
+        'DeepPullGame',
+      ],
       'not every contract of a season was measured',
     );
     assert.deepEqual(budgetViolations(report), []);

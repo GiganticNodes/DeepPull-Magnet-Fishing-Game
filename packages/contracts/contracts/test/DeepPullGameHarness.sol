@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {DeepPullGame} from "../core/DeepPullGame.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 import {ContainerLogic} from "../logic/ContainerLogic.sol";
@@ -136,6 +136,16 @@ contract DeepPullGameHarness is DeepPullGame {
             FHE.asEuint8(tierRoll),
             FHE.asEuint8(variant)
         );
+    }
+
+    /// @notice Sets the Torn Treasure Map counter, with the grants of the ACL matrix.
+    /// @param player The wallet address.
+    /// @param count Maps the player holds.
+    function setMapCount(address player, uint8 count) external {
+        euint8 mapCount = FHE.asEuint8(count);
+        _s.secrets[player].mapCount = mapCount;
+        FHE.allowThis(mapCount);
+        FHE.allow(mapCount, player);
     }
 
     /// @notice Sets the coin balance, with the grants of the ACL matrix.

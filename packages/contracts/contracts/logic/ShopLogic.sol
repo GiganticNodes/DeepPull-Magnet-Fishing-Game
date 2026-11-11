@@ -140,6 +140,8 @@ library ShopLogic {
             met = player.lakePermits & (1 << (index - 1)) == 0;
         } else if (family == Catalog.SKU_FAMILY_CARGO) {
             met = player.magnetLevel[index / 4] != 0 && player.cargoLevel[index / 4] + 1 == index % 4;
+        } else if (family == Catalog.SKU_FAMILY_DETECTOR) {
+            met = player.detectorLevel + 1 == index;
         } else if (family == Catalog.SKU_FAMILY_BOMB_KIT) {
             met = !player.bombKit;
         } else if (family == Catalog.SKU_FAMILY_FUEL) {
@@ -150,7 +152,7 @@ library ShopLogic {
             }
             met = true;
         } else {
-            // The detector and cosmetics are sold once their systems exist in this contract.
+            // Cosmetics are sold once their system exists in this contract.
             revert IDeepPullGame.SkuNotAvailable(sku);
         }
         if (!met) revert IDeepPullGame.PrerequisiteMissing(sku);
@@ -172,6 +174,11 @@ library ShopLogic {
             player.lakePermits |= uint8(1 << (index - 1));
         } else if (family == Catalog.SKU_FAMILY_CARGO) {
             player.cargoLevel[index / 4] = index % 4;
+        } else if (family == Catalog.SKU_FAMILY_DETECTOR) {
+            // A new or upgraded detector comes with all its charges.
+            player.detectorLevel = index;
+            player.scanCharges = Catalog.detectorMaxCharges(index);
+            player.scanChargeTime = uint64(block.timestamp);
         } else if (family == Catalog.SKU_FAMILY_BOMB_KIT) {
             player.bombKit = true;
         } else if (family == Catalog.SKU_FAMILY_FUEL) {

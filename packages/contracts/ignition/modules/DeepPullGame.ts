@@ -20,6 +20,7 @@ export default buildModule('DeepPullGame', (m) => {
   const castLogic = m.library('CastLogic', { libraries: { LakeTables: lakeTables } });
   const shopLogic = m.library('ShopLogic');
   const containerLogic = m.library('ContainerLogic');
+  const lakebedLogic = m.library('LakebedLogic', { libraries: { LakeTables: lakeTables } });
 
   const game = m.contract('DeepPullGame', [seasonStart, seasonEnd, playerCap], {
     libraries: {
@@ -28,6 +29,7 @@ export default buildModule('DeepPullGame', (m) => {
       CastLogic: castLogic,
       ShopLogic: shopLogic,
       ContainerLogic: containerLogic,
+      LakebedLogic: lakebedLogic,
     },
   });
 
@@ -39,5 +41,5 @@ export default buildModule('DeepPullGame', (m) => {
     }
   }
 
-  return { game, lakeTables, playerLogic, castLogic, shopLogic, containerLogic };
+  return { game, lakeTables, playerLogic, castLogic, shopLogic, containerLogic, lakebedLogic };
 });

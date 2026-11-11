@@ -12,6 +12,9 @@ export const CAST_LOGIC_LIBRARY = 'project/contracts/logic/CastLogic.sol:CastLog
 /** Fully qualified name under which Hardhat 3 links the shop logic library. */
 export const SHOP_LOGIC_LIBRARY = 'project/contracts/logic/ShopLogic.sol:ShopLogic';
 
+/** Fully qualified name under which Hardhat 3 links the lakebed logic library. */
+export const LAKEBED_LOGIC_LIBRARY = 'project/contracts/logic/LakebedLogic.sol:LakebedLogic';
+
 /** Fully qualified name under which Hardhat 3 links the container logic library. */
 export const CONTAINER_LOGIC_LIBRARY = 'project/contracts/logic/ContainerLogic.sol:ContainerLogic';
 
@@ -42,6 +45,9 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
   });
   const shopLogic = await viem.deployContract('ShopLogic');
   const containerLogic = await viem.deployContract('ContainerLogic');
+  const lakebedLogic = await viem.deployContract('LakebedLogic', [], {
+    libraries: { [LAKE_TABLES_LIBRARY]: lakeTables.address },
+  });
   const game = await viem.deployContract(
     'DeepPullGameHarness',
     [seasonStart, seasonEnd, options.playerCap ?? 32],
@@ -52,6 +58,7 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
         [CAST_LOGIC_LIBRARY]: castLogic.address,
         [SHOP_LOGIC_LIBRARY]: shopLogic.address,
         [CONTAINER_LOGIC_LIBRARY]: containerLogic.address,
+        [LAKEBED_LOGIC_LIBRARY]: lakebedLogic.address,
       },
     },
   );
@@ -84,6 +91,37 @@ export async function namedWallets(connection: NetworkConnection) {
     spareKey: at(6),
     stranger: at(7),
   };
+}
+
+/** The game harness that `deployGame` returns. */
+export type Game = Awaited<ReturnType<typeof deployGame>>['game'];
+
+/** One of the test accounts. */
+export type Wallet = Awaited<ReturnType<typeof namedWallets>>['alice'];
+
+/**
+ * Requests a purchase as `sender` (the player's wallet or session key) and finalizes it with the
+ * proof of its success flag. Returns whether the coins covered the price.
+ */
+export async function purchase(
+  connection: NetworkConnection,
+  game: Game,
+  player: `0x${string}`,
+  sender: Wallet,
+  sku: number,
+  quantity = 1,
+): Promise<boolean> {
+  await game.write.requestPurchase([sku, quantity], { account: sender.account });
+  const [, id, , , ebool] = await game.read.pendingPurchaseOf([player]);
+  const { clearValue, checkSignaturesArgs: proof } =
+    await connection.fhevm.helpers.decryptPublicBoolWithSignatures({ ebool });
+  await game.write.finalizePurchase([
+    player,
+    id,
+    proof.abiEncodedCleartexts,
+    proof.decryptionProof,
+  ]);
+  return clearValue;
 }
 
 /** The current block timestamp. */
