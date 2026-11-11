@@ -10,6 +10,7 @@ Grounded realism: the lakes, the trucks, and the scrap look like a real place on
 - Smooth shading with weighted normals. Hard edges only where the real object has an edge.
 - Natural, slightly muted colors. Wear, rust, mud, and wetness where the real object would have them; scrap from a lake looks like it.
 - Never flat faceting, never cartoon exaggeration (big heads, chunky toy shapes, saturated primary colors).
+- **Reference image first.** When an asset comes with a reference image, the image decides the design: silhouette, proportions, every part, colors, patterns, markings, wear, and materials. Copy it faithfully; do not redesign it, simplify it away, or add what it does not show. This guide decides only how the model is built (budgets, LODs, textures, baking, rig, export). Detail too fine for the budget is baked into the textures, never dropped. The look rules above only fill in what the image leaves open.
 
 ## Units, axes, origin
 
@@ -71,13 +72,37 @@ The script or the agent reports:
 
 ## Prompt for the Blender MCP
 
-Run Claude Code from the repository folder so it reads `CLAUDE.md`, then:
+Works from any folder. Fill in the first four lines; leave out "Save to" to use the paths of the Files section.
 
 ```text
-Build the <group>/<slot> model for Deep Pull with the Blender MCP, following
-docs/style-guide-3d.md exactly (read it and docs/adr/0007-art-direction-grounded-realism.md
-first). Reference image: <path>. Use it for shape, proportions, colors, and materials; the
-game look is grounded realism, not a copy of the image and not a cartoon.
-Real size: <size in meters>. Notes: <anything specific>.
-Report every check of "Done when" before you finish. Do not commit.
+Turn this reference image into a game-ready 3D model with the Blender MCP.
+
+Image: <path to the .png>
+Asset: <group/slot, e.g. animals/monitor-lizard>
+Real size: <size in meters>
+Save to: <output folder>
+
+TWO SOURCES, TWO JOBS
+- The image decides the DESIGN: silhouette, proportions, every part, colors,
+  patterns, markings, wear, and materials. Copy it faithfully. Do not redesign,
+  improve, simplify away, or add anything the image does not show.
+- The style guide decides only the TECHNICAL BUILD: triangle budget and LODs,
+  texture set, baking, rig, actions, export, and checks. Read it first:
+  E:\Personal Project\1. Zama Protocol Project\11. Magnet Fishing Zama\docs\style-guide-3d.md
+- Detail finer than the budget allows is baked into the textures, never dropped.
+
+WORK LIKE THIS
+1. Before modeling, study the image and write down every visible part, the
+   proportions measured from the image (as ratios of the total length or height),
+   and the main colors sampled from its pixels (hex).
+2. Load the image into Blender as a reference image aligned to the matching view
+   and model against it.
+3. Render the model from the same angle and framing as the image, compare both
+   side by side, list every difference, and fix it. Repeat until no clear
+   difference is left, then show me the final side by side.
+4. Sides the image does not show continue what it does show (mirror symmetric
+   parts); never invent new features.
+
+Build only with your own Python script: no generate_3d, no Sketchfab or Poly Pizza
+imports. Report every "Done when" check of the style guide. Do not commit.
 ```
