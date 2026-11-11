@@ -41,9 +41,26 @@ pnpm test
 
 This is a pnpm workspace monorepo orchestrated by Turborepo. The full target layout is described in `CLAUDE.md` section 2; workspaces are added as the plans in `docs/superpowers/plans` are carried out.
 
-| Workspace         | Package            | Purpose                                                                       |
-| ----------------- | ------------------ | ----------------------------------------------------------------------------- |
-| `packages/config` | `@deeppull/config` | Shared TypeScript, ESLint, and Prettier presets and the repository text check |
+| Workspace            | Package               | Purpose                                                                         |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `packages/config`    | `@deeppull/config`    | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
+| `packages/game-data` | `@deeppull/game-data` | Single source of truth for items, lakes, odds, prices, and the generated tables |
+
+## Game data
+
+`@deeppull/game-data` holds every number of the game: the item catalog, lakes and zones, odds, prices, fuel, missions, museum points, and cosmetics. Nothing else in the repository may hard code these values.
+
+From the authored data it derives the tables the contract and the client share:
+
+- **Lake zone tables**: for each of the 4 lakes and 3 zones, a cumulative table over the 65,536 values of an encrypted cell roll. Each entry carries a lower bound and one packed outcome word (item code, weight in grams, value).
+- **Container tables**: the cumulative tier thresholds of each container, packed into one constant.
+
+```powershell
+pnpm --filter @deeppull/game-data codegen   # validate the data, then write the JSON tables
+pnpm --filter @deeppull/game-data test      # checks the data against the numbers in docs/PRD.md
+```
+
+Codegen writes `lake-tables.json`, `container-tables.json`, and `catalog.json` into `packages/game-data/dist/generated/`. It refuses to write anything, and so fails the build, when a weight row does not sum to 256, when a lake could spawn something its allowed tools cannot lift at magnet level 3, or when an outcome word field overflows its bits. `pnpm build` runs codegen first.
 
 ## Dependency policy
 

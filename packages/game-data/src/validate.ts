@@ -1,0 +1,221 @@
+import { CODE_RANGES, entryWordValue, type LakebedEntry } from './catalog/index.ts';
+import { ROLL_SLOTS, WEIGHT_DENOMINATOR } from './odds.ts';
+import {
+  DEFAULT_TABLE_INPUTS,
+  buildLakeZoneTable,
+  type TableInputs,
+} from './tables/lake-tables.ts';
+import { packOutcomeWord } from './tables/outcome-word.ts';
+import { TIER, TIERS } from './tiers.ts';
+import { MAGNET_CAPACITY_GRAMS } from './tools.ts';
+import {
+  TOOL_CLASSES,
+  ZONE_IDS,
+  forClass,
+  forLake,
+  forLevel,
+  type PerClass,
+  type PerLake,
+  type PerLevel,
+} from './types.ts';
+import { VEHICLES, type Vehicle } from './vehicles.ts';
+import { LAKES, TOWN, ZONES, type Lake } from './world.ts';
+
+/** Everything the build failing checks look at. Tests pass altered copies. */
+export interface ValidationInputs extends TableInputs {
+  readonly lakes: PerLake<Lake>;
+  readonly magnetCapacityGrams: PerClass<PerLevel<number>>;
+  readonly vehicles: PerClass<Vehicle>;
+}
+
+export const DEFAULT_VALIDATION_INPUTS: ValidationInputs = {
+  ...DEFAULT_TABLE_INPUTS,
+  lakes: LAKES,
+  magnetCapacityGrams: MAGNET_CAPACITY_GRAMS,
+  vehicles: VEHICLES,
+};
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function lakebedEntriesOf(inputs: ValidationInputs): readonly LakebedEntry[] {
+  return [...inputs.items, ...inputs.containers, ...inputs.hazards];
+}
+
+function checkWeightRow(problems: string[], label: string, row: readonly number[]): void {
+  if (row.some((weight) => !Number.isInteger(weight) || weight < 0)) {
+    problems.push(`${label} must be whole non negative numbers.`);
+  }
+  const total = row.reduce((sum, weight) => sum + weight, 0);
+  if (total !== WEIGHT_DENOMINATOR) {
+    problems.push(`${label} sum to ${total}, expected ${WEIGHT_DENOMINATOR}.`);
+  }
+}
+
+/** Every authored weight row sums to 256 (CLAUDE.md section 8). */
+function checkWeightRows(problems: string[], inputs: ValidationInputs): void {
+  for (const zone of ZONES) {
+    const category = inputs.zoneCategoryWeights[zone.id];
+    checkWeightRow(problems, `Zone category weights of ${zone.name}`, [
+      category.empty,
+      category.item,
+      category.container,
+      category.hazard,
+    ]);
+    checkWeightRow(problems, `Zone tier weights of ${zone.name}`, inputs.zoneTierWeights[zone.id]);
+  }
+  for (const lake of inputs.lakes) {
+    checkWeightRow(
+      problems,
+      `Lake class weights of ${lake.name}`,
+      forLake(inputs.lakeClassWeights, lake.id),
+    );
+  }
+  for (const container of inputs.containers) {
+    checkWeightRow(problems, `Tier weights of ${container.name}`, container.tierWeights);
+  }
+}
+
+/** Codes are unique, inside the range of their kind, and Rare or better is contiguous. */
+function checkCodes(problems: string[], inputs: ValidationInputs): void {
+  const nameByCode = new Map<number, string>();
+  for (const entry of lakebedEntriesOf(inputs)) {
+    const range = CODE_RANGES[entry.kind];
+    if (!Number.isInteger(entry.code) || entry.code < range.first || entry.code > range.last) {
+      problems.push(
+        `${entry.name} has code ${entry.code}, but a ${entry.kind} code must be ${range.first} to ${range.last}.`,
+      );
+    }
+    const other = nameByCode.get(entry.code);
+    if (other === undefined) {
+      nameByCode.set(entry.code, entry.name);
+    } else {
+      problems.push(`Duplicate code ${entry.code}: ${other} and ${entry.name}.`);
+    }
+  }
+
+  const rareRange = CODE_RANGES.rareOrBetterItem;
+  for (const item of inputs.items) {
+    const inRareRange = item.code >= rareRange.first && item.code <= rareRange.last;
+    if (item.tier >= TIER.rare !== inRareRange) {
+      problems.push(
+        `${item.name} (code ${item.code}, ${TIERS[item.tier].name}): Rare or better items use codes ` +
+          `${rareRange.first} to ${rareRange.last}, and no other item does.`,
+      );
+    }
+  }
+}
+
+/** A lake gives weight only to classes it allows, so nothing unliftable can spawn (PRD 8.5). */
+function checkClassWeights(problems: string[], inputs: ValidationInputs): void {
+  for (const lake of inputs.lakes) {
+    const classWeights = forLake(inputs.lakeClassWeights, lake.id);
+    for (const toolClass of TOOL_CLASSES) {
+      const weight = forClass(classWeights, toolClass);
+      if (weight > 0 && !lake.toolClasses.includes(toolClass)) {
+        problems.push(
+          `${lake.name} gives weight ${weight} to class ${toolClass}, which is not allowed there.`,
+        );
+      }
+    }
+  }
+}
+
+/** Every outcome word field fits its bits (CLAUDE.md section 8). */
+function checkOutcomeWords(problems: string[], inputs: ValidationInputs): void {
+  for (const entry of lakebedEntriesOf(inputs)) {
+    try {
+      packOutcomeWord({ code: entry.code, grams: entry.grams, value: entryWordValue(entry) });
+    } catch (error) {
+      problems.push(`${entry.name} (code ${entry.code}): ${messageOf(error)}`);
+    }
+  }
+}
+
+/** Fuel is stored in whole units, so every trip must cost a whole number of them. */
+function checkFuel(problems: string[], inputs: ValidationInputs): void {
+  const places = [TOWN, ...inputs.lakes];
+  for (const vehicle of inputs.vehicles) {
+    if (vehicle.fuelPerKm === 0) continue;
+    for (const [index, from] of places.entries()) {
+      for (const to of places.slice(index + 1)) {
+        const milliUnits = (from.distanceMeters + to.distanceMeters) * vehicle.fuelPerKm;
+        if (milliUnits % 1_000 !== 0) {
+          problems.push(
+            `A trip between ${from.name} and ${to.name} in the ${vehicle.name} costs ` +
+              `${milliUnits / 1_000} fuel units; fuel must be a whole number.`,
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Builds every lake zone table and checks what only the finished table shows:
+ * no lake can spawn an object that its allowed tools cannot lift at magnet
+ * level 3, and every zone has a treasure range.
+ */
+function checkTables(problems: string[], inputs: ValidationInputs): void {
+  const found = new Set<string>();
+  for (const lake of inputs.lakes) {
+    const strongestCapacity = Math.max(
+      ...lake.toolClasses.map((toolClass) =>
+        forLevel(forClass(inputs.magnetCapacityGrams, toolClass), 3),
+      ),
+    );
+    const entryByCode = new Map(lakebedEntriesOf(inputs).map((entry) => [entry.code, entry]));
+
+    for (const zone of ZONE_IDS) {
+      const zoneName = ZONES[zone].name;
+      let table;
+      try {
+        table = buildLakeZoneTable(inputs, lake.id, zone);
+      } catch (error) {
+        found.add(`${lake.name} ${zoneName}: ${messageOf(error)}`);
+        continue;
+      }
+
+      if (table.tTreasure >= ROLL_SLOTS) {
+        found.add(
+          `${lake.name} ${zoneName} has no Epic or Legendary range, so treasure maps cannot work there.`,
+        );
+      }
+      for (const { code } of table.entries) {
+        const entry = entryByCode.get(code);
+        if (entry !== undefined && entry.grams > strongestCapacity) {
+          found.add(
+            `${lake.name} can spawn ${entry.name} (${entry.grams} g), but the strongest tool allowed ` +
+              `there lifts ${strongestCapacity} g at magnet level 3.`,
+          );
+        }
+      }
+    }
+  }
+  problems.push(...found);
+}
+
+/**
+ * Checks the game data and returns one message per problem; an empty list
+ * means the data is valid. Codegen refuses to write anything while a problem
+ * exists, which fails the build.
+ */
+export function validateGameData(inputs: ValidationInputs = DEFAULT_VALIDATION_INPUTS): string[] {
+  const problems: string[] = [];
+  checkWeightRows(problems, inputs);
+  checkCodes(problems, inputs);
+  checkClassWeights(problems, inputs);
+  checkOutcomeWords(problems, inputs);
+  checkFuel(problems, inputs);
+  // The tables can only be judged once the data they are built from is sound.
+  if (problems.length === 0) checkTables(problems, inputs);
+  return problems;
+}
+
+export function assertGameDataValid(inputs: ValidationInputs = DEFAULT_VALIDATION_INPUTS): void {
+  const problems = validateGameData(inputs);
+  if (problems.length > 0) {
+    throw new Error(`Game data is invalid:\n- ${problems.join('\n- ')}`);
+  }
+}

@@ -13,5 +13,6 @@ export * from './tables/outcome-word.ts';
 export * from './tiers.ts';
 export * from './tools.ts';
 export * from './types.ts';
+export * from './validate.ts';
 export * from './vehicles.ts';
 export * from './world.ts';

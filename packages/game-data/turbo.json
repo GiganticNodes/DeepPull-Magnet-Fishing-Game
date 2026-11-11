@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["codegen", "^build"],
+      "outputs": ["dist/**", "!dist/generated/**"]
+    },
+    "codegen": {
+      "inputs": ["src/**", "package.json"],
+      "outputs": ["dist/generated/**"]
+    }
+  }
+}
