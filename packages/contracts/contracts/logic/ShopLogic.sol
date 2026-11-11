@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {FHE, ebool, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {Catalog} from "../generated/Catalog.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
+import {DayCounters} from "../libraries/DayCounters.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title Selling and purchases
@@ -110,7 +111,11 @@ library ShopLogic {
         uint16 sku = pending.sku;
         uint16 quantity = pending.quantity;
         delete s.pendingPurchase[wallet];
-        if (ok) _apply(s.players[wallet], sku, quantity);
+        if (ok) {
+            // The purchase counter may change: keep what it was at the start of the day.
+            DayCounters.touch(s, wallet);
+            _apply(s.players[wallet], sku, quantity);
+        }
         emit IDeepPullGame.PurchaseFinalized(wallet, purchaseId, ok);
     }
 
@@ -151,9 +156,14 @@ library ShopLogic {
                 revert IDeepPullGame.InvalidQuantity(quantity);
             }
             met = true;
+        } else if (family == Catalog.SKU_FAMILY_COSMETIC) {
+            // A cosmetic is bought once. A paint belongs to a vehicle the player owns.
+            uint8 vehicle = Catalog.cosmeticVehicle(index);
+            met =
+                player.cosmeticsOwned & (uint64(1) << index) == 0 &&
+                (vehicle == 0 || player.magnetLevel[vehicle - 1] != 0);
         } else {
-            // Cosmetics are sold once their system exists in this contract.
-            revert IDeepPullGame.SkuNotAvailable(sku);
+            revert IDeepPullGame.UnknownSku(sku);
         }
         if (!met) revert IDeepPullGame.PrerequisiteMissing(sku);
     }
@@ -183,6 +193,8 @@ library ShopLogic {
             player.bombKit = true;
         } else if (family == Catalog.SKU_FAMILY_FUEL) {
             player.fuel[index - 1] += quantity;
+        } else if (family == Catalog.SKU_FAMILY_COSMETIC) {
+            player.cosmeticsOwned |= uint64(1) << index;
         }
         // Fuel does not count as a purchase for the daily mission.
         if (family != Catalog.SKU_FAMILY_FUEL) player.purchases += 1;

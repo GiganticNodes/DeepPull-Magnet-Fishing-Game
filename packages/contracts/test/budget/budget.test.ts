@@ -36,6 +36,7 @@ import {
   namedWallets,
   PLAYER_LOGIC_LIBRARY,
   SHOP_LOGIC_LIBRARY,
+  TOWN_LOGIC_LIBRARY,
 } from '../helpers/game.ts';
 import { entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
 import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
@@ -162,6 +163,10 @@ void describe('HCU and gas budgets', async function () {
         libraries: { [LAKE_TABLES_LIBRARY]: lakeTables },
       }),
     );
+    const townLogic = await deployed(
+      'TownLogic',
+      await viem.sendDeploymentTransaction('TownLogic'),
+    );
     const seasonStart = await latestTime(connection);
     await deployed(
       'DeepPullGame',
@@ -176,6 +181,7 @@ void describe('HCU and gas budgets', async function () {
             [SHOP_LOGIC_LIBRARY]: shopLogic,
             [CONTAINER_LOGIC_LIBRARY]: containerLogic,
             [LAKEBED_LOGIC_LIBRARY]: lakebedLogic,
+            [TOWN_LOGIC_LIBRARY]: townLogic,
           },
         },
       ),
@@ -375,6 +381,7 @@ void describe('HCU and gas budgets', async function () {
         'ShopLogic',
         'ContainerLogic',
         'LakebedLogic',
+        'TownLogic',
         'DeepPullGame',
       ],
       'not every contract of a season was measured',

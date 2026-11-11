@@ -26,6 +26,10 @@ interface IDeepPullGame {
     /// @notice A player called for a treasure map on a cell. Whether a map was spent stays
     /// encrypted.
     event MapUsed(address indexed player, uint8 lakeId, uint16 cellIndex);
+    /// @notice A player claimed a daily mission. The reward follows from public state.
+    event MissionClaimed(address indexed player, uint32 day, uint8 index, uint64 reward);
+    /// @notice A player changed what one equip slot shows. Cosmetic 0 means nothing.
+    event CosmeticEquipped(address indexed player, uint8 slot, uint8 cosmeticId);
     /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
     event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
     /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
@@ -107,6 +111,20 @@ interface IDeepPullGame {
     error NoScanCharge(uint64 nextChargeAt);
     /// @notice Treasure maps cannot be used at the shared lake.
     error MapsNotAllowedHere(uint8 lakeId);
+    /// @notice Missions are claimed on the day they were posted.
+    error WrongMissionDay(uint32 day);
+    /// @notice A day posts three missions, at the positions 0 to 2.
+    error UnknownMission(uint8 index);
+    /// @notice The player claimed this mission before.
+    error MissionAlreadyClaimed(uint32 day, uint8 index);
+    /// @notice The player has not done enough for this mission today.
+    error MissionNotComplete(uint32 progress, uint32 target);
+    /// @notice There are 12 equip slots, 0 to 11.
+    error UnknownCosmeticSlot(uint8 slot);
+    /// @notice The player does not own this cosmetic.
+    error CosmeticNotOwned(uint8 cosmeticId);
+    /// @notice This cosmetic does not go into this slot.
+    error CosmeticDoesNotFit(uint8 slot, uint8 cosmeticId);
     /// @notice Selling and buying happen in Town.
     error NotInTown();
     /// @notice The player already has a purchase that waits for its finalization.
@@ -115,8 +133,6 @@ interface IDeepPullGame {
     error NoSuchPurchase();
     /// @notice No such SKU is sold.
     error UnknownSku(uint16 sku);
-    /// @notice This SKU cannot be bought in this contract version.
-    error SkuNotAvailable(uint16 sku);
     /// @notice The quantity must be 1, or for fuel fit into the free space of the tank.
     error InvalidQuantity(uint16 quantity);
     /// @notice The public prerequisite of this SKU is not met, or it is already owned.
@@ -217,6 +233,30 @@ interface IDeepPullGame {
     /// call does the same work either way.
     /// @param cellIndex Target cell, `y * 12 + x`.
     function useTreasureMap(uint16 cellIndex) external;
+
+    /// @notice Claims one of the three missions of the current day and adds its reward to the
+    /// encrypted coin balance. Day `d` posts the missions `(d + 2 * index) mod 6`.
+    /// @param day The mission day (`timestamp / 86400`), which must be the current day.
+    /// @param index Position of the mission among the three of the day, 0 to 2.
+    function claimMission(uint32 day, uint8 index) external;
+
+    /// @notice The public counters of a player at their first action of a day. Mission progress
+    /// is the difference to the current counters, and zero when the snapshot is of another day.
+    /// @param player The wallet address.
+    /// @return snapshot The snapshot and the day it was taken on.
+    function daySnapshotOf(address player) external view returns (GameTypes.DaySnapshot memory snapshot);
+
+    /// @notice The missions of a day a player has claimed.
+    /// @param player The wallet address.
+    /// @param day The mission day.
+    /// @return claimedMask Bit `index` is set when the mission at that position was claimed.
+    function missionClaimedOf(address player, uint32 day) external view returns (uint8 claimedMask);
+
+    /// @notice Shows an owned cosmetic in one of the 12 equip slots, or empties the slot.
+    /// @param slot Equip slot: 0 hat, 1 vest, 2 boots, 3 to 6 paint and 7 to 10 sticker of the
+    /// vehicles 1 to 4, 11 magnet skin.
+    /// @param cosmeticId Cosmetic to show there, 0 for none.
+    function equipCosmetic(uint8 slot, uint8 cosmeticId) external;
 
     /// @notice Sells the whole cargo of one owned vehicle in Town. Works while paused. Closes when
     /// the season ends: lifetime earnings are final from then on.

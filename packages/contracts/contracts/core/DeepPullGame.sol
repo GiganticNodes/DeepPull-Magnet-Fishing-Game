@@ -16,6 +16,7 @@ import {ContainerLogic} from "../logic/ContainerLogic.sol";
 import {LakebedLogic} from "../logic/LakebedLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
 import {ShopLogic} from "../logic/ShopLogic.sol";
+import {TownLogic} from "../logic/TownLogic.sol";
 
 /// @title Deep Pull: one season instance
 /// @notice Holds the storage and the external API of a season. Large bodies live in deployed logic
@@ -145,6 +146,26 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function useTreasureMap(uint16 cellIndex) external whenRunning {
         LakebedLogic.useTreasureMap(_s, _player(), cellIndex);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function claimMission(uint32 day, uint8 index) external whenRunning {
+        TownLogic.claimMission(_s, _player(), day, index);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function daySnapshotOf(address player) external view returns (GameTypes.DaySnapshot memory snapshot) {
+        return _s.daySnapshot[player];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function missionClaimedOf(address player, uint32 day) external view returns (uint8 claimedMask) {
+        return _s.missionClaimed[player][day];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function equipCosmetic(uint8 slot, uint8 cosmeticId) external whenRunning {
+        TownLogic.equipCosmetic(_s, _player(), slot, cosmeticId);
     }
 
     /// @inheritdoc IDeepPullGame

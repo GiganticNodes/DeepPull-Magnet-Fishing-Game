@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {Catalog} from "../generated/Catalog.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
+import {DayCounters} from "../libraries/DayCounters.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title Registration, session keys, travel, and towing
@@ -105,7 +106,11 @@ library PlayerLogic {
         player.vehicleClass = vehicleClass;
         player.arrivalTime = arrivalTime;
         // A round trip is complete when the player is back in Town.
-        if (destination == Catalog.TOWN) player.trips += 1;
+        if (destination == Catalog.TOWN) {
+            // The trip counter is about to change: keep what it was at the start of the day.
+            DayCounters.touch(s, wallet);
+            player.trips += 1;
+        }
 
         emit IDeepPullGame.Traveled(wallet, from, destination, vehicleClass, arrivalTime);
     }

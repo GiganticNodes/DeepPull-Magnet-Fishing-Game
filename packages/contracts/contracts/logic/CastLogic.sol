@@ -5,6 +5,7 @@ import {FHE, ebool, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib
 import {Catalog} from "../generated/Catalog.sol";
 import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
+import {DayCounters} from "../libraries/DayCounters.sol";
 import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
@@ -49,6 +50,8 @@ library CastLogic {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         Context memory c = _checkPublicRules(player, wallet, cellIndex, toolClass);
         GameTypes.Cell storage cell = _readyCell(s, c);
+        // The cast counters are about to change: keep what they were at the start of the day.
+        DayCounters.touch(s, wallet);
 
         // A cell is generated on first contact. Whether it exists is public.
         euint16 roll = cell.generated ? cell.roll : FHE.randEuint16();
