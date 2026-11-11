@@ -24,21 +24,22 @@ Triangles, counted after every modifier is applied. LOD1 and LOD2 are separate m
 
 | Asset                                 | LOD0   | LOD1  | LOD2                           |
 | ------------------------------------- | ------ | ----- | ------------------------------ |
-| Small item, container content, hazard | 2,500  | 800   | none                           |
-| Container                             | 4,000  | 1,200 | none                           |
-| Magnet with its line fittings         | 3,000  | 1,000 | none                           |
-| Vehicle                               | 25,000 | 8,000 | 2,500                          |
-| Player character, Town character      | 15,000 | 5,000 | 1,500                          |
-| Animal                                | 8,000  | 2,500 | 800                            |
-| Building                              | 20,000 | 6,000 | 1,500                          |
-| Tree (alpha tested leaf cards)        | 3,000  | 800   | impostor, made by the pipeline |
+| Small item, container content, hazard, tool, wearable cosmetic | 2,500  | 800   | none                           |
+| Container                                                      | 4,000  | 1,200 | none                           |
+| Magnet with its line fittings                                  | 3,000  | 1,000 | none                           |
+| Vehicle                                                        | 25,000 | 8,000 | 2,500                          |
+| Player character, Town character                               | 15,000 | 5,000 | 1,500                          |
+| Animal                                                         | 8,000  | 2,500 | 800                            |
+| Building, landmark, museum module                              | 20,000 | 6,000 | 1,500                          |
+| Tree (alpha tested leaf cards or leaf clusters)                | 3,000  | 800   | impostor, made by the pipeline |
+| Other prop, terrain module                                     | 4,000  | 1,200 | none                           |
 
 Spend triangles on the silhouette, not on details the camera never sees. No subdivision surface left in the export.
 
 ## Materials
 
-- **Library materials.** A part made of a common material gets a Blender material named after the library entry: `lib_painted_metal`, `lib_rusty_iron`, `lib_bare_steel`, `lib_wood`, `lib_plastic`, `lib_rubber`, `lib_glass`, `lib_concrete`, `lib_asphalt`, `lib_fabric`, `lib_leather`, `lib_skin`, `lib_scales`, `lib_foliage`, `lib_bark`, `lib_rock`, `lib_soil`, `lib_sand`, `lib_grass`. The game replaces it with the shared texture set at load, so the model file carries no texture for it. Give such a material a plausible Base Color, roughness, and metalness so the preview in Blender reads right.
-- **Hero texture sets.** The player character, the Town characters, vehicles (1024 by 1024), animals, and every catch: items, containers, contents, hazards, magnets (512 by 512) may have their own set: albedo, normal map (OpenGL, +Y), and ORM packed into one image (R occlusion, G roughness, B metalness). The script bakes them in Blender and saves them as PNG; the pipeline turns them into KTX2. Material name: `<slot>_hero`.
+- **Every model bakes its own texture set**, as the approved crane truck does: albedo, normal map (OpenGL, +Y), and ORM packed into one image (R occlusion, G roughness, B metalness), in one material named `<slot>_hero`. Size: 1024 by 1024 for vehicles, the player, the Town characters, buildings, landmarks, and museum modules; 512 by 512 for everything else. The script bakes them in Blender and saves them as PNG; the pipeline turns them into KTX2. This is what lets a model match its reference.
+- **Shared library materials** (`lib_grass`, `lib_soil`, `lib_rock`, `lib_sand`, `lib_asphalt`, `lib_concrete`) remain only for surfaces the game draws in code: the terrain splat, generated road surfaces, and water edges. Models do not use them.
 - **Bake the detail, keep the mesh light.** Detail finer than the budget allows (scales, skin folds, rivets, wood grain, dents, weld seams) is modeled on a high resolution copy (subdivision, displacement, procedural nodes are all fine there) and baked onto LOD0 into the hero normal, albedo, and ORM maps. The high resolution copy is never exported. This is what makes a light mesh read as real instead of flat.
 - **No procedural shader nodes in an exported material.** glTF cannot carry Voronoi, noise, or bump nodes: bake them into the hero texture set, or use a library material.
 - **Vertex colors** (attribute `Col`, exported as COLOR_0): baked ambient occlusion and subtle tint variation, multiplied over the material. White means no change; the darkest occlusion stays above 0.6.

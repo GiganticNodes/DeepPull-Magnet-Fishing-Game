@@ -1138,7 +1138,7 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 
 ### 15.1 Style guide
 
-- Grounded realism (ADR 0007): real proportions, smooth shading with weighted normals, PBR materials from a shared library of tiling texture sets, own texture sets only for hero assets seen up close, baked ambient occlusion in vertex colors. Never flat faceting or cartoon exaggeration.
+- Grounded realism (ADR 0007): real proportions, smooth shading with weighted normals, PBR materials with a texture set baked for every model (1024 for vehicles, characters, and buildings, 512 for the rest), baked ambient occlusion in vertex colors. Never flat faceting or cartoon exaggeration.
 - Scale: 1 unit = 1 meter. Y up on export. Origin at the base center.
 - Poly budgets (triangles, LOD0): small item 2,500, container 4,000, magnet 3,000, vehicle 25,000, character 15,000, animal 8,000, building 20,000, tree 3,000, each with the lower levels of ADR 0007.
 - Every custom asset is a Blender Python script in `assets-src/blender/`, run through the Blender MCP server, exported to GLB, and optimized with glTF Transform (Meshopt geometry, KTX2 textures). The full rules are in `docs/style-guide-3d.md`.

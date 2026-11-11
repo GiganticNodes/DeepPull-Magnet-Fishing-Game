@@ -14,19 +14,20 @@ Flat shading never made the game lighter (a flat shaded mesh needs more vertices
 
 1. **Grounded realism.** Real proportions and anatomy, natural and slightly muted materials, wear, rust, dirt, and wetness where the real object has them. Not photographic detail, never cartoon exaggeration, never flat faceting.
 2. **Smooth shading** with weighted normals. Hard edges only where the real object has an edge (a crate corner, a car panel). Flat shading is no longer used.
-3. **PBR materials** (metalness and roughness) from a shared material library of tiling texture sets: albedo, normal, and a packed occlusion, roughness, metalness map, 1024 by 1024, compressed to KTX2. The library covers painted metal, rusty iron, bare steel, wood, plastic, rubber, glass, concrete, asphalt, fabric, leather, skin, scales, foliage, bark, rock, soil, sand, and grass. Models reference library materials by name. Hero assets seen up close may carry their own texture set: the player character, the characters of Town, vehicles (1024), animals, and every catch: items, containers, contents, hazards, magnets (512). Detail finer than the polygon budget allows (scales, skin folds, rivets, wood grain, dents) is modeled on a high resolution copy and baked into the hero normal and albedo maps; the copy is never exported. Vertex colors still carry baked ambient occlusion and subtle tint variation.
+3. **PBR materials** (metalness and roughness). Every model carries its own baked texture set: albedo, normal, and a packed occlusion, roughness, metalness map, compressed to KTX2; 1024 by 1024 for vehicles, the player, the characters of Town, buildings, landmarks, and museum modules, 512 by 512 for everything else. Amended on 2026-11-12 after the crane truck test, which matched its reference sheet only because its texture was baked for it; the first version of this point gave own sets to hero assets only and used a shared library elsewhere. A small shared library of tiling sets (grass, soil, rock, sand, asphalt, concrete) remains for surfaces drawn in code: the terrain splat, generated roads, water edges. Detail finer than the polygon budget allows (scales, skin folds, rivets, wood grain, dents) is modeled on a high resolution copy or in detail shaders and baked into the normal and albedo maps; neither is exported. Vertex colors still carry baked ambient occlusion and subtle tint variation.
 4. **Polygon budgets** (triangles):
 
    | Asset                               | LOD0   | LOD1  | LOD2     |
    | ----------------------------------- | ------ | ----- | -------- |
-   | Small item, content, hazard         | 2,500  | 800   | none     |
-   | Container                           | 4,000  | 1,200 | none     |
-   | Magnet with its line fittings       | 3,000  | 1,000 | none     |
-   | Vehicle                             | 25,000 | 8,000 | 2,500    |
-   | Player character, Town character    | 15,000 | 5,000 | 1,500    |
-   | Animal                              | 8,000  | 2,500 | 800      |
-   | Building                            | 20,000 | 6,000 | 1,500    |
-   | Tree (with alpha tested leaf cards) | 3,000  | 800   | impostor |
+   | Small item, content, hazard, tool, wearable cosmetic | 2,500  | 800   | none     |
+   | Container                                            | 4,000  | 1,200 | none     |
+   | Magnet with its line fittings                        | 3,000  | 1,000 | none     |
+   | Vehicle                                              | 25,000 | 8,000 | 2,500    |
+   | Player character, Town character                    | 15,000 | 5,000 | 1,500    |
+   | Animal                                               | 8,000  | 2,500 | 800      |
+   | Building, landmark, museum module                    | 20,000 | 6,000 | 1,500    |
+   | Tree (leaf cards or leaf clusters)                   | 3,000  | 800   | impostor |
+   | Other prop, terrain module                           | 4,000  | 1,200 | none     |
 
 5. **Frame and memory budgets.** The medium preset keeps PRD 19 for the mid range laptop with integrated graphics: 300 draw calls and 500,000 triangles per frame. The high preset may use 500 draw calls and 1,500,000 triangles. Memory per tab: at most 1.2 GB on the high preset (desktop) and 600 MB on the low preset (phone). The initial payload stays at most 12 MB: assets stream after the wallet connects.
 6. **Light like a photograph of a summer day.** A physical sky and a prefiltered HDR environment (a CC0 HDRI from Poly Haven, at most 2k). On medium and high: screen space ambient occlusion, SMAA, a subtle bloom, and a color grade. On high: soft shadows with a 2048 map and cascades near the camera. Each post processing package is added only after the supply chain check and a measured frame cost.
@@ -40,5 +41,6 @@ Flat shading never made the game lighter (a flat shaded mesh needs more vertices
 - `tools/asset-pipeline` compresses textures to KTX2 (UASTC for normal maps, ETC1S for albedo) next to Meshopt for geometry.
 - The debug overlay reports geometry and texture memory against the budgets of point 5.
 - Each asset takes more work; Poly Haven and ambientCG reduce it, and the batch order of PRD 15.4 holds.
+- Own texture sets for every model cost about 3.5 MB of GPU memory per 1024 set and about 0.9 MB per 512 set after KTX2: roughly 280 MB if all 199 modeled assets were loaded at once, which streaming by area never does. Static meshes of different assets can no longer merge into one draw call by material; repeated assets still instance.
 - Today's flat placeholders are temporary and are replaced as the asset batches arrive.
 - Music and ambience stream instead of being decoded whole, so audio stays out of the memory budget.
