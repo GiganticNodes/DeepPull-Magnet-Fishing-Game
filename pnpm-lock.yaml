@@ -61,7 +61,7 @@ importers:
         version: 3.7.11(@tanstack/query-core@5.105.3)(@tanstack/react-query@5.105.3(@types/react@19.1.17)(react@19.1.10))(@types/react@19.1.17)(immer@11.1.21)(react@19.1.10)(typescript@5.9.3)(viem@2.55.19(typescript@5.9.3)(zod@4.6.7))
       zustand:
         specifier: 5.0.16
-        version: 5.0.16(@types/react@19.1.17)(immer@11.1.21)(react@19.1.10)(use-sync-external-store@1.4.0(react@19.1.10))
+        version: 5.0.16(@types/react@19.1.17)(immer@11.1.21)(react@19.1.10)(use-sync-external-store@1.7.0(react@19.1.10))
     devDependencies:
       '@deeppull/config':
         specifier: workspace:*
@@ -251,6 +251,10 @@ importers:
         version: 5.1.0(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15))
 
   packages/ui:
+    dependencies:
+      '@fontsource/barlow-semi-condensed':
+        specifier: 5.3.0
+        version: 5.3.0
     devDependencies:
       '@deeppull/config':
         specifier: workspace:*
@@ -672,6 +676,9 @@ packages:
   '@fhevm/solidity@0.13.4':
     resolution: {integrity: sha512-640bez2LP5cvWgaGYz9h7ZUrIwfoY3JWnsGoQqrro7roOAK2YLyv1C2qVAX9D5W7nXfgY7MpGCaKkNNeurCRRA==}
     engines: {node: '>=20.0.0'}
+
+  '@fontsource/barlow-semi-condensed@5.3.0':
+    resolution: {integrity: sha512-EdpQ1GlLMofGqDsQhEw+g6DonNKmzt21p8y/oNbTl4BFzEkqYkFyE2fj25YGxmZBL/LZZGAxe74FlvEWcgc31w==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3224,6 +3231,8 @@ snapshots:
       solidity-comments-darwin-arm64: 0.1.1
       solidity-comments-linux-x64-gnu: 0.1.1
 
+  '@fontsource/barlow-semi-condensed@5.3.0': {}
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -5277,13 +5286,6 @@ snapshots:
       react: 19.1.10
 
   zustand@5.0.0(@types/react@19.1.17)(immer@11.1.21)(react@19.1.10)(use-sync-external-store@1.4.0(react@19.1.10)):
-    optionalDependencies:
-      '@types/react': 19.1.17
-      immer: 11.1.21
-      react: 19.1.10
-      use-sync-external-store: 1.4.0(react@19.1.10)
-
-  zustand@5.0.16(@types/react@19.1.17)(immer@11.1.21)(react@19.1.10)(use-sync-external-store@1.4.0(react@19.1.10)):
     optionalDependencies:
       '@types/react': 19.1.17
       immer: 11.1.21
