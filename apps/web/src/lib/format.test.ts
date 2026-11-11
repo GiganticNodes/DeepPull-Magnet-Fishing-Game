@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCoins, formatDuration, formatWeight, shortAddress } from './format.ts';
+import {
+  formatCell,
+  formatCoins,
+  formatDistance,
+  formatDuration,
+  formatPercent,
+  formatWeight,
+  shortAddress,
+} from './format.ts';
 
 describe('formatCoins', () => {
   it('groups thousands', () => {
@@ -34,6 +42,32 @@ describe('formatDuration', () => {
   it('rounds up, so a countdown never shows zero too early', () => {
     expect(formatDuration(0.2)).toBe('1 s');
     expect(formatDuration(-3)).toBe('0 s');
+  });
+});
+
+describe('formatDistance', () => {
+  it('uses meters below one kilometer and kilometers from there on', () => {
+    expect(formatDistance(800)).toBe('800 m');
+    expect(formatDistance(1_500)).toBe('1.5 km');
+    expect(formatDistance(5_000)).toBe('5 km');
+  });
+});
+
+describe('formatPercent', () => {
+  it('rounds a share to a whole percentage and keeps it between 0 and 100', () => {
+    expect(formatPercent(0.754)).toBe('75%');
+    expect(formatPercent(1)).toBe('100%');
+    expect(formatPercent(1.4)).toBe('100%');
+    expect(formatPercent(-0.2)).toBe('0%');
+  });
+});
+
+describe('formatCell', () => {
+  it('names a cell by its column letter and its row number', () => {
+    expect(formatCell(0)).toBe('A1');
+    expect(formatCell(11)).toBe('L1');
+    expect(formatCell(12)).toBe('A2');
+    expect(formatCell(143)).toBe('L12');
   });
 });
 

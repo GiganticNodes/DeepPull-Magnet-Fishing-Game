@@ -15,8 +15,11 @@ import {
   type EstimateContractGasParameters,
   type Hash,
   type ReadContractParameters,
+  type TransactionReceipt,
   type WriteContractParameters,
 } from 'viem';
+
+import type { ClockReading } from '../lib/time.ts';
 
 /**
  * Reads from a season instance and sends the gameplay transactions of the session account.
@@ -44,6 +47,14 @@ export function createGameClient(instance: SeasonInstance, network: GameNetwork)
   const transport = http(network.chain.rpcUrls.default.http[0]);
   const publicClient = createPublicClient({ chain: network.chain, transport });
   const contract = gameContract(instance);
+
+  const minedReceipt = async (hash: Hash): Promise<TransactionReceipt> => {
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== 'success') {
+      throw new Error('The transaction was mined and reverted.');
+    }
+    return receipt;
+  };
 
   return {
     contract,
@@ -84,18 +95,36 @@ export function createGameClient(instance: SeasonInstance, network: GameNetwork)
       } as WriteContractParameters);
     },
 
+    /** Resolves to the receipt once a transaction is mined. Throws when it reverted. */
+    receipt: minedReceipt,
+
     /** Resolves once a transaction is mined. Throws when it reverted. */
     async confirm(hash: Hash): Promise<void> {
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== 'success') {
-        throw new Error('The transaction was mined and reverted.');
-      }
+      await minedReceipt(hash);
     },
 
-    /** The current time of the chain in seconds: travel and cooldowns are measured in it. */
+    /** The timestamp of the latest block in seconds. */
     async chainTime(): Promise<number> {
       const block = await publicClient.getBlock({ blockTag: 'latest' });
       return Number(block.timestamp);
+    },
+
+    /**
+     * What the chain says about its time: travel, cooldowns, and intervals are measured in
+     * it. A local node may run ahead of every clock, and it reports the timestamp its next
+     * block would carry through its pending block.
+     */
+    async clock(): Promise<ClockReading> {
+      const latest = await publicClient.getBlock({ blockTag: 'latest' });
+      const reading = { latest: Number(latest.timestamp), next: undefined };
+      if (network.encrypted) return reading;
+      try {
+        const pending = await publicClient.getBlock({ blockTag: 'pending' });
+        return { ...reading, next: Number(pending.timestamp) };
+      } catch {
+        // A node without a pending block: the latest block is the guide.
+        return reading;
+      }
     },
   };
 }

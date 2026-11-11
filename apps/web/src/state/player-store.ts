@@ -1,4 +1,7 @@
+import type { LakeId, ToolClass } from '@deeppull/game-data';
 import { create } from 'zustand';
+
+import type { CastView } from '../systems/fishing-flow.ts';
 
 /**
  * What the player sees and has decrypted during this visit. It lives in memory only: nothing
@@ -8,31 +11,34 @@ import { create } from 'zustand';
 
 export type GamePanel = 'map' | 'fishing' | 'merchant' | 'workshop';
 
-/** A cast result the player decrypted, kept so that the last catch stays on screen. */
+/** How many decrypted casts the fishing panel keeps on screen. */
+export const RECENT_CATCH_LIMIT = 6;
+
+/** A cast the player decrypted, kept so that the last results stay on screen. */
 export interface DecryptedCatch {
   readonly recordId: bigint;
-  /** Result of the cast, 0 to 6. */
-  readonly result: number;
-  /** Item code, 0 when nothing left the lakebed. */
-  readonly code: number;
-  readonly grams: number;
-  readonly value: bigint;
+  readonly lakeId: LakeId;
+  readonly cell: number;
+  readonly toolClass: ToolClass;
+  readonly view: CastView;
 }
 
 interface PlayerState {
   /** `chainId:game:wallet` of the player this state belongs to. */
   readonly scope: string | undefined;
-  readonly panel: GamePanel;
-  readonly lastCatch: DecryptedCatch | undefined;
+  /** The panel the player opened. Undefined until then: the place decides what opens first. */
+  readonly panel: GamePanel | undefined;
+  /** The casts decrypted during this visit, newest first, at most `RECENT_CATCH_LIMIT`. */
+  readonly catches: readonly DecryptedCatch[];
   /** Makes `scope` the current player. A different player starts with an empty state. */
   readonly enter: (scope: string) => void;
   /** Drops everything, as when the wallet disconnects. */
   readonly leave: () => void;
   readonly openPanel: (panel: GamePanel) => void;
-  readonly rememberCatch: (lastCatch: DecryptedCatch) => void;
+  readonly rememberCatch: (decrypted: DecryptedCatch) => void;
 }
 
-const EMPTY = { scope: undefined, panel: 'map', lastCatch: undefined } as const;
+const EMPTY = { scope: undefined, panel: undefined, catches: [] } as const;
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
   ...EMPTY,
@@ -45,8 +51,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   openPanel(panel) {
     set({ panel });
   },
-  rememberCatch(lastCatch) {
-    set({ lastCatch });
+  rememberCatch(decrypted) {
+    set({ catches: [decrypted, ...get().catches].slice(0, RECENT_CATCH_LIMIT) });
   },
 }));
 

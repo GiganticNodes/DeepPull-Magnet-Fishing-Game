@@ -1,95 +1,65 @@
-import { LOCATIONS, VEHICLES } from '@deeppull/game-data';
-import { Badge, Button, Notice, Panel, Spinner } from '@deeppull/ui';
-import { useQuery } from '@tanstack/react-query';
-import { useDecryptValues, useGrantPermit, useHasPermit } from '@zama-fhe/react-sdk';
+import { LOCATIONS, cargoCapacityGrams, isLevel, vehicleByClass } from '@deeppull/game-data';
+import { Badge, Button, Meter, Notice, Panel, Spinner } from '@deeppull/ui';
 import { useDisconnect } from 'wagmi';
 
-import { PLAYER_REFRESH_MS } from '../../app/config.ts';
-import { useGame } from '../../app/GameContext.tsx';
-import { formatCoins, shortAddress } from '../../lib/format.ts';
-import type { PlayerProfile } from './use-player.ts';
+import { usePlay } from '../../app/PlayContext.tsx';
+import { useCargo, useCoins } from '../../chain/use-secrets.ts';
+import { formatCoins, formatPercent, formatWeight, shortAddress } from '../../lib/format.ts';
+import { tankShare } from '../../systems/shop-offers.ts';
+import { vehicleOf } from '../../systems/travel.ts';
+import { SessionGas } from './SessionGas.tsx';
 
-/** The names and messages of an error and its causes, for the development server only. */
-function developerDetail(error: unknown): string {
-  const parts: string[] = [];
-  let current = error;
-  while (current instanceof Error && parts.length < 5) {
-    parts.push(`${current.name}: ${current.message}`);
-    current = current.cause;
-  }
-  return parts.join(' <- ');
-}
-
-/** A handle that was never written: the value behind it is zero. */
-const EMPTY_HANDLE = `0x${'0'.repeat(64)}`;
-
-/**
- * The coin balance. It is encrypted on chain, and only the wallet may decrypt it. The first
- * decryption needs a permit, which the wallet signs when the player asks for it, never on
- * its own.
- */
-function CoinBalance({ wallet }: { readonly wallet: `0x${string}` }) {
-  const { instance, client } = useGame();
-  const contractAddresses = [instance.game];
-  const permit = useHasPermit({ contractAddresses });
-  const grantPermit = useGrantPermit();
-  const handle = useQuery({
-    queryKey: ['coins-handle', instance.game, wallet],
-    queryFn: () => client.read('coinsOf', [wallet]),
-    refetchInterval: PLAYER_REFRESH_MS,
-  });
-
-  const encrypted = handle.data;
-  const decryptable = encrypted !== undefined && encrypted !== EMPTY_HANDLE;
-  const decrypted = useDecryptValues(
-    decryptable ? [{ encryptedValue: encrypted, contractAddress: instance.game }] : [],
-    { enabled: permit.data === true && decryptable },
-  );
-
-  if (permit.data !== true) {
-    return (
-      <Button
-        tone="quiet"
-        busy={grantPermit.isPending || permit.isLoading}
-        onClick={() => {
-          grantPermit.mutate(contractAddresses);
-        }}
-      >
-        Show my coins
-      </Button>
-    );
-  }
-  if (encrypted === EMPTY_HANDLE) return <strong>0 coins</strong>;
-  if (decrypted.isError) {
-    return (
-      <Notice tone="error">
-        Your coins could not be decrypted.{' '}
-        {/* The technical reason helps a developer and holds no decrypted value. */}
-        {import.meta.env.DEV ? developerDetail(decrypted.error) : null}
-      </Notice>
-    );
-  }
-  const coins = encrypted === undefined ? undefined : decrypted.data?.[encrypted];
-  return typeof coins === 'bigint' ? (
-    <strong>{formatCoins(coins)} coins</strong>
-  ) : (
+/** The coin balance: encrypted on chain, decrypted here for the wallet only. */
+function CoinBalance() {
+  const coins = useCoins();
+  if (coins.isError) return <Notice tone="error">Your coins could not be decrypted.</Notice>;
+  return coins.value === undefined ? (
     <Spinner label="Decrypting your coins" />
+  ) : (
+    <strong>{formatCoins(coins.value)} coins</strong>
   );
 }
 
-export interface HudProps {
-  readonly wallet: `0x${string}`;
-  readonly profile: PlayerProfile;
+/** The hold of the vehicle the player drives: weight against capacity, and what it is worth. */
+function CargoBar() {
+  const { profile } = usePlay();
+  const vehicleClass = vehicleOf(profile);
+  const cargo = useCargo(vehicleClass);
+  const level = profile.cargoLevel[vehicleClass - 1] ?? 0;
+  const capacity = isLevel(level) ? cargoCapacityGrams(vehicleClass, level) : 0;
+
+  if (cargo.isError) return <Notice tone="error">Your cargo could not be decrypted.</Notice>;
+  if (cargo.value === undefined) return <Spinner label="Decrypting your cargo" />;
+  const grams = Number(cargo.value.grams);
+  return (
+    <Meter
+      label="Cargo"
+      value={grams}
+      max={capacity}
+      valueText={`${formatWeight(grams)} of ${formatWeight(capacity)}, worth ${formatCoins(cargo.value.value)} coins`}
+    />
+  );
+}
+
+/** The tank of the vehicle the player drives. The starter car has none. */
+function FuelGauge() {
+  const { profile } = usePlay();
+  const vehicleClass = vehicleOf(profile);
+  if (vehicleByClass(vehicleClass).tankUnits === 0) return null;
+  const share = tankShare(profile, vehicleClass);
+  return <Meter label="Fuel" value={share} max={1} valueText={formatPercent(share)} />;
 }
 
 /** Who is playing, where they are, what they drive, and what they own. */
-export function Hud({ wallet, profile }: HudProps) {
+export function Hud({ traveling }: { readonly traveling: boolean }) {
+  const { wallet, profile } = usePlay();
   const { mutate: disconnect } = useDisconnect();
   const location = LOCATIONS.find((candidate) => candidate.id === profile.location);
-  const vehicle = VEHICLES.find((candidate) => candidate.vehicleClass === profile.vehicleClass);
+  const place = location?.name ?? 'Somewhere';
   return (
     <Panel
       title="Your angler"
+      className="dp-hud"
       actions={
         <Button
           tone="quiet"
@@ -101,12 +71,23 @@ export function Hud({ wallet, profile }: HudProps) {
         </Button>
       }
     >
-      <p className="dp-row">
-        <Badge>{shortAddress(wallet)}</Badge>
-        <Badge tone="good">{location?.name ?? 'On the road'}</Badge>
-        <Badge>{vehicle?.name ?? 'No vehicle'}</Badge>
-      </p>
-      <CoinBalance wallet={wallet} />
+      <div className="dp-hud__grid">
+        <div className="dp-stack">
+          <p className="dp-row">
+            <Badge>{shortAddress(wallet)}</Badge>
+            <Badge tone={traveling ? 'warning' : 'good'}>
+              {traveling ? `On the road to ${place}` : place}
+            </Badge>
+            <Badge>{vehicleByClass(vehicleOf(profile)).name}</Badge>
+          </p>
+          <CoinBalance />
+          <SessionGas />
+        </div>
+        <div className="dp-hud__meters">
+          <CargoBar />
+          <FuelGauge />
+        </div>
+      </div>
     </Panel>
   );
 }

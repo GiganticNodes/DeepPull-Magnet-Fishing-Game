@@ -5,6 +5,7 @@ import {
   InvalidTransitionError,
   createTransactionMachine,
   isBusy,
+  resumeTransaction,
   runTransaction,
   transition,
   type TransactionEvent,
@@ -196,5 +197,44 @@ describe('runTransaction', () => {
         describeFailure,
       }),
     ).rejects.toThrow(InvalidTransitionError);
+  });
+});
+
+describe('resumeTransaction', () => {
+  const describeFailure = (error: unknown) => ({
+    code: 'Unknown',
+    message: error instanceof Error ? error.message : 'failed',
+  });
+
+  it('skips the transaction and finishes what was left', async () => {
+    const machine = createTransactionMachine();
+    const phases: TransactionPhase[] = [];
+    machine.subscribe(() => phases.push(machine.getState().phase));
+    const result = await resumeTransaction(machine, {
+      action: 'purchase',
+      decrypt: () => Promise.resolve(true),
+      describeFailure,
+    });
+    expect(result).toEqual({ ok: true, value: true });
+    expect(phases).toEqual(['preparing', 'confirmed', 'decrypting', 'done']);
+    expect(machine.getState().hash).toBeUndefined();
+    expect(machine.getState().action).toBe('purchase');
+  });
+
+  it('ends in failed when the rest cannot be finished', async () => {
+    const machine = createTransactionMachine();
+    const result = await resumeTransaction(machine, {
+      action: 'purchase',
+      decrypt: () => Promise.reject(new Error('relayer down')),
+      describeFailure,
+    });
+    expect(result).toEqual({ ok: false, failure: { code: 'Unknown', message: 'relayer down' } });
+    expect(machine.getState().phase).toBe('failed');
+  });
+
+  it('is only possible right after the start', () => {
+    const pending = after({ type: 'start', action: 'cast' }, { type: 'submitted', hash: HASH });
+    expect(() => transition(pending, { type: 'resume' })).toThrow(InvalidTransitionError);
+    expect(() => transition(IDLE, { type: 'resume' })).toThrow(InvalidTransitionError);
   });
 });

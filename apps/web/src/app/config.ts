@@ -30,3 +30,20 @@ export const LOCAL_TEST_WALLET = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 
 /** How often the public state of the player is read again, in milliseconds. */
 export const PLAYER_REFRESH_MS = 4_000;
+
+/** How often the casts of other players at the shared lake are read again, in milliseconds. */
+export const SHARED_LAKE_REFRESH_MS = 10_000;
+
+/** How often the gas money of the session key is read again, in milliseconds. */
+export const SESSION_GAS_REFRESH_MS = 12_000;
+
+/**
+ * The shortest time between two blocks of a network, in seconds. A search for recent events
+ * uses it to turn a time span into a number of blocks that is sure to cover it. Sepolia has
+ * 12 second slots; a local Hardhat node mines on demand with timestamps at least 1 second
+ * apart.
+ */
+export const MIN_BLOCK_SECONDS: Readonly<Record<NetworkName, number>> = {
+  sepolia: 12,
+  localhost: 1,
+};

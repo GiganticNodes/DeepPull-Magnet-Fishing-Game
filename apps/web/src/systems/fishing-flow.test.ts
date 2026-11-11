@@ -1,0 +1,215 @@
+import {
+  CAST_RESULT,
+  cellIndex,
+  entryWordValue,
+  lakebedEntryByCode,
+  packOutcomeWord,
+} from '@deeppull/game-data';
+import { describe, expect, it } from 'vitest';
+
+import type { TransactionPhase } from '../chain/transaction-machine.ts';
+import {
+  castBlocker,
+  castView,
+  lineStage,
+  outcomeStage,
+  strainLevel,
+  toolCapacityGrams,
+  usableTools,
+  type Angler,
+  type CastView,
+} from './fishing-flow.ts';
+
+const NEWCOMER: Angler = {
+  vehicleClass: 1,
+  cableLevel: 1,
+  magnetLevel: [1, 0, 0, 0],
+  lastCastAt: 0n,
+};
+
+const CRANE_DRIVER: Angler = {
+  vehicleClass: 4,
+  cableLevel: 3,
+  magnetLevel: [3, 3, 3, 2],
+  lastCastAt: 0n,
+};
+
+/** The outcome word of a lakebed entry, as the lake tables hold it. */
+function wordOf(code: number): bigint {
+  const entry = lakebedEntryByCode(code);
+  return packOutcomeWord({ code, grams: entry.grams, value: entryWordValue(entry) });
+}
+
+const SHORE_CELL = cellIndex(0, 0);
+const MID_CELL = cellIndex(2, 2);
+const DEEP_CELL = cellIndex(5, 5);
+
+describe('usableTools', () => {
+  it('gives a newcomer the hand rope', () => {
+    expect(usableTools(NEWCOMER, 1)).toEqual([1]);
+  });
+
+  it('offers the hand rope and the magnet of the current vehicle only', () => {
+    expect(usableTools(CRANE_DRIVER, 4)).toEqual([1, 4]);
+    expect(usableTools({ ...CRANE_DRIVER, vehicleClass: 2 }, 4)).toEqual([1, 2]);
+  });
+
+  it('leaves out tools the lake does not allow', () => {
+    // Forest Lake takes the rope and the pickup winch.
+    expect(usableTools({ ...CRANE_DRIVER, vehicleClass: 3 }, 2)).toEqual([1]);
+  });
+
+  it('knows the capacity of an owned magnet', () => {
+    expect(toolCapacityGrams(NEWCOMER, 1)).toBe(2_000);
+    expect(toolCapacityGrams(CRANE_DRIVER, 4)).toBe(900_000);
+    expect(toolCapacityGrams(NEWCOMER, 2)).toBeUndefined();
+  });
+});
+
+describe('castBlocker', () => {
+  it('lets a newcomer cast at the shore', () => {
+    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, undefined, 1_000)).toBeUndefined();
+  });
+
+  it('stops a cable that does not reach the zone', () => {
+    expect(castBlocker(NEWCOMER, MID_CELL, 1, undefined, 1_000)).toMatchObject({
+      kind: 'cable',
+      zone: { name: 'Mid', cableLevel: 2 },
+    });
+    expect(
+      castBlocker({ ...NEWCOMER, cableLevel: 2 }, DEEP_CELL, 1, undefined, 1_000),
+    ).toMatchObject({ kind: 'cable', zone: { name: 'Deep' } });
+    expect(castBlocker(CRANE_DRIVER, DEEP_CELL, 4, undefined, 1_000)).toBeUndefined();
+  });
+
+  it('keeps a cell murky for 15 minutes after any cast', () => {
+    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000, 1_899)).toEqual({
+      kind: 'cooldown',
+      readyAt: 1_900,
+    });
+    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000, 1_900)).toBeUndefined();
+  });
+
+  it('waits for the interval of the tool after the last cast', () => {
+    const angler = { ...CRANE_DRIVER, lastCastAt: 1_000n };
+    expect(castBlocker(angler, SHORE_CELL, 1, undefined, 1_014)).toEqual({
+      kind: 'interval',
+      readyAt: 1_015,
+    });
+    expect(castBlocker(angler, SHORE_CELL, 1, undefined, 1_015)).toBeUndefined();
+    expect(castBlocker(angler, SHORE_CELL, 4, undefined, 1_034)).toEqual({
+      kind: 'interval',
+      readyAt: 1_035,
+    });
+  });
+
+  it('reports the cooldown before the interval, like the contract', () => {
+    const angler = { ...NEWCOMER, lastCastAt: 1_000n };
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_000, 1_005)?.kind).toBe('cooldown');
+  });
+});
+
+describe('castView', () => {
+  it('reads an empty cast and a full cargo without an outcome', () => {
+    expect(castView(CAST_RESULT.empty, 0n, 2_000, false)).toEqual({ kind: 'empty' });
+    expect(castView(CAST_RESULT.cargoFull, 0n, 2_000, false)).toEqual({ kind: 'cargoFull' });
+  });
+
+  it('reads a caught item with its weight and price', () => {
+    const view = castView(CAST_RESULT.caught, wordOf(1), 2_000, false);
+    expect(view).toMatchObject({
+      kind: 'caught',
+      entry: { name: 'Bottle Caps', kind: 'item' },
+      grams: 50,
+      value: 2,
+    });
+  });
+
+  it('reads a caught container as worth nothing until it is opened', () => {
+    const view = castView(CAST_RESULT.caught, wordOf(49), 2_000, false);
+    expect(view).toMatchObject({
+      kind: 'caught',
+      entry: { name: 'Tin Coin Box', kind: 'container' },
+      grams: 1_200,
+      value: 0,
+    });
+  });
+
+  it('reads a hazard as a penalty, or as a bounty with the kit', () => {
+    const word = wordOf(58);
+    expect(castView(CAST_RESULT.hazard, word, 2_000, false)).toMatchObject({
+      kind: 'hazard',
+      entry: { name: 'Old Grenade' },
+      coins: 15,
+      defused: false,
+    });
+    expect(castView(CAST_RESULT.hazard, word, 2_000, true)).toMatchObject({
+      coins: 15,
+      defused: true,
+    });
+  });
+
+  it('reads the three strain levels with their weight bounds', () => {
+    expect(castView(CAST_RESULT.stuckAlmost, 0n, 5_000, false)).toEqual({
+      kind: 'stuck',
+      strain: 'almost',
+      bound: { aboveGrams: 5_000, atMostGrams: 10_000 },
+    });
+    expect(castView(CAST_RESULT.stuckHeavy, 0n, 5_000, false)).toMatchObject({
+      strain: 'heavy',
+      bound: { aboveGrams: 10_000, atMostGrams: 40_000 },
+    });
+    expect(castView(CAST_RESULT.stuckImmovable, 0n, 5_000, false)).toMatchObject({
+      strain: 'immovable',
+      bound: { aboveGrams: 40_000, atMostGrams: undefined },
+    });
+  });
+
+  it('refuses records that contradict themselves, without repeating their content', () => {
+    expect(() => castView(7, 0n, 2_000, false)).toThrow('The cast result is outside 0 to 6.');
+    expect(() => castView(CAST_RESULT.caught, wordOf(58), 2_000, false)).toThrow(
+      'A caught record holds a hazard.',
+    );
+    expect(() => castView(CAST_RESULT.hazard, wordOf(1), 2_000, false)).toThrow(
+      'A hazard record holds no hazard.',
+    );
+  });
+});
+
+describe('lineStage', () => {
+  const caught = castView(CAST_RESULT.caught, wordOf(1), 2_000, false);
+
+  it('follows a cast through the stages of PRD 13.3', () => {
+    const stages = (
+      ['preparing', 'pending', 'confirmed', 'decrypting', 'done'] satisfies TransactionPhase[]
+    ).map((phase) => lineStage({ phase, action: 'cast' }, caught));
+    expect(stages).toEqual(['windup', 'sinking', 'tension', 'reeling', 'lifted']);
+  });
+
+  it('rests when nothing runs, when the cast failed, and for every other action', () => {
+    expect(lineStage({ phase: 'idle', action: undefined }, caught)).toBe('rest');
+    expect(lineStage({ phase: 'failed', action: 'cast' }, caught)).toBe('rest');
+    expect(lineStage({ phase: 'pending', action: 'travel' }, caught)).toBe('rest');
+    expect(lineStage({ phase: 'done', action: 'cast' }, undefined)).toBe('rest');
+  });
+
+  it('ends every result with its own stage', () => {
+    const views: [CastView, string][] = [
+      [castView(CAST_RESULT.empty, 0n, 2_000, false), 'bare'],
+      [caught, 'lifted'],
+      [castView(CAST_RESULT.cargoFull, 0n, 2_000, false), 'dropped'],
+      [castView(CAST_RESULT.stuckHeavy, 0n, 2_000, false), 'snapback'],
+      [castView(CAST_RESULT.hazard, wordOf(58), 2_000, false), 'blast'],
+      [castView(CAST_RESULT.hazard, wordOf(58), 2_000, true), 'defused'],
+    ];
+    for (const [view, stage] of views) expect(outcomeStage(view), view.kind).toBe(stage);
+  });
+
+  it('strains harder the heavier the object is', () => {
+    expect(strainLevel(undefined)).toBe(0);
+    expect(strainLevel(caught)).toBe(0);
+    expect(strainLevel(castView(CAST_RESULT.stuckAlmost, 0n, 2_000, false))).toBe(1);
+    expect(strainLevel(castView(CAST_RESULT.stuckHeavy, 0n, 2_000, false))).toBe(2);
+    expect(strainLevel(castView(CAST_RESULT.stuckImmovable, 0n, 2_000, false))).toBe(3);
+  });
+});

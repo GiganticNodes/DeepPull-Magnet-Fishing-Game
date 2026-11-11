@@ -1,9 +1,33 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { PrivateKeyAccount } from 'viem/accounts';
 
-import { PLAYER_REFRESH_MS } from '../../app/config.ts';
-import { useGame } from '../../app/GameContext.tsx';
-import { loadSessionAccount } from '../../chain/session-account.ts';
+import { PLAYER_REFRESH_MS } from '../app/config.ts';
+import { useGame } from '../app/GameContext.tsx';
+import { loadSessionAccount } from './session-account.ts';
+
+/**
+ * Query keys of everything that a gameplay transaction can change for the player. Each key is
+ * the first element of the query keys that start with it.
+ */
+export const PLAYER_QUERY_KEYS = [
+  'player',
+  'coins-handle',
+  'cargo-handles',
+  'pending-purchase',
+  'session-gas',
+  'chain-clock',
+] as const;
+
+/** Reads the state of the player again. Call it after every transaction of the player. */
+export function usePlayerRefresh(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    await Promise.all(
+      PLAYER_QUERY_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+    );
+  }, [queryClient]);
+}
 
 /** The public profile of a wallet in the open season, read again every few seconds. */
 export function usePlayerProfile(wallet: `0x${string}`) {

@@ -44,9 +44,135 @@ body {
   margin: 0;
 }
 
+.dp-board {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-4);
+}
+
 .dp-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--dp-space-2);
+}
+
+.dp-stack > .dp-meter {
+  align-self: stretch;
+}
+
+.dp-section {
+  margin: var(--dp-space-4) 0 var(--dp-space-2);
+  font-size: 0.95rem;
+  color: var(--dp-color-foam-300);
+}
+
+.dp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--dp-space-3);
+  margin-top: var(--dp-space-2);
+}
+
+/* The HUD: who and where on the left, cargo and fuel on the right. */
+.dp-hud__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--dp-space-4);
+  align-items: start;
+}
+
+.dp-hud__meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+}
+
+/* The lake scene: a fixed aspect so that the layout does not jump while the canvas loads. */
+.dp-scene {
+  aspect-ratio: 16 / 7;
+  min-height: 220px;
+  border-radius: var(--dp-radius);
+  overflow: hidden;
+  background: var(--dp-color-water-700);
+}
+
+.dp-fishing {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) minmax(220px, 1fr);
+  gap: var(--dp-space-4);
+  margin-top: var(--dp-space-3);
+  align-items: start;
+}
+
+@media (width <= 640px) {
+  .dp-fishing {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The cell grid: 12 by 12 targets, colored by zone like the water in the scene. */
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+  padding: var(--dp-space-1);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+}
+
+.dp-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--dp-color-foam-100);
+  font: 600 0.6rem/1 var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-cell--zone-0 {
+  background: #4f93a3;
+}
+
+.dp-cell--zone-1 {
+  background: #3a7485;
+}
+
+.dp-cell--zone-2 {
+  background: #285668;
+}
+
+.dp-cell:not(:disabled):hover {
+  border-color: var(--dp-color-foam-100);
+}
+
+.dp-cell:focus-visible {
+  outline: 2px solid var(--dp-color-foam-100);
+  outline-offset: 1px;
+}
+
+.dp-cell--selected {
+  border-color: var(--dp-color-brass-400);
+  box-shadow: inset 0 0 0 2px var(--dp-color-brass-400);
+}
+
+/* Murky water: the cell was cast within the last 15 minutes. */
+.dp-cell--murky {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(13 27 36 / 55%) 0 4px,
+    rgb(13 27 36 / 20%) 4px 8px
+  );
+}
+
+/* Beyond the reach of the cable. */
+.dp-cell--far {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.dp-cell:disabled:not(.dp-cell--far) {
+  cursor: progress;
 }

@@ -1,0 +1,56 @@
+import { useSecretValues } from '@deeppull/fhe-client';
+import type { ToolClass } from '@deeppull/game-data';
+import { useQuery } from '@tanstack/react-query';
+
+import { PLAYER_REFRESH_MS } from '../app/config.ts';
+import { useGame } from '../app/GameContext.tsx';
+import { usePlay } from '../app/PlayContext.tsx';
+
+/**
+ * The encrypted state of the player, decrypted for the wallet. These hooks read the handles
+ * from the contract and decrypt them with the permit of the wallet, so they belong below the
+ * permit gate. The values stay in memory.
+ */
+
+/** A decrypted value: undefined while it is read or decrypted. */
+export interface Secret<T> {
+  readonly value: T | undefined;
+  readonly isError: boolean;
+}
+
+/** The coin balance of the player. */
+export function useCoins(): Secret<bigint> {
+  const { client, instance } = useGame();
+  const { wallet } = usePlay();
+  const handle = useQuery({
+    queryKey: ['coins-handle', instance.game, wallet],
+    queryFn: () => client.read('coinsOf', [wallet]),
+    refetchInterval: PLAYER_REFRESH_MS,
+  });
+  const secret = useSecretValues(instance.game, [handle.data]);
+  return { value: secret.values?.[0], isError: secret.isError || handle.isError };
+}
+
+/** What the hold of a vehicle carries. */
+export interface Cargo {
+  readonly grams: bigint;
+  /** Sale value in coins. Unopened containers count as nothing. */
+  readonly value: bigint;
+}
+
+/** The cargo of one vehicle of the player. */
+export function useCargo(vehicleClass: ToolClass): Secret<Cargo> {
+  const { client, instance } = useGame();
+  const { wallet } = usePlay();
+  const handles = useQuery({
+    queryKey: ['cargo-handles', instance.game, wallet, vehicleClass],
+    queryFn: () => client.read('cargoOf', [wallet, vehicleClass]),
+    refetchInterval: PLAYER_REFRESH_MS,
+  });
+  const secret = useSecretValues(instance.game, [handles.data?.[0], handles.data?.[1]]);
+  const [grams, value] = secret.values ?? [];
+  return {
+    value: grams === undefined || value === undefined ? undefined : { grams, value },
+    isError: secret.isError || handles.isError,
+  };
+}

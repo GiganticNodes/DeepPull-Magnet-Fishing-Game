@@ -1,0 +1,73 @@
+import { Button } from '@deeppull/ui';
+
+import { usePlay } from '../app/PlayContext.tsx';
+import { useChainNow } from '../chain/use-chain-now.ts';
+import { secondsUntil } from '../lib/time.ts';
+import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
+import { locationOf } from '../systems/travel.ts';
+import { FishingScreen } from './fishing/FishingScreen.tsx';
+import { Hud } from './hud/Hud.tsx';
+import { MapScreen } from './map/MapScreen.tsx';
+import { TravelProgress } from './map/TravelProgress.tsx';
+import { MerchantScreen } from './merchant/MerchantScreen.tsx';
+import { PurchaseStatus } from './shop/PurchaseStatus.tsx';
+import { WorkshopScreen } from './workshop/WorkshopScreen.tsx';
+
+const PANEL_LABEL: Readonly<Record<GamePanel, string>> = {
+  fishing: 'Fishing',
+  merchant: 'Merchant',
+  workshop: 'Workshop',
+  map: 'Map',
+};
+
+/** What a player can do in Town, and at a lake: the first panel opens on arrival. */
+const TOWN_PANELS: readonly GamePanel[] = ['merchant', 'workshop', 'map'];
+const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'map'];
+
+/**
+ * The game of a registered player with a session key and a permit: the HUD, the trip that is
+ * under way, or the panels of the place the player is at.
+ */
+export function GameBoard() {
+  const { profile } = usePlay();
+  const now = useChainNow();
+  const panel = usePlayerStore((store) => store.panel);
+  const openPanel = usePlayerStore((store) => store.openPanel);
+
+  const location = locationOf(profile);
+  const remaining = secondsUntil(profile.arrivalTime, now);
+  const traveling = remaining > 0;
+  const panels = location === 0 ? TOWN_PANELS : LAKE_PANELS;
+  const open = panel !== undefined && panels.includes(panel) ? panel : panels[0];
+
+  return (
+    <div className="dp-board">
+      <Hud traveling={traveling} />
+      <PurchaseStatus />
+      {traveling ? (
+        <TravelProgress remaining={remaining} />
+      ) : (
+        <>
+          <nav className="dp-row" aria-label="Places">
+            {panels.map((candidate) => (
+              <Button
+                key={candidate}
+                tone={candidate === open ? 'primary' : 'quiet'}
+                aria-current={candidate === open ? 'page' : undefined}
+                onClick={() => {
+                  openPanel(candidate);
+                }}
+              >
+                {PANEL_LABEL[candidate]}
+              </Button>
+            ))}
+          </nav>
+          {open === 'fishing' && location !== 0 ? <FishingScreen lakeId={location} /> : null}
+          {open === 'merchant' ? <MerchantScreen /> : null}
+          {open === 'workshop' ? <WorkshopScreen /> : null}
+          {open === 'map' ? <MapScreen /> : null}
+        </>
+      )}
+    </div>
+  );
+}

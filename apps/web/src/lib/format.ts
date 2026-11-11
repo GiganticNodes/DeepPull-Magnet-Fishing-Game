@@ -37,6 +37,32 @@ export function formatDuration(seconds: number): string {
   return restHours === 0 ? `${days} ${dayWord}` : `${days} ${dayWord} ${restHours} h`;
 }
 
+const METERS_PER_KILOMETER = 1_000;
+
+/** A road distance: `800 m`, `1.5 km`, `5 km`. */
+export function formatDistance(meters: number): string {
+  if (meters < METERS_PER_KILOMETER) return `${meters} m`;
+  const kilometers = meters / METERS_PER_KILOMETER;
+  return `${Number.isInteger(kilometers) ? kilometers : kilometers.toFixed(1)} km`;
+}
+
+/** A share from 0 to 1 as a whole percentage: `75%`. */
+export function formatPercent(share: number): string {
+  return `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%`;
+}
+
+const GRID_COLUMNS = 'ABCDEFGHIJKL';
+
+/**
+ * The name of a lake cell: a column letter and a row number, `A1` at the far left corner and
+ * `L12` at the near right one. The cell index is `row * 12 + column`.
+ */
+export function formatCell(cell: number): string {
+  const column = cell % GRID_COLUMNS.length;
+  const row = Math.floor(cell / GRID_COLUMNS.length);
+  return `${GRID_COLUMNS.charAt(column)}${row + 1}`;
+}
+
 /** An address shortened for display: `0x1234...abcd`. */
 export function shortAddress(address: string): string {
   return address.length <= 12 ? address : `${address.slice(0, 6)}...${address.slice(-4)}`;

@@ -37,6 +37,8 @@ export type TransactionEvent =
   | { readonly type: 'requestSignature' }
   | { readonly type: 'submitted'; readonly hash: `0x${string}` }
   | { readonly type: 'confirmed' }
+  /** The transaction was mined during an earlier visit: only what follows it is left to do. */
+  | { readonly type: 'resume' }
   /** Encrypted results are being decrypted. Actions without them skip this step. */
   | { readonly type: 'decrypt' }
   | { readonly type: 'finish' }
@@ -53,7 +55,7 @@ export const IDLE: TransactionState = {
 /** The events each phase accepts. Every phase has an exit. */
 const ALLOWED: Record<TransactionPhase, readonly TransactionEvent['type'][]> = {
   idle: ['start'],
-  preparing: ['requestSignature', 'submitted', 'fail'],
+  preparing: ['requestSignature', 'submitted', 'resume', 'fail'],
   awaitingSignature: ['submitted', 'fail'],
   pending: ['confirmed', 'fail'],
   confirmed: ['decrypt', 'finish', 'fail'],
@@ -83,6 +85,7 @@ export function transition(state: TransactionState, event: TransactionEvent): Tr
     case 'submitted':
       return { ...state, phase: 'pending', hash: event.hash };
     case 'confirmed':
+    case 'resume':
       return { ...state, phase: 'confirmed' };
     case 'decrypt':
       return { ...state, phase: 'decrypting' };
@@ -166,6 +169,37 @@ export async function runTransaction<TResult = undefined>(
       machine.send({ type: 'decrypt' });
       value = await steps.decrypt();
     }
+    machine.send({ type: 'finish' });
+    return { ok: true, value };
+  } catch (error) {
+    const failure = steps.describeFailure(error);
+    machine.send({ type: 'fail', failure });
+    return { ok: false, failure };
+  }
+}
+
+/** What is left of an action whose transaction was mined during an earlier visit. */
+export interface ResumeSteps<TResult> {
+  readonly action: string;
+  /** Finishes the action: the decryption and whatever follows it. */
+  readonly decrypt: () => Promise<TResult>;
+  readonly describeFailure: (error: unknown) => TransactionFailure;
+}
+
+/**
+ * Picks up an action after its transaction: a two step action that was interrupted between
+ * its steps is resumed here (PRD 8.8). The machine goes straight from `preparing` to
+ * `confirmed`, then through `decrypting` to `done` or `failed`.
+ */
+export async function resumeTransaction<TResult>(
+  machine: TransactionMachine,
+  steps: ResumeSteps<TResult>,
+): Promise<TransactionOutcome<TResult>> {
+  machine.send({ type: 'start', action: steps.action });
+  try {
+    machine.send({ type: 'resume' });
+    machine.send({ type: 'decrypt' });
+    const value = await steps.decrypt();
     machine.send({ type: 'finish' });
     return { ok: true, value };
   } catch (error) {
