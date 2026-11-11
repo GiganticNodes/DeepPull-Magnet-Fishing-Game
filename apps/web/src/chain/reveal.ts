@@ -1,4 +1,11 @@
-import { deepPullGameAbi, isEmptyHandle, type PublicValuesProof } from '@deeppull/fhe-client';
+import {
+  REVEAL_RACE_ERROR,
+  deepPullGameAbi,
+  finishedElsewhere,
+  proveScores,
+  type PublicValuesProof,
+  type ScoreRevealState,
+} from '@deeppull/fhe-client';
 import { RECORD_REVEAL_BATCH_MAX } from '@deeppull/game-data';
 import { parseEventLogs, type Hex, type TransactionReceipt } from 'viem';
 
@@ -29,10 +36,10 @@ export const RECORDS_ACTION = 'records';
 export const VERIFY_ACTION = 'verify';
 
 /** Progress of the score reveal, as `revealState` returns it. */
-export interface RevealState {
-  readonly scoresRevealed: boolean;
-  readonly scoresPublished: boolean;
-}
+export type RevealState = ScoreRevealState;
+
+// The steps of the reveal are shared with the reveal script of `@deeppull/season-ops`.
+export { sellerHandles } from '@deeppull/fhe-client';
 
 /** What publishing the scores needs from the chain and from the Zama SDK. */
 export interface PublishSteps {
@@ -53,14 +60,6 @@ export interface ScoreSteps extends PublishSteps {
   readonly confirm: (hash: `0x${string}`) => Promise<void>;
 }
 
-/**
- * The earnings handles the proof covers: a player who never sold has no handle, earns zero, and
- * is left out. The order stays the registration order, as `publishScores` reads it.
- */
-export function sellerHandles(handles: readonly Hex[]): Hex[] {
-  return handles.filter((handle) => !isEmptyHandle(handle));
-}
-
 async function publishedMeanwhile(steps: PublishSteps): Promise<boolean> {
   try {
     return (await steps.readState()).scoresPublished;
@@ -72,17 +71,13 @@ async function publishedMeanwhile(steps: PublishSteps): Promise<boolean> {
 /** Decrypts the revealed earnings and publishes them. Does nothing once they are published. */
 async function publish(steps: PublishSteps): Promise<void> {
   if ((await steps.readState()).scoresPublished) return;
-  const handles = sellerHandles(await steps.earningsHandles());
-  // Nobody sold: every final score is zero, and the contract checks no proof.
-  const proof =
-    handles.length === 0
-      ? { abiEncodedCleartexts: '0x' as const, decryptionProof: '0x' as const }
-      : await steps.prove(handles);
+  // Players who never sold are left out; when nobody sold, the contract checks no proof.
+  const proof = await proveScores(await steps.earningsHandles(), steps.prove);
   try {
     await steps.publish(proof.abiEncodedCleartexts, proof.decryptionProof);
   } catch (error) {
     // Lost the race against another publisher: the scores are final all the same.
-    if (steps.describeFailure(error).code === 'ScoresAlreadyPublished') return;
+    if (finishedElsewhere('publishScores', steps.describeFailure(error).code)) return;
     if (await publishedMeanwhile(steps)) return;
     throw error;
   }
@@ -113,7 +108,7 @@ export async function revealScores(
     describeFailure: steps.describeFailure,
   });
   // Somebody else revealed the scores a moment earlier: the publication is what is left.
-  if (!outcome.ok && outcome.failure.code === 'ScoresAlreadyRevealed') {
+  if (!outcome.ok && finishedElsewhere('revealScores', outcome.failure.code)) {
     return publishScores(machine, steps);
   }
   return outcome;
@@ -143,7 +138,7 @@ async function sendBatch(steps: RecordRevealSteps): Promise<`0x${string}`> {
     try {
       return await steps.send(fromRecord, RECORD_REVEAL_BATCH_MAX);
     } catch (error) {
-      const raced = steps.describeFailure(error).code === 'RevealOutOfOrder';
+      const raced = steps.describeFailure(error).code === REVEAL_RACE_ERROR;
       if (!raced || attempt >= BATCH_ATTEMPTS) throw error;
     }
   }

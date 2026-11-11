@@ -53,6 +53,7 @@ deep-pull/
 ├── tools/
 │   ├── economy-sim/              TypeScript economy simulator that reads packages/game-data
 │   │   └── reference/            Python reference simulation that produced the PRD numbers
+│   ├── season-ops/               Season reveal and Sepolia smoke test, run through the contracts wrappers (ADR 0005)
 │   ├── asset-pipeline/           glTF Transform compression, icon rendering, audio normalization
 │   └── demo-bot/                 Scripted Sepolia player for demo wallets, judge wallets, and the showcase season
 └── assets-src/
@@ -176,6 +177,7 @@ pnpm --filter @deeppull/contracts test:sepolia   # smoke tests on Sepolia
 pnpm --filter @deeppull/contracts deploy:live      # deploy the live season instance to Sepolia
 pnpm --filter @deeppull/contracts deploy:showcase  # deploy the 48 hour showcase season instance
 pnpm --filter @deeppull/contracts reveal:showcase  # after it ends: reveal scores and records, publish scores
+pnpm --filter @deeppull/contracts reveal:live      # the same for the live season; run again until it reports complete
 pnpm --filter @deeppull/economy-sim start          # prints progression percentiles
 pnpm --filter @deeppull/asset-pipeline build       # compress models, render icons, normalize audio
 pnpm --filter @deeppull/demo-bot start             # plays demo and judge wallets (reads tools/demo-bot/.env)
@@ -194,6 +196,8 @@ Each workspace that needs variables keeps a committed `.env.example` and a git i
 | Workspace | Variable | Purpose |
 |---|---|---|
 | `packages/contracts` | Hardhat configuration variables `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deployment, Sepolia tests, verification (section 3.2) |
+| `packages/contracts` | Hardhat configuration variable `SEASON_OPS_PRIVATE_KEY` | The season operations wallet that sends the reveal and plays the smoke test; never the deployer key (ADR 0005) |
+| `tools/season-ops` | `SEPOLIA_RPC_URL`, `SEASON_OPS_PRIVATE_KEY`, `LOCAL_RPC_URL` | Set by the wrapper scripts of `packages/contracts` from the keystore, in the environment of the script only; no `.env` file |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
 | `tools/demo-bot` | `SEPOLIA_RPC_URL`, `BOT_PRIVATE_KEYS` | Demo and judge wallets (testnet only) |

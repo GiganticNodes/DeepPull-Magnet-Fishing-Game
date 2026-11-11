@@ -48,6 +48,7 @@ This is a pnpm workspace monorepo orchestrated by Turborepo. The full target lay
 | `packages/config`     | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
 | `packages/game-data`  | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
 | `tools/economy-sim`   | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
+| `tools/season-ops`    | `@deeppull/season-ops`  | Season reveal and Sepolia smoke test, run through the contracts wrappers        |
 | `packages/contracts`  | `@deeppull/contracts`   | Season contracts on the Zama Protocol (FHEVM), built and tested with Hardhat 3  |
 | `packages/fhe-client` | `@deeppull/fhe-client`  | Zama SDK configuration, networks, contract bindings, and season instances       |
 | `packages/ui`         | `@deeppull/ui`          | Shared React interface primitives and the design tokens                         |
@@ -153,6 +154,18 @@ decryption.dispose();
 ```
 
 `account` is a viem local account of the wallet whose values are read; it signs the decryption permit without a prompt, so it is the player's wallet and never a session key. Sepolia uses the Node relayer of the Zama SDK and the local node its cleartext relayer. The permit stays in memory for the life of the process. Both calls ask again for about 45 seconds while a handle a transaction has just written is still being computed.
+
+## Season operations
+
+`@deeppull/season-ops` holds the scripts that decrypt outside the browser; `@deeppull/contracts` runs them through wrappers that take the secrets from the Hardhat keystore and pass them to the script in its environment only (ADR 0005).
+
+```powershell
+pnpm --filter @deeppull/contracts reveal:showcase                  # reveal a season after it ends; run again until complete
+pnpm --filter @deeppull/contracts reveal:live
+pnpm --filter @deeppull/contracts reveal:local --season dev        # rehearsals on the local node
+```
+
+The reveal reads the chain first and sends only the missing steps, so it resumes after any failure, and a step somebody else finished counts as done. The scripts sign with a separate season operations wallet (`SEASON_OPS_PRIVATE_KEY` in the keystore), never with the deployer key, and print addresses, hashes, and counts only. Procedure: [docs/runbooks/season-reveal.md](docs/runbooks/season-reveal.md).
 
 ## Dependency policy
 

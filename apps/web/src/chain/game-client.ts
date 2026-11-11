@@ -1,5 +1,7 @@
 import {
+  TRANSACTION_GAS_CAP,
   gameContract,
+  gasLimitFor,
   type GameNetwork,
   type SeasonInstance,
   type deepPullGameAbi,
@@ -30,18 +32,8 @@ type GameAbi = typeof deepPullGameAbi;
 type ReadName = ContractFunctionName<GameAbi, 'view' | 'pure'>;
 type WriteName = ContractFunctionName<GameAbi, 'nonpayable' | 'payable'>;
 
-/** Gas one transaction may use on Ethereum networks since the Osaka hardfork (EIP-7825). */
-export const TRANSACTION_GAS_CAP = 16_777_216n;
-
-/**
- * The gas limit to send with a transaction. FHE work costs the same whatever the encrypted
- * values are, but the estimate runs against the state of an earlier block, so it gets a
- * quarter of headroom, up to the cap.
- */
-export function gasLimitFor(estimate: bigint): bigint {
-  const padded = (estimate * 125n) / 100n;
-  return padded > TRANSACTION_GAS_CAP ? TRANSACTION_GAS_CAP : padded;
-}
+// The gas rules are shared with the Node scripts of `@deeppull/season-ops`.
+export { TRANSACTION_GAS_CAP, gasLimitFor };
 
 export function createGameClient(instance: SeasonInstance, network: GameNetwork) {
   const transport = http(network.chain.rpcUrls.default.http[0]);

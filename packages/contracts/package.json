@@ -17,6 +17,10 @@
     "deploy:local": "hardhat run tasks/local-season.ts --network localhost",
     "dev:local": "node tasks/local-stack.ts",
     "local:grant": "hardhat run tasks/local-grant.ts --network localhost",
+    "reveal:showcase": "node tasks/season-ops.ts reveal --season showcase --network sepolia",
+    "reveal:live": "node tasks/season-ops.ts reveal --season live --network sepolia",
+    "reveal:sepolia": "node tasks/season-ops.ts reveal --network sepolia",
+    "reveal:local": "node tasks/season-ops.ts reveal --network localhost",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && solhint \"contracts/**/*.sol\"",
     "clean": "rimraf artifacts cache"

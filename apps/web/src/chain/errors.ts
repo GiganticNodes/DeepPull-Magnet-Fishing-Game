@@ -1,3 +1,5 @@
+import { causeChain, contractErrorName } from '@deeppull/fhe-client';
+
 import type { TransactionFailure } from './transaction-machine.ts';
 
 /**
@@ -93,41 +95,19 @@ const REVERT_WORDING: Readonly<Record<string, Wording>> = {
   RecordNotRevealed: { message: 'This record has not been revealed yet.' },
 };
 
-/** The parts of an error this module reads. Every field is optional: errors come in all shapes. */
-interface ErrorLike {
-  readonly name?: unknown;
-  readonly code?: unknown;
-  readonly cause?: unknown;
-  readonly data?: { readonly errorName?: unknown } | null;
-}
-
 /** EIP-1193 code of a request the user declined. */
 const USER_REJECTED_CODE = 4001;
-const MAX_CAUSE_DEPTH = 10;
-
-/** The error and its causes, outermost first. */
-function causeChain(error: unknown): ErrorLike[] {
-  const chain: ErrorLike[] = [];
-  let current = error;
-  while (typeof current === 'object' && current !== null && chain.length < MAX_CAUSE_DEPTH) {
-    chain.push(current);
-    current = (current as ErrorLike).cause;
-  }
-  return chain;
-}
 
 export function describeFailure(error: unknown): TransactionFailure {
-  const chain = causeChain(error);
-
-  for (const link of chain) {
-    const errorName = link.data?.errorName;
-    if (link.name === 'ContractFunctionRevertedError' && typeof errorName === 'string') {
-      const wording = REVERT_WORDING[errorName];
-      return wording === undefined
-        ? { code: errorName, message: `The game refused this action (${errorName}).` }
-        : { code: errorName, ...wording };
-    }
+  const errorName = contractErrorName(error);
+  if (errorName !== undefined) {
+    const wording = REVERT_WORDING[errorName];
+    return wording === undefined
+      ? { code: errorName, message: `The game refused this action (${errorName}).` }
+      : { code: errorName, ...wording };
   }
+
+  const chain = causeChain(error);
   if (chain.some((l) => l.name === 'UserRejectedRequestError' || l.code === USER_REJECTED_CODE)) {
     return { code: 'Rejected', message: 'The wallet request was declined.' };
   }
