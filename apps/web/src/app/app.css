@@ -353,3 +353,124 @@ body {
   border-radius: 3px;
   background: #3a7485;
 }
+
+/* The season screen: the reveal steps, the Tycoon board, and the Verification page. */
+.dp-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  color: var(--dp-color-foam-300);
+  font-size: 0.85rem;
+}
+
+.dp-field select {
+  min-width: 180px;
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border: 1px solid var(--dp-color-water-500);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-100);
+  font: 0.95rem var(--dp-font);
+}
+
+.dp-field select:focus-visible {
+  outline: 2px solid var(--dp-color-foam-100);
+  outline-offset: 2px;
+}
+
+.dp-field select:disabled {
+  opacity: 0.55;
+}
+
+.dp-reveal-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-reveal-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) auto;
+  gap: var(--dp-space-3);
+  align-items: end;
+}
+
+@media (width <= 640px) {
+  .dp-reveal-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dp-tycoon {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.dp-tycoon caption {
+  margin-bottom: var(--dp-space-2);
+  color: var(--dp-color-foam-300);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.dp-tycoon th,
+.dp-tycoon td {
+  padding: var(--dp-space-2);
+  border-bottom: 1px solid var(--dp-color-water-700);
+  text-align: left;
+}
+
+.dp-tycoon th {
+  color: var(--dp-color-foam-300);
+  font-weight: 600;
+}
+
+.dp-tycoon__you td {
+  color: var(--dp-color-brass-400);
+  font-weight: 600;
+}
+
+/* A record on the Verification page: what the contract stored next to what the table says. */
+.dp-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--dp-space-1) var(--dp-space-3);
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.dp-facts dt {
+  color: var(--dp-color-foam-300);
+}
+
+.dp-facts dd {
+  margin: 0;
+}
+
+.dp-verify {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dp-space-3);
+}
+
+@media (width <= 640px) {
+  .dp-verify {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dp-verify__side {
+  padding: var(--dp-space-3);
+  border: 1px solid var(--dp-color-water-700);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+}
+
+.dp-verify__title {
+  margin: 0 0 var(--dp-space-2);
+  font-size: 0.95rem;
+}

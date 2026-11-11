@@ -1,5 +1,7 @@
+import { seasonPhase } from '@deeppull/fhe-client';
 import { Button } from '@deeppull/ui';
 
+import { useGame } from '../app/GameContext.tsx';
 import { usePlay } from '../app/PlayContext.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { secondsUntil } from '../lib/time.ts';
@@ -11,6 +13,7 @@ import { InventoryScreen } from './inventory/InventoryScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
+import { SeasonScreen, SeasonStartNotice } from './season/SeasonScreen.tsx';
 import { PurchaseStatus } from './shop/PurchaseStatus.tsx';
 import { WorkshopScreen } from './workshop/WorkshopScreen.tsx';
 
@@ -46,8 +49,11 @@ const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'journal', 'm
  * under way, or the panels of the place the player is at.
  */
 export function GameBoard() {
+  const { instance } = useGame();
   const { profile } = usePlay();
   const now = useChainNow();
+  // When the season is over, the season screen takes the place of the trip and the panels.
+  const phase = seasonPhase(instance, now);
   const panel = usePlayerStore((store) => store.panel);
   const openPanel = usePlayerStore((store) => store.openPanel);
 
@@ -61,7 +67,10 @@ export function GameBoard() {
     <div className="dp-board">
       <Hud traveling={traveling} />
       <PurchaseStatus />
-      {traveling ? (
+      {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
+      {phase === 'ended' ? (
+        <SeasonScreen />
+      ) : traveling ? (
         <>
           <TravelProgress remaining={remaining} />
           {/* Containers can be opened on the road too. */}
