@@ -48,6 +48,7 @@ This is a pnpm workspace monorepo orchestrated by Turborepo. The full target lay
 | `packages/config`     | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
 | `packages/game-data`  | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
 | `tools/economy-sim`   | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
+| `tools/season-ops`    | `@deeppull/season-ops`  | Season reveal and Sepolia smoke test, run through the contracts wrappers        |
 | `packages/contracts`  | `@deeppull/contracts`   | Season contracts on the Zama Protocol (FHEVM), built and tested with Hardhat 3  |
 | `packages/fhe-client` | `@deeppull/fhe-client`  | Zama SDK configuration, networks, contract bindings, and season instances       |
 | `packages/ui`         | `@deeppull/ui`          | Shared React interface primitives and the design tokens                         |
@@ -239,6 +240,20 @@ pnpm --filter @deeppull/demo-bot start --fast-forward       # local node only: s
 ```
 
 The full procedure, from creating and funding the wallets to forming the judge links, is in [docs/runbooks/demo-wallets.md](docs/runbooks/demo-wallets.md).
+
+## Season operations
+
+`@deeppull/season-ops` holds the scripts that decrypt outside the browser; `@deeppull/contracts` runs them through wrappers that take the secrets from the Hardhat keystore and pass them to the script in its environment only (ADR 0005).
+
+```powershell
+pnpm --filter @deeppull/contracts reveal:showcase                  # reveal a season after it ends; run again until complete
+pnpm --filter @deeppull/contracts reveal:live
+pnpm --filter @deeppull/contracts test:sepolia --game <address>    # smoke test on a short season, writes packages/contracts/SEPOLIA.md
+pnpm --filter @deeppull/contracts reveal:local --season dev        # rehearsals on the local node
+pnpm --filter @deeppull/contracts smoke:local --season dev --fast-clock
+```
+
+The reveal reads the chain first and sends only the missing steps, so it resumes after any failure, and a step somebody else finished counts as done. The scripts sign with a separate season operations wallet (`SEASON_OPS_PRIVATE_KEY` in the keystore), never with the deployer key, and print addresses, hashes, and counts only. Procedures: [docs/runbooks/season-reveal.md](docs/runbooks/season-reveal.md) and [docs/runbooks/sepolia-smoke.md](docs/runbooks/sepolia-smoke.md).
 
 ## Dependency policy
 

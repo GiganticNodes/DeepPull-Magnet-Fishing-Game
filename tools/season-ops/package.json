@@ -1,0 +1,27 @@
+{
+  "name": "@deeppull/season-ops",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Season operations for Deep Pull: the resumable season reveal and the Sepolia smoke test with its measurements",
+  "type": "module",
+  "scripts": {
+    "reveal": "node src/reveal-season.ts",
+    "smoke": "node src/sepolia-smoke.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@deeppull/contracts": "workspace:*",
+    "@deeppull/fhe-client": "workspace:*",
+    "@deeppull/game-data": "workspace:*",
+    "viem": "2.55.19"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -5,5 +5,7 @@ export * from './decryption.ts';
 export type { HandleDecryption, PublicValuesProof } from './handle-decryption.ts';
 export * from './networks.ts';
 export * from './retry.ts';
+export * from './season-reveal.ts';
 export * from './seasons.ts';
+export * from './transactions.ts';
 export * from './zama-config.ts';

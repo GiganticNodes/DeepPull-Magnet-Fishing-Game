@@ -7,5 +7,8 @@ cache/
 ignition/deployments/chain-31337/
 ignition/deployments/local-*/
 
+# Short Sepolia seasons for the smoke test (docs/runbooks/sepolia-smoke.md)
+ignition/deployments/smoke-*/
+
 # Seasons on a local node: `pnpm deploy:local` and the `rehearse:<season>` scripts
 deployments/localhost/

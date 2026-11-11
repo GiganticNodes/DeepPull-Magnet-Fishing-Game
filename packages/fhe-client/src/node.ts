@@ -21,7 +21,8 @@ import { gameNetwork, type GameNetwork, type NetworkName } from './networks.ts';
  * The entry of `@deeppull/fhe-client` for Node scripts (`@deeppull/fhe-client/node`): the season
  * scripts, the Sepolia smoke test, and the demo bot. It loads neither React nor wagmi, so a
  * script runs it without a DOM. Besides the decryption it carries the parts of the package that
- * need no browser: networks, season instances, the contract ABI, and the handle helpers.
+ * need no browser: networks, season instances, the contract ABI, the handle helpers, the season
+ * reveal planner, and the transaction helpers.
  */
 
 export type { SeasonDeployment } from './codegen/emit.ts';
@@ -30,7 +31,9 @@ export * from './contract.ts';
 export type { HandleDecryption, PublicValuesProof } from './handle-decryption.ts';
 export * from './networks.ts';
 export * from './retry.ts';
+export * from './season-reveal.ts';
 export * from './seasons.ts';
+export * from './transactions.ts';
 
 /**
  * The relayer of a network for a Node process: the Node relayer of the Zama Protocol on Sepolia,
