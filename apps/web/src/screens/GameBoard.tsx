@@ -13,6 +13,8 @@ import { useInputCapture } from '../systems/input/input.ts';
 import { locationOf } from '../systems/travel.ts';
 import { focusOf } from '../systems/world-sync.ts';
 import { NoticeBoard } from './board/NoticeBoard.tsx';
+import { CreditsScreen } from './credits/CreditsScreen.tsx';
+import { DialogueLayer } from './dialogue/DialogueLayer.tsx';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
 import { Hud } from './hud/Hud.tsx';
 import { InventoryScreen } from './inventory/InventoryScreen.tsx';
@@ -105,6 +107,8 @@ export function GameBoard() {
     <div className="dp-board">
       <WorldLayer paused={fishingOpen} />
       <WorldSync />
+      <DialogueLayer />
+      <CreditsScreen />
       <Hud traveling={traveling} />
       <PurchaseStatus />
       <ExhibitStatus />

@@ -1,0 +1,35 @@
+/* The credits sheet: rows from CREDITS.md, with the use and the source behind each row. */
+
+.dp-credits__details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--dp-space-1) var(--dp-space-3);
+  margin: 0;
+  color: var(--dp-reed);
+  font-size: var(--dp-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dp-credits__details dt {
+  color: var(--dp-haze);
+}
+
+.dp-credits__details dd {
+  margin: 0;
+}
+
+.dp-credits a {
+  color: var(--dp-reed);
+  text-decoration-color: var(--dp-haze);
+  text-underline-offset: 2px;
+}
+
+.dp-credits a:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-credits code {
+  font-family: inherit;
+  color: var(--dp-haze);
+}

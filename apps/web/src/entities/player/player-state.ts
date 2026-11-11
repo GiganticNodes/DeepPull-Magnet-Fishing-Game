@@ -1,0 +1,37 @@
+import type { Pose } from '../../systems/world-layout.ts';
+
+/**
+ * Where the player on foot is, for the frame loops of other parts of the world (characters that
+ * turn to the player, a camera, a debug readout). The on foot rig writes it every frame; readers
+ * only read it, inside their own frame loops. A presentation value: it never reaches the chain.
+ */
+export interface PlayerState {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** True while the player walks: on foot in Town or at a lake. */
+  onFoot: boolean;
+  /** Walking speed now, in meters per second. */
+  speed: number;
+}
+
+export const playerState: PlayerState = { x: 0, y: 0, z: 0, heading: 0, onFoot: false, speed: 0 };
+
+let requestedSpawn: Pose | undefined;
+
+/**
+ * Asks the on foot rig to put the player at `pose` the next time the player stands up, for
+ * example beside the vehicle the driving system just parked. Without a request, the player
+ * stands up at the spawn of the area.
+ */
+export function requestSpawn(pose: Pose): void {
+  requestedSpawn = pose;
+}
+
+/** Takes the pending spawn request, once. */
+export function takeSpawnRequest(): Pose | undefined {
+  const pose = requestedSpawn;
+  requestedSpawn = undefined;
+  return pose;
+}
