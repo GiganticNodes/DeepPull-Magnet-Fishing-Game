@@ -1,0 +1,23 @@
+{
+  "name": "@deeppull/economy-sim",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Economy simulator for Deep Pull: per cast analytics and the Monte Carlo progression of PRD section 9",
+  "type": "module",
+  "scripts": {
+    "start": "pnpm --filter @deeppull/game-data build && node src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@deeppull/game-data": "workspace:*"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

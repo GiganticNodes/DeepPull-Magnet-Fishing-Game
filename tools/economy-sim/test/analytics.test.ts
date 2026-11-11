@@ -1,0 +1,171 @@
+import {
+  magnetCapacityGrams,
+  type LakeId,
+  type MagnetLevel,
+  type ToolClass,
+  type ZoneId,
+} from '@deeppull/game-data';
+import { describe, expect, it } from 'vitest';
+
+import {
+  ZONE_CELLS,
+  castOutcome,
+  fishingIncomePerMinute,
+  reachableZones,
+  zonesByValue,
+} from '../src/analytics.ts';
+
+interface Stage {
+  readonly label: string;
+  readonly lakeId: LakeId;
+  readonly zone: ZoneId;
+  readonly toolClass: ToolClass;
+  readonly level: MagnetLevel;
+  /** Empty, Stuck, Hazard, Caught in percent, then coins per cast: PRD section 9.3. */
+  readonly prd: readonly [number, number, number, number, number];
+}
+
+const PRD_STAGES: readonly Stage[] = [
+  {
+    label: 'Start, rope level 1, Village Pond Shore',
+    lakeId: 1,
+    zone: 0,
+    toolClass: 1,
+    level: 1,
+    prd: [21, 27, 2, 50, 9.6],
+  },
+  {
+    label: 'Rope level 3, Village Pond Mid',
+    lakeId: 1,
+    zone: 1,
+    toolClass: 1,
+    level: 3,
+    prd: [18, 18, 4, 60, 24.8],
+  },
+  {
+    label: 'Pickup level 3, Forest Lake Deep',
+    lakeId: 2,
+    zone: 2,
+    toolClass: 2,
+    level: 3,
+    prd: [16, 0, 6, 78, 78.4],
+  },
+  {
+    label: 'Pickup level 3, City River Deep',
+    lakeId: 3,
+    zone: 2,
+    toolClass: 2,
+    level: 3,
+    prd: [17, 35, 4, 44, 55.6],
+  },
+  {
+    label: 'Heavy truck level 3, City River Deep',
+    lakeId: 3,
+    zone: 2,
+    toolClass: 3,
+    level: 3,
+    prd: [17, 13, 4, 66, 144.0],
+  },
+  {
+    label: 'Crane level 1, Quarry Lake Deep',
+    lakeId: 4,
+    zone: 2,
+    toolClass: 4,
+    level: 1,
+    prd: [18, 1, 4, 77, 268.4],
+  },
+  {
+    label: 'Crane level 3, Quarry Lake Deep',
+    lakeId: 4,
+    zone: 2,
+    toolClass: 4,
+    level: 3,
+    prd: [18, 0, 4, 78, 402.4],
+  },
+];
+
+describe('castOutcome', () => {
+  it.each(PRD_STAGES)('matches PRD 9.3 for: $label', (stage) => {
+    const outcome = castOutcome(
+      stage.lakeId,
+      stage.zone,
+      magnetCapacityGrams(stage.toolClass, stage.level),
+    );
+    const [empty, stuck, hazard, caught, coins] = stage.prd;
+    // The PRD prints whole percent and one decimal of coins.
+    expect(Math.abs(outcome.empty * 100 - empty)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(outcome.stuck * 100 - stuck)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(outcome.hazard * 100 - hazard)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(outcome.caught * 100 - caught)).toBeLessThanOrEqual(0.6);
+    expect(Math.abs(outcome.coins - coins)).toBeLessThanOrEqual(0.05);
+  });
+
+  it('splits every cast into Empty, Stuck, Hazard, or Caught', () => {
+    for (const stage of PRD_STAGES) {
+      const outcome = castOutcome(
+        stage.lakeId,
+        stage.zone,
+        magnetCapacityGrams(stage.toolClass, stage.level),
+      );
+      expect(outcome.empty + outcome.stuck + outcome.hazard + outcome.caught).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('never gets stuck when the tool lifts everything the lake holds', () => {
+    expect(castOutcome(2, 2, magnetCapacityGrams(2, 3)).stuck).toBe(0);
+  });
+
+  it('catches nothing and earns nothing with a capacity of zero', () => {
+    const outcome = castOutcome(1, 0, 0);
+    expect(outcome.caught).toBe(0);
+    expect(outcome.hazard).toBe(0);
+    expect(outcome.coins).toBe(0);
+    expect(outcome.cargoGrams).toBe(0);
+    expect(outcome.stuck).toBeCloseTo(1 - outcome.empty, 12);
+  });
+
+  it('counts 14.3 percent of Shore cells as valuable whatever the tool', () => {
+    expect((castOutcome(1, 0, 0).valuableChance * 100).toFixed(1)).toBe('14.3');
+    expect((castOutcome(4, 0, 1_500_000).valuableChance * 100).toFixed(1)).toBe('14.3');
+  });
+
+  it('earns the valuable share of the coins from valuable cells', () => {
+    const outcome = castOutcome(3, 2, magnetCapacityGrams(4, 3));
+    expect(outcome.valuableCoins).toBeGreaterThan(0);
+    expect(outcome.valuableCoins).toBeLessThan(outcome.coins + 300);
+  });
+
+  it('returns the same object for the same arguments', () => {
+    expect(castOutcome(1, 0, 2_000)).toBe(castOutcome(1, 0, 2_000));
+  });
+});
+
+describe('zones', () => {
+  it('lists 80 Shore, 48 Mid, and 16 Deep cells in ascending order', () => {
+    expect(ZONE_CELLS.map((cells) => cells.length)).toEqual([80, 48, 16]);
+    for (const cells of ZONE_CELLS) {
+      expect(cells).toEqual([...cells].sort((a, b) => a - b));
+    }
+  });
+
+  it('reaches Shore, then Mid, then Deep with cable levels 1 to 3', () => {
+    expect(reachableZones(1)).toEqual([0]);
+    expect(reachableZones(2)).toEqual([0, 1]);
+    expect(reachableZones(3)).toEqual([0, 1, 2]);
+  });
+
+  it('orders the reachable zones by expected coins, best first', () => {
+    expect(zonesByValue(4, 3, 1_500_000)).toEqual([2, 1, 0]);
+    expect(zonesByValue(4, 1, 1_500_000)).toEqual([0]);
+  });
+});
+
+describe('fishingIncomePerMinute', () => {
+  it('earns 28.9 coins per minute at the start, as the reference prints', () => {
+    expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('28.9');
+  });
+
+  it('earns 552.0 coins per minute with the level 3 crane at Quarry Lake', () => {
+    expect(fishingIncomePerMinute(4, 4, 1_500_000, 3).toFixed(1)).toBe('552.0');
+  });
+});
