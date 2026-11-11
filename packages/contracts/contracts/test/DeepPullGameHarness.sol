@@ -3,6 +3,8 @@ pragma solidity ^0.8.24;
 
 import {FHE, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {DeepPullGame} from "../core/DeepPullGame.sol";
+import {GameTypes} from "../libraries/GameTypes.sol";
+import {ContainerLogic} from "../logic/ContainerLogic.sol";
 
 /// @title Test harness for DeepPullGame
 /// @notice Adds setters that put a player into a chosen public or encrypted state, so that a test
@@ -93,6 +95,47 @@ contract DeepPullGameHarness is DeepPullGame {
         FHE.allow(cargoGrams, player);
         FHE.allowThis(cargoValue);
         FHE.allow(cargoValue, player);
+    }
+
+    /// @notice Appends a cast record that carries a chosen outcome word, as if the item had been
+    /// caught with the given vehicle. The roll and the result stay empty.
+    /// @param player The wallet address.
+    /// @param vehicleClass Vehicle whose cargo holds the catch, 1 to 4.
+    /// @param outcomeWord The packed outcome word, 0 for a record without an outcome.
+    function pushRecord(address player, uint8 vehicleClass, uint64 outcomeWord) public {
+        GameTypes.CastRecord storage record = _s.records[player].push();
+        record.lakeId = 1;
+        record.toolClass = 1;
+        record.vehicleClass = vehicleClass;
+        record.cargoEpoch = _s.players[player].cargoEpoch[vehicleClass - 1];
+        record.timestamp = uint64(block.timestamp);
+        euint64 outcome = FHE.asEuint64(outcomeWord);
+        record.outcome = outcome;
+        FHE.allowThis(outcome);
+        FHE.allow(outcome, player);
+    }
+
+    /// @notice Appends a cast record and opens it with a chosen tier roll and variant.
+    /// @param player The wallet address.
+    /// @param vehicleClass Vehicle whose cargo holds the catch, 1 to 4.
+    /// @param outcomeWord The packed outcome word of the catch.
+    /// @param tierRoll Tier roll, 0 to 255.
+    /// @param variant Content variant, 0 to 3.
+    function pushAndOpen(
+        address player,
+        uint8 vehicleClass,
+        uint64 outcomeWord,
+        uint8 tierRoll,
+        uint8 variant
+    ) external {
+        pushRecord(player, vehicleClass, outcomeWord);
+        ContainerLogic.openWith(
+            _s,
+            player,
+            _s.records[player].length - 1,
+            FHE.asEuint8(tierRoll),
+            FHE.asEuint8(variant)
+        );
     }
 
     /// @notice Sets the coin balance, with the grants of the ACL matrix.

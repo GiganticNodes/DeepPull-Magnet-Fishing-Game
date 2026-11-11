@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {ebool, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {ebool, euint8, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title External API of one Deep Pull season instance
@@ -19,6 +19,8 @@ interface IDeepPullGame {
     event Towed(address indexed player, uint8 vehicleClass);
     /// @notice A player cast at a cell. What the cast produced stays encrypted.
     event Cast(address indexed player, uint8 lakeId, uint16 cellIndex, uint8 toolClass, uint256 recordId);
+    /// @notice A player opened a cast record. Whether it held a container stays encrypted.
+    event ContainerOpened(address indexed player, uint256 recordId);
     /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
     event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
     /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
@@ -88,6 +90,12 @@ interface IDeepPullGame {
     error CellCoolingDown(uint64 readyAt);
     /// @notice The minimum interval between two casts has not passed.
     error CastTooSoon(uint64 readyAt);
+    /// @notice The player has no cast record with this id.
+    error UnknownRecord(uint256 recordId);
+    /// @notice The cargo this record was in has been sold.
+    error RecordSold(uint256 recordId);
+    /// @notice The record was opened before.
+    error AlreadyOpened(uint256 recordId);
     /// @notice Selling and buying happen in Town.
     error NotInTown();
     /// @notice The player already has a purchase that waits for its finalization.
@@ -155,6 +163,17 @@ interface IDeepPullGame {
         uint8 lakeId,
         uint16 cellIndex
     ) external view returns (bool generated, uint64 lastCastAt);
+
+    /// @notice Opens a cast record that is still in the cargo. A container adds the value of its
+    /// content to the cargo, or a Torn Treasure Map to the map counter; any other record produces
+    /// nothing. The content code becomes decryptable by the player's wallet.
+    /// @param recordId The cast record to open.
+    function openContainer(uint256 recordId) external;
+
+    /// @notice Handle of a player's encrypted Torn Treasure Map counter. A zero handle means zero.
+    /// @param player The wallet address.
+    /// @return maps The counter handle, decryptable by the wallet only.
+    function mapCountOf(address player) external view returns (euint8 maps);
 
     /// @notice Sells the whole cargo of one owned vehicle in Town. Works while paused. Closes when
     /// the season ends: lifetime earnings are final from then on.

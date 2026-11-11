@@ -12,18 +12,18 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 
 | Function | Public state | Gas | Of the cap |
 | --- | --- | --- | --- |
-| `initLakeZone` | Smallest table, 27 entries | 2,997,048 | 17.9% |
-| `initLakeZone` | Largest table, 48 entries | 5,260,349 | 31.4% |
-| `register` | With a session key and gas money for it | 390,250 | 2.3% |
-| `setSession` | Replaces the session key, with gas money for the new one | 69,642 | 0.4% |
+| `initLakeZone` | Smallest table, 27 entries | 3,000,986 | 17.9% |
+| `initLakeZone` | Largest table, 48 entries | 5,267,332 | 31.4% |
+| `register` | With a session key and gas money for it | 390,228 | 2.3% |
+| `setSession` | Replaces the session key, with gas money for the new one | 69,685 | 0.4% |
 | `travel` | Starter car, which burns no fuel, to a lake and back | 49,144 to 71,050 | 0.4% |
 | `travel` | Pickup, which burns fuel, to Quarry Lake | 47,515 | 0.3% |
 | `towToTown` | Pickup at Quarry Lake with an empty tank | 365,986 | 2.2% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,813,381 | 52.5% |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,650,101 to 8,223,039 | 49.0% |
-| `sellCargo` | Loaded hold, two cargo values | 374,399 | 2.2% |
-| `sellCargo` | Hold not loaded since the last sale | 425,133 | 2.5% |
-| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,120 to 485,082 | 2.9% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,508,820 | 50.7% |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,624,059 to 8,236,797 | 49.1% |
+| `sellCargo` | Loaded hold, two cargo values | 374,378 | 2.2% |
+| `sellCargo` | Hold not loaded since the last sale | 425,112 | 2.5% |
+| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,143 to 485,105 | 2.9% |
 | `finalizePurchase` | Proof of a paid magnet upgrade | 268,482 | 1.6% |
 | `finalizePurchase` | Proof of a purchase the coins did not cover | 257,343 | 1.5% |
 
@@ -34,12 +34,13 @@ A deployed contract may hold at most 24,576 bytes of code (EIP-170).
 | Contract | Code size in bytes | Of the limit | Deployment gas |
 | --- | --- | --- | --- |
 | `LakeTables` | 4,783 | 19.5% | 1,079,341 |
-| `PlayerLogic` | 5,605 | 22.8% | 1,262,948 |
-| `CastLogic` | 9,442 | 38.4% | 2,093,675 |
+| `PlayerLogic` | 5,605 | 22.8% | 1,262,960 |
+| `CastLogic` | 9,698 | 39.5% | 2,149,056 |
 | `ShopLogic` | 8,604 | 35.0% | 1,913,087 |
-| `DeepPullGame` | 8,761 | 35.6% | 3,044,671 |
+| `ContainerLogic` | 5,464 | 22.2% | 1,234,302 |
+| `DeepPullGame` | 9,014 | 36.7% | 4,857,518 |
 
-Deploying one season costs 62,817,935 gas: 9,393,722 for the contracts above and 53,424,213 for the 12 `initLakeZone` transactions.
+Deploying one season costs 65,991,223 gas: 12,496,264 for the contracts above and 53,494,959 for the 12 `initLakeZone` transactions.
 
 ## Gas of a full progression
 
@@ -47,12 +48,12 @@ An estimate for funding session keys and judge wallets. The counts are the media
 
 | Transaction | Count | Gas each | Gas |
 | --- | --- | --- | --- |
-| `register` | 1 | 390,250 | 390,250 |
-| `cast` | 374 | 8,223,039 | 3,075,416,586 |
+| `register` | 1 | 390,228 | 390,228 |
+| `cast` | 374 | 8,236,797 | 3,080,562,078 |
 | `travel`, 25 round trips | 50 | 71,050 | 3,552,500 |
-| `sellCargo` | 25 | 374,399 | 9,359,975 |
-| `requestPurchase`, 16 upgrades and 25 fuel purchases | 41 | 485,082 | 19,888,362 |
+| `sellCargo` | 25 | 374,378 | 9,359,450 |
+| `requestPurchase`, 16 upgrades and 25 fuel purchases | 41 | 485,105 | 19,889,305 |
 | `finalizePurchase` | 41 | 268,482 | 11,007,762 |
-| Total | 532 |  | 3,119,615,435 |
+| Total | 532 |  | 3,124,761,323 |
 
 At a gas price of 1 gwei this is 3.12 ETH, and the cost scales with the gas price. Container openings, detector scans, treasure maps, missions, and museum exhibits are added to this estimate when their functions exist.

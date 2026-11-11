@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, ebool, euint8, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {ContainerTables} from "../generated/ContainerTables.sol";
 import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
 import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 import {CastLogic} from "../logic/CastLogic.sol";
+import {ContainerLogic} from "../logic/ContainerLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
 import {ShopLogic} from "../logic/ShopLogic.sol";
 
@@ -58,6 +60,13 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
         euint32 zero32 = FHE.asEuint32(0);
         FHE.allowThis(zero32);
         _s.zero32 = zero32;
+        euint16 zero16 = FHE.asEuint16(0);
+        FHE.allowThis(zero16);
+        _s.zero16 = zero16;
+
+        // The container tables are small: their leaves are stored here, not by a later call.
+        FheLookup.storeLeaves(ContainerTables.thresholdWords(), _s.containerLeaves);
+        FheLookup.storeLeaves(ContainerTables.tierWords(), _s.tierLeaves);
     }
 
     /// @inheritdoc IDeepPullGame
@@ -90,6 +99,16 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function cast(uint16 cellIndex, uint8 toolClass) external whenRunning {
         CastLogic.cast(_s, _player(), cellIndex, toolClass);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function openContainer(uint256 recordId) external whenRunning {
+        ContainerLogic.openContainer(_s, _player(), recordId);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function mapCountOf(address player) external view returns (euint8 maps) {
+        return _s.secrets[player].mapCount;
     }
 
     /// @inheritdoc IDeepPullGame

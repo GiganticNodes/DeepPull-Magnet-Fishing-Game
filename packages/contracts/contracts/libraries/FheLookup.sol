@@ -47,10 +47,8 @@ library FheLookup {
     }
 
     /// @notice Selects the outcome word of the roll range that holds `roll`.
-    /// @dev Bottom up pairwise merge. A part covers a run of consecutive entries; joining two
-    /// neighbors keeps the right part when the roll is at or above the right part's first lower
-    /// bound. An odd part carries over to the next round. For `n` entries this is `n - 1`
-    /// comparisons and `n - 1` selects, with a depth of one comparison plus `ceil(log2 n)` selects.
+    /// @dev For `n` entries this is `n - 1` scalar comparisons and `n - 1` selects, with a depth
+    /// of one comparison plus `ceil(log2 n)` selects.
     /// @param roll The encrypted 16 bit roll.
     /// @param lowerBounds Sorted lower bounds of the roll ranges, 2 bytes each, big endian.
     /// @param leaves One stored leaf handle per roll range.
@@ -66,6 +64,26 @@ library FheLookup {
             revert TableSizeMismatch(lowerBounds.length / BOUND_BYTES, count);
         }
 
+        ebool[] memory atOrAbove = new ebool[](count - 1);
+        for (uint256 entry = 1; entry < count; ++entry) {
+            atOrAbove[entry - 1] = FHE.ge(roll, _lowerBoundAt(lowerBounds, entry));
+        }
+        return selectByFlags(atOrAbove, leaves);
+    }
+
+    /// @notice Selects the leaf of the last entry whose lower bound the key has reached.
+    /// @dev The tree of every lookup. Bottom up pairwise merge: a part covers a run of consecutive
+    /// entries, and joining two neighbors keeps the right part when the key has reached the right
+    /// part's first lower bound. An odd part carries over to the next round. The flags must be
+    /// monotone: a key that reached an entry has reached every entry before it.
+    /// @param atOrAbove Flag `k - 1` says that the key is at or above the lower bound of entry `k`.
+    /// @param leaves One stored leaf handle per entry, one more than there are flags.
+    /// @return word The encrypted word of the selected entry.
+    function selectByFlags(ebool[] memory atOrAbove, euint64[] storage leaves) internal returns (euint64 word) {
+        uint256 count = leaves.length;
+        if (count == 0) revert EmptyTable();
+        if (atOrAbove.length + 1 != count) revert TableSizeMismatch(atOrAbove.length + 1, count);
+
         euint64[] memory values = new euint64[](count);
         // First entry that each part covers.
         uint256[] memory starts = new uint256[](count);
@@ -77,7 +95,7 @@ library FheLookup {
         while (count > 1) {
             uint256 merged = 0;
             for (uint256 left = 0; left + 1 < count; left += 2) {
-                ebool inRightPart = FHE.ge(roll, _lowerBoundAt(lowerBounds, starts[left + 1]));
+                ebool inRightPart = atOrAbove[starts[left + 1] - 1];
                 values[merged] = FHE.select(inRightPart, values[left + 1], values[left]);
                 starts[merged] = starts[left];
                 ++merged;

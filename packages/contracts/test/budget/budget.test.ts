@@ -28,6 +28,7 @@ import {
 } from '../helpers/budget-report.ts';
 import {
   CAST_LOGIC_LIBRARY,
+  CONTAINER_LOGIC_LIBRARY,
   DAY,
   deployGame,
   latestTime,
@@ -150,6 +151,10 @@ void describe('HCU and gas budgets', async function () {
       'ShopLogic',
       await viem.sendDeploymentTransaction('ShopLogic'),
     );
+    const containerLogic = await deployed(
+      'ContainerLogic',
+      await viem.sendDeploymentTransaction('ContainerLogic'),
+    );
     const seasonStart = await latestTime(connection);
     await deployed(
       'DeepPullGame',
@@ -162,6 +167,7 @@ void describe('HCU and gas budgets', async function () {
             [PLAYER_LOGIC_LIBRARY]: playerLogic,
             [CAST_LOGIC_LIBRARY]: castLogic,
             [SHOP_LOGIC_LIBRARY]: shopLogic,
+            [CONTAINER_LOGIC_LIBRARY]: containerLogic,
           },
         },
       ),
@@ -352,7 +358,11 @@ void describe('HCU and gas budgets', async function () {
       ],
     };
 
-    assert.equal(contracts.length, 5, 'not every contract of a season was measured');
+    assert.deepEqual(
+      contracts.map((contract) => contract.name),
+      ['LakeTables', 'PlayerLogic', 'CastLogic', 'ShopLogic', 'ContainerLogic', 'DeepPullGame'],
+      'not every contract of a season was measured',
+    );
     assert.deepEqual(budgetViolations(report), []);
 
     const hcuReport = renderHcuReport(report);

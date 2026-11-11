@@ -70,11 +70,46 @@ library GameTypes {
         uint32 cargoEpoch;
         uint64 timestamp;
         bool opened;
-        uint8 exhibitState; // 0 none, 1 requested, 2 finalized
+        uint8 exhibitState; // one of the EXHIBIT constants
         euint16 roll; // the roll this cast used; contract only until the season reveal
         euint8 result; // 0 to 6
         euint64 outcome; // zero unless Caught or Hazard
         euint16 contentCode; // zero unless an opened container
+    }
+
+    /// @dev Exhibit states of a cast record. The request fixes which handles the proof covers.
+    uint8 internal constant EXHIBIT_NONE = 0;
+    uint8 internal constant EXHIBIT_REQUESTED = 1; // outcome word
+    uint8 internal constant EXHIBIT_REQUESTED_WITH_CONTENT = 2; // outcome word and content code
+    uint8 internal constant EXHIBIT_FINALIZED = 3;
+
+    /// @notice One detector scan. Only the scanning player may decrypt the signals.
+    struct ScanRecord {
+        uint8 lakeId;
+        uint16 centerCell;
+        uint8 radius;
+        uint64 timestamp;
+        euint8[] signals; // row by row over the clipped window: 0 nothing, 1 metal, 2 valuable
+    }
+
+    /// @notice The public museum collection of a player.
+    struct Museum {
+        uint64 itemMask; // lakebed codes 1 to 61, code c is bit c
+        uint32 contentMask; // content codes 101 to 124, code c is bit c - 101
+        uint32 points;
+        uint64 pointsReachedAt; // when the points last rose: the earlier time wins a tie
+    }
+
+    /// @notice The public counters of a player at their first action of a day. Mission progress
+    /// is the difference to the current counters.
+    struct DaySnapshot {
+        uint32 day;
+        uint32 casts;
+        uint32 castsMidOrDeep;
+        uint32 trips;
+        uint32 purchases;
+        uint32 exhibits;
+        uint32[4] castsPerLake;
     }
 
     /// @notice A purchase that waits for the public decryption of its success flag.
@@ -106,5 +141,17 @@ library GameTypes {
         euint8[7] resultCodes; // trivial encryptions of 0 to 6, stored once
         euint64 zero64; // trivial encryption of 0, stored once
         euint32 zero32; // trivial encryption of 0, stored once
+        euint16 zero16; // trivial encryption of 0, stored once
+        euint64[] containerLeaves; // packed thresholds of the nine containers, stored once
+        euint64[] tierLeaves; // one word per content tier, stored once
+        mapping(address player => ScanRecord[]) scans;
+        mapping(address player => Museum) museum;
+        mapping(uint8 code => address player) firstFinder;
+        mapping(address player => DaySnapshot) daySnapshot;
+        mapping(address player => mapping(uint32 day => uint8 claimedMask)) missionClaimed;
+        bool scoresRevealed;
+        bool scoresPublished;
+        mapping(address player => uint64) finalEarnings;
+        mapping(address player => uint256 count) recordsRevealed;
     }
 }
