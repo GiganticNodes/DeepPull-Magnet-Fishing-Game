@@ -353,3 +353,138 @@ body {
   border-radius: 3px;
   background: #3a7485;
 }
+
+/* The museum: finds to register, the collection, the plaques, and the public boards. */
+.dp-museum__section {
+  align-items: stretch;
+}
+
+.dp-museum__wide {
+  align-self: stretch;
+}
+
+.dp-museum__note,
+.dp-museum__score {
+  margin: 0;
+}
+
+.dp-museum__note {
+  color: var(--dp-color-foam-300);
+  font-size: 0.9rem;
+}
+
+.dp-museum__sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--dp-space-3);
+}
+
+.dp-museum__section summary {
+  padding: var(--dp-space-1) 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dp-museum__section summary:focus-visible {
+  outline: 2px solid var(--dp-color-foam-100);
+  outline-offset: 2px;
+}
+
+/* One tile per entry: a dashed outline until it is registered. The text says it too. */
+.dp-collection {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--dp-space-2);
+  margin: var(--dp-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-collection__entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  padding: var(--dp-space-2);
+  border: 1px dashed var(--dp-color-water-500);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+  color: var(--dp-color-foam-300);
+  font-size: 0.85rem;
+}
+
+.dp-collection__entry--registered {
+  border-style: solid;
+  border-color: var(--dp-color-brass-600);
+  color: var(--dp-color-foam-100);
+}
+
+.dp-collection__name {
+  font-weight: 600;
+}
+
+.dp-collection__state {
+  font-size: 0.75rem;
+}
+
+.dp-collection__entry--registered .dp-collection__state {
+  color: var(--dp-color-moss-500);
+}
+
+/* A plaque: a brass frame with the find and its first finder. */
+.dp-plaques {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--dp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border: 2px solid var(--dp-color-brass-600);
+  border-radius: var(--dp-radius);
+  background: var(--dp-color-water-900);
+}
+
+.dp-plaque__finder {
+  color: var(--dp-color-foam-300);
+  font-size: 0.85rem;
+}
+
+/* Tables of the boards: they scroll sideways on a narrow screen instead of squeezing. */
+.dp-table-wrap {
+  align-self: stretch;
+  overflow-x: auto;
+}
+
+.dp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.dp-table caption {
+  padding-bottom: var(--dp-space-2);
+  color: var(--dp-color-foam-300);
+  text-align: left;
+}
+
+.dp-table th,
+.dp-table td {
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-bottom: 1px solid var(--dp-color-water-700);
+  text-align: left;
+  vertical-align: top;
+}
+
+.dp-table thead th {
+  color: var(--dp-color-foam-300);
+}
+
+.dp-table__row--self {
+  background: rgb(224 179 84 / 12%);
+}

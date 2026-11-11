@@ -4,6 +4,7 @@ import { useConnection } from 'wagmi';
 
 import { useGame } from '../app/GameContext.tsx';
 import { PlayContext, type Play } from '../app/PlayContext.tsx';
+import { ExhibitProvider } from '../chain/ExhibitProvider.tsx';
 import { PurchaseProvider } from '../chain/PurchaseProvider.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { usePlayerProfile, useSessionStatus } from '../chain/use-player.ts';
@@ -46,7 +47,9 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
       <PermitGate>
         <RecordBookLoader />
         <PurchaseProvider>
-          <GameBoard />
+          <ExhibitProvider>
+            <GameBoard />
+          </ExhibitProvider>
         </PurchaseProvider>
       </PermitGate>
     </PlayContext>
