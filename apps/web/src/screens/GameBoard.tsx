@@ -13,6 +13,7 @@ import { JournalScreen } from './journal/JournalScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
+import { MuseumScreen } from './museum/MuseumScreen.tsx';
 import { SettingsScreen } from './settings/SettingsScreen.tsx';
 import { PurchaseStatus } from './shop/PurchaseStatus.tsx';
 import { MarketStall } from './stall/MarketStall.tsx';
@@ -96,7 +97,7 @@ export function GameBoard() {
 
           {open === 'stall' ? <MarketStall /> : null}
 
-          {/* Panel slot: museum. */}
+          {open === 'museum' ? <MuseumScreen /> : null}
 
           {open === 'journal' ? <JournalScreen /> : null}
 
