@@ -53,6 +53,7 @@ deep-pull/
 ├── tools/
 │   ├── economy-sim/              TypeScript economy simulator that reads packages/game-data
 │   │   └── reference/            Python reference simulation that produced the PRD numbers
+│   ├── season-ops/               Season reveal and Sepolia smoke test, run through the contracts wrappers (ADR 0005)
 │   ├── asset-pipeline/           glTF Transform compression, icon rendering, audio normalization
 │   └── demo-bot/                 Scripted Sepolia player for demo wallets, judge wallets, and the showcase season
 └── assets-src/
@@ -68,7 +69,7 @@ deep-pull/
 | A Solidity contract, library, or interface | `packages/contracts/contracts/` (subfolders: `core/`, `logic/`, `libraries/`, `interfaces/`, `generated/`) |
 | A contract test | `packages/contracts/test/` mirroring the contract path |
 | A deployment module or maintenance task | `packages/contracts/ignition/modules/` or `packages/contracts/tasks/` |
-| Measured HCU or gas numbers | `packages/contracts/HCU.md`, `packages/contracts/GAS.md` (written by the measurement tests) |
+| Measured HCU or gas numbers | `packages/contracts/HCU.md`, `packages/contracts/GAS.md` (written by the measurement tests), `packages/contracts/SEPOLIA.md` (written by `test:sepolia`) |
 | Deployed addresses | `packages/contracts/deployments/sepolia/<season>.json` (committed) |
 | Item, lake, odds, price, upgrade, fuel, mission, museum, or dialogue data | `packages/game-data/src/` (never hard code these anywhere else) |
 | Generated Solidity tables or JSON from game data | Written by codegen into `packages/contracts/contracts/generated/` and `packages/game-data/dist/` only |
@@ -172,10 +173,11 @@ pnpm typecheck
 pnpm --filter @deeppull/game-data codegen        # regenerate Solidity tables and JSON
 pnpm --filter @deeppull/contracts test           # Hardhat tests on the FHEVM mock
 pnpm --filter @deeppull/contracts test:budget    # HCU and gas measurement tests, rewrites HCU.md and GAS.md
-pnpm --filter @deeppull/contracts test:sepolia   # smoke tests on Sepolia
+pnpm --filter @deeppull/contracts test:sepolia --game <address>   # smoke test on a short Sepolia season, writes SEPOLIA.md
 pnpm --filter @deeppull/contracts deploy:live      # deploy the live season instance to Sepolia
 pnpm --filter @deeppull/contracts deploy:showcase  # deploy the 48 hour showcase season instance
 pnpm --filter @deeppull/contracts reveal:showcase  # after it ends: reveal scores and records, publish scores
+pnpm --filter @deeppull/contracts reveal:live      # the same for the live season; run again until it reports complete
 pnpm --filter @deeppull/economy-sim start          # prints progression percentiles
 pnpm --filter @deeppull/asset-pipeline build       # compress models, render icons, normalize audio
 pnpm --filter @deeppull/demo-bot start             # plays demo and judge wallets (reads tools/demo-bot/.env)
@@ -194,6 +196,8 @@ Each workspace that needs variables keeps a committed `.env.example` and a git i
 | Workspace | Variable | Purpose |
 |---|---|---|
 | `packages/contracts` | Hardhat configuration variables `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deployment, Sepolia tests, verification (section 3.2) |
+| `packages/contracts` | Hardhat configuration variable `SEASON_OPS_PRIVATE_KEY` | The season operations wallet that sends the reveal and plays the smoke test; never the deployer key (ADR 0005) |
+| `tools/season-ops` | `SEPOLIA_RPC_URL`, `SEASON_OPS_PRIVATE_KEY`, `LOCAL_RPC_URL` | Set by the wrapper scripts of `packages/contracts` from the keystore, in the environment of the script only; no `.env` file |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
 | `tools/demo-bot` | `SEPOLIA_RPC_URL`, `BOT_PRIVATE_KEYS` | Demo and judge wallets (testnet only) |
