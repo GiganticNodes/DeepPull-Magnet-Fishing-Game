@@ -30,6 +30,18 @@ interface IDeepPullGame {
     event MissionClaimed(address indexed player, uint32 day, uint8 index, uint64 reward);
     /// @notice A player changed what one equip slot shows. Cosmetic 0 means nothing.
     event CosmeticEquipped(address indexed player, uint8 slot, uint8 cosmeticId);
+    /// @notice A player asked for the public reveal of a cast record.
+    event ExhibitRequested(address indexed player, uint256 recordId);
+    /// @notice A revealed cast record was verified and registered at the museum. Code 0 means the
+    /// record held nothing.
+    event Exhibited(
+        address indexed player,
+        uint256 recordId,
+        uint8 code,
+        uint8 contentCode,
+        uint32 points,
+        bool firstDiscovery
+    );
     /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
     event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
     /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
@@ -125,6 +137,10 @@ interface IDeepPullGame {
     error CosmeticNotOwned(uint8 cosmeticId);
     /// @notice This cosmetic does not go into this slot.
     error CosmeticDoesNotFit(uint8 slot, uint8 cosmeticId);
+    /// @notice The reveal of this record was requested before.
+    error AlreadyExhibited(uint256 recordId);
+    /// @notice No reveal of this record waits for its finalization.
+    error ExhibitNotRequested(uint256 recordId);
     /// @notice Selling and buying happen in Town.
     error NotInTown();
     /// @notice The player already has a purchase that waits for its finalization.
@@ -257,6 +273,37 @@ interface IDeepPullGame {
     /// vehicles 1 to 4, 11 magnet skin.
     /// @param cosmeticId Cosmetic to show there, 0 for none.
     function equipCosmetic(uint8 slot, uint8 cosmeticId) external;
+
+    /// @notice First step of a museum registration: the outcome word of one of the player's cast
+    /// records, and its content code when the record was opened, become publicly decryptable.
+    /// Works at any time while the game is not paused, also after the cargo was sold and after
+    /// the season.
+    /// @param recordId The cast record to reveal.
+    function exhibit(uint256 recordId) external;
+
+    /// @notice Second step of a museum registration: verifies the KMS proof and adds the find to
+    /// the public collection of the player. Anyone may call it, once per record, at any time.
+    /// @param player The player whose record is registered.
+    /// @param recordId The cast record.
+    /// @param abiEncodedCleartexts The outcome word, followed by the content code when the reveal
+    /// was requested for an opened record, ABI encoded.
+    /// @param decryptionProof The KMS signatures for those cleartexts.
+    function finalizeExhibit(
+        address player,
+        uint256 recordId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external;
+
+    /// @notice The public museum collection of a player.
+    /// @param player The wallet address.
+    /// @return museum The registered codes and the points.
+    function museumOf(address player) external view returns (GameTypes.Museum memory museum);
+
+    /// @notice The player who registered a code first in this season.
+    /// @param code Item code 1 to 61 or content code 101 to 124.
+    /// @return player The wallet address, or the zero address when nobody registered the code.
+    function firstFinderOf(uint8 code) external view returns (address player);
 
     /// @notice Sells the whole cargo of one owned vehicle in Town. Works while paused. Closes when
     /// the season ends: lifetime earnings are final from then on.

@@ -14,6 +14,7 @@ import {GameTypes} from "../libraries/GameTypes.sol";
 import {CastLogic} from "../logic/CastLogic.sol";
 import {ContainerLogic} from "../logic/ContainerLogic.sol";
 import {LakebedLogic} from "../logic/LakebedLogic.sol";
+import {MuseumLogic} from "../logic/MuseumLogic.sol";
 import {PlayerLogic} from "../logic/PlayerLogic.sol";
 import {ShopLogic} from "../logic/ShopLogic.sol";
 import {TownLogic} from "../logic/TownLogic.sol";
@@ -166,6 +167,33 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function equipCosmetic(uint8 slot, uint8 cosmeticId) external whenRunning {
         TownLogic.equipCosmetic(_s, _player(), slot, cosmeticId);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function exhibit(uint256 recordId) external {
+        // A new gameplay action, so a pause stops it. The season end does not.
+        if (_s.paused) revert GamePaused();
+        MuseumLogic.exhibit(_s, _player(), recordId);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function finalizeExhibit(
+        address player,
+        uint256 recordId,
+        bytes calldata abiEncodedCleartexts,
+        bytes calldata decryptionProof
+    ) external {
+        MuseumLogic.finalizeExhibit(_s, player, recordId, abiEncodedCleartexts, decryptionProof);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function museumOf(address player) external view returns (GameTypes.Museum memory museum) {
+        return _s.museum[player];
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function firstFinderOf(uint8 code) external view returns (address player) {
+        return _s.firstFinder[code];
     }
 
     /// @inheritdoc IDeepPullGame

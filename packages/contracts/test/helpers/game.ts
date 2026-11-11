@@ -12,6 +12,9 @@ export const CAST_LOGIC_LIBRARY = 'project/contracts/logic/CastLogic.sol:CastLog
 /** Fully qualified name under which Hardhat 3 links the shop logic library. */
 export const SHOP_LOGIC_LIBRARY = 'project/contracts/logic/ShopLogic.sol:ShopLogic';
 
+/** Fully qualified name under which Hardhat 3 links the museum logic library. */
+export const MUSEUM_LOGIC_LIBRARY = 'project/contracts/logic/MuseumLogic.sol:MuseumLogic';
+
 /** Fully qualified name under which Hardhat 3 links the town logic library. */
 export const TOWN_LOGIC_LIBRARY = 'project/contracts/logic/TownLogic.sol:TownLogic';
 
@@ -52,6 +55,7 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
     libraries: { [LAKE_TABLES_LIBRARY]: lakeTables.address },
   });
   const townLogic = await viem.deployContract('TownLogic');
+  const museumLogic = await viem.deployContract('MuseumLogic');
   const game = await viem.deployContract(
     'DeepPullGameHarness',
     [seasonStart, seasonEnd, options.playerCap ?? 32],
@@ -64,6 +68,7 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
         [CONTAINER_LOGIC_LIBRARY]: containerLogic.address,
         [LAKEBED_LOGIC_LIBRARY]: lakebedLogic.address,
         [TOWN_LOGIC_LIBRARY]: townLogic.address,
+        [MUSEUM_LOGIC_LIBRARY]: museumLogic.address,
       },
     },
   );
@@ -127,6 +132,23 @@ export async function purchase(
     proof.decryptionProof,
   ]);
   return clearValue;
+}
+
+/**
+ * The KMS proof for publicly decryptable handles: their cleartexts, ABI encoded in the order
+ * given, and the signatures a contract checks with `FHE.checkSignatures`.
+ */
+export async function publicProof(
+  connection: NetworkConnection,
+  handles: readonly `0x${string}`[],
+): Promise<{ cleartexts: `0x${string}`; proof: `0x${string}` }> {
+  const { checkSignaturesArgs } = await connection.fhevm.client.decryptPublicValuesWithSignatures({
+    encryptedValues: handles,
+  });
+  return {
+    cleartexts: checkSignaturesArgs.abiEncodedCleartexts,
+    proof: checkSignaturesArgs.decryptionProof,
+  };
 }
 
 /** The current block timestamp. */

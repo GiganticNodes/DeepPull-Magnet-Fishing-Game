@@ -33,6 +33,7 @@ import {
   deployGame,
   LAKEBED_LOGIC_LIBRARY,
   latestTime,
+  MUSEUM_LOGIC_LIBRARY,
   namedWallets,
   PLAYER_LOGIC_LIBRARY,
   SHOP_LOGIC_LIBRARY,
@@ -167,6 +168,10 @@ void describe('HCU and gas budgets', async function () {
       'TownLogic',
       await viem.sendDeploymentTransaction('TownLogic'),
     );
+    const museumLogic = await deployed(
+      'MuseumLogic',
+      await viem.sendDeploymentTransaction('MuseumLogic'),
+    );
     const seasonStart = await latestTime(connection);
     await deployed(
       'DeepPullGame',
@@ -182,6 +187,7 @@ void describe('HCU and gas budgets', async function () {
             [CONTAINER_LOGIC_LIBRARY]: containerLogic,
             [LAKEBED_LOGIC_LIBRARY]: lakebedLogic,
             [TOWN_LOGIC_LIBRARY]: townLogic,
+            [MUSEUM_LOGIC_LIBRARY]: museumLogic,
           },
         },
       ),
@@ -382,6 +388,7 @@ void describe('HCU and gas budgets', async function () {
         'ContainerLogic',
         'LakebedLogic',
         'TownLogic',
+        'MuseumLogic',
         'DeepPullGame',
       ],
       'not every contract of a season was measured',
