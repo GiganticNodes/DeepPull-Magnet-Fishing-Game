@@ -1,8 +1,17 @@
 export * from './Badge.tsx';
 export * from './Button.tsx';
 export * from './Card.tsx';
+export * from './Chip.tsx';
+export * from './Gauge.tsx';
+export * from './IconButton.tsx';
+export * from './icons/index.tsx';
 export * from './Meter.tsx';
 export * from './Notice.tsx';
 export * from './Panel.tsx';
+export * from './Row.tsx';
+export * from './Sheet.tsx';
 export * from './Spinner.tsx';
+export * from './Stat.tsx';
+export * from './Tag.tsx';
+export type { TooltipSide } from './tip.ts';
 export * from './tones.ts';

@@ -108,4 +108,11 @@ describe('Notice', () => {
     expect(screen.getByRole('alert').textContent).toBe('The cell is still murky.');
     expect(screen.getByRole('status').textContent).toBe('Sold.');
   });
+
+  it('marks its tone with a decorative icon', () => {
+    render(<Notice tone="error">Refill the tank to drive on.</Notice>);
+    const icon = screen.getByRole('alert').querySelector('svg');
+    expect(icon?.getAttribute('data-icon')).toBe('alert');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  });
 });
