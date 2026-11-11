@@ -1,0 +1,125 @@
+import type { Hex } from 'viem';
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
+
+/**
+ * The session account: a key the browser holds so that gameplay needs no wallet popup
+ * (PRD 13.4). The wallet authorizes its address with `register` or `setSession`.
+ *
+ * The key can only play the game for its wallet, holds only gas money, and never receives a
+ * decryption right. It lives in IndexedDB and is never logged or sent anywhere.
+ */
+
+/** A session key belongs to one wallet in one season instance. */
+export interface SessionScope {
+  readonly chainId: number;
+  readonly game: `0x${string}`;
+  readonly wallet: `0x${string}`;
+}
+
+/** Where session keys are kept. */
+export interface SessionKeyStore {
+  load(scope: SessionScope): Promise<Hex | undefined>;
+  save(scope: SessionScope, privateKey: Hex): Promise<void>;
+  remove(scope: SessionScope): Promise<void>;
+}
+
+/** The storage key of a scope. Addresses are compared without their letter case. */
+export function sessionStorageKey(scope: SessionScope): string {
+  return `${scope.chainId}:${scope.game.toLowerCase()}:${scope.wallet.toLowerCase()}`;
+}
+
+/** A store that forgets everything when the page goes away. For tests. */
+export function memorySessionKeyStore(): SessionKeyStore {
+  const keys = new Map<string, Hex>();
+  return {
+    load: (scope) => Promise.resolve(keys.get(sessionStorageKey(scope))),
+    save: (scope, privateKey) => {
+      keys.set(sessionStorageKey(scope), privateKey);
+      return Promise.resolve();
+    },
+    remove: (scope) => {
+      keys.delete(sessionStorageKey(scope));
+      return Promise.resolve();
+    },
+  };
+}
+
+const DATABASE_NAME = 'deep-pull';
+const KEY_STORE_NAME = 'session-keys';
+
+/** Runs one request against the key store of the browser database. */
+function withKeyStore<T>(
+  mode: IDBTransactionMode,
+  request: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open(DATABASE_NAME, 1);
+    opening.onupgradeneeded = () => {
+      opening.result.createObjectStore(KEY_STORE_NAME);
+    };
+    opening.onerror = () => {
+      reject(new Error('The browser database for the session key could not be opened.'));
+    };
+    opening.onsuccess = () => {
+      const database = opening.result;
+      const transaction = database.transaction(KEY_STORE_NAME, mode);
+      const pending = request(transaction.objectStore(KEY_STORE_NAME));
+      transaction.oncomplete = () => {
+        database.close();
+        resolve(pending.result);
+      };
+      transaction.onerror = () => {
+        database.close();
+        reject(new Error('The session key could not be read or written.'));
+      };
+    };
+  });
+}
+
+/** The store of the browser: IndexedDB, as PRD 13.4 asks. */
+export function indexedDbSessionKeyStore(): SessionKeyStore {
+  return {
+    load: async (scope) => {
+      const value: unknown = await withKeyStore('readonly', (store) =>
+        store.get(sessionStorageKey(scope)),
+      );
+      return typeof value === 'string' && value.startsWith('0x') ? (value as Hex) : undefined;
+    },
+    save: async (scope, privateKey) => {
+      await withKeyStore('readwrite', (store) => store.put(privateKey, sessionStorageKey(scope)));
+    },
+    remove: async (scope) => {
+      await withKeyStore('readwrite', (store) => store.delete(sessionStorageKey(scope)));
+    },
+  };
+}
+
+/** The session account of a wallet in a season instance, when the browser holds one. */
+export async function loadSessionAccount(
+  store: SessionKeyStore,
+  scope: SessionScope,
+): Promise<PrivateKeyAccount | undefined> {
+  const privateKey = await store.load(scope);
+  return privateKey === undefined ? undefined : privateKeyToAccount(privateKey);
+}
+
+/**
+ * Creates a fresh session account and keeps its key. An older key of the same scope is
+ * replaced: the wallet has to authorize the new address with `register` or `setSession`.
+ */
+export async function createSessionAccount(
+  store: SessionKeyStore,
+  scope: SessionScope,
+): Promise<PrivateKeyAccount> {
+  const privateKey = generatePrivateKey();
+  await store.save(scope, privateKey);
+  return privateKeyToAccount(privateKey);
+}
+
+/** Removes the session key of a scope from the browser. */
+export async function forgetSessionAccount(
+  store: SessionKeyStore,
+  scope: SessionScope,
+): Promise<void> {
+  await store.remove(scope);
+}

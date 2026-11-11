@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  createSessionAccount,
+  forgetSessionAccount,
+  loadSessionAccount,
+  memorySessionKeyStore,
+  sessionStorageKey,
+  type SessionScope,
+} from './session-account.ts';
+
+const scope: SessionScope = {
+  chainId: 11_155_111,
+  game: '0x5FbDB2315678afecb367f032d93F642f64180aa3',
+  wallet: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+};
+
+describe('session account', () => {
+  it('has no account before one is created', async () => {
+    expect(await loadSessionAccount(memorySessionKeyStore(), scope)).toBeUndefined();
+  });
+
+  it('creates an account and finds the same one again', async () => {
+    const store = memorySessionKeyStore();
+    const created = await createSessionAccount(store, scope);
+    expect(created.address).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(created.address).not.toBe(scope.wallet);
+    expect((await loadSessionAccount(store, scope))?.address).toBe(created.address);
+  });
+
+  it('keeps one key per wallet and per season instance', async () => {
+    const store = memorySessionKeyStore();
+    const first = await createSessionAccount(store, scope);
+    const otherWallet = { ...scope, wallet: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC' } as const;
+    const otherSeason = { ...scope, game: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512' } as const;
+    const otherChain = { ...scope, chainId: 31_337 };
+    for (const other of [otherWallet, otherSeason, otherChain]) {
+      expect(await loadSessionAccount(store, other)).toBeUndefined();
+    }
+    const second = await createSessionAccount(store, otherWallet);
+    expect(second.address).not.toBe(first.address);
+    expect((await loadSessionAccount(store, scope))?.address).toBe(first.address);
+  });
+
+  it('finds the key whatever the letter case of the addresses', async () => {
+    const store = memorySessionKeyStore();
+    const created = await createSessionAccount(store, scope);
+    const lower: SessionScope = {
+      ...scope,
+      game: scope.game.toLowerCase() as `0x${string}`,
+      wallet: scope.wallet.toLowerCase() as `0x${string}`,
+    };
+    expect(sessionStorageKey(lower)).toBe(sessionStorageKey(scope));
+    expect((await loadSessionAccount(store, lower))?.address).toBe(created.address);
+  });
+
+  it('replaces the key when a new account is created, and forgets it on request', async () => {
+    const store = memorySessionKeyStore();
+    const first = await createSessionAccount(store, scope);
+    const second = await createSessionAccount(store, scope);
+    expect(second.address).not.toBe(first.address);
+    expect((await loadSessionAccount(store, scope))?.address).toBe(second.address);
+    await forgetSessionAccount(store, scope);
+    expect(await loadSessionAccount(store, scope)).toBeUndefined();
+  });
+});
