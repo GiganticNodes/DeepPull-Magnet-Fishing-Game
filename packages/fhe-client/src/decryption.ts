@@ -1,4 +1,4 @@
-import { useDecryptValues, useZamaSDK } from '@zama-fhe/react-sdk';
+import { useDecryptPublicValues, useDecryptValues, useZamaSDK } from '@zama-fhe/react-sdk';
 import { useMemo } from 'react';
 import type { Hex } from 'viem';
 
@@ -77,8 +77,12 @@ export interface GameDecryption {
  */
 export function useGameDecryption(contractAddress: Hex): GameDecryption {
   const sdk = useZamaSDK();
+  // Public values go through the hook of the SDK, which also files them in its decrypt cache.
+  const { mutateAsync: decryptPublicValues } = useDecryptPublicValues();
   return useMemo(
     () => ({
+      // A transaction step has to await its decryption, and a query hook cannot be awaited:
+      // this calls the method of the SDK that `useDecryptValues` wraps.
       async decryptOwn(handles) {
         const encrypted = handles.filter((handle) => !isEmptyHandle(handle));
         const values: Readonly<Record<Hex, unknown>> =
@@ -94,10 +98,7 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
         return handles.map((handle) => (isEmptyHandle(handle) ? 0n : clearInteger(values[handle])));
       },
       async provePublicFlag(handle) {
-        const result = await retrying(
-          () => sdk.decryption.decryptPublicValues([handle]),
-          FRESH_HANDLE_RETRY,
-        );
+        const result = await retrying(() => decryptPublicValues([handle]), FRESH_HANDLE_RETRY);
         return {
           flag: clearBoolean(result.clearValues[handle]),
           abiEncodedCleartexts: result.abiEncodedClearValues,
@@ -105,6 +106,6 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
         };
       },
     }),
-    [sdk, contractAddress],
+    [sdk, contractAddress, decryptPublicValues],
   );
 }
