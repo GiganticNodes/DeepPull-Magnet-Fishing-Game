@@ -80,4 +80,18 @@ describe('stuckCells', () => {
     expect(stuckCells(records, 4, 2_000, [sighting(8, 1_200)]).get(7)?.stale).toBe(false);
     expect(stuckCells(records, 4, 2_000, [sighting(7, 1_200)]).get(7)?.stale).toBe(true);
   });
+
+  it('turns stale for a cast in the same second: block times cannot order the two', () => {
+    const records = [ownRecord(0n, 7, CAST_RESULT.stuckHeavy, { lakeId: 4 })];
+    expect(stuckCells(records, 4, 2_000, [sighting(7, 1_000)]).get(7)?.stale).toBe(true);
+  });
+
+  it('turns stale once the player used a treasure map at the cell', () => {
+    const records = [ownRecord(0n, 7, CAST_RESULT.stuckHeavy)];
+    const mapUse = {
+      ...sighting(7, 1_100, 1),
+      player: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+    };
+    expect(stuckCells(records, 1, 2_000, [mapUse]).get(7)?.stale).toBe(true);
+  });
 });

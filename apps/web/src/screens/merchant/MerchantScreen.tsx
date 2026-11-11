@@ -46,6 +46,9 @@ function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
     hold === undefined || held === undefined
       ? []
       : saleWarnings(hold, !empty, now, instance.seasonEnd);
+  // A sale waits for the first read of the catches: it would hide a closed container. After a
+  // failed read the sale is allowed with a warning, so a relayer outage never locks the cargo.
+  const readingBook = !book.ready && !book.failed;
 
   const sell = async (): Promise<void> => {
     if (held === undefined) return;
@@ -75,6 +78,12 @@ function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
             valueText={`${formatWeight(Number(held.grams))} of ${formatWeight(capacity)}, worth ${formatCoins(held.value)} coins`}
           />
         )}
+        {book.failed ? (
+          <Notice tone="warning">
+            Your catches could not be read, so a closed container in this hold may not show here. A
+            closed container sells for nothing: check your inventory before you sell.
+          </Notice>
+        ) : null}
         {warnings.map((warning) => (
           <Notice key={warning.kind} tone="warning">
             {warning.kind === 'unopened'
@@ -82,9 +91,10 @@ function CargoCard({ vehicleClass }: { readonly vehicleClass: ToolClass }) {
               : `The season ends in ${formatDuration(warning.secondsLeft)}. Cargo that is not sold by then does not count.`}
           </Notice>
         ))}
+        {readingBook ? <Spinner label="Checking for closed containers" /> : null}
         <Button
           busy={isBusy(state)}
-          disabled={held === undefined || empty}
+          disabled={held === undefined || empty || readingBook}
           aria-label={`Sell the cargo of the ${vehicle.name}`}
           onClick={() => void sell()}
         >

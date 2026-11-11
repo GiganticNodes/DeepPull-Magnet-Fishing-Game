@@ -2,6 +2,7 @@ import { useGameDecryption } from '@deeppull/fhe-client';
 import { isLakeId } from '@deeppull/game-data';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { zeroHash } from 'viem';
 
 import { PLAYER_REFRESH_MS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
@@ -11,13 +12,21 @@ import {
   useRecordBookStore,
   type OwnRecord,
   type OwnScan,
+  type RawRecord,
 } from '../state/record-book.ts';
+import { readUntil } from './read-until.ts';
 
 /** The first element of the query keys of the record book, for a refresh after a move. */
 export const RECORD_BOOK_QUERY_KEY = 'record-book';
 
 /** Records read from the chain at the same time. */
 const READ_BATCH = 20;
+
+/** How long the loader waits before it tries again after a failed load, in milliseconds. */
+const RETRY_AFTER_FAILURE_MS = 15_000;
+
+/** How long the loader waits for a node that answered from behind the count, in milliseconds. */
+const RETRY_AFTER_LAG_MS = 2_000;
 
 /** Ids `from` to `to - 1`. */
 function idsBetween(from: number, to: number): bigint[] {
@@ -48,6 +57,7 @@ export function useRecordBookLoader(): void {
   const decryption = useGameDecryption(instance.game);
   const store = useRecordBookStore;
   const loading = useRef(false);
+  const nextAttemptAt = useRef(0);
   // Moves that land while a load runs are picked up by one more pass after it.
   const [pass, setPass] = useState(0);
 
@@ -67,43 +77,73 @@ export function useRecordBookLoader(): void {
   const target = counts.data;
   useEffect(() => {
     if (target === undefined || loading.current) return;
+    // After a failure the next try waits a moment, so a relayer that is down is not hammered.
+    if (Date.now() < nextAttemptAt.current) return;
     const book = store.getState();
+    // A load belongs to the player it started for. When the wallet, the chain, or the season
+    // changes while it runs, its results are dropped.
+    const scope = book.scope;
+    const stillMine = (): boolean => store.getState().scope === scope;
     const missingRecords = idsBetween(book.records.length, target.records);
     const missingScans = idsBetween(book.scans.length, target.scans);
-    if (book.failed) return;
     if (missingRecords.length === 0 && missingScans.length === 0 && book.ready) {
-      void decryption.decryptOwn([target.mapHandle]).then(([maps]) => {
-        if (maps !== undefined && maps !== store.getState().mapCount) {
-          store.getState().setMapCount(maps);
-        }
-      });
+      decryption
+        .decryptOwn([target.mapHandle])
+        .then(([maps]) => {
+          if (maps !== undefined && stillMine() && maps !== store.getState().mapCount) {
+            store.getState().setMapCount(maps);
+          }
+        })
+        .catch(() => undefined);
       return;
     }
 
     loading.current = true;
+    const waitThenPass = (ms: number): void => {
+      nextAttemptAt.current = Date.now() + ms;
+      setTimeout(() => {
+        setPass((count) => count + 1);
+      }, ms);
+    };
     void (async () => {
       try {
         const records = await readRecords(missingRecords);
+        if (!stillMine()) return;
         const scans = await readScans(missingScans);
+        if (!stillMine()) return;
         const [maps] = await decryption.decryptOwn([target.mapHandle]);
+        if (!stillMine()) return;
         const state = store.getState();
         state.putRecords(records);
         state.putScans(scans);
         if (maps !== undefined) state.setMapCount(maps);
-        state.markReady();
+        if (records.length === missingRecords.length && scans.length === missingScans.length) {
+          state.markReady();
+        } else {
+          // The node that answered is behind the one that counted: the rest comes shortly.
+          waitThenPass(RETRY_AFTER_LAG_MS);
+        }
       } catch {
         // The reason may name a relayer or an RPC endpoint; the player reads a plain notice.
-        store.getState().markFailed();
+        if (stillMine()) store.getState().markFailed();
+        waitThenPass(RETRY_AFTER_FAILURE_MS);
       } finally {
         loading.current = false;
         setPass((count) => count + 1);
       }
     })();
 
+    /**
+     * Reads and decrypts records. A node behind the count returns empty records with zero
+     * handles: only the records before the first empty one are kept, so the book never has a
+     * hole and a zero handle is never decrypted.
+     */
     async function readRecords(ids: readonly bigint[]): Promise<OwnRecord[]> {
-      const raws = await inBatches(ids, (id) => client.read('getRecord', [wallet, id]));
+      const all = await inBatches(ids, (id) => client.read('getRecord', [wallet, id]));
+      const firstEmpty = all.findIndex((raw) => raw.result === zeroHash);
+      const raws = firstEmpty === -1 ? all : all.slice(0, firstEmpty);
       const handles = raws.flatMap((raw) => [raw.result, raw.outcome, raw.contentCode]);
-      const clear = await decryption.decryptOwn(handles);
+      const clear = raws.length === 0 ? [] : await decryption.decryptOwn(handles);
       return raws.map((raw, index) => {
         const at = (offset: number): bigint => clear[index * 3 + offset] ?? 0n;
         return toOwnRecord(ids[index] ?? 0n, raw, {
@@ -114,9 +154,13 @@ export function useRecordBookLoader(): void {
       });
     }
 
+    /** Reads and decrypts scans, up to the first one a lagging node returns empty. */
     async function readScans(ids: readonly bigint[]): Promise<OwnScan[]> {
-      const raws = await inBatches(ids, (id) => client.read('getScan', [wallet, id]));
-      const clear = await decryption.decryptOwn(raws.flatMap((raw) => [...raw.signals]));
+      const all = await inBatches(ids, (id) => client.read('getScan', [wallet, id]));
+      const firstEmpty = all.findIndex((raw) => raw.signals.length === 0);
+      const raws = firstEmpty === -1 ? all : all.slice(0, firstEmpty);
+      const handles = raws.flatMap((raw) => [...raw.signals]);
+      const clear = handles.length === 0 ? [] : await decryption.decryptOwn(handles);
       let offset = 0;
       return raws.map((raw, index) => {
         if (!isLakeId(raw.lakeId)) throw new RangeError(`Scan ${index} names no lake.`);
@@ -135,16 +179,30 @@ export function useRecordBookLoader(): void {
   }, [target, pass, client, wallet, decryption, store]);
 }
 
-/** Reads cast records again after a move changed them in place: an opening or an exhibit. */
-export function useRecordRefresh(): (ids: readonly bigint[]) => Promise<void> {
+/**
+ * Reads cast records again after a move changed them in place: an opening or an exhibit.
+ *
+ * @param shows Whether a read already shows the move. A node behind the receipt returns the
+ *   record from before it, and that read must not replace what the book will hold next. Reads
+ *   are repeated for a few seconds until it does; the last read is kept either way.
+ */
+export function useRecordRefresh(): (
+  ids: readonly bigint[],
+  shows?: (raw: RawRecord) => boolean,
+) => Promise<void> {
   const { client, instance } = useGame();
   const { wallet } = usePlay();
   const decryption = useGameDecryption(instance.game);
-  return async (ids) => {
-    const raws = await inBatches(ids, (id) => client.read('getRecord', [wallet, id]));
+  return async (ids, shows) => {
+    const scope = useRecordBookStore.getState().scope;
+    const raws = await inBatches(ids, (id) =>
+      readUntil(() => client.read('getRecord', [wallet, id]), shows ?? (() => true)),
+    );
     const clear = await decryption.decryptOwn(
       raws.flatMap((raw) => [raw.result, raw.outcome, raw.contentCode]),
     );
+    // Results for a player who is no longer the current one are dropped.
+    if (useRecordBookStore.getState().scope !== scope) return;
     useRecordBookStore.getState().putRecords(
       raws.map((raw, index) =>
         toOwnRecord(ids[index] ?? 0n, raw, {

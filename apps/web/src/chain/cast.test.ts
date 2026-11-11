@@ -1,6 +1,6 @@
 import { deepPullGameAbi } from '@deeppull/fhe-client';
 import { CAST_RESULT, packOutcomeWord } from '@deeppull/game-data';
-import { encodeAbiParameters, encodeEventTopics, type TransactionReceipt } from 'viem';
+import { encodeAbiParameters, encodeEventTopics, zeroHash, type TransactionReceipt } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 
 import { castAndReveal, type CastSteps } from './cast.ts';
@@ -55,9 +55,13 @@ function steps(overrides: Partial<CastSteps> = {}): CastSteps {
     decryptOwn: vi.fn(() => Promise.resolve([BigInt(CAST_RESULT.caught), bottleCaps])),
     bombKit: false,
     describeFailure,
+    retry: { attempts: 3, sleep: () => Promise.resolve() },
     ...overrides,
   };
 }
+
+/** The record as a node returns it before it holds the cast. */
+const EMPTY_RECORD = { result: zeroHash, outcome: zeroHash, capacityGrams: 0 };
 
 describe('castAndReveal', () => {
   it('casts, finds the new record, and decrypts its result and outcome in one batch', async () => {
@@ -120,6 +124,23 @@ describe('castAndReveal', () => {
     const outcome = await castAndReveal(machine, all);
     expect(outcome).toEqual({ ok: false, failure: { code: 'Unknown', message: 'failed' } });
     expect(machine.getState().phase).toBe('failed');
+  });
+
+  it('reads the record again while the node returns it empty', async () => {
+    const machine = createTransactionMachine();
+    const filled = { result: RESULT_HANDLE, outcome: OUTCOME_HANDLE, capacityGrams: 2_000 };
+    const reads = [EMPTY_RECORD, filled];
+    const all = steps({ record: vi.fn(() => Promise.resolve(reads.shift() ?? filled)) });
+    expect((await castAndReveal(machine, all)).ok).toBe(true);
+    expect(all.record).toHaveBeenCalledTimes(2);
+    expect(all.decryptOwn).toHaveBeenCalledWith([RESULT_HANDLE, OUTCOME_HANDLE]);
+  });
+
+  it('never decrypts the zero handles of a record the node does not hold', async () => {
+    const machine = createTransactionMachine();
+    const all = steps({ record: vi.fn(() => Promise.resolve(EMPTY_RECORD)) });
+    expect((await castAndReveal(machine, all)).ok).toBe(false);
+    expect(all.decryptOwn).not.toHaveBeenCalled();
   });
 
   it('fails when the decryption hands back too few values', async () => {

@@ -1,11 +1,11 @@
-import { useGameDecryption } from '@deeppull/fhe-client';
+import { seasonPhase, useGameDecryption } from '@deeppull/fhe-client';
 import {
   contentByCode,
   vehicleByClass,
   type Container,
   type ContainerContent,
 } from '@deeppull/game-data';
-import { Button, Card, Notice, Panel, Spinner, TIER_TONES } from '@deeppull/ui';
+import { Button, Card, Notice, Panel, TIER_TONES } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -13,12 +13,14 @@ import { usePlay } from '../../app/PlayContext.tsx';
 import { describeFailure } from '../../chain/errors.ts';
 import { openAndReveal } from '../../chain/open-container.ts';
 import { isBusy } from '../../chain/transaction-machine.ts';
+import { useChainNow } from '../../chain/use-chain-now.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useRecordBook, useRecordRefresh } from '../../chain/use-record-book.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
+import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
 
 /** The card of one catch in a hold. */
@@ -29,7 +31,8 @@ function HeldCard({
 }: {
   readonly held: HeldItem;
   readonly busy: boolean;
-  readonly onOpen: (recordId: bigint, container: Container) => void;
+  /** Undefined when containers can no longer be opened: the season is over. */
+  readonly onOpen: ((recordId: bigint, container: Container) => void) | undefined;
 }) {
   if (held.kind === 'item') {
     return (
@@ -60,15 +63,17 @@ function HeldCard({
   }
   return (
     <Card title={held.container.name} subtitle={`${formatWeight(held.grams)}, closed`} level={4}>
-      <Button
-        busy={busy}
-        aria-label={`Open the ${held.container.name}`}
-        onClick={() => {
-          onOpen(held.record.id, held.container);
-        }}
-      >
-        Open
-      </Button>
+      {onOpen === undefined ? null : (
+        <Button
+          busy={busy}
+          aria-label={`Open the ${held.container.name}`}
+          onClick={() => {
+            onOpen(held.record.id, held.container);
+          }}
+        >
+          Open
+        </Button>
+      )}
     </Card>
   );
 }
@@ -85,6 +90,8 @@ export function InventoryScreen() {
   const refreshRecords = useRecordRefresh();
   const refresh = usePlayerRefresh();
   const { state, machine } = useTransactionMachine();
+  // Opening is a gameplay action: the contract refuses it after the season end.
+  const ended = seasonPhase(instance, useChainNow()) === 'ended';
   const [opening, setOpening] = useState<{
     readonly container: Container;
     readonly content: ContainerContent | undefined;
@@ -95,27 +102,34 @@ export function InventoryScreen() {
     const outcome = await openAndReveal(machine, {
       send: () => client.write(account, 'openContainer', [recordId]),
       confirm: (hash) => client.confirm(hash),
-      contentHandle: async () => (await client.read('getRecord', [wallet, recordId])).contentCode,
+      readRecord: () => client.read('getRecord', [wallet, recordId]),
       decryptOwn: (handles) => decryption.decryptOwn(handles),
       describeFailure,
     });
     if (outcome.ok && outcome.value !== undefined) {
       setOpening({ container, content: contentByCode(outcome.value) });
     }
-    await Promise.all([refreshRecords([recordId]), refresh()]);
+    // A failed read leaves the record as it was; the loader and the next refresh catch up.
+    await Promise.all([
+      refreshRecords([recordId], outcome.ok ? (raw) => raw.opened : undefined),
+      refresh(),
+    ]).catch(() => undefined);
   };
 
-  if (book.failed) {
-    return (
-      <Notice tone="error">Your catches could not be read. Reload the page to try again.</Notice>
-    );
+  if (!book.ready) {
+    return <RecordBookPending book={book} reading="Reading your catches" subject="Your catches" />;
   }
-  if (!book.ready) return <Spinner label="Reading your catches" />;
 
   const holds = inventoryOf(book.records, profile);
   const empty = holds.every((hold) => hold.items.length === 0);
   return (
     <Panel title="Inventory">
+      <RecordBookLag book={book} />
+      {ended ? (
+        <p>
+          The season is over: containers stay closed, and cargo left in a hold no longer counts.
+        </p>
+      ) : null}
       {opening === undefined ? null : (
         <ContainerOpening container={opening.container} state={state} content={opening.content} />
       )}
@@ -127,7 +141,7 @@ export function InventoryScreen() {
             aria-label={`${vehicleByClass(hold.vehicleClass).name} hold`}
           >
             <h3 className="dp-section">{vehicleByClass(hold.vehicleClass).name}</h3>
-            {hold.unopened.length === 0 ? null : (
+            {hold.unopened.length === 0 || ended ? null : (
               <Notice tone="warning">
                 {hold.unopened.length === 1
                   ? 'One container is still closed.'
@@ -141,7 +155,13 @@ export function InventoryScreen() {
                   key={held.record.id.toString()}
                   held={held}
                   busy={isBusy(state)}
-                  onOpen={(recordId, container) => void open(recordId, container)}
+                  onOpen={
+                    ended
+                      ? undefined
+                      : (recordId, container) => {
+                          void open(recordId, container);
+                        }
+                  }
                 />
               ))}
             </div>

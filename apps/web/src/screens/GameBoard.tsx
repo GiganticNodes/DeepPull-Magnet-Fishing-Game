@@ -34,6 +34,7 @@ const PANEL_LABEL: Readonly<Record<GamePanel, string>> = {
   journal: 'Journal',
   map: 'Map',
   settings: 'Settings',
+  season: 'Season results',
 };
 
 /** What a player can do in Town, and at a lake: the first panel opens on arrival. */
@@ -49,6 +50,12 @@ const TOWN_PANELS: readonly GamePanel[] = [
   'settings',
 ];
 const LAKE_PANELS: readonly GamePanel[] = ['fishing', 'inventory', 'journal', 'map', 'settings'];
+/**
+ * After the season end, wherever the player stands: the results first, then what still works.
+ * The museum still registers finds (the contract allows it after the end), and the inventory
+ * and the journal stay readable.
+ */
+const ENDED_PANELS: readonly GamePanel[] = ['season', 'museum', 'inventory', 'journal', 'settings'];
 
 /**
  * The game of a registered player with a session key and a permit: the HUD, the trip that is
@@ -58,15 +65,16 @@ export function GameBoard() {
   const { instance } = useGame();
   const { profile } = usePlay();
   const now = useChainNow();
-  // When the season is over, the season screen takes the place of the trip and the panels.
+  // When the season is over, its results and the panels that still work replace the trip.
   const phase = seasonPhase(instance, now);
+  const ended = phase === 'ended';
   const panel = usePlayerStore((store) => store.panel);
   const openPanel = usePlayerStore((store) => store.openPanel);
 
   const location = locationOf(profile);
   const remaining = secondsUntil(profile.arrivalTime, now);
   const traveling = remaining > 0;
-  const panels = location === 0 ? TOWN_PANELS : LAKE_PANELS;
+  const panels = ended ? ENDED_PANELS : location === 0 ? TOWN_PANELS : LAKE_PANELS;
   const open = panel !== undefined && panels.includes(panel) ? panel : panels[0];
 
   return (
@@ -75,9 +83,7 @@ export function GameBoard() {
       <PurchaseStatus />
       <ExhibitStatus />
       {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
-      {phase === 'ended' ? (
-        <SeasonScreen />
-      ) : traveling ? (
+      {traveling && !ended ? (
         <>
           <TravelProgress remaining={remaining} />
           {/* Containers can be opened on the road too. */}
@@ -109,6 +115,7 @@ export function GameBoard() {
           {open === 'museum' ? <MuseumScreen /> : null}
           {open === 'journal' ? <JournalScreen /> : null}
           {open === 'settings' ? <SettingsScreen /> : null}
+          {open === 'season' ? <SeasonScreen /> : null}
         </>
       )}
     </div>

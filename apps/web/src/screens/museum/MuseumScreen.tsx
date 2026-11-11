@@ -34,6 +34,7 @@ import {
 import { formatCell } from '../../lib/format.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
+import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 import { Boards } from './Boards.tsx';
 import { anglerName, formatCount, formatMoment, recordName } from './exhibit-text.ts';
 import { RegisterButton } from './RegisterButton.tsx';
@@ -121,12 +122,9 @@ function FindsSection({ museum }: { readonly museum: MuseumView | undefined }) {
   const { profile } = usePlay();
   const book = useRecordBook();
 
-  if (book.failed) {
-    return (
-      <Notice tone="error">Your catches could not be read. Reload the page to try again.</Notice>
-    );
+  if (!book.ready) {
+    return <RecordBookPending book={book} reading="Reading your catches" subject="Your catches" />;
   }
-  if (!book.ready) return <Spinner label="Reading your catches" />;
 
   const waiting = waitingExhibits(book.records);
   const finds = exhibitable(book.records, profile).map((find) => ({
@@ -140,6 +138,7 @@ function FindsSection({ museum }: { readonly museum: MuseumView | undefined }) {
   return (
     <section className="dp-stack dp-museum__section">
       <h3 className="dp-section">Finds to register</h3>
+      <RecordBookLag book={book} />
       <Notice tone="warning">
         Registering is free but public: everybody sees what you found, in which lake, and at which
         cell. Only entries new to your collection earn points.

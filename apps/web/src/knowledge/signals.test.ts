@@ -53,6 +53,16 @@ describe('signalCells', () => {
     expect(signals.get(12)?.stale).toBe(true);
     expect(signals.get(13)?.stale).toBe(false);
   });
+
+  it('marks a signal stale for a cast in the same second as the scan', () => {
+    const casts: CastSighting[] = [{ lakeId: 4, cell: 12, at: 1_000, player: ME }];
+    expect(signalCells([scan(0n, 0, [0, 1, 2, 0])], 4, casts).get(12)?.stale).toBe(true);
+  });
+
+  it('keeps a signal from before an earlier cast', () => {
+    const casts: CastSighting[] = [{ lakeId: 4, cell: 12, at: 999, player: RIVAL }];
+    expect(signalCells([scan(0n, 0, [0, 1, 2, 0])], 4, casts).get(12)?.stale).toBe(false);
+  });
 });
 
 describe('recentForeignCasts', () => {

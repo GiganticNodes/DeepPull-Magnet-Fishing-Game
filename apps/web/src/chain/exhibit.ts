@@ -2,6 +2,7 @@ import { deepPullGameAbi, type PublicValuesProof } from '@deeppull/fhe-client';
 import { unpackOutcomeWord } from '@deeppull/game-data';
 import { parseEventLogs, type Hex, type TransactionReceipt } from 'viem';
 
+import { readUntil, type ReadUntilOptions } from './read-until.ts';
 import {
   resumeTransaction,
   runTransaction,
@@ -57,6 +58,8 @@ export interface FinalizeSteps {
   /** Sends `finalizeExhibit` and resolves to the award once it is mined. */
   readonly finalize: (proof: PublicValuesProof) => Promise<ExhibitAward | undefined>;
   readonly describeFailure: (error: unknown) => TransactionFailure;
+  /** How the record is read again while the node has not caught up with a transaction. */
+  readonly retry?: ReadUntilOptions;
 }
 
 export interface ExhibitSteps extends FinalizeSteps {
@@ -119,7 +122,12 @@ export function exhibitedAward(
  * undefined when the record is registered already: anyone may finalize, and somebody did.
  */
 async function settle(steps: FinalizeSteps): Promise<ExhibitResult | undefined> {
-  const record = await steps.readRecord();
+  // Right after the request a lagging node may still show the record without it.
+  const record = await readUntil(
+    steps.readRecord,
+    (read) => read.exhibitState !== EXHIBIT_STATE.none,
+    steps.retry,
+  );
   if (record.exhibitState === EXHIBIT_STATE.registered) return undefined;
   const handles = proofHandles(record);
   if (handles === undefined) throw new ExhibitNotRequestedError(steps.recordId);
@@ -129,8 +137,17 @@ async function settle(steps: FinalizeSteps): Promise<ExhibitResult | undefined> 
   try {
     award = await steps.finalize(proof);
   } catch (error) {
-    // Lost the race against another finalizer: the find is registered all the same.
-    if (steps.describeFailure(error).code !== 'ExhibitNotRequested') throw error;
+    // Lost the race against another finalizer: the find is registered all the same. A refusal
+    // at simulation names the reason; a transaction that reverted at mining does not, so the
+    // record says whether somebody else registered it in between.
+    if (steps.describeFailure(error).code !== 'ExhibitNotRequested') {
+      const after = await readUntil(
+        steps.readRecord,
+        (read) => read.exhibitState === EXHIBIT_STATE.registered,
+        steps.retry,
+      ).catch(() => undefined);
+      if (after?.exhibitState !== EXHIBIT_STATE.registered) throw error;
+    }
     award = undefined;
   }
   const [outcome = 0n, content = 0n] = proof.values;

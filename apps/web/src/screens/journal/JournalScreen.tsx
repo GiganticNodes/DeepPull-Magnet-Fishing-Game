@@ -16,6 +16,7 @@ import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useRoster } from '../../chain/use-roster.ts';
 import { badgesOf, bombKitSince, type BadgeState } from '../../knowledge/badges.ts';
 import { journalOf, type JournalEntry, type JournalSubject } from '../../knowledge/journal.ts';
+import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 
 /** The journal in groups of one kind, each in code order. */
 const SECTIONS: readonly { readonly kind: JournalSubject['kind']; readonly title: string }[] = [
@@ -138,12 +139,9 @@ export function JournalScreen() {
     [book.records, book.scans, profile.magnetLevel, profile.castsPerLake, kitSince],
   );
 
-  if (book.failed) {
-    return (
-      <Notice tone="error">Your journal could not be read. Reload the page to try again.</Notice>
-    );
+  if (!book.ready) {
+    return <RecordBookPending book={book} reading="Reading your journal" subject="Your journal" />;
   }
-  if (!book.ready) return <Spinner label="Reading your journal" />;
 
   const found = journal.filter((entry) => entry.found).length;
   const registered = journal.filter((entry) => entry.registered).length;
@@ -151,6 +149,7 @@ export function JournalScreen() {
 
   return (
     <Panel title="Journal">
+      <RecordBookLag book={book} />
       <p className="dp-journal__hint">
         Only you can see this journal. It is built from your own catches.
       </p>

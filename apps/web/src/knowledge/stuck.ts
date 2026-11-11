@@ -2,7 +2,7 @@ import { isStuckResult, strainBound, type StrainBound } from '@deeppull/game-dat
 
 import type { OwnRecord } from '../state/record-book.ts';
 import type { Strain } from '../systems/fishing-flow.ts';
-import { castAfter, type CastSighting } from './sightings.ts';
+import { castSince, type CastSighting } from './sightings.ts';
 
 /** What the player knows about an object stuck in a cell (PRD 8.4). */
 export interface StuckKnowledge {
@@ -23,13 +23,14 @@ const STRAIN_OF = { 4: 'almost', 5: 'heavy', 6: 'immovable' } as const;
  * its weight bound, any other result clears what was known.
  *
  * @param liftCapacity The capacity of the strongest magnet the player can use at the lake.
- * @param foreignCasts Casts of other players: on the shared lake they may have lifted it.
+ * @param changes What else changes a cell: casts of other players on the shared lake (they may
+ *   have lifted it), and the player's own treasure map uses (they put a new item there).
  */
 export function stuckCells(
   records: readonly OwnRecord[],
   lakeId: number,
   liftCapacity: number | undefined,
-  foreignCasts: readonly CastSighting[],
+  changes: readonly CastSighting[],
 ): Map<number, StuckKnowledge> {
   const latest = new Map<number, OwnRecord>();
   for (const record of records) {
@@ -47,7 +48,7 @@ export function stuckCells(
         liftCapacity !== undefined &&
         bound.atMostGrams !== undefined &&
         liftCapacity >= bound.atMostGrams,
-      stale: castAfter(foreignCasts, lakeId, cell, record.timestamp),
+      stale: castSince(changes, lakeId, cell, record.timestamp),
       at: record.timestamp,
     });
   }

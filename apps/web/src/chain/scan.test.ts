@@ -45,6 +45,7 @@ function steps(overrides: Partial<ScanSteps> = {}): ScanSteps {
     signalHandles: vi.fn(() => Promise.resolve(HANDLES)),
     decryptOwn: vi.fn(() => Promise.resolve([2n, 0n])),
     describeFailure: () => ({ code: 'Unknown', message: 'failed' }),
+    retry: { attempts: 3, sleep: () => Promise.resolve() },
     ...overrides,
   };
 }
@@ -60,6 +61,24 @@ describe('scanAndReveal', () => {
     expect(phases).toEqual(['preparing', 'pending', 'confirmed', 'decrypting', 'done']);
     expect(all.signalHandles).toHaveBeenCalledWith(3n);
     expect(all.decryptOwn).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the scan again while the node returns it empty', async () => {
+    const machine = createTransactionMachine();
+    const reads: (readonly `0x${string}`[])[] = [[], HANDLES];
+    const all = steps({ signalHandles: vi.fn(() => Promise.resolve(reads.shift() ?? HANDLES)) });
+    expect(await scanAndReveal(machine, all)).toEqual({
+      ok: true,
+      value: { scanId: 3n, signals: [2, 0] },
+    });
+    expect(all.signalHandles).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails without decrypting when the scan never becomes readable', async () => {
+    const machine = createTransactionMachine();
+    const all = steps({ signalHandles: vi.fn(() => Promise.resolve([])) });
+    expect((await scanAndReveal(machine, all)).ok).toBe(false);
+    expect(all.decryptOwn).not.toHaveBeenCalled();
   });
 
   it('fails when fewer signals come back than the window holds', async () => {

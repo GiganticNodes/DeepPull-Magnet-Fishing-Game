@@ -1,6 +1,7 @@
 import type { Hex, TransactionReceipt } from 'viem';
 
 import { scanId } from './events.ts';
+import { readUntil, type ReadUntilOptions } from './read-until.ts';
 import {
   runTransaction,
   type TransactionFailure,
@@ -22,6 +23,8 @@ export interface ScanSteps {
   /** Decrypts integers the wallet may read, in the order of the handles. */
   readonly decryptOwn: (handles: readonly Hex[]) => Promise<readonly bigint[]>;
   readonly describeFailure: (error: unknown) => TransactionFailure;
+  /** How the scan is read again while the node has not caught up with the transaction. */
+  readonly retry?: ReadUntilOptions;
 }
 
 export interface ScanReveal {
@@ -44,7 +47,14 @@ export function scanAndReveal(
     },
     decrypt: async () => {
       if (id === undefined) throw new Error('The scan has no record.');
-      const handles = await steps.signalHandles(id);
+      const scan = id;
+      // The contract returns an empty scan for an id it does not hold yet: a lagging node.
+      const handles = await readUntil(
+        () => steps.signalHandles(scan),
+        (read) => read.length > 0,
+        steps.retry,
+      );
+      if (handles.length === 0) throw new Error('The scan is not readable yet.');
       const signals = await steps.decryptOwn(handles);
       if (signals.length !== handles.length) throw new Error('The signals could not be decrypted.');
       return { scanId: id, signals: signals.map(Number) };

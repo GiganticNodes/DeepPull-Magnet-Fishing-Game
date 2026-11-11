@@ -64,8 +64,19 @@ function steps(overrides: Partial<ExhibitSteps> = {}): ExhibitSteps {
     prove: vi.fn(() => Promise.resolve(ITEM_PROOF)),
     finalize: vi.fn(() => Promise.resolve<typeof AWARD | undefined>(AWARD)),
     describeFailure,
+    retry: { attempts: 3, sleep: () => Promise.resolve() },
     ...overrides,
   };
+}
+
+/** A read of the record that returns the given states in order, then the last one. */
+function reads(...states: readonly RecordExhibit[]) {
+  let index = 0;
+  return vi.fn(() => {
+    const state = states[Math.min(index, states.length - 1)];
+    index += 1;
+    return state === undefined ? Promise.reject(new Error('no state')) : Promise.resolve(state);
+  });
 }
 
 function watch() {
@@ -148,6 +159,27 @@ describe('exhibitRecord', () => {
       value: { recordId: 7n, code: WRENCH, contentCode: 0, award: undefined },
     });
     expect(machine.getState().phase).toBe('done');
+  });
+
+  it('counts a finalization that reverted at mining as done when the record is registered', async () => {
+    const { machine } = watch();
+    const all = steps({
+      readRecord: reads(REQUESTED, REQUESTED, { ...REQUESTED, exhibitState: 3 }),
+      finalize: vi.fn(() => Promise.reject(new Error('The transaction reverted.'))),
+    });
+    const outcome = await exhibitRecord(machine, all);
+    expect(outcome).toEqual({
+      ok: true,
+      value: { recordId: 7n, code: WRENCH, contentCode: 0, award: undefined },
+    });
+  });
+
+  it('reads the record again while the node does not show the request yet', async () => {
+    const { machine } = watch();
+    const all = steps({ readRecord: reads({ ...REQUESTED, exhibitState: 0 }, REQUESTED) });
+    const outcome = await exhibitRecord(machine, all);
+    expect(outcome).toMatchObject({ ok: true, value: { code: WRENCH, award: AWARD } });
+    expect(all.readRecord).toHaveBeenCalledTimes(2);
   });
 
   it('fails on any other error of the finalization', async () => {

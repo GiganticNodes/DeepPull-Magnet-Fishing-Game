@@ -1,7 +1,8 @@
-import type { Hex, TransactionReceipt } from 'viem';
+import { zeroHash, type Hex, type TransactionReceipt } from 'viem';
 
 import { CAST_ACTION, castView, type CastView } from '../systems/fishing-flow.ts';
 import { castRecordId } from './events.ts';
+import { readUntil, type ReadUntilOptions } from './read-until.ts';
 import {
   runTransaction,
   type TransactionFailure,
@@ -38,6 +39,8 @@ export interface CastSteps {
   /** Whether the player owns the Bomb Disposal Kit: a lifted hazard is then defused. */
   readonly bombKit: boolean;
   readonly describeFailure: (error: unknown) => TransactionFailure;
+  /** How the record is read again while the node has not caught up with the cast. */
+  readonly retry?: ReadUntilOptions;
 }
 
 /** A cast with its decrypted result. */
@@ -59,7 +62,15 @@ export function castAndReveal(
     },
     decrypt: async () => {
       if (recordId === undefined) throw new Error('The cast has no record.');
-      const record = await steps.record(recordId);
+      const id = recordId;
+      // The contract returns an empty record for an id it does not hold yet: a lagging node.
+      // Its zero handles must never be decrypted into a result.
+      const record = await readUntil(
+        () => steps.record(id),
+        (read) => read.result !== zeroHash,
+        steps.retry,
+      );
+      if (record.result === zeroHash) throw new Error('The cast record is not readable yet.');
       const [result, outcome] = await steps.decryptOwn([record.result, record.outcome]);
       if (result === undefined || outcome === undefined) {
         throw new Error('The cast record could not be decrypted.');

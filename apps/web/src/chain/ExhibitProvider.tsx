@@ -15,6 +15,7 @@ import { usePlay } from '../app/PlayContext.tsx';
 import { waitingExhibits } from '../knowledge/museum.ts';
 import { describeFailure } from './errors.ts';
 import {
+  EXHIBIT_STATE,
   exhibitRecord,
   exhibitedAward,
   resumeExhibit,
@@ -104,8 +105,12 @@ export function ExhibitProvider({ children }: { readonly children: ReactNode }) 
       const outcome = await run;
       if (outcome.ok) setLast(outcome.value);
       try {
-        // The exhibit state of the record changed in place.
-        await refreshRecordsRef.current([id]);
+        // The exhibit state of the record changed in place: a finished registration shows it
+        // registered, so a read from a node behind the receipt is not kept.
+        await refreshRecordsRef.current(
+          [id],
+          outcome.ok ? (raw) => raw.exhibitState === EXHIBIT_STATE.registered : undefined,
+        );
       } catch {
         // The record is read again at the next load; the contract refuses a second request.
       }

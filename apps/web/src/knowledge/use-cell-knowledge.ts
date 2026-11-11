@@ -3,11 +3,18 @@ import { useMemo } from 'react';
 
 import { SHARED_LAKE_REFRESH_MS } from '../app/config.ts';
 import { usePlay } from '../app/PlayContext.tsx';
-import { useContractEvents } from '../chain/event-log.ts';
+import { useBlockTimes, useContractEvents, useContractLogs } from '../chain/event-log.ts';
 import { useRecordBook } from '../chain/use-record-book.ts';
+import { usePlayerStore } from '../state/player-store.ts';
 import { toolCapacityGrams, usableTools } from '../systems/fishing-flow.ts';
-import { mergeKnowledge, type CellKnowledge } from './cell-knowledge.ts';
-import { recentForeignCasts, type CastSighting } from './sightings.ts';
+import { markStale, mergeKnowledge, type CellKnowledge } from './cell-knowledge.ts';
+import {
+  castsToTime,
+  recentForeignCasts,
+  timedSightings,
+  type CastLog,
+  type CastSighting,
+} from './sightings.ts';
 import { signalCells } from './signals.ts';
 import { stuckCells } from './stuck.ts';
 import { replayTreasure, type MapEvent } from './treasure.ts';
@@ -19,25 +26,52 @@ export interface LakeKnowledge {
   readonly ripples: readonly CastSighting[];
   /** False when the treasure replay disagrees with the map counter: no mark is shown then. */
   readonly treasureConsistent: boolean;
+  /**
+   * True while something that changes cells could not be read: the own records, the casts of
+   * the shared lake, or the own map uses. Every stuck object and signal is marked stale then.
+   */
+  readonly behind: boolean;
 }
 
 /**
  * The private knowledge of one lake (PRD 13.5), rebuilt from the record book and public events.
- * It lives in memory like everything it is made of.
+ * It lives in memory like everything it is made of. When a source is missing, the knowledge
+ * fails safe: it says a cell may have changed rather than that it did not.
  *
  * @param now The current chain time, for the ripples of other anglers.
  */
 export function useCellKnowledge(lakeId: LakeId, now: number): LakeKnowledge {
   const { wallet, profile } = usePlay();
-  const { records, scans, mapCount } = useRecordBook();
+  const { records, scans, mapCount, failed } = useRecordBook();
+  const catches = usePlayerStore((state) => state.catches);
   const shared = lakeById(lakeId).shared;
 
-  const publicCasts = useContractEvents('Cast', undefined, {
+  // Every cast of the season, without block times: only the times that matter are read.
+  const publicCasts = useContractLogs('Cast', undefined, {
     enabled: shared,
     refetchInterval: SHARED_LAKE_REFRESH_MS,
   });
-  const opened = useContractEvents('ContainerOpened', { player: wallet });
+  const lakeCasts = useMemo<CastLog[]>(
+    () =>
+      (publicCasts.logs ?? [])
+        .filter((log) => log.args.lakeId === lakeId)
+        .map((log) => ({
+          lakeId: log.args.lakeId,
+          cell: log.args.cellIndex,
+          player: log.args.player,
+          block: log.blockNumber,
+        })),
+    [publicCasts.logs, lakeId],
+  );
+  const timedBlocks = useMemo(
+    () => castsToTime(lakeCasts, wallet).map((cast) => cast.block),
+    [lakeCasts, wallet],
+  );
+  const castTimes = useBlockTimes(timedBlocks, shared && publicCasts.logs !== undefined);
+  const opened = useContractLogs('ContainerOpened', { player: wallet });
   const mapsUsed = useContractEvents('MapUsed', { player: wallet });
+  const sharedUnknown = shared && (publicCasts.logs === undefined || castTimes.times === undefined);
+  const mapsUnknown = mapsUsed.logs === undefined;
 
   const known = useMemo(() => {
     const ownCasts: CastSighting[] = records.map((record) => ({
@@ -46,16 +80,19 @@ export function useCellKnowledge(lakeId: LakeId, now: number): LakeKnowledge {
       at: record.timestamp,
       player: wallet,
     }));
+    // The record book can be a poll behind the event log and the other way round: both count.
     const everyCast: CastSighting[] = shared
-      ? (publicCasts.logs ?? []).map((log) => ({
-          lakeId: log.args.lakeId,
-          cell: log.args.cellIndex,
-          at: log.time,
-          player: log.args.player,
-        }))
+      ? [...timedSightings(lakeCasts, wallet, castTimes.times ?? new Map()), ...ownCasts]
       : ownCasts;
     const self = wallet.toLowerCase();
     const foreignCasts = everyCast.filter((cast) => cast.player.toLowerCase() !== self);
+    // A treasure map puts a new item into its cell: what was known there no longer holds.
+    const mapUses: CastSighting[] = (mapsUsed.logs ?? []).map((log) => ({
+      lakeId: log.args.lakeId,
+      cell: log.args.cellIndex,
+      at: log.time,
+      player: wallet,
+    }));
 
     const capacities = usableTools(profile, lakeId)
       .map((tool) => toolCapacityGrams(profile, tool))
@@ -87,8 +124,8 @@ export function useCellKnowledge(lakeId: LakeId, now: number): LakeKnowledge {
 
     return {
       cells: mergeKnowledge(
-        stuckCells(records, lakeId, liftCapacity, shared ? foreignCasts : []),
-        signalCells(scans, lakeId, everyCast),
+        stuckCells(records, lakeId, liftCapacity, [...(shared ? foreignCasts : []), ...mapUses]),
+        signalCells(scans, lakeId, [...everyCast, ...mapUses]),
         treasure.cells.filter((mark) => mark.lakeId === lakeId),
       ),
       everyCast,
@@ -102,15 +139,29 @@ export function useCellKnowledge(lakeId: LakeId, now: number): LakeKnowledge {
     profile,
     lakeId,
     shared,
-    publicCasts.logs,
+    lakeCasts,
+    castTimes.times,
     opened.logs,
     mapsUsed.logs,
   ]);
+
+  const behind = failed || sharedUnknown || mapsUnknown;
+  const cells = useMemo(() => {
+    if (behind) return markStale(known.cells, 'all');
+    // Casts of this visit that the record book does not hold yet changed their cells.
+    const pending = new Set(
+      catches
+        .filter((decrypted) => decrypted.lakeId === lakeId)
+        .filter((decrypted) => records[Number(decrypted.recordId)] === undefined)
+        .map((decrypted) => decrypted.cell),
+    );
+    return pending.size === 0 ? known.cells : markStale(known.cells, pending);
+  }, [behind, known.cells, catches, lakeId, records]);
 
   const ripples = useMemo(
     () => (shared ? recentForeignCasts(known.everyCast, lakeId, wallet, now) : []),
     [shared, known.everyCast, lakeId, wallet, now],
   );
 
-  return { cells: known.cells, ripples, treasureConsistent: known.treasureConsistent };
+  return { cells, ripples, treasureConsistent: known.treasureConsistent, behind };
 }

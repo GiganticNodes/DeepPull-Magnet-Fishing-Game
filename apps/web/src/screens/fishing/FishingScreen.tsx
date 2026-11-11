@@ -210,6 +210,12 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
           {targetKnowledge.length === 0 ? null : (
             <span className="dp-fishing__known">You know: {targetKnowledge.join('; ')}.</span>
           )}
+          {knowledge.behind ? (
+            <Notice tone="info">
+              Some casts could not be read yet, so every note on the grid is shown as possibly out
+              of date.
+            </Notice>
+          ) : null}
           {knowledge.treasureConsistent ? null : (
             <Notice tone="info">
               Your treasure map notes could not be confirmed, so they are hidden for now.

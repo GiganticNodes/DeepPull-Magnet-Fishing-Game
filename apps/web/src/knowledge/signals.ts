@@ -1,7 +1,7 @@
 import { GRID_SIZE } from '@deeppull/game-data';
 
 import type { OwnScan } from '../state/record-book.ts';
-import { castAfter, type CastSighting } from './sightings.ts';
+import { castSince, type CastSighting } from './sightings.ts';
 
 /** A detector signal of a cell: 0 nothing, 1 metal, 2 valuable (PRD 8.9). */
 export interface SignalKnowledge {
@@ -35,8 +35,8 @@ export function scanWindow(centerCell: number, radius: number): number[] {
 /**
  * The latest signal of every scanned cell of a lake.
  *
- * @param casts Every cast that can change a cell of this lake: the player's own on a private
- * lake, everybody's on the shared one.
+ * @param casts Everything that can change a cell of this lake: the player's own casts on a
+ *   private lake, everybody's on the shared one, and the player's treasure map uses.
  */
 export function signalCells(
   scans: readonly OwnScan[],
@@ -52,7 +52,7 @@ export function signalCells(
       signals.set(cell, {
         value,
         at: scan.timestamp,
-        stale: castAfter(casts, lakeId, cell, scan.timestamp),
+        stale: castSince(casts, lakeId, cell, scan.timestamp),
       });
     });
   }

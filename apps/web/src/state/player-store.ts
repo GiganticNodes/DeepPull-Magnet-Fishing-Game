@@ -19,7 +19,8 @@ export type GamePanel =
   | 'stall'
   | 'museum'
   | 'journal'
-  | 'settings';
+  | 'settings'
+  | 'season';
 
 /** How many decrypted casts the fishing panel keeps on screen. */
 export const RECENT_CATCH_LIMIT = 6;
