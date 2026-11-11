@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "codegen": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/codegen/**",
+        "src/networks.ts",
+        "../contracts/deployments/**",
+        "../contracts/artifacts/contracts/core/DeepPullGame.sol/DeepPullGame.json"
+      ],
+      "outputs": ["src/generated/**"]
+    },
+    "build": {
+      "dependsOn": ["codegen", "^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["codegen", "^build"]
+    },
+    "lint": {
+      "dependsOn": ["codegen", "^build"]
+    },
+    "test": {
+      "dependsOn": ["codegen", "^build"]
+    }
+  }
+}

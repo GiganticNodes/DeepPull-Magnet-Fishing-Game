@@ -4,6 +4,11 @@
   "private": true,
   "description": "Deep Pull season contracts: Solidity on the Zama Protocol (FHEVM), built and tested with Hardhat 3",
   "type": "module",
+  "exports": {
+    "./artifacts/DeepPullGame.json": "./artifacts/contracts/core/DeepPullGame.sol/DeepPullGame.json",
+    "./deployments/*": "./deployments/*",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "build": "hardhat build",
     "test": "hardhat test",

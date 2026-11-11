@@ -4,6 +4,7 @@ coverage
 artifacts
 cache
 packages/contracts/contracts/generated
+packages/fhe-client/src/generated
 packages/contracts/HCU.md
 packages/contracts/GAS.md
 .turbo

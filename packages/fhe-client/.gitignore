@@ -1,0 +1,2 @@
+# Written by `pnpm --filter @deeppull/fhe-client codegen` from the contracts package.
+src/generated/
