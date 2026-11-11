@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+import {GameTypes} from "../libraries/GameTypes.sol";
+
+/// @title External API of one Deep Pull season instance
+/// @notice Events carry public data only. Errors never depend on encrypted values.
+interface IDeepPullGame {
+    /// @notice The leaf handles of one lake zone table were stored.
+    event LakeZoneInitialized(uint8 indexed lakeId, uint8 indexed zone);
+    /// @notice A wallet registered for the season.
+    event PlayerRegistered(address indexed player, address indexed sessionKey);
+    /// @notice A wallet replaced or revoked its session key.
+    event SessionChanged(address indexed player, address indexed sessionKey, uint64 expiry);
+    /// @notice A player set off for another location.
+    event Traveled(address indexed player, uint8 from, uint8 to, uint8 vehicleClass, uint64 arrivalTime);
+    /// @notice A player was towed back to Town.
+    event Towed(address indexed player, uint8 vehicleClass);
+    /// @notice The owner stopped new gameplay actions.
+    event Paused();
+    /// @notice The owner allowed gameplay actions again.
+    event Unpaused();
+
+    /// @notice The season must end after it starts and accept at least one player.
+    error InvalidSeason();
+    /// @notice Not all 12 lake zone tables are initialized yet.
+    error TablesNotReady();
+    /// @notice The season has not started.
+    error SeasonNotStarted();
+    /// @notice The season is over.
+    error SeasonEnded();
+    /// @notice The owner paused new gameplay actions.
+    error GamePaused();
+    /// @notice The wallet is already registered.
+    error AlreadyRegistered();
+    /// @notice The season holds as many players as it accepts.
+    error PlayerCapReached();
+    /// @notice The caller is neither a registered wallet nor an active session key.
+    error NotAPlayer();
+    /// @notice Only the registered wallet itself may do this.
+    error WalletOnly();
+    /// @notice The session key is the wallet, a registered wallet, or the key of another player.
+    error InvalidSessionKey();
+    /// @notice The session expiry is not in the future or more than 30 days ahead.
+    error InvalidSessionExpiry();
+    /// @notice The attached ETH could not be forwarded to the session key.
+    error GasForwardFailed();
+    /// @notice The player is still traveling.
+    error NotArrived(uint64 arrivalTime);
+    /// @notice The destination is the current location.
+    error SameLocation();
+    /// @notice The location is not Town or one of the four lakes.
+    error UnknownLocation(uint8 location);
+    /// @notice The player does not own this vehicle.
+    error VehicleNotOwned(uint8 vehicleClass);
+    /// @notice The vehicle can be changed in Town only.
+    error VehicleChangeOutsideTown();
+    /// @notice The player has no permit for this lake.
+    error PermitMissing(uint8 lakeId);
+    /// @notice The roads to this lake do not take this vehicle.
+    error VehicleNotAllowed(uint8 lakeId, uint8 vehicleClass);
+    /// @notice The tank does not hold enough fuel for the trip.
+    error NotEnoughFuel(uint256 needed, uint256 available);
+    /// @notice The player is not at a lake.
+    error NotAtLake();
+    /// @notice The tank still covers the way back to Town.
+    error TowNotNeeded();
+
+    /// @notice Stores the leaf handles of one lake zone table. Anyone may call it, once per table.
+    /// @param lakeId Lake, 1 to 4.
+    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    function initLakeZone(uint8 lakeId, uint8 zone) external;
+
+    /// @notice Registers the calling wallet, authorizes a session key, and forwards the attached
+    /// ETH to it for gas.
+    /// @param sessionKey Address that may play for the wallet, or the zero address for none.
+    /// @param sessionExpiry Timestamp at which the session key stops working, at most 30 days ahead.
+    function register(address sessionKey, uint64 sessionExpiry) external payable;
+
+    /// @notice Replaces or revokes the session key of the calling wallet.
+    /// @param sessionKey The new session key, or the zero address to revoke.
+    /// @param sessionExpiry Timestamp at which the new key stops working.
+    function setSession(address sessionKey, uint64 sessionExpiry) external payable;
+
+    /// @notice Sets off for Town or a lake with an owned vehicle.
+    /// @param destination 0 Town, 1 to 4 lakes.
+    /// @param vehicleClass Vehicle to drive, 1 to 4. It can change in Town only.
+    function travel(uint8 destination, uint8 vehicleClass) external;
+
+    /// @notice Tows the vehicle back to Town when the tank cannot cover the way, for a fee.
+    function towToTown() external;
+
+    /// @notice Stops new gameplay actions. Finalize, sell, and reveal functions keep working.
+    function pause() external;
+
+    /// @notice Allows gameplay actions again.
+    function unpause() external;
+
+    /// @notice True once all 12 lake zone tables are initialized.
+    /// @return ready Whether registration and play are possible.
+    function tablesReady() external view returns (bool ready);
+
+    /// @notice The fixed parameters of the season and its pause flag.
+    /// @return seasonStart First second of the season.
+    /// @return seasonEnd First second after the season.
+    /// @return playerCap Registered players the season accepts.
+    /// @return paused Whether new gameplay actions are stopped.
+    function season() external view returns (uint64 seasonStart, uint64 seasonEnd, uint16 playerCap, bool paused);
+
+    /// @notice Number of registered players.
+    /// @return count The player count.
+    function playerCount() external view returns (uint256 count);
+
+    /// @notice Registered player by registration order.
+    /// @param index Position, starting at 0.
+    /// @return player The wallet address.
+    function playerAt(uint256 index) external view returns (address player);
+
+    /// @notice The public profile of a player.
+    /// @param player The wallet address.
+    /// @return profile The public state.
+    function getPlayer(address player) external view returns (GameTypes.PlayerPublic memory profile);
+
+    /// @notice Handle of a player's encrypted coin balance. A zero handle means zero.
+    /// @param player The wallet address.
+    /// @return coins The balance handle, decryptable by the wallet only.
+    function coinsOf(address player) external view returns (euint64 coins);
+
+    /// @notice Handles of the encrypted cargo of one vehicle. A zero handle means zero.
+    /// @param player The wallet address.
+    /// @param vehicleClass Vehicle, 1 to 4.
+    /// @return grams The cargo weight handle.
+    /// @return value The cargo value handle.
+    function cargoOf(address player, uint8 vehicleClass) external view returns (euint32 grams, euint64 value);
+
+    /// @notice Handle of a player's encrypted lifetime earnings. A zero handle means zero.
+    /// @param player The wallet address.
+    /// @return earnings The earnings handle.
+    function lifetimeEarningsOf(address player) external view returns (euint64 earnings);
+}

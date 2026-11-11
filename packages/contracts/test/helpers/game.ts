@@ -1,0 +1,75 @@
+import { LAKE_IDS, ZONE_IDS } from '@deeppull/game-data';
+import type { NetworkConnection } from 'hardhat/types/network';
+
+import { LAKE_TABLES_LIBRARY } from './tables.ts';
+
+/** Fully qualified name under which Hardhat 3 links the player logic library. */
+export const PLAYER_LOGIC_LIBRARY = 'project/contracts/logic/PlayerLogic.sol:PlayerLogic';
+
+export const DAY = 86_400n;
+
+export interface GameOptions {
+  /** Seconds from now until the season starts. Default 0: the season is running. */
+  readonly startsInSeconds?: bigint;
+  /** Season length in seconds. Default 30 days. */
+  readonly lengthSeconds?: bigint;
+  /** Registered players the season accepts. Default 32. */
+  readonly playerCap?: number;
+  /** Store the leaves of all 12 lake zones after deployment. Default true. */
+  readonly initTables?: boolean;
+}
+
+/** Deploys the libraries and the test harness of the game for one season. */
+export async function deployGame(connection: NetworkConnection, options: GameOptions = {}) {
+  const { viem, networkHelpers } = connection;
+  const now = BigInt(await networkHelpers.time.latest());
+  const seasonStart = now + (options.startsInSeconds ?? 0n);
+  const seasonEnd = seasonStart + (options.lengthSeconds ?? 30n * DAY);
+
+  const lakeTables = await viem.deployContract('LakeTables');
+  const playerLogic = await viem.deployContract('PlayerLogic');
+  const game = await viem.deployContract(
+    'DeepPullGameHarness',
+    [seasonStart, seasonEnd, options.playerCap ?? 32],
+    {
+      libraries: {
+        [LAKE_TABLES_LIBRARY]: lakeTables.address,
+        [PLAYER_LOGIC_LIBRARY]: playerLogic.address,
+      },
+    },
+  );
+
+  if (options.initTables ?? true) {
+    for (const lakeId of LAKE_IDS) {
+      for (const zone of ZONE_IDS) {
+        await game.write.initLakeZone([lakeId, zone]);
+      }
+    }
+  }
+  return { game, lakeTables, playerLogic, seasonStart, seasonEnd };
+}
+
+/** The test accounts by role. Account 0 deploys the contracts and owns the game. */
+export async function namedWallets(connection: NetworkConnection) {
+  const clients = await connection.viem.getWalletClients();
+  const at = (index: number) => {
+    const client = clients[index];
+    if (client === undefined) throw new Error(`The test network has no account ${index}.`);
+    return client;
+  };
+  return {
+    owner: at(0),
+    alice: at(1),
+    bob: at(2),
+    carol: at(3),
+    aliceKey: at(4),
+    bobKey: at(5),
+    spareKey: at(6),
+    stranger: at(7),
+  };
+}
+
+/** The current block timestamp. */
+export async function latestTime(connection: NetworkConnection): Promise<bigint> {
+  return BigInt(await connection.networkHelpers.time.latest());
+}
