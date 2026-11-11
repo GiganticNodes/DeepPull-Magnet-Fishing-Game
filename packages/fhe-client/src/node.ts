@@ -33,6 +33,7 @@ export * from './networks.ts';
 export * from './retry.ts';
 export * from './season-reveal.ts';
 export * from './seasons.ts';
+export * from './script-safety.ts';
 export * from './transactions.ts';
 
 /**

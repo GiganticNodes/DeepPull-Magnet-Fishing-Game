@@ -215,7 +215,9 @@ describe('runReveal', () => {
     const { outcome, lines } = run(fake);
     await expect(outcome).resolves.toMatchObject({ complete: true });
     expect(fake.kinds()[0]).toBe('publishScores');
-    expect(lines).toContain('Somebody else finished this step a moment earlier.');
+    expect(lines).toContain(
+      'This step is done on chain: somebody else finished it a moment earlier.',
+    );
   });
 
   it('skips steps that were done between the plan and the step', async () => {

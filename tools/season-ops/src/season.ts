@@ -1,4 +1,6 @@
 import {
+  RECEIPT_TIMEOUT_MS,
+  advanceLocalClock,
   deepPullGameAbi,
   gameNetwork,
   gasLimitFor,
@@ -7,7 +9,6 @@ import {
 } from '@deeppull/fhe-client/node';
 import {
   createPublicClient,
-  createTestClient,
   createWalletClient,
   http,
   type Account,
@@ -93,6 +94,7 @@ export async function openSeason(options: CommonOptions, signer: Signer): Promis
   const network = gameNetwork(options.network, signer.rpcUrl);
   // Without a URL, the transport uses the RPC endpoint of the chain, which `gameNetwork` sets.
   const transport = http();
+  const rpcUrl = network.chain.rpcUrls.default.http[0] ?? '';
   const publicClient = createPublicClient({ chain: network.chain, transport });
 
   const chainId = await publicClient.getChainId();
@@ -190,7 +192,10 @@ export async function openSeason(options: CommonOptions, signer: Signer): Promis
     },
 
     async mined(hash) {
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash,
+        timeout: RECEIPT_TIMEOUT_MS,
+      });
       if (receipt.status !== 'success') {
         throw new Error(`Transaction ${hash} was mined and reverted.`);
       }
@@ -215,10 +220,9 @@ export async function openSeason(options: CommonOptions, signer: Signer): Promis
     },
 
     async advanceClock(seconds) {
-      if (network.encrypted) throw new Error('Only the local node lets a script move its clock.');
-      const testClient = createTestClient({ chain: network.chain, mode: 'hardhat', transport });
-      await testClient.increaseTime({ seconds });
-      await testClient.mine({ blocks: 1 });
+      // The same four checks as the demo bot: network, chain id, a node on this machine, and
+      // a node that says it is Hardhat.
+      await advanceLocalClock(publicClient, network.name, rpcUrl, seconds);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -22,6 +23,7 @@ import {
 } from '@deeppull/game-data';
 import {
   formatEther,
+  isAddress,
   isAddressEqual,
   parseEventLogs,
   type Hash,
@@ -134,17 +136,45 @@ function refuseProtectedSeason(options: SmokeOptions, game: `0x${string}` | unde
     );
   }
   if (game === undefined) return;
-  const protectedGame = seasonInstances.find(
-    (instance) =>
-      instance.network === 'sepolia' &&
-      PROTECTED_SEASONS.has(instance.season) &&
-      isAddressEqual(instance.game, game),
+  // The built bindings and the deployment records on disk: a season deployed a moment ago is
+  // protected before anybody ran pnpm build.
+  const recorded = [
+    ...seasonInstances.filter((instance) => instance.network === 'sepolia'),
+    ...recordedSepoliaSeasons(),
+  ];
+  const protectedGame = recorded.find(
+    (instance) => PROTECTED_SEASONS.has(instance.season) && isAddressEqual(instance.game, game),
   );
   if (protectedGame !== undefined) {
     throw new UsageError(
       `${game} is the ${protectedGame.season} season. The smoke test never plays it.`,
     );
   }
+}
+
+/** A smoke season lasts hours; anything longer than this on Sepolia is refused. */
+const MAX_SMOKE_SEASON_SECONDS = 24 * 60 * 60;
+
+/** The seasons recorded in `packages/contracts/deployments/sepolia/`, read from disk. */
+function recordedSepoliaSeasons(): { season: string; game: `0x${string}` }[] {
+  const manifest = fileURLToPath(import.meta.resolve('@deeppull/contracts/package.json'));
+  const directory = path.join(path.dirname(manifest), 'deployments', 'sepolia');
+  if (!existsSync(directory)) return [];
+  const seasons: { season: string; game: `0x${string}` }[] = [];
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith('.json')) continue;
+    const record = JSON.parse(readFileSync(path.join(directory, name), 'utf8')) as {
+      season?: unknown;
+      game?: unknown;
+    };
+    if (typeof record.game === 'string' && isAddress(record.game)) {
+      seasons.push({
+        season: typeof record.season === 'string' ? record.season : name.replace(/\.json$/, ''),
+        game: record.game,
+      });
+    }
+  }
+  return seasons;
 }
 
 /** The smoke test of one wallet. */
@@ -513,6 +543,14 @@ await runScript(
     const session = privateKeyToAccount(sessionKey);
     const season = await openSeason(options, signer);
     refuseProtectedSeason(options, season.game);
+    if (
+      options.network === 'sepolia' &&
+      season.seasonEnd - season.seasonStart > MAX_SMOKE_SEASON_SECONDS
+    ) {
+      throw new UsageError(
+        `${season.game} runs for more than a day. The smoke test plays a short smoke season only (docs/runbooks/sepolia-smoke.md).`,
+      );
+    }
 
     console.log(`Smoke test of ${season.label}: game ${season.game}.`);
     const now = await season.chainTime();

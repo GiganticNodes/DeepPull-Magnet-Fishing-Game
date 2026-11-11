@@ -4,7 +4,7 @@ After a season ends, its secrets come out in three steps (PRD 8.14, CLAUDE.md se
 
 One command runs all of it. It reads the chain first and sends only what is missing, so it can be run again after any failure or interruption, and a step somebody else finished (for example a player on the Season screen of the client) counts as done.
 
-Every command runs from the repository root in PowerShell; the same commands work in a POSIX shell.
+Every command runs from the repository root in PowerShell. The `pnpm` commands work the same in a POSIX shell; the rehearsal steps that set variables with `$env:` or call `Invoke-RestMethod` need their POSIX form there (`NAME=value pnpm ...`, `curl`).
 
 ## Once per machine
 

@@ -52,6 +52,17 @@ void describe('season operation wrappers', function () {
     );
   });
 
+  void it('refuses a repeated network, season, or game', function () {
+    // The wrapper reads the first value and the script the last: neither may be repeated.
+    for (const args of [
+      ['--network', 'sepolia', '--network', 'localhost'],
+      ['--network', 'sepolia', '--season', 'showcase', '--season=live'],
+      ['--network=localhost', '--game', '0x01', '--game', '0x02'],
+    ]) {
+      assert.throws(() => parseSeasonOpsInvocation(['smoke', ...args]), /only once/);
+    }
+  });
+
   void it('refuses anything a shell would read as more than an argument', function () {
     for (const arg of ['live;whoami', 'a b', '$(id)', 'x|y', '"q"', '`t`', '&', '%PATH%']) {
       assert.throws(

@@ -11,7 +11,7 @@ It writes `packages/contracts/SEPOLIA.md`. On the local node the same flow runs 
 
 The smoke test never plays the `live` or `showcase` season (it refuses both): it would take a place and leave a player there. It plays a short season deployed for it.
 
-Every command runs from the repository root in PowerShell; the same commands work in a POSIX shell.
+Every command runs from the repository root in PowerShell. The `pnpm` commands work the same in a POSIX shell; the steps that set variables with `$env:` or call `Invoke-RestMethod` need their POSIX form there (`NAME=value pnpm ...`, `curl`).
 
 ## Once per machine
 
@@ -51,7 +51,7 @@ pnpm --filter @deeppull/contracts test:sepolia --game <address of the smoke seas
 
 The wrapper asks for the keystore password. The test prints the wallet and session key addresses, the HCU limits, and one line per move with its hash and gas, and per cast its result and the three phases of the cycle. It waits for the travel time, the minimum cast interval, and cell cooldowns like a player.
 
-A run that fails prints what it measured so far and writes no file. Run the same command again: it finds the registration and the session key of the earlier run, finishes a purchase left pending, and goes on.
+A run that fails prints what it measured so far and writes no file. Run the same command again: it finds the registration and the session key of the earlier run and finishes a purchase left pending, then plays the stages again from the start with a fresh cast budget and tally, so a rerun can spend up to the whole cast budget again.
 
 ## 3. Record the results
 

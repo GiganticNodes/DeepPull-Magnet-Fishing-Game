@@ -8,6 +8,7 @@ import {
   isoTime,
   parsePendingSeason,
   parseSeasonStart,
+  resumeCheck,
   resumedWindow,
   seasonSeconds,
   seasonWindow,
@@ -159,5 +160,23 @@ void describe('pending season window', function () {
       () => resumedWindow(pending, { SEASON_START: '2026-12-04' }),
       /resumes with that window/,
     );
+  });
+});
+
+void describe('resuming a deployment', function () {
+  const window = { seasonStart: DECEMBER_3, seasonEnd: DECEMBER_3 + 1_000n, playerCap: PLAYER_CAP };
+
+  void it('resumes a window that has barely begun', function () {
+    assert.equal(resumeCheck(window, DECEMBER_3 - 5n), 'ok');
+    assert.equal(resumeCheck(window, DECEMBER_3 + 250n), 'ok');
+  });
+
+  void it('warns once more than a quarter of the window has passed', function () {
+    assert.equal(resumeCheck(window, DECEMBER_3 + 251n), 'late');
+  });
+
+  void it('refuses a window that is over, so the season name is not spent', function () {
+    assert.equal(resumeCheck(window, DECEMBER_3 + 1_000n), 'ended');
+    assert.equal(resumeCheck(window, DECEMBER_3 + 9_999n), 'ended');
   });
 });

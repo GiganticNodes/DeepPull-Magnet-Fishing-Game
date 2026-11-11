@@ -34,7 +34,7 @@ Against a local season (`pnpm dev:local`, then `pnpm dev`), with a Hardhat test 
 1. Open `http://localhost:5173/?season=dev#judge=<Hardhat account 2 key>`.
 2. The address bar shows `http://localhost:5173/?season=dev` at once, and the "Judge wallet" line appears.
 3. Registration (or renewal), the permit, and play work without any wallet popup.
-4. In the browser developer tools, no storage, cookie, console message, or network request holds the key.
+4. In the browser developer tools, no storage, cookie, console message, or network request holds the key. The browser itself still remembers the address the page was opened with (`performance.getEntriesByType('navigation')[0].name` holds the fragment): no analytics or monitoring script may ever be added to the client that reads or sends it.
 5. Leave returns to the normal landing screen.
 
 The browser may still list the visited link in its own history and address bar suggestions, which the page cannot change. A judge who shares a computer can open the link in a private window.

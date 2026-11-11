@@ -200,7 +200,7 @@ Each workspace that needs variables keeps a committed `.env.example` and a git i
 | `tools/season-ops` | `SEPOLIA_RPC_URL`, `SEASON_OPS_PRIVATE_KEY`, `LOCAL_RPC_URL` | Set by the wrapper scripts of `packages/contracts` from the keystore, in the environment of the script only; no `.env` file |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
-| `tools/demo-bot` | `SEPOLIA_RPC_URL`, `BOT_PRIVATE_KEYS` | Demo and judge wallets (testnet only) |
+| `tools/demo-bot` | `BOT_NETWORK`, `SEPOLIA_RPC_URL`, `LOCAL_RPC_URL`, `BOT_SEASON`, `BOT_PRIVATE_KEYS`, `BOT_TARGETS`, `BOT_FAST_FORWARD` | Demo and judge wallets (testnet only); see `tools/demo-bot/.env.example` |
 | `tools/asset-pipeline` | `BLENDER_PATH`, `FFMPEG_PATH`, `ELEVENLABS_API_KEY` | External tools |
 
 Contract addresses are not environment variables. They come from `packages/contracts/deployments/sepolia/<season>.json` through `@deeppull/fhe-client`.

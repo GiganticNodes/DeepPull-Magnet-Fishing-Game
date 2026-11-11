@@ -1,3 +1,4 @@
+import { redactForLog } from '@deeppull/fhe-client/node';
 import type { Address } from 'viem';
 
 /**
@@ -16,18 +17,17 @@ export function shortAddress(address: Address): string {
   return `${address.slice(0, 6)}..${address.slice(-4)}`;
 }
 
-const URL_PATTERN = /\b(?:https?|wss?):\/\/\S+/gi;
-
 /**
- * A short, printable reason for an error: its name and first line, with any URL removed. RPC
- * addresses often carry an API key, and error messages of RPC clients repeat them.
+ * A short, printable reason for an error: its name and first line, with any URL removed by the
+ * redaction the season scripts share. RPC addresses often carry an API key, and error messages
+ * of RPC clients repeat them.
  */
 export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error';
   const short = (error as Error & { shortMessage?: unknown }).shortMessage;
   const message = typeof short === 'string' && short !== '' ? short : error.message;
   const firstLine = message.split('\n')[0] ?? '';
-  return `${error.name}: ${firstLine.replace(URL_PATTERN, '<url>')}`.trim();
+  return `${error.name}: ${redactForLog(firstLine)}`.trim();
 }
 
 function timestamp(): string {

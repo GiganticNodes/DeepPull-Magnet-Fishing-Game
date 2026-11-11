@@ -110,7 +110,9 @@ Each line shows the address, the ETH balance, the stage progress (`rope 3/3`, `h
 A judge link carries the wallet key in the URL fragment, which the browser never sends to a server:
 
 ```
-https://<client host>/play#judge=<key>
+https://<client host>/play?season=live#judge=<key>
 ```
+
+The `season` parameter keeps the link on the live season whatever `VITE_DEFAULT_SEASON` says (it is `showcase` while the showcase season runs).
 
 The client reads the key once, removes it from the address bar, keeps the account in memory, and shows the "Judge wallet" banner (ruling 4 of `docs/superpowers/plans/2026-11-11-season-operations.md`). Put the three links into the submission form and nowhere else: not in the repository, the README, the pitch video, the X post, or a message. After the competition, treat the three wallets as public and never use them again.

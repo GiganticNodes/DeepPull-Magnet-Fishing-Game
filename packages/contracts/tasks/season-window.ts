@@ -158,6 +158,21 @@ export function resumedWindow(
   };
 }
 
+/** Share of a season window after which resuming its deployment prints a warning. */
+export const LATE_RESUME_SHARE = 0.25;
+
+/**
+ * Whether a resumed deployment still makes sense: `ended` when the stored window is over (the
+ * season name would be spent on a season nobody can play), `late` when more than
+ * `LATE_RESUME_SHARE` of it has passed, `ok` otherwise.
+ */
+export function resumeCheck(window: SeasonWindow, nowSeconds: bigint): 'ok' | 'late' | 'ended' {
+  if (nowSeconds >= window.seasonEnd) return 'ended';
+  const length = Number(window.seasonEnd - window.seasonStart);
+  const passed = Number(nowSeconds - window.seasonStart);
+  return length > 0 && passed / length > LATE_RESUME_SHARE ? 'late' : 'ok';
+}
+
 /** The text of the file that keeps a pending window. */
 export function serializePendingSeason(pending: PendingSeason): string {
   const data = {

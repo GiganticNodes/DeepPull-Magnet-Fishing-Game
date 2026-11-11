@@ -1,6 +1,6 @@
 # Runbook: deploy a season to Sepolia
 
-This runbook deploys one season instance of `DeepPullGame` to Sepolia, verifies it on Etherscan, and records it so that the client finds it. Follow it in Windows PowerShell from the repository root. Every command also works in a POSIX shell (set an environment variable with `NAME=value pnpm ...` there).
+This runbook deploys one season instance of `DeepPullGame` to Sepolia, verifies it on Etherscan, and records it so that the client finds it. Follow it in Windows PowerShell from the repository root. The `pnpm` commands also work in a POSIX shell; set an environment variable with `NAME=value pnpm ...` there instead of `$env:`.
 
 The submission has two season instances (PRD sections 8.14, 17, and 18.3):
 
