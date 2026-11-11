@@ -8,6 +8,7 @@ import { ExhibitProvider } from '../chain/ExhibitProvider.tsx';
 import { PurchaseProvider } from '../chain/PurchaseProvider.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { usePlayerProfile, useSessionStatus } from '../chain/use-player.ts';
+import { useRetiredKeySweep } from '../chain/retired-keys.ts';
 import { useRecordBookLoader } from '../chain/use-record-book.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
 import { useRecordBookStore } from '../state/record-book.ts';
@@ -19,6 +20,12 @@ import { PermitGate } from './permit/PermitGate.tsx';
 /** Keeps the record book of the player current. It needs the permit, so it sits below the gate. */
 function RecordBookLoader() {
   useRecordBookLoader();
+  return null;
+}
+
+/** Brings back the gas money of a session key that an earlier renewal replaced. */
+function RetiredKeySweep({ wallet }: { readonly wallet: `0x${string}` }) {
+  useRetiredKeySweep(wallet);
   return null;
 }
 
@@ -44,6 +51,7 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
   if (play === undefined) return <RegisterScreen wallet={wallet} mode="renew" />;
   return (
     <PlayContext value={play}>
+      <RetiredKeySweep wallet={wallet} />
       <PermitGate>
         <RecordBookLoader />
         <PurchaseProvider>

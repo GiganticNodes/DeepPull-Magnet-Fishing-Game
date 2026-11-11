@@ -1,4 +1,4 @@
-import type { Hex } from 'viem';
+import { nonceManager, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 
 /**
@@ -14,6 +14,11 @@ export interface SessionScope {
   readonly chainId: number;
   readonly game: `0x${string}`;
   readonly wallet: `0x${string}`;
+  /**
+   * True for a key that was replaced and may still hold gas money. It is kept until that money
+   * is back in the wallet.
+   */
+  readonly retired?: boolean;
 }
 
 /** Where session keys are kept. */
@@ -25,7 +30,13 @@ export interface SessionKeyStore {
 
 /** The storage key of a scope. Addresses are compared without their letter case. */
 export function sessionStorageKey(scope: SessionScope): string {
-  return `${scope.chainId}:${scope.game.toLowerCase()}:${scope.wallet.toLowerCase()}`;
+  const key = `${scope.chainId}:${scope.game.toLowerCase()}:${scope.wallet.toLowerCase()}`;
+  return scope.retired === true ? `${key}:retired` : key;
+}
+
+/** The scope a replaced key of the same wallet is kept under. */
+export function retiredScope(scope: SessionScope): SessionScope {
+  return { ...scope, retired: true };
 }
 
 /** A store that forgets everything when the page goes away. For tests. */
@@ -94,13 +105,21 @@ export function indexedDbSessionKeyStore(): SessionKeyStore {
   };
 }
 
-/** The session account of a wallet in a season instance, when the browser holds one. */
-export async function loadSessionAccount(
+/**
+ * The account of a session key. Several moves can be on their way at once (a cast and a
+ * resumed purchase, for example), so the nonces come from viem's nonce manager instead of the
+ * pending count of the node, which two sends can read at the same moment.
+ */
+function sessionAccountOf(privateKey: Hex): PrivateKeyAccount {
+  return privateKeyToAccount(privateKey, { nonceManager });
+}
+
+/** The session account of a wallet in a season instance, when the browser holds one. */ export async function loadSessionAccount(
   store: SessionKeyStore,
   scope: SessionScope,
 ): Promise<PrivateKeyAccount | undefined> {
   const privateKey = await store.load(scope);
-  return privateKey === undefined ? undefined : privateKeyToAccount(privateKey);
+  return privateKey === undefined ? undefined : sessionAccountOf(privateKey);
 }
 
 /**
@@ -113,13 +132,13 @@ export async function createSessionAccount(
 ): Promise<PrivateKeyAccount> {
   const privateKey = generatePrivateKey();
   await store.save(scope, privateKey);
-  return privateKeyToAccount(privateKey);
+  return sessionAccountOf(privateKey);
 }
 
 /** A fresh session key that is not stored yet. */
 export function generateSessionKey(): { privateKey: Hex; account: PrivateKeyAccount } {
   const privateKey = generatePrivateKey();
-  return { privateKey, account: privateKeyToAccount(privateKey) };
+  return { privateKey, account: sessionAccountOf(privateKey) };
 }
 
 /** Removes the session key of a scope from the browser. */

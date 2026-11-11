@@ -5,6 +5,8 @@ import {
   forgetSessionAccount,
   loadSessionAccount,
   memorySessionKeyStore,
+  generateSessionKey,
+  retiredScope,
   sessionStorageKey,
   type SessionScope,
 } from './session-account.ts';
@@ -62,5 +64,24 @@ describe('session account', () => {
     expect((await loadSessionAccount(store, scope))?.address).toBe(second.address);
     await forgetSessionAccount(store, scope);
     expect(await loadSessionAccount(store, scope)).toBeUndefined();
+  });
+
+  it('keeps a replaced key apart from the active one until it is forgotten', async () => {
+    const store = memorySessionKeyStore();
+    const active = await createSessionAccount(store, scope);
+    const old = generateSessionKey();
+    await store.save(retiredScope(scope), old.privateKey);
+    expect(sessionStorageKey(retiredScope(scope))).toBe(`${sessionStorageKey(scope)}:retired`);
+    expect((await loadSessionAccount(store, scope))?.address).toBe(active.address);
+    expect((await loadSessionAccount(store, retiredScope(scope)))?.address).toBe(
+      old.account.address,
+    );
+    await forgetSessionAccount(store, retiredScope(scope));
+    expect(await loadSessionAccount(store, retiredScope(scope))).toBeUndefined();
+    expect((await loadSessionAccount(store, scope))?.address).toBe(active.address);
+  });
+
+  it('gives a session account a nonce manager, so moves sent at once do not collide', () => {
+    expect(generateSessionKey().account.nonceManager).toBeDefined();
   });
 });

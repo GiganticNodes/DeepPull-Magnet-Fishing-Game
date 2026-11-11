@@ -6,8 +6,8 @@ import { useWriteContract } from 'wagmi';
 import { SESSION_GAS_MONEY, SESSION_SECONDS } from '../../app/config.ts';
 import { useGame } from '../../app/GameContext.tsx';
 import { describeFailure } from '../../chain/errors.ts';
-import { generateSessionKey, loadSessionAccount } from '../../chain/session-account.ts';
-import { returnUnusedGas } from '../../chain/session-funds.ts';
+import { sweepRetiredKey } from '../../chain/retired-keys.ts';
+import { generateSessionKey, retiredScope } from '../../chain/session-account.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatDuration } from '../../lib/format.ts';
@@ -48,7 +48,7 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
   const start = async (): Promise<void> => {
     const scope = { chainId: instance.chainId, game: instance.game, wallet };
     // A key this browser held before, expired or replaced: its gas money goes back afterwards.
-    const previous = await loadSessionAccount(sessionStore, scope);
+    const previousKey = await sessionStore.load(scope);
     const outcome = await runTransaction(machine, {
       action: mode,
       wallet: true,
@@ -61,16 +61,19 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
           args: [session.account.address, expiry],
           value: gasMoney,
         });
-        // The wallet has signed: from now on this key is the one the contract will accept.
+        // The wallet has signed: from now on this key is the one the contract will accept. The
+        // old one is kept apart until its gas money is back in the wallet.
+        if (previousKey !== undefined) await sessionStore.save(retiredScope(scope), previousKey);
         await sessionStore.save(scope, session.privateKey);
         return hash;
       },
       confirm: (hash) => client.confirm(hash),
       describeFailure,
     });
-    if (outcome.ok && previous !== undefined) {
-      // The old key signs its own transfer, so no wallet popup. A failure only leaves dust.
-      await returnUnusedGas({ network, client, account: previous, wallet }).catch(() => undefined);
+    if (outcome.ok && previousKey !== undefined) {
+      // The old key signs its own transfer, so no wallet popup. A failure keeps the key for a
+      // later try at the next visit.
+      await sweepRetiredKey({ network, client, sessionStore, scope }).catch(() => undefined);
     }
     await queryClient.invalidateQueries({ queryKey: ['player'] });
     await queryClient.invalidateQueries({ queryKey: ['session-account'] });
