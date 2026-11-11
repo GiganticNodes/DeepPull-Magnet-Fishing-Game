@@ -120,3 +120,22 @@ function buildSlots(): readonly CosmeticSlot[] {
 }
 
 export const COSMETIC_SLOTS: readonly CosmeticSlot[] = buildSlots();
+
+/**
+ * Whether a cosmetic can be shown in a slot: the categories match, and a paint goes into the
+ * paint slot of its own vehicle only. Stickers belong to no vehicle and fit every sticker slot.
+ */
+export function cosmeticFitsSlot(cosmetic: Cosmetic, slot: CosmeticSlot): boolean {
+  return (
+    cosmetic.category === slot.category &&
+    (cosmetic.vehicleClass === undefined || cosmetic.vehicleClass === slot.vehicleClass)
+  );
+}
+
+/** The equip slots a cosmetic fits as a bit mask: slot `s` is bit `s`. */
+export function cosmeticSlotMask(cosmetic: Cosmetic): number {
+  return COSMETIC_SLOTS.filter((slot) => cosmeticFitsSlot(cosmetic, slot)).reduce(
+    (mask, slot) => mask | (1 << slot.slot),
+    0,
+  );
+}

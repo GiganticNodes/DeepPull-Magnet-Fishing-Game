@@ -7,7 +7,7 @@ import {
   LAKEBED_ENTRIES,
   TREASURE_MAP_CODE,
 } from '../catalog/index.ts';
-import { COSMETICS, COSMETIC_SLOTS, COSMETIC_SLOT_BITS, type Cosmetic } from '../cosmetics.ts';
+import { COSMETICS, COSMETIC_SLOTS, COSMETIC_SLOT_BITS, cosmeticSlotMask } from '../cosmetics.ts';
 import { DETECTOR_LEVELS } from '../detector.ts';
 import {
   MISSIONS,
@@ -269,14 +269,6 @@ function tierItemMask(tier: number): bigint {
 }
 
 /** The equip slots a cosmetic fits as a bit mask: slot `s` is bit `s`. */
-function cosmeticSlotMask(cosmetic: Cosmetic): number {
-  return COSMETIC_SLOTS.filter(
-    (slot) =>
-      slot.category === cosmetic.category &&
-      (cosmetic.vehicleClass === undefined || slot.vehicleClass === cosmetic.vehicleClass),
-  ).reduce((mask, slot) => mask | (1 << slot.slot), 0);
-}
-
 function buildCatalogSource(): string {
   const familyConstants = Object.entries(SKU_FAMILY)
     .map(
