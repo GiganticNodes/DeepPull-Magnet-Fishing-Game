@@ -105,7 +105,7 @@ Sepolia needs `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` in the Hardhat keystor
 
 `@deeppull/web` is the game client: Vite, React, and React Three Fiber. `@deeppull/fhe-client` gives it the contract ABI, the season instances recorded in `packages/contracts/deployments`, the network presets of the Zama SDK, and the decryption hooks. `@deeppull/ui` holds its interface primitives.
 
-The core loop is playable: connect a wallet, register with a session key, sign the decryption permit, travel, cast, sell, and buy. The containers, the detector, maps, missions, cosmetics, the museum, and the reveal pages are implemented in the contracts and get their screens in the next plans.
+Every system of the contracts has its screen: connect a wallet, register with a session key, sign the decryption permit, travel, cast, sell, and buy; open containers, scan with the detector, and use treasure maps; claim daily missions on the notice board and follow the public feed; buy and wear cosmetics; register finds at the museum and climb the Curator and Progress boards; read the journal and earn badges; manage the session key in the settings; and, after the season, reveal the scores and every cast, read the Tycoon board, and verify any cast in the browser and on chain. The fishing grid shows what the player privately learned: stuck objects with their weight range, detector signals with their age, and treasure cells. The open world (driving, animals, weather), the 3D assets, and audio come with the next plans.
 
 ### A local season
 

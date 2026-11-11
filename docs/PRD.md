@@ -516,7 +516,7 @@ The museum is the public face of a private game and the season's long goal.
 |---|---|---|
 | Curator | Museum points | Public and live during the season |
 | Tycoon | Lifetime earnings from sales | Encrypted during the season, revealed and proven at season end |
-| Progress | Highest vehicle class, magnet levels, permits, casts | Public and live |
+| Progress | Highest vehicle class, magnet levels, permits, casts (ranked in that order, then by earlier registration) | Public and live |
 
 Ties: Tycoon ties are broken by museum points, then by earlier registration. Curator ties are broken by who reached the score first. Mission rewards add to coins only and never count toward Tycoon.
 
@@ -534,10 +534,10 @@ Ties: Tycoon ties are broken by museum points, then by earlier registration. Cur
 | Heavy Lifter | Lift an item of 900 kg or more |
 | Crane Operator | Buy the crane truck |
 | Lake Explorer | Cast in all four lakes |
-| Bomb Squad | Defuse 5 hazards with the Bomb Disposal Kit |
+| Bomb Squad | Defuse 5 hazards with the Bomb Disposal Kit (hazards lifted at or after the kit purchase was finalized) |
 | Legend Hunter | Find any Legendary |
-| Second Try | Lift an item that was Stuck before |
-| Signal Reader | Catch 10 items from cells flagged Valuable |
+| Second Try | Lift an item that was Stuck before (a Caught at a cell whose previous own cast there was Stuck) |
+| Signal Reader | Catch 10 items from cells flagged Valuable (the latest own scan of the cell read Valuable and no own cast hit the cell since) |
 | Night Owl | Cast at night (in game time) |
 | Rainmaker | Cast during rain |
 | Archivist | Complete the item journal |
