@@ -19,7 +19,21 @@ export const PLAYER_QUERY_KEYS = [
   'chain-clock',
   'record-book',
   'events',
+  'scan-charges',
 ] as const;
+
+/** The detector charges of the player now, and when the next one arrives (public). */
+export function useScanCharges(wallet: `0x${string}`) {
+  const { client, instance } = useGame();
+  return useQuery({
+    queryKey: ['scan-charges', instance.game, wallet],
+    queryFn: async () => {
+      const [charges, nextChargeAt] = await client.read('scanChargesOf', [wallet]);
+      return { charges, nextChargeAt: Number(nextChargeAt) };
+    },
+    refetchInterval: PLAYER_REFRESH_MS,
+  });
+}
 
 /** Reads the state of the player again. Call it after every transaction of the player. */
 export function usePlayerRefresh(): () => Promise<void> {

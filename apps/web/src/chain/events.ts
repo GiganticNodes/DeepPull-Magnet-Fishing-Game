@@ -23,6 +23,17 @@ export function castRecordId(receipt: ReceiptLogs): bigint {
   return event.args.recordId;
 }
 
+/** The id of the scan a `scan` transaction stored. */
+export function scanId(receipt: ReceiptLogs): bigint {
+  const [event] = parseEventLogs({
+    abi: deepPullGameAbi,
+    eventName: 'Scanned',
+    logs: receipt.logs,
+  });
+  if (event === undefined) throw new MissingEventError('Scanned');
+  return event.args.scanId;
+}
+
 /** The id of the purchase a `requestPurchase` transaction opened. */
 export function requestedPurchaseId(receipt: ReceiptLogs): bigint {
   const [event] = parseEventLogs({

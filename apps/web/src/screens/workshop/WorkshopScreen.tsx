@@ -23,6 +23,7 @@ const SHELVES: readonly { readonly title: string; readonly families: readonly Sk
   { title: 'Magnets', families: [SKU_FAMILY.magnet] },
   { title: 'Cable', families: [SKU_FAMILY.cable] },
   { title: 'Cargo holds', families: [SKU_FAMILY.cargo] },
+  { title: 'Metal detectors', families: [SKU_FAMILY.detector] },
   { title: 'Safety', families: [SKU_FAMILY.bombKit] },
 ];
 

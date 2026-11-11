@@ -10,7 +10,7 @@ import {
 } from '@deeppull/game-data';
 import { Button, Notice, Panel, Spinner } from '@deeppull/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
@@ -36,6 +36,7 @@ import {
 import { useCellKnowledge } from '../../knowledge/use-cell-knowledge.ts';
 import { knowledgeText } from './cell-label.ts';
 import { CellGrid } from './CellGrid.tsx';
+import { ToolsPanel } from './ToolsPanel.tsx';
 import { ResultCard } from './ResultCard.tsx';
 
 /** What the player reads while a cast is on its way (PRD 13.3). */
@@ -128,6 +129,8 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
   const latest = here[0];
   const phaseLabel = PHASE_LABEL[state.phase];
   const knowledge = useCellKnowledge(lakeId, now);
+  const [preview, setPreview] = useState<readonly number[]>();
+  const highlighted = useMemo(() => new Set(preview ?? []), [preview]);
   const targetKnowledge = cell === undefined ? [] : knowledgeText(knowledge.cells.get(cell), now);
 
   const cast = async (): Promise<void> => {
@@ -169,6 +172,7 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
             cableLevel={profile.cableLevel}
             cooldowns={cooldowns}
             knowledge={knowledge.cells}
+            highlighted={highlighted}
             now={now}
             disabled={busy}
           />
@@ -207,8 +211,8 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
             <span className="dp-fishing__known">You know: {targetKnowledge.join('; ')}.</span>
           )}
           {knowledge.treasureConsistent ? null : (
-            <Notice tone="warning">
-              Your treasure map notes do not add up, so they are hidden. Reload to read them again.
+            <Notice tone="info">
+              Your treasure map notes could not be confirmed, so they are hidden for now.
             </Notice>
           )}
 
@@ -233,6 +237,7 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
               Everybody fishes this lakebed. A cell another angler just cast is murky for you too.
             </Notice>
           ) : null}
+          <ToolsPanel lakeId={lakeId} cell={cell} now={now} onPreview={setPreview} />
         </div>
       </div>
 

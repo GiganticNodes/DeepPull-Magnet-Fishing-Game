@@ -3,7 +3,10 @@ import { Badge, Button, Meter, Notice, Panel, Spinner } from '@deeppull/ui';
 import { useDisconnect } from 'wagmi';
 
 import { usePlay } from '../../app/PlayContext.tsx';
+import { useScanCharges } from '../../chain/use-player.ts';
+import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useCargo, useCoins } from '../../chain/use-secrets.ts';
+import { detectorOf } from '../../systems/lake-tools.ts';
 import { formatCoins, formatPercent, formatWeight, shortAddress } from '../../lib/format.ts';
 import { tankShare } from '../../systems/shop-offers.ts';
 import { vehicleOf } from '../../systems/travel.ts';
@@ -50,6 +53,30 @@ function FuelGauge() {
   return <Meter label="Fuel" value={share} max={1} valueText={formatPercent(share)} />;
 }
 
+/** The detector charges, public, once the player owns a detector. */
+function DetectorBadge() {
+  const { wallet, profile } = usePlay();
+  const charges = useScanCharges(wallet);
+  const detector = detectorOf(profile.detectorLevel);
+  if (detector === undefined || charges.data === undefined) return null;
+  return (
+    <Badge tone={charges.data.charges === 0 ? 'warning' : 'neutral'}>
+      {detector.name}: {charges.data.charges} of {detector.maxCharges}
+    </Badge>
+  );
+}
+
+/** The treasure maps the player holds: decrypted, shown to this player only. */
+function MapBadge() {
+  const { mapCount } = useRecordBook();
+  if (mapCount === undefined || mapCount === 0n) return null;
+  return (
+    <Badge tone="good">
+      {mapCount.toString()} treasure {mapCount === 1n ? 'map' : 'maps'}
+    </Badge>
+  );
+}
+
 /** Who is playing, where they are, what they drive, and what they own. */
 export function Hud({ traveling }: { readonly traveling: boolean }) {
   const { wallet, profile } = usePlay();
@@ -79,6 +106,8 @@ export function Hud({ traveling }: { readonly traveling: boolean }) {
               {traveling ? `On the road to ${place}` : place}
             </Badge>
             <Badge>{vehicleByClass(vehicleOf(profile)).name}</Badge>
+            <DetectorBadge />
+            <MapBadge />
           </p>
           <CoinBalance />
           <SessionGas />
