@@ -1078,7 +1078,7 @@ Every chain action follows: `idle -> preparing -> awaitingSignature -> pending -
 ### 13.4 Session account
 
 - The session key is a viem local account created in the browser at registration and stored in IndexedDB. It holds only gas money.
-- The client watches its balance, warns before it runs low, and offers a top up (a plain transfer from the wallet) and a "Return unused gas" action.
+- The client watches its balance, warns before it runs low, and offers a top up (a plain transfer from the wallet) and a "Return unused gas" action. The balance is shown as the number of casts it pays for at the current gas price, with a cast budgeted at 9 million gas (the largest cast in `GAS.md` uses 8.24 million); below 5 casts the HUD warns and offers the top up.
 - Judge links (section 18.3) carry a key in the URL fragment, which never reaches the server. The client imports it as the active account for that tab and shows a "Judge wallet" banner.
 
 ### 13.5 Decryption
@@ -1086,7 +1086,8 @@ Every chain action follows: `idle -> preparing -> awaitingSignature -> pending -
 - Permit gating with `useHasPermit` and `useGrantPermit` before the first decrypt; the permit is signed by the wallet, not the session key.
 - Player data decrypted with `useDecryptValues`: per cast the result and the outcome word in one batch; coins, cargo, and map count on change.
 - Public reveal values (purchase flags, exhibits, scores, records) with `useDecryptPublicValues`.
-- Decrypted values live only in memory and the SDK credential store.
+- The result of a cast and the success flag of a purchase are decrypted inside the transaction flow, which awaits them: the result with `sdk.decryption.decryptValues`, the call that `useDecryptValues` wraps, and the flag with the mutation of `useDecryptPublicValues`. A handle that was just written is asked for again for about 45 seconds while the coprocessors compute it.
+- Decrypted values live only in memory and the SDK credential store. The SDK keeps its permit, transport keys, and decrypt cache in memory (`memoryStorage`), so a new visit asks the wallet for one permit signature.
 - The private knowledge layer (stuck cells with strain bounds, detector signals, map cells, journal) is rebuilt from the player's own decrypted records and scans plus public events at every load. Nothing confidential is written to disk.
 
 ### 13.6 Presence without a backend

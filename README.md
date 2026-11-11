@@ -36,6 +36,8 @@ pnpm test
 | `pnpm lint`      | ESLint per workspace, Prettier check, repository text check |
 | `pnpm typecheck` | TypeScript without emit for every workspace                 |
 | `pnpm format`    | Formats the repository with Prettier                        |
+| `pnpm dev:local` | Starts a local Hardhat node with a development season       |
+| `pnpm dev`       | Starts the game client at `http://localhost:5173`           |
 
 ## Repository layout
 
@@ -98,6 +100,33 @@ pnpm --filter @deeppull/contracts exec hardhat ignition deploy ignition/modules/
 ```
 
 Sepolia needs `SEPOLIA_RPC_URL` and `SEPOLIA_PRIVATE_KEY` in the Hardhat keystore: `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. The season scripts and runbooks that wrap this command are not written yet.
+
+## Client
+
+`@deeppull/web` is the game client: Vite, React, and React Three Fiber. `@deeppull/fhe-client` gives it the contract ABI, the season instances recorded in `packages/contracts/deployments`, the network presets of the Zama SDK, and the decryption hooks. `@deeppull/ui` holds its interface primitives.
+
+The core loop is playable: connect a wallet, register with a session key, sign the decryption permit, travel, cast, sell, and buy. The containers, the detector, maps, missions, cosmetics, the museum, and the reveal pages are implemented in the contracts and get their screens in the next plans.
+
+### A local season
+
+```powershell
+pnpm dev:local   # terminal 1: Hardhat node, development season, rebuilt client bindings
+pnpm dev         # terminal 2: the client at http://localhost:5173
+```
+
+`pnpm dev:local` starts a Hardhat node with the cleartext FHEVM stack, deploys a 30 day season with 32 places, writes `packages/contracts/deployments/localhost/dev.json`, rebuilds `@deeppull/fhe-client` so the client finds the season, and keeps the node running until Ctrl+C. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
+
+The local node encrypts nothing, and the client says so in its header. It is a development and test target only: a production build of the client lists the seasons on Sepolia and nothing else. The client offers the local test wallet (Hardhat account 1), so no browser extension is needed. The test wallet keeps its connection in memory: connect it again after a reload, and after `dev:local` has rebuilt the client bindings. A new node forgets every season, so after a restart the test wallet registers again.
+
+### What the client keeps to
+
+- The wallet signs `register`, `setSession`, the decryption permit, and gas top ups. A session key in the browser (IndexedDB) sends every other move, holds gas money only, and never receives a decryption right.
+- Decrypted values stay in memory. The Zama SDK keeps its permit and its decrypt cache in memory too, so every visit asks for one permit signature, and only when the player presses the button for it.
+- A purchase is one action with one progress indicator. A purchase that was left between its two steps is found on chain and finished at the next load.
+
+### Sepolia
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` and set `VITE_SEPOLIA_RPC_URL` (empty: the public endpoint of the SDK preset) and `VITE_DEFAULT_SEASON` (`live` or `showcase`). The client opens a Sepolia season once its deployment file exists under `packages/contracts/deployments/sepolia/`.
 
 ## Dependency policy
 

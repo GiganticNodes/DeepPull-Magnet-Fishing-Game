@@ -53,9 +53,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 - Create: `packages/fhe-client/**`, `packages/ui/**`, `apps/web/**` with package manifest, TypeScript, ESLint, and Vitest configuration, and one tested module each
 - Modify: `packages/config/package.json`, `pnpm-lock.yaml`, `turbo.json` if needed, `README.md`
 
-- [ ] **Step 1:** Manifests, lockfile, denylist check, frozen install.
-- [ ] **Step 2:** Presets and the skeleton of each workspace; `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0.
-- [ ] **Step 3: Commit** `chore(web): scaffold the client workspaces`.
+- [x] **Step 1:** Manifests, lockfile, denylist check, frozen install.
+- [x] **Step 2:** Presets and the skeleton of each workspace; `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0.
+- [x] **Step 3: Commit** `chore(web): scaffold the client workspaces`.
 
 ### Task 2: Contract bindings and season instances
 
@@ -68,9 +68,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 
 - Produces `deepPullGameAbi`, `SeasonInstance`, `seasonInstances`, `getSeasonInstance(name)`, `gameChain(instance)`, `createGameZamaConfig(wagmiConfig, instance)`.
 
-- [ ] **Step 1:** Failing tests for the codegen and the season lookup.
-- [ ] **Step 2:** Implement; wire `codegen` before `build` in Turborepo.
-- [ ] **Step 3: Commit** `feat(fhe-client): generate contract bindings and season instances`.
+- [x] **Step 1:** Failing tests for the codegen and the season lookup.
+- [x] **Step 2:** Implement; wire `codegen` before `build` in Turborepo.
+- [x] **Step 3: Commit** `feat(fhe-client): generate contract bindings and season instances`.
 
 ### Task 3: UI primitives
 
@@ -78,9 +78,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 
 - Create: `packages/ui/src/**` (tokens, `Panel`, `Button`, `Card`, `Meter`, `Badge`, `Spinner`, `Notice`), tests
 
-- [ ] **Step 1:** Failing component tests.
-- [ ] **Step 2:** Implement with one stylesheet of design tokens.
-- [ ] **Step 3: Commit** `feat(ui): add the shared interface primitives`.
+- [x] **Step 1:** Failing component tests.
+- [x] **Step 2:** Implement with one stylesheet of design tokens.
+- [x] **Step 3: Commit** `feat(ui): add the shared interface primitives`.
 
 ### Task 4: Chain layer
 
@@ -92,9 +92,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 
 - Produces `createTransactionMachine()`, `TransactionState`, `loadSessionAccount()`, `createSessionAccount()`, `gameClient(instance)` with typed reads and session key writes, and `describeRevert(error)`.
 
-- [ ] **Step 1:** Failing tests for every transition of the machine and for the revert messages.
-- [ ] **Step 2:** Implement.
-- [ ] **Step 3: Commit** `feat(web): add the transaction state machine and the session account`.
+- [x] **Step 1:** Failing tests for every transition of the machine and for the revert messages.
+- [x] **Step 2:** Implement.
+- [x] **Step 3: Commit** `feat(web): add the transaction state machine and the session account`.
 
 ### Task 5: Application shell
 
@@ -102,9 +102,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 
 - Create: `apps/web/src/app/**` (providers, season selection, error boundary), `apps/web/src/state/**`, `apps/web/src/screens/connect/**`, `apps/web/src/screens/hud/**`
 
-- [ ] **Step 1:** Providers and the season instance; connect, register with a session key, the permit gate, the HUD with the decrypted balance.
-- [ ] **Step 2:** Tests for the stores and the screens that hold logic.
-- [ ] **Step 3: Commit** `feat(web): add the application shell, registration, and the HUD`.
+- [x] **Step 1:** Providers and the season instance; connect, register with a session key, the permit gate, the HUD with the decrypted balance.
+- [x] **Step 2:** Tests for the stores and the screens that hold logic.
+- [x] **Step 3: Commit** `feat(web): add the application shell, registration, and the HUD`.
 
 ### Task 6: Core loop screens and the lake scene
 
@@ -112,9 +112,9 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 
 - Create: `apps/web/src/screens/map/**`, `screens/fishing/**`, `screens/merchant/**`, `screens/workshop/**`, `apps/web/src/scenes/lake/**`, `apps/web/src/systems/fishing-flow.ts`
 
-- [ ] **Step 1:** Travel with the arrival countdown; the cell grid, the cast, and the decrypted result; selling; the two step purchase with resume.
-- [ ] **Step 2:** The lake scene driven by the transaction state.
-- [ ] **Step 3: Commit** `feat(web): add travel, casting, selling, and purchases`.
+- [x] **Step 1:** Travel with the arrival countdown; the cell grid, the cast, and the decrypted result; selling; the two step purchase with resume.
+- [x] **Step 2:** The lake scene driven by the transaction state.
+- [x] **Step 3: Commit** `feat(web): add travel, casting, selling, and purchases`.
 
 ### Task 7: Local chain, browser check, documentation
 
@@ -123,7 +123,31 @@ Out, for the following plans: containers, detector, maps, missions, cosmetics, m
 - Create: `packages/contracts/tasks/**` or scripts for a local season, `apps/web/.env.example`
 - Modify: `README.md`, `docs/PRD.md` where behavior was settled
 
-- [ ] **Step 1:** One command that starts a local node with a deployed season and writes its deployment file.
-- [ ] **Step 2:** Play the core loop in a browser against the local node; record what was verified.
-- [ ] **Step 3:** `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0 from the root.
-- [ ] **Step 4: Commit** `feat(web): add the local season and document the client`.
+- [x] **Step 1:** One command that starts a local node with a deployed season and writes its deployment file.
+- [x] **Step 2:** Play the core loop in a browser against the local node; record what was verified.
+- [x] **Step 3:** `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm test` exit 0 from the root.
+- [x] **Step 4: Commit** `feat(web): add the local season and document the client`.
+
+---
+
+## Execution notes
+
+Executed inline on November 11, 2026 on the branch `feat/client-core-loop`, one or more commits per task, one per workspace. `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm test` exit 0 from the root on Windows. CI has not run yet because the repository has no remote.
+
+Deviations from the plan:
+
+- **Local season tooling moved to Task 5.** The browser check of registration needed a deployed season, so `deploy:local` came with the application shell. Task 7 added the single command `pnpm dev:local`.
+- **The domain of the local stack.** The `hardhat` chain preset of the Zama SDK 3.7.1 names a gateway chain id and EIP-712 verifying contracts that differ from the cleartext stack of `@fhevm/hardhat-plugin-v3` 0.13.1, so every local permit failed. `@deeppull/fhe-client` overrides those three fields for the local node with the constants of `LocalHostBootstrap.sol`.
+- **SDK storage.** The SDK keeps its permit, transport keys, and decrypt cache in memory (`memoryStorage`): nothing decrypted outlives the page, and a new visit asks for one permit signature.
+- **Decryption inside a transaction.** A cast result is decrypted with `sdk.decryption.decryptValues`, the call `useDecryptValues` wraps, because the transaction flow awaits it. Balances use `useDecryptValues`; the purchase flag uses `useDecryptPublicValues`.
+- **The chain clock.** A local Hardhat node runs ahead of the wall clock (16 seconds on its latest block, 42 seconds on its pending block when measured), so countdowns measured with the browser clock were off by up to a minute. The client keeps its own estimate: the pending block on a local node, the soonest seen block on a real network.
+- **`resume` event.** The transaction machine gained a `resume` step from `preparing` to `confirmed`, so that a purchase left between its two steps resumes through the same states.
+- **No drei in the first scene.** The lake scene is built from three primitives only; drei stays a dependency for the scenes of the world plan.
+
+Verified in the browser against a local node started with `pnpm dev:local`: connect with the local test wallet, register with a session key and gas money, the session key found again after a reload, the permit, the decrypted balance, travel with a countdown that matches the minimum travel time, casts with empty, stuck, and caught results, the cooldown of a cast cell, the drive back, the sale of the cargo, a paid purchase, and a pending purchase requested outside the client that the client resumed and finalized as not paid.
+
+Open after this plan:
+
+- The "Return unused gas" action of PRD 13.4 belongs to the session key management of the settings screen.
+- The HUD items of PRD 14 that depend on later systems: time of day, minimap, zone, detector charges, map count, and the transaction status chip.
+- Response headers of the hosting platform for the SDK worker (PRD 21 item 7), and every check on Sepolia.

@@ -7,7 +7,8 @@ import { LOCAL_TEST_WALLET } from './config.ts';
 /**
  * The wagmi config of the player's wallet. wagmi only carries what the wallet itself signs:
  * `register`, `setSession`, and the decryption permit. On a local node a test wallet is
- * offered first, so that the game can be played without a browser extension.
+ * offered first, so that the game can be played without a browser extension. It keeps its
+ * connection in memory only, so a reload asks to connect it again.
  */
 export function createWagmiConfig(network: GameNetwork) {
   const connectors =
