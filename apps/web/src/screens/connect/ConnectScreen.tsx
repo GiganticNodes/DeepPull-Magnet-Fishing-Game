@@ -1,12 +1,14 @@
 import { Button, Notice, Panel } from '@deeppull/ui';
 import { useConnect, useConnectors, type Connector } from 'wagmi';
 
+import { isJudgeConnector } from '../../app/judge-connector.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { SeasonPicker } from './SeasonPicker.tsx';
 import { SecretLakebed } from './SecretLakebed.tsx';
 
 /** The name a player reads for a wallet connector. */
 function connectorLabel(connector: Connector): string {
+  if (isJudgeConnector(connector)) return 'Use the judge wallet';
   if (connector.type === 'mock') return 'Use the local test wallet';
   return connector.name === 'Injected' ? 'Connect a browser wallet' : `Connect ${connector.name}`;
 }

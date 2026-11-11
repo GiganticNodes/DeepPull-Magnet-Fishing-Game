@@ -132,6 +132,7 @@ The local node encrypts nothing, and the client says so in its header. It is a d
 - The wallet signs `register`, `setSession`, the decryption permit, and gas top ups. A session key in the browser (IndexedDB) sends every other move, holds gas money only, and never receives a decryption right.
 - Decrypted values stay in memory. The Zama SDK keeps its permit and its decrypt cache in memory too, so every visit asks for one permit signature, and only when the player presses the button for it.
 - A purchase is one action with one progress indicator. A purchase that was left between its two steps is found on chain and finished at the next load.
+- A judge link (`?season=live#judge=<key>`) plays a judge wallet whose key stays in the tab's memory: it leaves the address bar at once and is never stored, logged, or sent. See `docs/runbooks/judge-links.md`.
 
 ### Sepolia
 
