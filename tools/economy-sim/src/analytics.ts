@@ -172,6 +172,41 @@ export function fishingBlend(
   return { coinsPerMinute, gramsPerMinute };
 }
 
+/** What a round trip from Town to a lake costs besides the fishing itself. */
+export interface RoundTrip {
+  /** Seconds on the road there and back, plus the time spent in Town. */
+  readonly tripSeconds: number;
+  /** Coins the fuel of the round trip costs. */
+  readonly fuelCoins: number;
+  /** Grams the cargo hold of the vehicle takes. */
+  readonly cargoCapacityGrams: number;
+  /** A fishing session is rated as at most this many minutes long. */
+  readonly maxFillMinutes: number;
+}
+
+/**
+ * Estimated net coins per minute of one round trip: drive to the lake, fish until the hold is
+ * full (or for at most `maxFillMinutes`), drive back, and sell. The simulated player and the
+ * demo bot choose their lake with it.
+ */
+export function roundTripRate(
+  lakeId: LakeId,
+  toolClass: ToolClass,
+  capacityGrams: number,
+  cableLevel: CableLevel,
+  trip: RoundTrip,
+): number {
+  const blend = fishingBlend(lakeId, toolClass, capacityGrams, cableLevel);
+  const fillMinutes = Math.min(
+    blend.gramsPerMinute > 0
+      ? trip.cargoCapacityGrams / blend.gramsPerMinute
+      : Number.POSITIVE_INFINITY,
+    trip.maxFillMinutes,
+  );
+  const tripMinutes = trip.tripSeconds / 60;
+  return (blend.coinsPerMinute * fillMinutes - trip.fuelCoins) / (fillMinutes + tripMinutes);
+}
+
 /** Coins per minute while fishing, before travel, selling, and fuel. */
 export function fishingIncomePerMinute(
   lakeId: LakeId,

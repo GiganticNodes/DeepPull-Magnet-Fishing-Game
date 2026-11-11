@@ -10,8 +10,10 @@ import { describe, expect, it } from 'vitest';
 import {
   ZONE_CELLS,
   castOutcome,
+  fishingBlend,
   fishingIncomePerMinute,
   reachableZones,
+  roundTripRate,
   zonesByValue,
 } from '../src/analytics.ts';
 
@@ -167,5 +169,39 @@ describe('fishingIncomePerMinute', () => {
 
   it('earns 552.0 coins per minute with the level 3 crane at Quarry Lake', () => {
     expect(fishingIncomePerMinute(4, 4, 1_500_000, 3).toFixed(1)).toBe('552.0');
+  });
+});
+
+describe('roundTripRate', () => {
+  const trip = {
+    tripSeconds: 120,
+    fuelCoins: 0,
+    cargoCapacityGrams: 15_000,
+    maxFillMinutes: 25,
+  };
+
+  it('spreads the income of one full hold over fishing and driving', () => {
+    const blend = fishingBlend(1, 1, 2_000, 1);
+    const fillMinutes = Math.min(15_000 / blend.gramsPerMinute, 25);
+    expect(roundTripRate(1, 1, 2_000, 1, trip)).toBeCloseTo(
+      (blend.coinsPerMinute * fillMinutes) / (fillMinutes + 2),
+      9,
+    );
+  });
+
+  it('earns less than fishing alone and less again when fuel costs coins', () => {
+    const rate = roundTripRate(1, 1, 2_000, 1, trip);
+    expect(rate).toBeLessThan(fishingIncomePerMinute(1, 1, 2_000, 1));
+    expect(roundTripRate(1, 1, 2_000, 1, { ...trip, fuelCoins: 50 })).toBeLessThan(rate);
+  });
+
+  it('rates the level 3 crane at Quarry Lake above the starting rope at Village Pond', () => {
+    const crane = roundTripRate(4, 4, 1_500_000, 3, {
+      ...trip,
+      tripSeconds: 225,
+      fuelCoins: 400,
+      cargoCapacityGrams: 2_000_000,
+    });
+    expect(crane).toBeGreaterThan(roundTripRate(1, 1, 2_000, 1, trip));
   });
 });
