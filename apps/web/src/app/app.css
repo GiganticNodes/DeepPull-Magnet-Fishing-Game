@@ -353,3 +353,14 @@ body {
   border-radius: 3px;
   background: #3a7485;
 }
+
+/* The wardrobe: the choices of a slot as small chips, the one shown now filled in. */
+.dp-wardrobe__choices {
+  gap: var(--dp-space-1);
+}
+
+.dp-wardrobe__choices > .dp-button {
+  padding: var(--dp-space-1) var(--dp-space-3);
+  font-size: 0.85rem;
+  text-align: left;
+}

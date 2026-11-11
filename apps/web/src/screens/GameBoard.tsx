@@ -12,6 +12,7 @@ import { MapScreen } from './map/MapScreen.tsx';
 import { TravelProgress } from './map/TravelProgress.tsx';
 import { MerchantScreen } from './merchant/MerchantScreen.tsx';
 import { PurchaseStatus } from './shop/PurchaseStatus.tsx';
+import { MarketStall } from './stall/MarketStall.tsx';
 import { WorkshopScreen } from './workshop/WorkshopScreen.tsx';
 
 const PANEL_LABEL: Readonly<Record<GamePanel, string>> = {
@@ -90,7 +91,7 @@ export function GameBoard() {
           {open === 'map' ? <MapScreen /> : null}
           {/* Panel slot: notice board. */}
 
-          {/* Panel slot: market stall. */}
+          {open === 'stall' ? <MarketStall /> : null}
 
           {/* Panel slot: museum. */}
 
