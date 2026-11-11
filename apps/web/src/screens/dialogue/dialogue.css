@@ -1,0 +1,126 @@
+/*
+ * The action prompt and the subtitles (docs/style-guide-ui.md, Layout): bottom center over the
+ * world, above an open sheet, and clear of it. The wrapper has no box of its own, so it never
+ * catches a click meant for the world.
+ */
+
+.dp-talk {
+  display: contents;
+}
+
+.dp-subtitles,
+.dp-prompt {
+  position: fixed;
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 64px);
+  left: 50%;
+  z-index: 45;
+  translate: -50% 0;
+}
+
+.dp-subtitles {
+  width: max-content;
+  max-width: min(560px, calc(100vw - 2 * var(--dp-space-4)));
+}
+
+.dp-subtitle {
+  display: flex;
+  align-items: stretch;
+  gap: var(--dp-space-1);
+  background: var(--dp-surface);
+  border-radius: var(--dp-radius);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
+}
+
+.dp-subtitle__line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--dp-control);
+  padding: var(--dp-space-2) var(--dp-space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dp-subtitle__speaker {
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-strong);
+}
+
+.dp-subtitle__skip {
+  align-self: center;
+  min-height: var(--dp-control);
+  margin-right: var(--dp-space-2);
+  padding: 0 var(--dp-space-3);
+  border: 0;
+  border-radius: var(--dp-radius);
+  background: var(--dp-shoal);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-2);
+  min-height: var(--dp-control);
+  padding: 0 var(--dp-space-4) 0 var(--dp-space-2);
+  border: 0;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) / 1 var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-prompt__key {
+  min-width: 28px;
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border: 1px solid var(--dp-haze);
+  border-radius: 2px;
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1 var(--dp-font);
+  text-align: center;
+}
+
+.dp-subtitle__line:focus-visible,
+.dp-subtitle__skip:focus-visible,
+.dp-prompt:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+/* A touch screen has no key to show: the prompt is the button. */
+@media (pointer: coarse) {
+  .dp-prompt {
+    padding-left: var(--dp-space-4);
+  }
+
+  .dp-prompt__key {
+    display: none;
+  }
+}
+
+/* An open side sheet keeps the right edge: center over what is left of the world. */
+@media (width > 640px) {
+  .dp-app:has(.dp-sheet) .dp-subtitles,
+  .dp-app:has(.dp-sheet) .dp-prompt {
+    left: calc((100vw - min(var(--dp-sheet-width), 100vw)) / 2);
+  }
+}
+
+/* An open bottom sheet takes the lower screen on a phone: speak from the top instead. */
+@media (width <= 640px) {
+  .dp-app:has(.dp-sheet) .dp-subtitles,
+  .dp-app:has(.dp-sheet) .dp-prompt {
+    top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 72px);
+    bottom: auto;
+  }
+}

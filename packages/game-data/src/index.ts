@@ -1,6 +1,7 @@
 export * from './catalog/index.ts';
 export * from './cosmetics.ts';
 export * from './detector.ts';
+export * from './dialogue.ts';
 export * from './missions.ts';
 export * from './museum.ts';
 export * from './odds.ts';
