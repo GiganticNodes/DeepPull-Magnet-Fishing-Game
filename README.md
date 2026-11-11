@@ -52,6 +52,7 @@ This is a pnpm workspace monorepo orchestrated by Turborepo. The full target lay
 | `packages/fhe-client` | `@deeppull/fhe-client`  | Zama SDK configuration, networks, contract bindings, and season instances       |
 | `packages/ui`         | `@deeppull/ui`          | Shared React interface primitives and the design tokens                         |
 | `apps/web`            | `@deeppull/web`         | The game client: Vite, React, and React Three Fiber                             |
+| `tools/demo-bot`      | `@deeppull/demo-bot`    | Scripted player that plays the demo and judge wallets to their stage            |
 
 ## Game data
 
@@ -153,6 +154,19 @@ decryption.dispose();
 ```
 
 `account` is a viem local account of the wallet whose values are read; it signs the decryption permit without a prompt, so it is the player's wallet and never a session key. Sepolia uses the Node relayer of the Zama SDK and the local node its cleartext relayer. The permit stays in memory for the life of the process. Both calls ask again for about 45 seconds while a handle a transaction has just written is still being computed.
+
+## Demo bot
+
+`@deeppull/demo-bot` plays the demo and judge wallets of PRD section 18.3 to a target stage (`rope`, `heavyTruck`, `craneDetector3`) through the same contract functions as any player. It waits for arrival, the minimum cast interval, and the cell cooldown like a player, decrypts only its own wallet's values, and logs addresses and transaction hashes, never a key or a decrypted value. Its policy reuses the lake rating of `@deeppull/economy-sim`.
+
+```powershell
+Copy-Item tools/demo-bot/.env.example tools/demo-bot/.env   # then fill in the keys and targets
+pnpm --filter @deeppull/demo-bot status                     # public state of every wallet
+pnpm --filter @deeppull/demo-bot start                      # play every wallet to its stage
+pnpm --filter @deeppull/demo-bot start --fast-forward       # local node only: skip waits
+```
+
+The full procedure, from creating and funding the wallets to forming the judge links, is in [docs/runbooks/demo-wallets.md](docs/runbooks/demo-wallets.md).
 
 ## Dependency policy
 
