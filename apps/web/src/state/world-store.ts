@@ -1,0 +1,176 @@
+import type { ToolClass } from '@deeppull/game-data';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { create } from 'zustand';
+
+import { useGame } from '../app/GameContext.tsx';
+import { usePlay } from '../app/PlayContext.tsx';
+import { CHAIN_CLOCK_QUERY_KEY, useChainNow } from '../chain/use-chain-now.ts';
+import { playerQueryKey } from '../chain/use-player.ts';
+import { useTripStart } from '../chain/use-trip-start.ts';
+import type { ChainClock } from '../lib/time.ts';
+import { lowerOf, type Quality } from '../systems/quality.ts';
+import { locationOf, vehicleOf } from '../systems/travel.ts';
+import {
+  INITIAL_WORLD_VIEW,
+  syncWorld,
+  type ArrivalGate,
+  type ChainFacts,
+  type TripStart,
+  type WorldFocus,
+  type WorldMode,
+  type WorldView,
+} from '../systems/world-sync.ts';
+import { useSettingsStore } from './settings-store.ts';
+
+export type { ArrivalGate, Trip, WorldArea, WorldFocus, WorldMode } from '../systems/world-sync.ts';
+
+/**
+ * What the 3D world shows: where the player is, on foot or at the wheel, the trip under way,
+ * what the camera attends to, and how richly the world renders. It follows the public profile
+ * and the chain clock (`useWorldSync`) and holds public facts and presentation state only:
+ * no confidential value ever enters this store.
+ *
+ * Scenes read it with `getState()` inside `useFrame` for anything that changes often, and
+ * subscribe only to values that change rarely (`mode`, `area`, `focus`, `quality`).
+ */
+export interface WorldState extends WorldView {
+  /** What the camera attends to. `GameBoard` sets it from the open panel. */
+  readonly focus: WorldFocus;
+  /** The preset the world renders at now: the setting, or lower while frames drop. */
+  readonly quality: Quality;
+  /** The vehicle the chain says the player drives. */
+  readonly vehicleClass: ToolClass;
+  /** Seconds to add to `Date.now() / 1000` to get the chain time. See `worldChainTime`. */
+  readonly chainOffset: number;
+  /** Who decides when a trip ends in the world besides the chain. `chain` until a driving system sets it. */
+  readonly arrivalGate: ArrivalGate;
+  /**
+   * Takes a new look at the chain into account. Called by `useWorldSync` only.
+   *
+   * @param chainOffset Seconds from the browser clock to the chain clock.
+   */
+  readonly sync: (facts: ChainFacts, start: TripStart | undefined, chainOffset: number) => void;
+  /** At the wheel or on foot, for the player's own moves in Town or at a lake. */
+  readonly setMode: (mode: WorldMode) => void;
+  readonly setFocus: (focus: WorldFocus) => void;
+  /** Sets the preset the world renders at, never above the player's setting. */
+  readonly setQuality: (quality: Quality) => void;
+  readonly setArrivalGate: (gate: ArrivalGate) => void;
+  /** The vehicle reached the destination area of the trip under way. */
+  readonly reachDestination: () => void;
+  /** Forgets the player: the world starts over at the next sync. */
+  readonly reset: () => void;
+}
+
+const settingsQuality = (): Quality => useSettingsStore.getState().quality;
+
+export const useWorldStore = create<WorldState>()((set, get) => ({
+  ...INITIAL_WORLD_VIEW,
+  focus: 'free',
+  quality: settingsQuality(),
+  vehicleClass: 1,
+  chainOffset: 0,
+  arrivalGate: 'chain',
+  sync(facts, start, offset) {
+    const state = get();
+    const view = syncWorld(state, facts, state.arrivalGate, start);
+    if (
+      view === state ||
+      (view.mode === state.mode &&
+        view.area === state.area &&
+        view.trip === state.trip &&
+        view.settled === state.settled)
+    ) {
+      if (state.vehicleClass !== facts.vehicleClass || state.chainOffset !== offset) {
+        set({ vehicleClass: facts.vehicleClass, chainOffset: offset });
+      }
+      return;
+    }
+    set({
+      mode: view.mode,
+      area: view.area,
+      trip: view.trip,
+      settled: view.settled,
+      vehicleClass: facts.vehicleClass,
+      chainOffset: offset,
+    });
+  },
+  setMode(mode) {
+    set({ mode });
+  },
+  setFocus(focus) {
+    set({ focus });
+  },
+  setQuality(quality) {
+    set({ quality: lowerOf(quality, settingsQuality()) });
+  },
+  setArrivalGate(arrivalGate) {
+    set({ arrivalGate });
+  },
+  reachDestination() {
+    const { trip } = get();
+    if (trip !== undefined && !trip.reached) set({ trip: { ...trip, reached: true } });
+  },
+  reset() {
+    set({ ...INITIAL_WORLD_VIEW, focus: 'free', vehicleClass: 1, chainOffset: 0 });
+  },
+}));
+
+// The world renders at the player's setting again whenever the setting changes.
+useSettingsStore.subscribe((settings, previous) => {
+  if (settings.quality !== previous.quality) useWorldStore.setState({ quality: settings.quality });
+});
+
+/**
+ * The chain time now with sub second precision, for frame loops (a vehicle on the road between
+ * two ticks of the chain clock). Reads the store without subscribing.
+ */
+export function worldChainTime(nowMs: number = Date.now()): number {
+  return nowMs / 1_000 + useWorldStore.getState().chainOffset;
+}
+
+/**
+ * Keeps the world on the place and trip the chain says. Mount it once, below the game board.
+ * It reads the player's public profile and the chain clock every second, and, after a reload
+ * mid trip, the player's events to learn where the trip began.
+ */
+export function useWorldSync(): void {
+  const { instance } = useGame();
+  const { wallet, profile } = usePlay();
+  const queryClient = useQueryClient();
+  const now = useChainNow();
+  const trip = useWorldStore((state) => state.trip);
+  const start = useTripStart(
+    wallet,
+    trip === undefined || trip.known ? undefined : { to: trip.to, arrivalTime: trip.arrivalTime },
+  );
+
+  const location = locationOf(profile);
+  const vehicleClass = vehicleOf(profile);
+  const arrivalTime = Number(profile.arrivalTime);
+  // When the profile was read (browser time), and the offset the chain clock reading gives:
+  // both change only when the chain is read again, so a quiet second writes nothing.
+  const readAtMs = queryClient.getQueryState(playerQueryKey(instance.game, wallet))?.dataUpdatedAt;
+  const clockOffset = queryClient.getQueryData<ChainClock>([
+    CHAIN_CLOCK_QUERY_KEY,
+    instance.chainId,
+  ])?.offset;
+
+  useEffect(() => {
+    const offset = clockOffset ?? now - Math.floor(Date.now() / 1_000);
+    // The start of a trip that the profile did not show yet is later than this.
+    const observedAt =
+      readAtMs === undefined ? now : Math.min(now, Math.floor(readAtMs / 1_000) + offset);
+    useWorldStore
+      .getState()
+      .sync({ location, vehicleClass, arrivalTime, now, observedAt }, start, offset);
+  }, [location, vehicleClass, arrivalTime, now, readAtMs, clockOffset, start]);
+
+  useEffect(
+    () => () => {
+      useWorldStore.getState().reset();
+    },
+    [],
+  );
+}

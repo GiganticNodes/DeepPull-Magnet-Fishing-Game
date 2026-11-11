@@ -59,6 +59,31 @@ h4 {
   gap: var(--dp-space-4);
 }
 
+/*
+ * The 3D world fills the window behind the screens. While it is shown, the page lets the
+ * pointer through wherever no screen is, so the world takes it there.
+ */
+.dp-world {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: auto;
+}
+
+.dp-world--paused {
+  visibility: hidden;
+}
+
+.dp-app:has(.dp-world) {
+  isolation: isolate;
+  pointer-events: none;
+}
+
+.dp-app:has(.dp-world) .dp-app__header > *,
+.dp-app:has(.dp-world) .dp-board > :not(.dp-world) {
+  pointer-events: auto;
+}
+
 .dp-stack {
   display: flex;
   flex-direction: column;

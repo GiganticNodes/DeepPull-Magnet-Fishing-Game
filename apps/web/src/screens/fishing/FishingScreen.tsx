@@ -10,7 +10,7 @@ import {
 } from '@deeppull/game-data';
 import { Button, Notice, Panel, Spinner } from '@deeppull/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
@@ -23,7 +23,6 @@ import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatCell, formatDuration, formatWeight } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
-import { LakeScene } from '../../scenes/lake/LakeScene.tsx';
 import { usePlayerStore } from '../../state/player-store.ts';
 import {
   castBlocker,
@@ -38,6 +37,11 @@ import { knowledgeText } from './cell-label.ts';
 import { CellGrid } from './CellGrid.tsx';
 import { ToolsPanel } from './ToolsPanel.tsx';
 import { ResultCard } from './ResultCard.tsx';
+
+/** The lake view loads with three in its own chunk, out of the landing bundle (ADR 0003). */
+const LakeScene = lazy(() =>
+  import('../../scenes/lake/LakeScene.tsx').then((module) => ({ default: module.LakeScene })),
+);
 
 /** What the player reads while a cast is on its way (PRD 13.3). */
 const PHASE_LABEL: Partial<Record<TransactionPhase, string>> = {
@@ -156,13 +160,16 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
 
   return (
     <Panel title={lake.name}>
-      <LakeScene
-        lakeId={lakeId}
-        stage={lineStage(state, latest?.view)}
-        strain={state.phase === 'done' ? strainLevel(latest?.view) : 0}
-        target={cell === undefined ? undefined : gridPosition(cell)}
-        ripples={knowledge.ripples.map((cast) => gridPosition(cast.cell))}
-      />
+      {/* The box of the scene holds its place while the view loads. */}
+      <Suspense fallback={<div className="dp-scene" />}>
+        <LakeScene
+          lakeId={lakeId}
+          stage={lineStage(state, latest?.view)}
+          strain={state.phase === 'done' ? strainLevel(latest?.view) : 0}
+          target={cell === undefined ? undefined : gridPosition(cell)}
+          ripples={knowledge.ripples.map((cast) => gridPosition(cast.cell))}
+        />
+      </Suspense>
 
       <div className="dp-fishing">
         <div>
