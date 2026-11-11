@@ -1,0 +1,32 @@
+{
+  "name": "@deeppull/game-data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Single source of truth for Deep Pull items, lakes, odds, prices, and generated tables",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "10.14.0",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}
