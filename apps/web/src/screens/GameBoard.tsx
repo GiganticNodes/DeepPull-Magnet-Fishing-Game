@@ -5,6 +5,7 @@ import { useChainNow } from '../chain/use-chain-now.ts';
 import { secondsUntil } from '../lib/time.ts';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { locationOf } from '../systems/travel.ts';
+import { NoticeBoard } from './board/NoticeBoard.tsx';
 import { FishingScreen } from './fishing/FishingScreen.tsx';
 import { Hud } from './hud/Hud.tsx';
 import { InventoryScreen } from './inventory/InventoryScreen.tsx';
@@ -89,7 +90,7 @@ export function GameBoard() {
           {open === 'workshop' ? <WorkshopScreen /> : null}
           {open === 'inventory' ? <InventoryScreen /> : null}
           {open === 'map' ? <MapScreen /> : null}
-          {/* Panel slot: notice board. */}
+          {open === 'board' ? <NoticeBoard /> : null}
 
           {open === 'stall' ? <MarketStall /> : null}
 
