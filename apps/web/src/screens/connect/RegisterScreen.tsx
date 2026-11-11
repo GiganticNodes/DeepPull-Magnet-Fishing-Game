@@ -6,7 +6,8 @@ import { useWriteContract } from 'wagmi';
 import { SESSION_GAS_MONEY, SESSION_SECONDS } from '../../app/config.ts';
 import { useGame } from '../../app/GameContext.tsx';
 import { describeFailure } from '../../chain/errors.ts';
-import { generateSessionKey } from '../../chain/session-account.ts';
+import { generateSessionKey, loadSessionAccount } from '../../chain/session-account.ts';
+import { returnUnusedGas } from '../../chain/session-funds.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatDuration } from '../../lib/format.ts';
@@ -46,7 +47,9 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
 
   const start = async (): Promise<void> => {
     const scope = { chainId: instance.chainId, game: instance.game, wallet };
-    await runTransaction(machine, {
+    // A key this browser held before, expired or replaced: its gas money goes back afterwards.
+    const previous = await loadSessionAccount(sessionStore, scope);
+    const outcome = await runTransaction(machine, {
       action: mode,
       wallet: true,
       submit: async () => {
@@ -65,6 +68,10 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
       confirm: (hash) => client.confirm(hash),
       describeFailure,
     });
+    if (outcome.ok && previous !== undefined) {
+      // The old key signs its own transfer, so no wallet popup. A failure only leaves dust.
+      await returnUnusedGas({ network, client, account: previous, wallet }).catch(() => undefined);
+    }
     await queryClient.invalidateQueries({ queryKey: ['player'] });
     await queryClient.invalidateQueries({ queryKey: ['session-account'] });
   };
