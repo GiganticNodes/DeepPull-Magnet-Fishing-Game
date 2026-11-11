@@ -24,16 +24,27 @@ export interface Sample {
   readonly depth: number;
 }
 
-/** The HCU a function may use, as a share of both limits. */
+/** The HCU a function may use, as a share of the two limits. */
 export interface BudgetRule {
   readonly text: string;
+  /** Largest share of the total limit, and of the depth limit unless that has its own share. */
   readonly maxShare: number;
+  readonly maxDepthShare?: number;
 }
 
+/** The budget rules of PRD 12.7. */
 export const RULES = {
-  /** PRD 12.7: `cast` stays below half of both limits. */
-  cast: { text: 'Below 50% of both limits', maxShare: 0.5 },
-  /** PRD 12.7 lists these as constant and small. */
+  /** `cast` and a 5 x 5 `scan` stay below half of both limits. */
+  half: { text: 'Below 50% of both limits', maxShare: 0.5 },
+  container: { text: 'Below 30% of both limits', maxShare: 0.3 },
+  scanSmall: { text: 'Below 20% of both limits', maxShare: 0.2 },
+  /** The 16 bit remainder alone is a tenth of the depth limit. */
+  treasureMap: {
+    text: 'Below 10% of the total limit and 20% of the depth limit',
+    maxShare: 0.1,
+    maxDepthShare: 0.2,
+  },
+  /** Listed as constant and small. */
   constant: { text: 'Constant, below 5% of both limits', maxShare: 0.05 },
   /** One time setup of a season. */
   setup: { text: 'Below 5% of both limits', maxShare: 0.05 },
@@ -127,7 +138,7 @@ export function budgetViolations(report: BudgetReport): string[] {
     if (first.hcu > row.rule.maxShare * LIMITS.hcu) {
       violations.push(`${name}: ${group(first.hcu)} HCU breaks "${row.rule.text}"`);
     }
-    if (first.depth > row.rule.maxShare * LIMITS.hcuDepth) {
+    if (first.depth > (row.rule.maxDepthShare ?? row.rule.maxShare) * LIMITS.hcuDepth) {
       violations.push(`${name}: HCU depth ${group(first.depth)} breaks "${row.rule.text}"`);
     }
   }
@@ -278,6 +289,6 @@ ${table(
   ],
 )}
 
-At a gas price of 1 gwei this is ${etherAtOneGwei} ETH, and the cost scales with the gas price. Container openings, detector scans, treasure maps, missions, and museum exhibits are added to this estimate when their functions exist.
+At a gas price of 1 gwei this is ${etherAtOneGwei} ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.
 `;
 }

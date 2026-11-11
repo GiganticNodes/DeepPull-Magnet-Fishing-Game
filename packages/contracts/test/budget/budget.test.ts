@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  cosmeticSku,
+  detectorSku,
   fuelUnits,
   getLakeZoneTable,
   LAKE_IDS,
@@ -36,12 +38,16 @@ import {
   MUSEUM_LOGIC_LIBRARY,
   namedWallets,
   PLAYER_LOGIC_LIBRARY,
+  publicProof,
+  purchase as buy,
   REVEAL_LOGIC_LIBRARY,
   SHOP_LOGIC_LIBRARY,
   TOWN_LOGIC_LIBRARY,
 } from '../helpers/game.ts';
-import { entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
+import { entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
 import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
+
+const VAULT_SAFE = 57;
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const HCU_FILE = path.join(PACKAGE_ROOT, 'HCU.md');
@@ -55,7 +61,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 374, roundTrips: 25 } as const;
+const PROGRESSION = { casts: 374, containerOpenings: 47, roundTrips: 25 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [
@@ -66,13 +72,27 @@ const ROWS = [
   { id: 'travel', fn: 'travel', rule: RULES.none },
   { id: 'travelFueled', fn: 'travel', rule: RULES.none },
   { id: 'towToTown', fn: 'towToTown', rule: RULES.constant },
-  { id: 'castUntouched', fn: 'cast', rule: RULES.cast },
-  { id: 'castTouched', fn: 'cast', rule: RULES.cast },
+  { id: 'castUntouched', fn: 'cast', rule: RULES.half },
+  { id: 'castTouched', fn: 'cast', rule: RULES.half },
+  { id: 'openContainer', fn: 'openContainer', rule: RULES.container },
   { id: 'sellLoaded', fn: 'sellCargo', rule: RULES.constant },
   { id: 'sellEmpty', fn: 'sellCargo', rule: RULES.constant },
   { id: 'requestPurchase', fn: 'requestPurchase', rule: RULES.constant },
   { id: 'finalizeApplied', fn: 'finalizePurchase', rule: RULES.none },
   { id: 'finalizeRefused', fn: 'finalizePurchase', rule: RULES.none },
+  { id: 'scanSmallNew', fn: 'scan', rule: RULES.scanSmall },
+  { id: 'scanSmall', fn: 'scan', rule: RULES.scanSmall },
+  { id: 'scanLargeNew', fn: 'scan', rule: RULES.half },
+  { id: 'scanLarge', fn: 'scan', rule: RULES.half },
+  { id: 'useTreasureMap', fn: 'useTreasureMap', rule: RULES.treasureMap },
+  { id: 'claimMission', fn: 'claimMission', rule: RULES.constant },
+  { id: 'equipCosmetic', fn: 'equipCosmetic', rule: RULES.none },
+  { id: 'exhibit', fn: 'exhibit', rule: RULES.none },
+  { id: 'finalizeExhibit', fn: 'finalizeExhibit', rule: RULES.none },
+  { id: 'revealScores', fn: 'revealScores', rule: RULES.none },
+  { id: 'publishScores', fn: 'publishScores', rule: RULES.none },
+  { id: 'revealRecords', fn: 'revealRecords', rule: RULES.none },
+  { id: 'verifyRecord', fn: 'verifyRecord', rule: RULES.none },
 ] as const satisfies readonly { id: string; fn: string; rule: BudgetRule }[];
 
 type RowId = (typeof ROWS)[number]['id'];
@@ -103,10 +123,19 @@ void describe('HCU and gas budgets', async function () {
   const connection = await network.create();
   const { fhevm, viem, networkHelpers } = connection;
   const publicClient = await viem.getPublicClient();
-  const { alice, aliceKey, spareKey, stranger } = await namedWallets(connection);
+  const { alice, aliceKey, bob, bobKey, spareKey, stranger } = await namedWallets(connection);
+
+  // All measurements but the reveal happen on one day, which posts the purchase mission (id 4)
+  // at position 2.
+  let firstDay = (await latestTime(connection)) / DAY + 1n;
+  while (firstDay % 6n !== 0n) firstDay += 1n;
+  await networkHelpers.time.increaseTo(firstDay * DAY + 60n);
+  const day = Number(firstDay);
+
   // The harness is the game plus setters, so its functions run the code of the game.
   const { game } = await deployGame(connection, { initTables: false });
   const player = alice.account.address;
+  const rival = bob.account.address;
   const asKey = { account: aliceKey.account };
 
   const measured = new Map<RowId, { state: string; samples: Sample[] }>();
@@ -347,6 +376,151 @@ void describe('HCU and gas budgets', async function () {
     );
   });
 
+  void it('measures container opening', async function () {
+    // Written cargo and map handles, so that the three openings share one public state.
+    await game.write.setCargo([player, 1, 0, 0n]);
+    await game.write.setMapCount([player, 0]);
+    const open = async (word: bigint): Promise<Sample> => {
+      await game.write.pushRecord([player, 1, word]);
+      const recordId = (await game.read.recordCount([player])) - 1n;
+      return sample(await game.write.openContainer([recordId], asKey));
+    };
+    record(
+      'openContainer',
+      'A caught container, another catch, and a record without an outcome',
+      await open(wordOfCode(VAULT_SAFE)),
+      await open(wordOfCode(CODE.bottleCaps)),
+      await open(0n),
+    );
+  });
+
+  void it('measures the detector and treasure maps', async function () {
+    // The tow takes twice the travel time.
+    await arrive();
+    await game.write.setCoins([player, 100_000n]);
+    assert.equal(await buy(connection, game, player, aliceKey, detectorSku(1)), true);
+    await game.write.travel([1, 1], asKey);
+    await arrive();
+    record(
+      'scanSmallNew',
+      '3 x 3 window over cells nobody touched: their rolls are drawn as well',
+      await sample(await game.write.scan([65], asKey)),
+    );
+    record(
+      'scanSmall',
+      '3 x 3 window over cells touched before',
+      await sample(await game.write.scan([65], asKey)),
+    );
+
+    await game.write.setMapCount([player, 1]);
+    const useMap = async (cell: number): Promise<Sample> => {
+      await game.write.setCellRoll([player, 1, cell, 0]);
+      return sample(await game.write.useTreasureMap([cell], asKey));
+    };
+    record(
+      'useTreasureMap',
+      'Cell touched before, with and without a map',
+      await useMap(20),
+      await useMap(21),
+    );
+
+    await game.write.travel([0, 1], asKey);
+    await arrive();
+    assert.equal(await buy(connection, game, player, aliceKey, detectorSku(2)), true);
+    await game.write.travel([1, 1], asKey);
+    await arrive();
+    record(
+      'scanLargeNew',
+      '5 x 5 window over cells nobody touched: their rolls are drawn as well',
+      await sample(await game.write.scan([117], asKey)),
+    );
+    record(
+      'scanLarge',
+      '5 x 5 window over cells touched before',
+      await sample(await game.write.scan([117], asKey)),
+    );
+    await game.write.travel([0, 1], asKey);
+    await arrive();
+  });
+
+  void it('measures missions, cosmetics, and the museum', async function () {
+    // The detector purchases of today complete the purchase mission.
+    record(
+      'claimMission',
+      'A completed mission of the day',
+      await sample(await game.write.claimMission([day, 2], asKey)),
+    );
+    assert.equal(await buy(connection, game, player, aliceKey, cosmeticSku(1)), true);
+    record(
+      'equipCosmetic',
+      'An owned hat into its slot',
+      await sample(await game.write.equipCosmetic([0, 1], asKey)),
+    );
+
+    await game.write.pushRecord([player, 1, wordOfCode(CODE.bottleCaps)]);
+    const recordId = (await game.read.recordCount([player])) - 1n;
+    record(
+      'exhibit',
+      'A record that was not opened',
+      await sample(await game.write.exhibit([recordId], asKey)),
+    );
+    const { outcome } = await game.read.getRecord([player, recordId]);
+    const { cleartexts, proof } = await publicProof(connection, [outcome]);
+    record(
+      'finalizeExhibit',
+      'First discovery of a direct item',
+      await sample(
+        await game.write.finalizeExhibit([player, recordId, cleartexts, proof], {
+          account: stranger.account,
+        }),
+      ),
+    );
+  });
+
+  void it('measures the season reveal', async function () {
+    // A second player with 40 complete records and a sale, so that two scores exist.
+    await game.write.register([bobKey.account.address, (await latestTime(connection)) + DAY], {
+      account: bob.account,
+    });
+    const capsRoll = entryOf(1, 0, CODE.bottleCaps).lowerBound;
+    const capsWord = wordOfCode(CODE.bottleCaps);
+    for (let index = 0; index < 40; index += 1) {
+      await game.write.pushFullRecord([rival, 0, 2_000, capsRoll, 1, capsWord, 0]);
+    }
+    await game.write.setCargo([rival, 1, 100, 400n]);
+    await game.write.sellCargo([1], { account: bobKey.account });
+    await networkHelpers.time.increase(Number(31n * DAY));
+
+    record('revealScores', 'Two players who sold', await sample(await game.write.revealScores()));
+    const scores = await publicProof(connection, [
+      await game.read.lifetimeEarningsOf([player]),
+      await game.read.lifetimeEarningsOf([rival]),
+    ]);
+    record(
+      'publishScores',
+      'The proven scores of two players',
+      await sample(await game.write.publishScores([scores.cleartexts, scores.proof])),
+    );
+    record(
+      'revealRecords',
+      'A full batch of 40 records',
+      await sample(await game.write.revealRecords([rival, 0n, 40])),
+    );
+    const revealed = await game.read.getRecord([rival, 0n]);
+    const recordProof = await publicProof(connection, [
+      revealed.roll,
+      revealed.result,
+      revealed.outcome,
+    ]);
+    record(
+      'verifyRecord',
+      'A caught item, not opened',
+      await sample(
+        await game.write.verifyRecord([rival, 0n, recordProof.cleartexts, recordProof.proof]),
+      ),
+    );
+  });
+
   void it('keeps every function and contract within its budget and the reports current', async function () {
     const rowById = new Map<RowId, BudgetRow>();
     for (const { id, fn, rule } of ROWS) {
@@ -371,6 +545,11 @@ void describe('HCU and gas budgets', async function () {
       progression: [
         { label: '`register`', count: 1, gasEach: gasOf('register') },
         { label: '`cast`', count: PROGRESSION.casts, gasEach: gasOf('castTouched') },
+        {
+          label: '`openContainer`',
+          count: PROGRESSION.containerOpenings,
+          gasEach: gasOf('openContainer'),
+        },
         {
           label: `\`travel\`, ${PROGRESSION.roundTrips} round trips`,
           count: 2 * PROGRESSION.roundTrips,

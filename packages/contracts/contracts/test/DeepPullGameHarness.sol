@@ -10,6 +10,8 @@ import {ContainerLogic} from "../logic/ContainerLogic.sol";
 /// @notice Adds setters that put a player into a chosen public or encrypted state, so that a test
 /// can reach a situation without playing up to it. For tests only: never deploy it to a network.
 contract DeepPullGameHarness is DeepPullGame {
+    euint16[] private _drawnRolls;
+
     /// @param seasonStart First second of the season.
     /// @param seasonEnd First second after the season.
     /// @param playerCap Registered players the season accepts.
@@ -179,6 +181,26 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.secrets[player].mapCount = mapCount;
         FHE.allowThis(mapCount);
         FHE.allow(mapCount, player);
+    }
+
+    /// @notice Draws cell rolls the way the game does and keeps their handles, for the
+    /// statistical test.
+    /// @param count Rolls to draw in this transaction.
+    function drawRolls(uint16 count) external {
+        for (uint256 index = 0; index < count; ++index) {
+            _drawnRolls.push(FHE.randEuint16());
+        }
+    }
+
+    /// @notice Handles of rolls that `drawRolls` drew. Tests read them from the cleartext mock.
+    /// @param from Position of the first roll.
+    /// @param count Number of rolls.
+    /// @return rolls The roll handles.
+    function drawnRolls(uint256 from, uint256 count) external view returns (euint16[] memory rolls) {
+        rolls = new euint16[](count);
+        for (uint256 index = 0; index < count; ++index) {
+            rolls[index] = _drawnRolls[from + index];
+        }
     }
 
     /// @notice Sets the coin balance, with the grants of the ACL matrix.

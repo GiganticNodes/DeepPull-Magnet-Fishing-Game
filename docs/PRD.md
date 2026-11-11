@@ -448,7 +448,7 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 - Every detector level returns all three signals. The levels differ in window size, charges, and recharge time.
 - `scan(centerCell)`: the player is at the lake and holds a charge. The window is clipped at the grid edge and may include zones the cable cannot reach yet.
 - Cells that were never generated are generated during the scan and persisted, so a signal always describes the real cell.
-- Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. Buying or upgrading the detector fills them. A returning player always has scans waiting.
+- Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. The recharge clock starts when a charge is taken from a full detector. Buying or upgrading the detector fills them. A returning player always has scans waiting.
 - A signal describes the cell at scan time. The client marks it stale as soon as a later `Cast` event hits that cell, which in Quarry Lake includes casts by other players.
 - Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
 - Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 5% (level 1), 15% (level 2), and 25% (level 3) faster.
@@ -494,17 +494,19 @@ The museum is the public face of a private game and the season's long goal.
 
   A complete collection is worth 3,312 points before first discovery bonuses.
 - **The choice**: registering is free of coin cost but public. It tells rivals what was found, in which lake, and at which cell. Players decide what to show and when.
-- Registration works at any time, also after the item was sold and after the season ended.
+- A reveal covers what the record held when it was requested. A container that is exhibited before it is opened registers without its content, and that content cannot be registered from the same record later; the UI asks the player to open a container first. A record can be exhibited once.
+- A record without an outcome (an empty cell, a stuck item, a full cargo) can be exhibited, but it registers nothing. A registration with a real item counts as an exhibit for the daily mission, whether the code is new to the collection or not.
+- Registration works at any time, also after the item was sold and after the season ended. A pause stops new requests, never the finalization.
 
 ### 8.14 Season, reveal, and verification
 
 - **One contract instance per season.** Start and end timestamps and the player cap are constructor arguments and cannot change. The live season runs 30 days.
 - The owner can only pause and unpause new gameplay actions. The owner cannot mint coins, read encrypted data, change odds, or change the season. Pausing never blocks `finalizePurchase`, `sellCargo`, `finalizeExhibit`, or the reveal functions.
 - After the season ends, gameplay functions revert and the reveal opens:
-  1. `revealScores()`: marks every player's lifetime earnings as publicly decryptable (at most 32 handles).
-  2. `publishScores(abiEncodedCleartexts, decryptionProof)`: anyone submits the decrypted earnings; the contract verifies with `FHE.checkSignatures` and stores the final earnings.
-  3. `revealRecords(player, fromRecord, count)`: marks the roll, result, outcome, and content code of cast records as publicly decryptable, in batches of at most 40 records. Anyone may call it.
-  4. `verifyRecord(player, recordId, abiEncodedCleartexts, decryptionProof)`: verifies the KMS proof for one record, looks the roll up in the public table in plaintext, and checks that the stored result and outcome are consistent with it and with the capacity snapshot in the record. It emits `RecordVerified(player, recordId, consistent)`.
+  1. `revealScores()`: marks every player's lifetime earnings as publicly decryptable (at most 32 handles). Selling closes with the season, so the earnings are final. A player who never sold has no earnings handle: their final earnings are 0 and need no proof.
+  2. `publishScores(abiEncodedCleartexts, decryptionProof)`: anyone submits the decrypted earnings of the players who sold, in registration order; the contract verifies with `FHE.checkSignatures` and stores the final earnings, once.
+  3. `revealRecords(player, fromRecord, count)`: marks the roll, result, outcome, and content code of cast records as publicly decryptable, in batches of at most 40 records. Anyone may call it. Records are revealed in order: `fromRecord` is the number of records of that player already revealed.
+  4. `verifyRecord(player, recordId, abiEncodedCleartexts, decryptionProof)`: verifies the KMS proof for one revealed record, looks the roll up in the public table in plaintext, and checks that the stored result and outcome are consistent with it and with the capacity snapshot in the record, and that the content code of an opened record is one its container can hold. An item that fits the magnet is consistent as Caught and as Cargo Full, because the cargo weight of that moment is not public. It emits `RecordVerified(player, recordId, consistent)` and stores nothing.
 - The **Verification page** decrypts revealed records, recomputes every result from the published tables in the browser, shows roll, table entry, and result side by side, and offers the on chain check for any record.
 - **Showcase season**: a 48 hour season instance is run and fully revealed before submission, so the complete reveal and verification flow can be inspected at judging time (section 18.3).
 
@@ -554,7 +556,9 @@ Three missions per UTC day, posted on the notice board by the kid. They are veri
 | 4 | Finalize one purchase other than fuel | Purchases |
 | 5 | Register one find at the museum | Exhibits |
 
-Day `d` offers missions `d mod 6`, `(d + 2) mod 6`, and `(d + 4) mod 6`, so the two sets alternate. Every mission needs real play: casts are rate limited, trips take travel time, purchases cost coins, exhibits need a real catch. Reward by the player's highest vehicle class at claim time: 100, 300, 900, or 2,000 coins, added to the encrypted balance.
+Day `d` offers missions `d mod 6`, `(d + 2) mod 6`, and `(d + 4) mod 6`, so the two sets alternate. Every mission needs real play: casts are rate limited, trips take travel time, purchases cost coins, exhibits need a real catch. Reward by the player's highest vehicle class at claim time: 100, 300, 900, or 2,000 coins, added to the encrypted balance. The reward is not a sale, so it does not count as lifetime earnings.
+
+A mission is claimed on the day it was posted: `claimMission` rejects every other day, because the progress of a day is gone once the snapshot of the next day is taken. A day is `timestamp / 86,400`, so it changes at 00:00 UTC.
 
 ### 8.18 Cosmetics
 
@@ -896,7 +900,7 @@ struct CastRecord {
     uint32 cargoEpoch;
     uint64 timestamp;
     bool opened;
-    uint8 exhibitState;          // 0 none, 1 requested, 2 finalized
+    uint8 exhibitState;          // 0 none, 1 requested (outcome), 2 requested (outcome and content code), 3 finalized
     euint16 roll;                // the roll this cast used; contract only until the season reveal
     euint8 result;               // 0..6, section 8.4
     euint64 outcome;             // [value:24][grams:24][code:8]; zero unless Caught or Hazard
@@ -919,7 +923,7 @@ struct Museum {
 }
 ```
 
-Mappings: `players[address]`, `secrets[address]`, `playerList[]`, `sessionOwner[sessionKey]`, `cells[owner][lakeId][cellIndex]` (owner is the player for private lakes and `address(0)` for Quarry Lake), `records[address][]`, `scans[address][]`, `pendingPurchase[address]`, `museum[address]`, `firstFinder[code]`, `daySnapshot[address]`, `missionClaimed[address][day]`, `finalEarnings[address]`.
+Mappings: `players[address]`, `secrets[address]`, `playerList[]`, `sessionOwner[sessionKey]`, `cells[owner][lakeId][cellIndex]` (owner is the player for private lakes and `address(0)` for Quarry Lake), `records[address][]`, `scans[address][]`, `pendingPurchase[address]`, `museum[address]`, `firstFinder[code]`, `daySnapshot[address]` (the day and the public counters at the player's first action of that day), `missionClaimed[address][day]`, `finalEarnings[address]`, `recordsRevealed[address]`. The contract also stores, once, the leaf handles of the 12 lake zone tables and of the container tables, and trivial encryptions of the constants it selects between.
 
 ### 12.3 ACL matrix
 
@@ -1005,15 +1009,15 @@ The Zama Protocol limits FHE work per transaction: the documentation publishes 2
 | Function | Main FHE work | Estimated total | Estimated depth | Budget rule |
 |---|---|---|---|---|
 | `cast` | 2 random rolls, up to 47 comparisons and 47 selects (lookup), unpacking, about 30 resolution operations | Measured: 6.63 million (33.2%); 6.66 million for the first cast at a cell | Measured: 0.93 million (18.5%); 0.95 million for the first cast at a cell | Below 50% of both limits |
-| `openContainer` | 2 random values, select tree over 9 containers, threshold comparisons, tier and value selects, cargo and map updates | about 3 million (15%) | Below 1 million | Below 30% |
-| `scan`, 5 x 5 | Up to 25 random rolls, 50 comparisons, 50 selects | about 6.1 million (30%) | about 0.2 million | Below 50%; if exceeded, split the window into two transactions |
-| `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | about 2.2 million (11%) | about 0.2 million | Below 20% |
-| `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | about 1 million (5%) | Below 1 million | Below 10% |
+| `openContainer` | 2 random values, select tree over 9 containers, threshold comparisons, tier and value selects, cargo and map updates | Measured: 2.63 million (13.2%) | Measured: 1.00 million (19.9%) | Below 30% |
+| `scan`, 5 x 5 | Up to 25 random rolls, 50 comparisons, 50 selects | Measured: 6.08 million (30.4%) over untouched cells, 5.50 million over touched cells | Measured: 0.19 million (3.8%) | Below 50%; if exceeded, split the window into two transactions |
+| `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | Measured: 2.19 million (10.9%) over untouched cells, 1.98 million over touched cells | Measured: 0.19 million (3.8%) | Below 20% |
+| `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | Measured: 0.95 million (4.7%) | Measured: 0.75 million (15.0%); the 16 bit remainder alone is 0.58 million | Below 10% of the total limit and 20% of the depth limit |
 | `sellCargo` | 2 additions | Measured: 0.32 million (1.6%) | Measured: 0.16 million (3.2%) | Constant |
 | `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | Measured: 0.30 million (1.5%) | Measured: 0.19 million (3.8%) | Constant |
-| `claimMission` | 1 scalar addition | about 0.15 million | Small | Constant |
+| `claimMission` | 1 scalar addition | Measured: 0.13 million (0.7%) | Measured: 0.13 million (2.7%) | Constant |
 
-Rows marked "Measured" were measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and are kept current in `packages/contracts/HCU.md`. `cast` was measured for all seven results in the same public state and produced one total and one depth, and so did `requestPurchase` with and without enough coins and `sellCargo` with different cargo values. The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. The other rows are estimates from the price list, not measurements. Every function has an HCU measurement test; measured values replace the estimates in `packages/contracts/HCU.md`. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
+Every row was measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and is kept current in `packages/contracts/HCU.md`. For a fixed public state each of these produced one total and one depth: `cast` for all seven results, `openContainer` for a container, another catch, and a record without an outcome, `useTreasureMap` with and without a map, `requestPurchase` with and without enough coins, and `sellCargo` with different cargo values. The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. `exhibit`, the finalize functions, and the reveal functions perform no FHE operation. Every function has an HCU measurement test, which fails when a function leaves its budget. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
 
 ### 12.8 Gas budget
 
@@ -1021,11 +1025,13 @@ Every FHE operation is also an EVM call, and every stored handle needs ACL write
 - the per transaction gas limit in force on Sepolia and the margin of `cast` and `scan` below it;
 - the Sepolia ETH a full progression needs (about 530 transactions), which sets the amount the client asks the wallet to send to the session key and the funding of judge wallets.
 
-Measured on November 11, 2026 on the Hardhat 3 mock for the core loop (details in `GAS.md`):
+Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.6 to 8.2 million gas on a cell that was touched before (49% of the cap) and up to about 8.8 million on the first cast at a cell (53%). Gas, not HCU, is the tight budget of a cast.
-- `register`, `towToTown`, `sellCargo`, `requestPurchase`, and `finalizePurchase` stay below 0.5 million gas each; `travel` and `setSession` below 0.1 million.
-- `initLakeZone` needs 3.0 to 5.3 million gas per table and 53.4 million for all 12. Deploying a season costs about 62.8 million gas.
-- A full progression of the core loop is 532 transactions and about 3.1 billion gas, 99% of it in casts. That is 3.1 ETH at a gas price of 1 gwei.
+- `scan` uses 3.3 million gas for a 3 x 3 window over touched cells and 4.4 million over untouched cells; a 5 x 5 window uses 8.6 million over touched cells and 11.7 million over untouched cells, which is 70% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
+- `openContainer` uses 4.0 to 4.3 million gas, and a full `revealRecords` batch of 40 records 4.2 million.
+- `register`, `towToTown`, `sellCargo`, `requestPurchase`, `finalizePurchase`, `useTreasureMap`, `claimMission`, `exhibit`, `finalizeExhibit`, `revealScores`, `publishScores`, and `verifyRecord` stay below 0.7 million gas each; `travel`, `setSession`, and `equipCosmetic` below 0.1 million.
+- `initLakeZone` needs 3.0 to 5.3 million gas per table and 53.5 million for all 12. Deploying a season costs about 72.6 million gas: 19.1 million for the nine libraries and the game, the rest for the tables.
+- A full progression is 579 transactions and about 3.3 billion gas (374 casts, 47 container openings, 25 round trips, 41 purchases), 92% of it in casts. That is 3.3 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
 - The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
 ### 12.9 Testing
@@ -1033,7 +1039,7 @@ Measured on November 11, 2026 on the Hardhat 3 mock for the core loop (details i
 - Hardhat tests on the FHEVM mock for every function: success paths, failure paths, HCU, and gas.
 - ACL tests for every row of section 12.3: the player can decrypt what the matrix allows, other accounts and session keys cannot, and nobody can decrypt a cell roll or a record roll before the reveal.
 - Constant work tests: for a fixed public state, HCU and gas of `cast` are identical across all seven results.
-- Statistical tests: 10,000 mock casts per lake zone; the observed distribution matches the generated table within tolerance.
+- Statistical tests: 10,000 rolls drawn on the mock with `FHE.randEuint16`, as a cast draws them, and mapped through the table of every lake zone; the observed distribution of Empty, hazards, containers, and each tier matches the generated table within five standard deviations, and the rolls are spread evenly over the 16 bit range. Together with the lookup tests this covers what 10,000 casts per lake zone would show, at a cost the test suite can afford (a cast takes about half a second on the mock).
 - Lookup tests: the encrypted and plaintext lookups agree for the first and last roll of every entry of every table.
 - Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting on a cooling cell, using a tool class the lake forbids, using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
 - Sepolia smoke tests for register, travel, cast, open, sell, purchase, scan, exhibit, and the full reveal on a short season.
@@ -1309,9 +1315,9 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 
 These must be measured early and their results written back into this PRD, `HCU.md`, and `GAS.md`. Items 1 to 5 are due in week 1.
 
-1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit. Measured on November 11, 2026 on the mock for the core loop (section 12.7, `HCU.md`): every function is within its budget. Still open: the per block limit on Sepolia, which is read from the deployed HCU limit contract once an RPC is configured, and the functions of the remaining systems.
-2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression. Measured on November 11, 2026 on the mock for the core loop (section 12.8, `GAS.md`). Still open: the same measurements on Sepolia.
-3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes after the core loop, against the limit of 24,576 bytes: `CastLogic` 9,442, `DeepPullGame` 8,761, `ShopLogic` 8,604, `PlayerLogic` 5,605, `LakeTables` 4,783 (kept current in `GAS.md`).
+1. HCU usage of every FHE function against the current Sepolia limits, including the per block limit. Measured on November 11, 2026 on the mock for every function (section 12.7, `HCU.md`): all are within their budgets. Still open: the per block limit on Sepolia, which is read from the deployed HCU limit contract once an RPC is configured.
+2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression. Measured on November 11, 2026 on the mock for every function (section 12.8, `GAS.md`). Still open: the same measurements on Sepolia, which also decide whether the 5 x 5 scan stays one transaction.
+3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes with every system, against the limit of 24,576 bytes: `DeepPullGame` 13,227 (54%), `CastLogic` 10,379, `ShopLogic` 10,273, and the other seven libraries between 4,783 and 6,364 (kept current in `GAS.md`).
 4. Stored leaf handles versus per cast trivial encryption for the select tree. Measured in the same spike for a 48 entry table: 6.45 million gas with stored leaves against 9.10 million with per cast trivial encryption, at the same HCU (5.19 million in total, 0.41 million of depth). Storing the 48 leaves costs 5.31 million gas once per table. Stored leaves are used.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.

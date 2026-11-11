@@ -79,7 +79,7 @@ Results are deterministic for a seed (`--seed <number>`). The simulator must sta
 
 ## Contracts
 
-`@deeppull/contracts` holds one season of the game: `DeepPullGame` with the storage and the external API, and the logic libraries it runs through delegatecall. The tests run on the FHEVM mock of the Hardhat 3 plugin, so they need no network and no key.
+`@deeppull/contracts` holds one season of the game: `DeepPullGame` with the storage and the external API, and the logic libraries it runs through delegatecall. Every external function of PRD section 12.5 is implemented: registration and session keys, travel, casting, containers, selling, purchases, the metal detector, treasure maps, daily missions, cosmetics, the museum, and the season reveal with on chain verification. The tests run on the FHEVM mock of the Hardhat 3 plugin, so they need no network and no key.
 
 ```powershell
 pnpm --filter @deeppull/contracts test          # every contract test on the FHEVM mock
@@ -88,7 +88,7 @@ pnpm --filter @deeppull/contracts test:budget   # measure HCU and gas, rewrite H
 
 `packages/contracts/HCU.md` and `packages/contracts/GAS.md` are written by `test:budget`. The normal test run measures the same functions without writing a file: it fails when a function leaves its budget, when a contract outgrows the code size limit, or when `HCU.md` no longer matches the contracts. After a contract change, run `test:budget` and commit both files.
 
-`packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the libraries, the game, and the 12 lake zone tables. Its parameters are `seasonStart` and `seasonEnd` in Unix seconds and `playerCap`, under the module name `DeepPullGame`:
+`packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the nine libraries, the game, and the 12 lake zone tables. Its parameters are `seasonStart` and `seasonEnd` in Unix seconds and `playerCap`, under the module name `DeepPullGame`:
 
 ```powershell
 pnpm --filter @deeppull/contracts exec hardhat ignition deploy ignition/modules/DeepPullGame.ts --network sepolia --parameters <file>
