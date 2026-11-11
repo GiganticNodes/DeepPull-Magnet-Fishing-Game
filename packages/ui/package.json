@@ -1,0 +1,46 @@
+{
+  "name": "@deeppull/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared React UI primitives of Deep Pull: panels, buttons, cards, and HUD widgets",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": [
+    "dist",
+    "src/styles.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "clean": "rimraf dist"
+  },
+  "peerDependencies": {
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.2",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "eslint": "10.14.0",
+    "happy-dom": "21.0.4",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

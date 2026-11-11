@@ -41,12 +41,15 @@ pnpm test
 
 This is a pnpm workspace monorepo orchestrated by Turborepo. The full target layout is described in `CLAUDE.md` section 2; workspaces are added as the plans in `docs/superpowers/plans` are carried out.
 
-| Workspace            | Package                 | Purpose                                                                         |
-| -------------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `packages/config`    | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
-| `packages/game-data` | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
-| `tools/economy-sim`  | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
-| `packages/contracts` | `@deeppull/contracts`   | Season contracts on the Zama Protocol (FHEVM), built and tested with Hardhat 3  |
+| Workspace             | Package                 | Purpose                                                                         |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `packages/config`     | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
+| `packages/game-data`  | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
+| `tools/economy-sim`   | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
+| `packages/contracts`  | `@deeppull/contracts`   | Season contracts on the Zama Protocol (FHEVM), built and tested with Hardhat 3  |
+| `packages/fhe-client` | `@deeppull/fhe-client`  | Zama SDK configuration, networks, contract bindings, and season instances       |
+| `packages/ui`         | `@deeppull/ui`          | Shared React interface primitives and the design tokens                         |
+| `apps/web`            | `@deeppull/web`         | The game client: Vite, React, and React Three Fiber                             |
 
 ## Game data
 

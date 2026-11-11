@@ -1,0 +1,47 @@
+{
+  "name": "@deeppull/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deep Pull game client: Vite, React, and React Three Fiber",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@deeppull/fhe-client": "workspace:*",
+    "@deeppull/game-data": "workspace:*",
+    "@deeppull/ui": "workspace:*",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@tanstack/react-query": "5.105.3",
+    "@zama-fhe/react-sdk": "3.7.1",
+    "@zama-fhe/sdk": "3.7.1",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "three": "0.187.0",
+    "viem": "2.55.19",
+    "wagmi": "3.7.11",
+    "zustand": "5.0.16"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.2",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "eslint": "10.14.0",
+    "happy-dom": "21.0.4",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}

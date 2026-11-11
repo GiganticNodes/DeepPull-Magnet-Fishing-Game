@@ -6,9 +6,12 @@
   "type": "module",
   "exports": {
     "./eslint": "./eslint/base.mjs",
+    "./eslint/react": "./eslint/react.mjs",
     "./prettier": "./prettier/index.mjs",
     "./tsconfig/base.json": "./tsconfig/base.json",
-    "./tsconfig/node.json": "./tsconfig/node.json"
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./tsconfig/react.json": "./tsconfig/react.json",
+    "./tsconfig/vite.json": "./tsconfig/vite.json"
   },
   "bin": {
     "deeppull-check-text": "./bin/check-text.mjs"
@@ -19,6 +22,7 @@
   },
   "dependencies": {
     "@eslint/js": "10.0.1",
+    "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
     "prettier-plugin-solidity": "2.4.1",
     "typescript-eslint": "8.72.1"

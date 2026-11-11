@@ -1,0 +1,50 @@
+{
+  "name": "@deeppull/fhe-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zama SDK configuration, typed contract bindings, season instances, and React hooks for Deep Pull",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "codegen": "node src/codegen/cli.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "clean": "rimraf dist src/generated"
+  },
+  "dependencies": {
+    "@deeppull/game-data": "workspace:*",
+    "@zama-fhe/react-sdk": "3.7.1",
+    "@zama-fhe/sdk": "3.7.1"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "5.105.3",
+    "react": "19.1.10",
+    "viem": "2.55.19",
+    "wagmi": "3.7.11"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@deeppull/contracts": "workspace:*",
+    "@tanstack/react-query": "5.105.3",
+    "@types/node": "24.19.2",
+    "@types/react": "19.1.17",
+    "eslint": "10.14.0",
+    "react": "19.1.10",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "viem": "2.55.19",
+    "vitest": "5.1.0",
+    "wagmi": "3.7.11"
+  }
+}

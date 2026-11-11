@@ -1,0 +1,7 @@
+{
+  "extends": "@deeppull/config/tsconfig/react.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

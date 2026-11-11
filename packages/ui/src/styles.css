@@ -1,0 +1,87 @@
+/*
+ * Design tokens and component styles of the Deep Pull interface.
+ * One dark lakeside theme: deep water for surfaces, brass for actions, and one
+ * color per rarity tier that matches the tier names of the game data.
+ */
+
+:root {
+  --dp-color-water-900: #0d1b24;
+  --dp-color-water-800: #13262f;
+  --dp-color-water-700: #1c3440;
+  --dp-color-water-500: #3a6474;
+  --dp-color-foam-100: #eaf4f1;
+  --dp-color-foam-300: #b9cfcb;
+  --dp-color-brass-400: #e0b354;
+  --dp-color-brass-600: #b8862b;
+  --dp-color-rust-500: #c8553d;
+  --dp-color-moss-500: #5fa56b;
+
+  --dp-tier-junk: #9aa5a8;
+  --dp-tier-common: #eaf4f1;
+  --dp-tier-uncommon: #5fa56b;
+  --dp-tier-rare: #4f9bd9;
+  --dp-tier-epic: #a06bd6;
+  --dp-tier-legendary: #e0b354;
+
+  --dp-radius: 10px;
+  --dp-space-1: 4px;
+  --dp-space-2: 8px;
+  --dp-space-3: 12px;
+  --dp-space-4: 16px;
+  --dp-space-6: 24px;
+  --dp-font: 'Segoe UI', system-ui, sans-serif;
+  --dp-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+}
+
+.dp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-2);
+  padding: var(--dp-space-2) var(--dp-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--dp-radius);
+  font: 600 0.95rem/1.2 var(--dp-font);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.dp-button:focus-visible {
+  outline: 2px solid var(--dp-color-foam-100);
+  outline-offset: 2px;
+}
+
+.dp-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.dp-button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.dp-button--primary {
+  background: var(--dp-color-brass-400);
+  color: var(--dp-color-water-900);
+}
+
+.dp-button--primary:not(:disabled):hover {
+  background: var(--dp-color-brass-600);
+}
+
+.dp-button--quiet {
+  background: transparent;
+  border-color: var(--dp-color-water-500);
+  color: var(--dp-color-foam-100);
+}
+
+.dp-button--quiet:not(:disabled):hover {
+  background: var(--dp-color-water-700);
+}
+
+.dp-button--danger {
+  background: var(--dp-color-rust-500);
+  color: var(--dp-color-foam-100);
+}
