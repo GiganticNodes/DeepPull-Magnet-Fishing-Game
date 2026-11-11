@@ -10,6 +10,7 @@ import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatCoins, formatDistance, formatDuration, formatPercent } from '../../lib/format.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
+import { setOff } from '../../systems/driving/drive-store.ts';
 import {
   locationOf,
   needsTow,
@@ -62,24 +63,30 @@ export function MapScreen() {
   const busy = isBusy(state);
   const stranded = needsTow(profile);
 
+  // The vehicle waits at the start of the route until the world shows the mined trip, and
+  // goes back where it stood if the transaction fails (open world plan ruling 2).
   const drive = async (destination: LocationId): Promise<void> => {
-    const outcome = await runTransaction(machine, {
-      action: 'travel',
-      submit: () => client.write(account, 'travel', [destination, vehicleClass]),
-      confirm: (hash) => client.confirm(hash),
-      describeFailure,
-    });
+    const outcome = await setOff({ from, to: destination, vehicleClass, tow: false }, () =>
+      runTransaction(machine, {
+        action: 'travel',
+        submit: () => client.write(account, 'travel', [destination, vehicleClass]),
+        confirm: (hash) => client.confirm(hash),
+        describeFailure,
+      }),
+    );
     await refresh();
     if (outcome.ok) openPanel(destination === 0 ? 'merchant' : 'fishing');
   };
 
   const callTow = async (): Promise<void> => {
-    const outcome = await runTransaction(machine, {
-      action: 'tow',
-      submit: () => client.write(account, 'towToTown', []),
-      confirm: (hash) => client.confirm(hash),
-      describeFailure,
-    });
+    const outcome = await setOff({ from, to: 0, vehicleClass: vehicleOf(profile), tow: true }, () =>
+      runTransaction(machine, {
+        action: 'tow',
+        submit: () => client.write(account, 'towToTown', []),
+        confirm: (hash) => client.confirm(hash),
+        describeFailure,
+      }),
+    );
     await refresh();
     if (outcome.ok) openPanel('merchant');
   };

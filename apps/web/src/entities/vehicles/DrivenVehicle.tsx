@@ -1,0 +1,174 @@
+import type { ToolClass } from '@deeppull/game-data';
+import { useFrame } from '@react-three/fiber';
+import {
+  CuboidCollider,
+  RigidBody,
+  useBeforePhysicsStep,
+  useRapier,
+  type RapierRigidBody,
+} from '@react-three/rapier';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Euler, Quaternion, type Group, type InstancedMesh } from 'three';
+
+import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
+import { useDriveStore } from '../../systems/driving/drive-store.ts';
+import { onGround, parkingPose, type GroundPose } from '../../systems/driving/route.ts';
+import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
+import { drivePhase, placementFor } from '../../systems/driving/trip-machine.ts';
+import { setUpWheels, type VehicleController } from '../../systems/driving/vehicle-controller.ts';
+import {
+  TOW_TRUCK,
+  VEHICLE_SPECS,
+  hullMass,
+  type VehicleSpec,
+} from '../../systems/driving/vehicle-specs.ts';
+import {
+  stepVehicle,
+  type FilterFlags,
+  type VehicleMachine,
+} from '../../systems/driving/vehicle-step.ts';
+import { VehicleModel, poseWheels } from './VehicleModel.tsx';
+
+/** Slows a spin or a roll of the chassis: a vehicle leans in a bend but settles at once. */
+const ANGULAR_DAMPING = 1.2;
+/** Air drag, small: the engine taper sets the top speed. */
+const LINEAR_DAMPING = 0.05;
+/** Friction of the hull against walls and props; the tires grip through the controller. */
+const HULL_FRICTION = 0.4;
+/** The hull box sits a little inside the outer size, so that it never pokes out of the model. */
+const HULL_INSET = 0.05;
+
+/** Where a vehicle appears when the world opens: where its phase puts it. */
+function startPose(spec: VehicleSpec): GroundPose {
+  const { area, trip } = useWorldStore.getState();
+  const phase = drivePhase(area, trip, useDriveStore.getState().departure);
+  const placement = placementFor(undefined, phase, worldChainTime(), spec, TOW_TRUCK);
+  return placement.kind === 'place' ? placement.pose : onGround(parkingPose(0));
+}
+
+/** The mass properties of the hull collider, with the center of mass at axle height. */
+function massPropertiesOf(spec: VehicleSpec) {
+  const { mass, centerOfMassHeight, inertia } = hullMass(spec);
+  const hullCenter = spec.clearance + spec.hullHeight / 2;
+  return {
+    mass,
+    centerOfMass: { x: 0, y: centerOfMassHeight - hullCenter, z: 0 },
+    principalAngularInertia: { x: inertia[0], y: inertia[1], z: inertia[2] },
+    angularInertiaLocalFrame: { x: 0, y: 0, z: 0, w: 1 },
+  };
+}
+
+export interface DrivenVehicleProps {
+  readonly vehicleClass: ToolClass;
+  /** What the vehicle remembers between steps; it outlives this component. */
+  readonly machine: VehicleMachine;
+  /** Rides on the chassis, for the chase camera. */
+  readonly anchor: RefObject<Group | null>;
+  /** False on the low preset: the wheels stay still. */
+  readonly animateWheels: boolean;
+}
+
+/**
+ * The vehicle the player drives (ADR 0006): one rigid body with a box hull, switched between
+ * kinematic (waiting, "Drive for me", the tow) and dynamic on Rapier's ray cast vehicle
+ * controller (the player at the wheel). Every decision is made in `systems/driving`; this
+ * component wires the body, the controller, and the wheels to the physics step and the frame.
+ * Mounted once per vehicle class.
+ */
+export function DrivenVehicle({
+  vehicleClass,
+  machine,
+  anchor,
+  animateWheels,
+}: DrivenVehicleProps) {
+  const spec = VEHICLE_SPECS[vehicleClass];
+  const { world, rapier } = useRapier();
+  const body = useRef<RapierRigidBody>(null);
+  const controller = useRef<VehicleController | undefined>(undefined);
+  const wheels = useRef<InstancedMesh>(null);
+  // The first pose only: the physics step moves the body from then on.
+  const [start] = useState(() => {
+    const pose = machine.pose ?? startPose(spec);
+    const position: [number, number, number] = [pose.x, pose.y, pose.z];
+    const rotation = new Quaternion().setFromEuler(new Euler(-pose.pitch, pose.heading, 0, 'YXZ'));
+    return { position, rotation };
+  });
+  const massProperties = useMemo(() => massPropertiesOf(spec), [spec]);
+  const bodyTypes = useMemo(
+    () => ({
+      dynamic: rapier.RigidBodyType.Dynamic,
+      kinematic: rapier.RigidBodyType.KinematicPositionBased,
+    }),
+    [rapier],
+  );
+  // The wheel rays hit the ground and the props, never the vehicle itself or a sensor. A
+  // bitwise or of two flags is typed as a plain number, so the flag type is named.
+  const filterFlags = (rapier.QueryFilterFlags.EXCLUDE_DYNAMIC |
+    rapier.QueryFilterFlags.EXCLUDE_SENSORS) as FilterFlags;
+
+  useLayoutEffect(() => {
+    const chassis = body.current;
+    if (chassis === null) return;
+    // A new body starts kinematic: the next step sets the type its mode needs.
+    machine.bodyMode = undefined;
+    const created = world.createVehicleController(chassis);
+    setUpWheels(created, spec);
+    controller.current = created;
+    return () => {
+      controller.current = undefined;
+      try {
+        world.removeVehicleController(created);
+      } catch {
+        // The physics world was torn down first, and the controller with it.
+      }
+    };
+  }, [world, spec, machine]);
+
+  useBeforePhysicsStep((stepWorld) => {
+    const chassis = body.current;
+    if (chassis === null) return;
+    stepVehicle({
+      chassis,
+      controller: controller.current,
+      bodyTypes,
+      filterFlags,
+      spec,
+      machine,
+      step: stepWorld.timestep,
+      now: performance.now() / 1_000,
+      chainNow: worldChainTime(),
+    });
+  });
+
+  useFrame((_, delta) => {
+    const mesh = wheels.current;
+    if (!animateWheels || mesh === null) return;
+    const driven = machine.bodyMode === 'drive' ? controller.current : undefined;
+    if (driven === undefined) {
+      machine.spin += (vehicleTelemetry.speed * delta) / spec.wheelRadius;
+    }
+    poseWheels(mesh, spec, spec.suspension.restLength, driven, machine.spin);
+  });
+
+  return (
+    <RigidBody
+      ref={body}
+      type="kinematicPosition"
+      colliders={false}
+      canSleep={false}
+      position={start.position}
+      quaternion={start.rotation}
+      angularDamping={ANGULAR_DAMPING}
+      linearDamping={LINEAR_DAMPING}
+    >
+      <CuboidCollider
+        args={[spec.width / 2 - HULL_INSET, spec.hullHeight / 2, spec.length / 2 - HULL_INSET]}
+        position={[0, spec.clearance + spec.hullHeight / 2, 0]}
+        massProperties={massProperties}
+        friction={HULL_FRICTION}
+      />
+      <group ref={anchor} />
+      <VehicleModel kind={vehicleClass} wheels={wheels} />
+    </RigidBody>
+  );
+}

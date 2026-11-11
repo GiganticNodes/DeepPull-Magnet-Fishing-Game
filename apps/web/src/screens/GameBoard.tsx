@@ -85,7 +85,10 @@ export function GameBoard() {
 
   const location = locationOf(profile);
   const remaining = secondsUntil(profile.arrivalTime, now);
-  const traveling = remaining > 0;
+  // The trip lasts until the chain time passes the arrival and, with a vehicle in the world,
+  // until the vehicle reaches the destination too (open world plan ruling 2).
+  const onRoadInWorld = useWorldStore((store) => store.area === 'road');
+  const traveling = remaining > 0 || onRoadInWorld;
   const panels = ended ? ENDED_PANELS : location === 0 ? TOWN_PANELS : LAKE_PANELS;
   const open = panel !== undefined && panels.includes(panel) ? panel : panels[0];
   const onTheRoad = traveling && !ended;
