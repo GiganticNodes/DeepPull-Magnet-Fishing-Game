@@ -162,10 +162,12 @@ decryption.dispose();
 ```powershell
 pnpm --filter @deeppull/contracts reveal:showcase                  # reveal a season after it ends; run again until complete
 pnpm --filter @deeppull/contracts reveal:live
+pnpm --filter @deeppull/contracts test:sepolia --game <address>    # smoke test on a short season, writes packages/contracts/SEPOLIA.md
 pnpm --filter @deeppull/contracts reveal:local --season dev        # rehearsals on the local node
+pnpm --filter @deeppull/contracts smoke:local --season dev --fast-clock
 ```
 
-The reveal reads the chain first and sends only the missing steps, so it resumes after any failure, and a step somebody else finished counts as done. The scripts sign with a separate season operations wallet (`SEASON_OPS_PRIVATE_KEY` in the keystore), never with the deployer key, and print addresses, hashes, and counts only. Procedure: [docs/runbooks/season-reveal.md](docs/runbooks/season-reveal.md).
+The reveal reads the chain first and sends only the missing steps, so it resumes after any failure, and a step somebody else finished counts as done. The scripts sign with a separate season operations wallet (`SEASON_OPS_PRIVATE_KEY` in the keystore), never with the deployer key, and print addresses, hashes, and counts only. Procedures: [docs/runbooks/season-reveal.md](docs/runbooks/season-reveal.md) and [docs/runbooks/sepolia-smoke.md](docs/runbooks/sepolia-smoke.md).
 
 ## Dependency policy
 

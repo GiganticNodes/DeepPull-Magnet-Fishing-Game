@@ -69,7 +69,7 @@ deep-pull/
 | A Solidity contract, library, or interface | `packages/contracts/contracts/` (subfolders: `core/`, `logic/`, `libraries/`, `interfaces/`, `generated/`) |
 | A contract test | `packages/contracts/test/` mirroring the contract path |
 | A deployment module or maintenance task | `packages/contracts/ignition/modules/` or `packages/contracts/tasks/` |
-| Measured HCU or gas numbers | `packages/contracts/HCU.md`, `packages/contracts/GAS.md` (written by the measurement tests) |
+| Measured HCU or gas numbers | `packages/contracts/HCU.md`, `packages/contracts/GAS.md` (written by the measurement tests), `packages/contracts/SEPOLIA.md` (written by `test:sepolia`) |
 | Deployed addresses | `packages/contracts/deployments/sepolia/<season>.json` (committed) |
 | Item, lake, odds, price, upgrade, fuel, mission, museum, or dialogue data | `packages/game-data/src/` (never hard code these anywhere else) |
 | Generated Solidity tables or JSON from game data | Written by codegen into `packages/contracts/contracts/generated/` and `packages/game-data/dist/` only |
@@ -173,7 +173,7 @@ pnpm typecheck
 pnpm --filter @deeppull/game-data codegen        # regenerate Solidity tables and JSON
 pnpm --filter @deeppull/contracts test           # Hardhat tests on the FHEVM mock
 pnpm --filter @deeppull/contracts test:budget    # HCU and gas measurement tests, rewrites HCU.md and GAS.md
-pnpm --filter @deeppull/contracts test:sepolia   # smoke tests on Sepolia
+pnpm --filter @deeppull/contracts test:sepolia --game <address>   # smoke test on a short Sepolia season, writes SEPOLIA.md
 pnpm --filter @deeppull/contracts deploy:live      # deploy the live season instance to Sepolia
 pnpm --filter @deeppull/contracts deploy:showcase  # deploy the 48 hour showcase season instance
 pnpm --filter @deeppull/contracts reveal:showcase  # after it ends: reveal scores and records, publish scores

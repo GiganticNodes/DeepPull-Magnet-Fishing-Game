@@ -21,6 +21,8 @@
     "reveal:live": "node tasks/season-ops.ts reveal --season live --network sepolia",
     "reveal:sepolia": "node tasks/season-ops.ts reveal --network sepolia",
     "reveal:local": "node tasks/season-ops.ts reveal --network localhost",
+    "test:sepolia": "node tasks/season-ops.ts smoke --network sepolia",
+    "smoke:local": "node tasks/season-ops.ts smoke --network localhost",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && solhint \"contracts/**/*.sol\"",
     "clean": "rimraf artifacts cache"
