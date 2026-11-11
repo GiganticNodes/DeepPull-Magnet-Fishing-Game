@@ -8,6 +8,7 @@ import path from 'node:path';
  *
  *   pnpm dev:local              (from the repository root)
  *   pnpm dev:local --verbose    (also prints every request the node serves)
+ *   pnpm dev:local --controls   (deploys the test harness, for `local:grant`)
  *
  * It starts a Hardhat node with the cleartext FHEVM stack, deploys a season to it, records the
  * deployment in deployments/localhost/dev.json, rebuilds @deeppull/fhe-client so that the
@@ -21,6 +22,7 @@ const POLL_MS = 500;
 
 const packageDirectory = path.resolve(import.meta.dirname, '..');
 const verbose = process.argv.includes('--verbose');
+const controls = process.argv.includes('--controls');
 
 /** The command line entry of Hardhat, read from its own manifest. */
 async function hardhatCli(): Promise<string> {
@@ -113,6 +115,7 @@ async function main(): Promise<void> {
       spawn(process.execPath, [cli, 'run', 'tasks/local-season.ts', '--network', 'localhost'], {
         cwd: packageDirectory,
         stdio: 'inherit',
+        env: { ...process.env, LOCAL_TEST_CONTROLS: controls ? '1' : '0' },
       }),
       'The deployment',
     );

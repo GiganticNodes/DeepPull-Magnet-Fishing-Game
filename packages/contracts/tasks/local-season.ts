@@ -4,6 +4,7 @@ import path from 'node:path';
 import { network } from 'hardhat';
 
 import DeepPullGameModule from '../ignition/modules/DeepPullGame.ts';
+import LocalTestSeasonModule from '../ignition/modules/LocalTestSeason.ts';
 
 /**
  * Deploys a development season to a local Hardhat node and records it for the client:
@@ -31,8 +32,11 @@ const block = await publicClient.getBlock();
 const seasonStart = block.timestamp;
 const seasonEnd = seasonStart + SEASON_SECONDS;
 
-const { game } = await connection.ignition.deploy(DeepPullGameModule, {
-  parameters: { DeepPullGame: { seasonStart, seasonEnd, playerCap: PLAYER_CAP } },
+// LOCAL_TEST_CONTROLS=1 deploys the test harness, whose setters `local:grant` uses.
+const controls = process.env.LOCAL_TEST_CONTROLS === '1';
+const module = controls ? LocalTestSeasonModule : DeepPullGameModule;
+const { game } = await connection.ignition.deploy(module, {
+  parameters: { [module.id]: { seasonStart, seasonEnd, playerCap: PLAYER_CAP } },
   // A node that was restarted has forgotten every earlier deployment.
   deploymentId: `local-${seasonStart}`,
 });
@@ -55,4 +59,6 @@ await mkdir(directory, { recursive: true });
 const file = path.join(directory, `${SEASON_NAME}.json`);
 await writeFile(file, `${JSON.stringify(deployment, null, 2)}\n`, 'utf8');
 
-console.log(`Season "${SEASON_NAME}" deployed at ${game.address}. Recorded in ${file}`);
+console.log(
+  `Season "${SEASON_NAME}" deployed at ${game.address}${controls ? ' with test controls' : ''}. Recorded in ${file}`,
+);

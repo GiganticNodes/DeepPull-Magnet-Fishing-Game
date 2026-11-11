@@ -16,6 +16,7 @@
     "node": "hardhat node",
     "deploy:local": "hardhat run tasks/local-season.ts --network localhost",
     "dev:local": "node tasks/local-stack.ts",
+    "local:grant": "hardhat run tasks/local-grant.ts --network localhost",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && solhint \"contracts/**/*.sol\"",
     "clean": "rimraf artifacts cache"

@@ -116,6 +116,15 @@ pnpm dev         # terminal 2: the client at http://localhost:5173
 
 `pnpm dev:local` starts a Hardhat node with the cleartext FHEVM stack, deploys a 30 day season with 32 places, writes `packages/contracts/deployments/localhost/dev.json`, rebuilds `@deeppull/fhe-client` so the client finds the season, and keeps the node running until Ctrl+C. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
 
+`pnpm dev:local --controls` deploys the season as the test harness instead, whose setters give a registered test wallet coins or treasure maps, so every screen can be reached without playing up to it:
+
+```powershell
+$env:GRANT_COINS = '20000'; $env:GRANT_MAPS = '2'
+pnpm --filter @deeppull/contracts local:grant   # GRANT_WALLET defaults to the local test wallet
+```
+
+The setters have no access control: the harness is for the local node only. Granted maps have no `ContainerOpened` event behind them, so the client cannot place the treasure cells they lead to and hides those marks.
+
 The local node encrypts nothing, and the client says so in its header. It is a development and test target only: a production build of the client lists the seasons on Sepolia and nothing else. The client offers the local test wallet (Hardhat account 1), so no browser extension is needed. The test wallet keeps its connection in memory: connect it again after a reload, and after `dev:local` has rebuilt the client bindings. A new node forgets every season, so after a restart the test wallet registers again.
 
 ### What the client keeps to
