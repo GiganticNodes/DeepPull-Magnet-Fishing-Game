@@ -1,4 +1,8 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -56,8 +60,56 @@ function hostingHeaders(): Plugin {
   };
 }
 
+/**
+ * The site path of the Basis Universal transcoder that `KTX2Loader` loads to decode the KTX2
+ * textures of the models (`src/assets/loaders.ts`, `BASIS_TRANSCODER_PATH`).
+ */
+const BASIS_PATH = '/basis/';
+const BASIS_FILES: Readonly<Record<string, string>> = {
+  'basis_transcoder.js': 'text/javascript',
+  'basis_transcoder.wasm': 'application/wasm',
+};
+
+/**
+ * Serves the Basis transcoder that ships with the installed `three` package at `/basis/`: from
+ * the package in the dev server, and as files of the build (so `vite preview` and the host
+ * serve them like anything in `public`). Nothing is copied into the repository, and the
+ * transcoder always matches the three version of the loader.
+ */
+function basisTranscoder(): Plugin {
+  const directory = path.dirname(
+    createRequire(import.meta.url).resolve('three/examples/jsm/libs/basis/basis_transcoder.js'),
+  );
+  const read = (name: string): Buffer => readFileSync(path.join(directory, name));
+  return {
+    name: 'deeppull:basis-transcoder',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const { pathname } = new URL(request.url ?? '/', 'http://dev.invalid');
+        const name = pathname.startsWith(BASIS_PATH) ? pathname.slice(BASIS_PATH.length) : '';
+        const type = Object.hasOwn(BASIS_FILES, name) ? BASIS_FILES[name] : undefined;
+        if (type === undefined) {
+          next();
+          return;
+        }
+        response.setHeader('Content-Type', type);
+        response.end(read(name));
+      });
+    },
+    generateBundle() {
+      for (const name of Object.keys(BASIS_FILES)) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${BASIS_PATH.slice(1)}${name}`,
+          source: read(name),
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), hostingHeaders()],
+  plugins: [react(), hostingHeaders(), basisTranscoder()],
   build: {
     assetsDir: HASHED_ASSETS_DIRECTORY,
   },

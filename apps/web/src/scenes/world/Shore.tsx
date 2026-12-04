@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Euler, Matrix4, Quaternion, Vector3, type BufferGeometry, type Mesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+import { lakeLocation } from '../../assets/manifest.ts';
+import { useLocationStore } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { quayBlocks, shoreProps } from '../../systems/terrain/shores.ts';
@@ -73,9 +75,11 @@ export interface ShoreProps {
 
 /**
  * The shore of one lake in its biome, as one mesh: reeds, stones, logs, boulders, or the
- * concrete quay of City River. Hidden while the lake lies beyond the loaded land.
+ * concrete quay of City River. Hidden while the lake lies beyond the loaded land, and gone
+ * while the lake's own location is in the scene, which brings its shore itself.
  */
 export function Shore({ lakeId }: ShoreProps) {
+  const replaced = useLocationStore((state) => state.loaded[lakeLocation(lakeId)] !== undefined);
   const geometry = useMemo(() => buildShore(lakeId), [lakeId]);
   useEffect(
     () => () => {
@@ -96,7 +100,7 @@ export function Shore({ lakeId }: ShoreProps) {
     current.visible = dx * dx + dz * dz < reach * reach;
   });
 
-  if (geometry === undefined) return null;
+  if (geometry === undefined || replaced) return null;
   return (
     <mesh
       ref={mesh}

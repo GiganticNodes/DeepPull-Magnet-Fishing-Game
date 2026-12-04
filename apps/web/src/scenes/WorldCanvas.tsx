@@ -5,6 +5,7 @@ import { Physics } from '@react-three/rapier';
 import { Suspense, useCallback, useRef, useState } from 'react';
 import { ACESFilmicToneMapping, MathUtils, Vector3, type PerspectiveCamera as Camera } from 'three';
 
+import { initTextureSupport } from '../assets/loaders.ts';
 import { Animals } from '../entities/animals/Animals.tsx';
 import { PlayerRig } from '../entities/player/PlayerRig.tsx';
 import { VehicleRig } from '../entities/vehicles/VehicleRig.tsx';
@@ -170,6 +171,10 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       shadows="percentage"
       gl={{ antialias, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
       frameloop={paused ? 'never' : 'always'}
+      onCreated={({ gl }) => {
+        // The models carry KTX2 textures: the loaders learn the formats this renderer reads.
+        initTextureSupport(gl);
+      }}
     >
       <AdaptiveBudget />
       <OverviewCamera />

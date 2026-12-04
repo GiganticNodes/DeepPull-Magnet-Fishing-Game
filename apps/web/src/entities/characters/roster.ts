@@ -2,7 +2,8 @@ import { CHARACTER_IDS, LAKE, type CharacterId } from '@deeppull/game-data';
 
 import type { ModelSlotId } from '../../assets/manifest.ts';
 import { TOWN_CHARACTER_POSES } from '../../scenes/town/town-layout.ts';
-import { forwardOf, lakeSite, type Pose } from '../../systems/world-layout.ts';
+import { frameToWorld, lakeFrame } from '../../systems/locations/location-data.ts';
+import { lakeSite, type Pose } from '../../systems/world-layout.ts';
 import type { Look } from './figure.ts';
 
 /**
@@ -15,18 +16,16 @@ import type { Look } from './figure.ts';
 export const TALK_REACH_METERS = 3;
 
 /**
- * The angler: on the near shore of Village Pond, a few steps to the right of the fishing spot,
- * turned to the landing where the player arrives.
+ * Where the angler waits at Village Pond, in the location frame: on the near shore a few steps
+ * to the right of the jetty's land end, dry on both the placeholder lake and the location.
  */
+export const ANGLER_SPOT = { across: 3, toward: -25.5 } as const;
+
+/** The angler at Village Pond, turned to the landing where the player arrives. */
 function anglerPose(): Pose {
   const site = lakeSite(LAKE.villagePond);
-  const forward = forwardOf(site.heading);
-  const right = { x: -forward.z, z: forward.x };
-  return {
-    x: site.fishingSpot.x + right.x * 3.6 - forward.x * 1.2,
-    z: site.fishingSpot.z + right.z * 3.6 - forward.z * 1.2,
-    heading: site.heading + Math.PI,
-  };
+  const at = frameToWorld(lakeFrame(LAKE.villagePond), ANGLER_SPOT.across, ANGLER_SPOT.toward);
+  return { x: at.x, z: at.z, heading: site.heading + Math.PI };
 }
 
 export const CHARACTER_POSES: Readonly<Record<CharacterId, Pose>> = {

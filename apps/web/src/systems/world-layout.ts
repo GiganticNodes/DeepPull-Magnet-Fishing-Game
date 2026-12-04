@@ -1,11 +1,36 @@
 import {
+  BRIDGE_ROAD_METERS,
+  CREEK_TOWARD_METERS,
   GRID_SIZE,
+  LAKE_AREA_RADIUS_METERS,
+  LAKE_CELL_METERS,
   LAKE_IDS,
+  LAKE_SIZE_METERS,
+  LANDING_TO_SHORE_METERS,
+  NARROW_ROAD_LAKES,
+  NARROW_ROAD_METERS,
+  WATER_LEVEL,
+  WIDE_ROAD_METERS,
   forLake,
   lakeById,
   type LakeId,
   type LocationId,
   type PerLake,
+} from '@deeppull/game-data';
+
+/**
+ * The numbers the region shares with the fishing locations and the asset pipeline live in
+ * `@deeppull/game-data`: the lake area radius, the fishing grid, the water level, the landing,
+ * and the road widths.
+ */
+export {
+  BRIDGE_ROAD_METERS,
+  LAKE_AREA_RADIUS_METERS,
+  LAKE_CELL_METERS,
+  LAKE_SIZE_METERS,
+  NARROW_ROAD_METERS,
+  WATER_LEVEL,
+  WIDE_ROAD_METERS,
 } from '@deeppull/game-data';
 
 /**
@@ -75,23 +100,7 @@ export interface RegionBounds {
 
 /** Radius of the flat Town area around the junction. */
 export const TOWN_RADIUS_METERS = 120;
-/** Radius of the flat area around the center of a lake: shore, parking, and jetty. */
-export const LAKE_AREA_RADIUS_METERS = 75;
 
-export const WIDE_ROAD_METERS = 7;
-/** The forest track to Forest Lake (PRD 5.1): one lane, starter car and pickup only. */
-export const NARROW_ROAD_METERS = 3.6;
-/** The old weight limited bridge on the way to Village Pond (PRD 5.1). */
-export const BRIDGE_ROAD_METERS = 4.6;
-
-/** Side of one fishing cell on the water. */
-export const LAKE_CELL_METERS = 3;
-export const LAKE_SIZE_METERS = GRID_SIZE * LAKE_CELL_METERS;
-/** The water surface lies a little below the flat ground of the lake area. */
-export const WATER_LEVEL = -0.5;
-
-/** From the end of the road to the near shore of the lake. */
-const LANDING_TO_SHORE_METERS = 14;
 /** From the near shore to where the angler stands. */
 const SPOT_FROM_SHORE_METERS = 2;
 
@@ -157,8 +166,6 @@ const ROAD_SHAPES: PerLake<readonly (readonly [number, number])[]> = [
     [-1420, 1000],
   ],
 ];
-
-const NARROW_ROADS: ReadonlySet<LakeId> = new Set([2]);
 
 // Small math helpers.
 
@@ -256,7 +263,7 @@ function widthAt(lakeId: LakeId, meters: number): number {
   if (bridge !== undefined && meters >= bridge.start && meters <= bridge.end) {
     return BRIDGE_ROAD_METERS;
   }
-  if (!NARROW_ROADS.has(lakeId)) return WIDE_ROAD_METERS;
+  if (!NARROW_ROAD_LAKES.has(lakeId)) return WIDE_ROAD_METERS;
   const half = NARROWING_METERS / 2;
   const share = smoothstep(TOWN_RADIUS_METERS - half, TOWN_RADIUS_METERS + half, meters);
   return lerp(WIDE_ROAD_METERS, NARROW_ROAD_METERS, share);
@@ -431,6 +438,89 @@ export function lakeCellCenter(lakeId: LakeId, cell: number): Place {
   };
 }
 
+// Channels.
+
+/**
+ * A straight channel of the region along the `across` axis of a frame (`toward` is the frame's
+ * heading, `across` to its right): the creek under the weight limited bridge and the City River.
+ * Their banks are level with the flat ground at the corridor's edges.
+ */
+export interface ChannelCorridor {
+  readonly id: 'creek' | 'river';
+  readonly origin: Place;
+  readonly heading: number;
+  /** How far the channel runs to each side of the origin along `across`. */
+  readonly halfLength: number;
+  /** The ground of the channel spans this range of `toward`. */
+  readonly toward: readonly [number, number];
+}
+
+/**
+ * The creek crosses the Village Pond road at the middle of the bridge span, square to the road
+ * (the Bridge Creek location, ADR 0008). Its bed is 6 meters wide between banks at height 0
+ * (`CREEK_TOWARD_METERS`). It runs 440 meters to each side of the middle of the span, which is
+ * 365 meters beyond the location's area.
+ */
+const CREEK_HALF_LENGTH_METERS = 440;
+/**
+ * The City River runs straight through its lake area along `across` (the City River location)
+ * and on through the region, 640 meters to each side of the lake's center (565 beyond the
+ * area); its ground spans the location's cross section, from the plaza on the near side to the
+ * top of the far embankment.
+ */
+const RIVER_LAKE: LakeId = 3;
+const RIVER_TOWARD: readonly [number, number] = [-25, 48];
+const RIVER_HALF_LENGTH_METERS = 640;
+
+function buildChannels(): readonly ChannelCorridor[] {
+  const bridge = bridgeOf(BRIDGE_LAKE);
+  const channels: ChannelCorridor[] = [];
+  if (bridge !== undefined) {
+    const middle = pointAlong(BRIDGE_LAKE, (bridge.start + bridge.end) / 2);
+    channels.push({
+      id: 'creek',
+      origin: { x: middle.x, z: middle.z },
+      heading: middle.heading,
+      halfLength: CREEK_HALF_LENGTH_METERS,
+      toward: CREEK_TOWARD_METERS,
+    });
+  }
+  const river = lakeSite(RIVER_LAKE);
+  channels.push({
+    id: 'river',
+    origin: river.center,
+    heading: river.heading,
+    halfLength: RIVER_HALF_LENGTH_METERS,
+    toward: RIVER_TOWARD,
+  });
+  return channels;
+}
+
+const CHANNELS: readonly ChannelCorridor[] = buildChannels();
+
+/** The channels of the region: the creek under the bridge and the City River. */
+export function channelCorridors(): readonly ChannelCorridor[] {
+  return CHANNELS;
+}
+
+/** How far a point lies outside a channel's corridor, in meters: 0 inside it. */
+export function channelDistance(corridor: ChannelCorridor, x: number, z: number): number {
+  const forward = forwardOf(corridor.heading);
+  const dx = x - corridor.origin.x;
+  const dz = z - corridor.origin.z;
+  const across = -dx * forward.z + dz * forward.x;
+  const toward = dx * forward.x + dz * forward.z;
+  const [low, high] = corridor.toward;
+  const outAcross = Math.max(Math.abs(across) - corridor.halfLength, 0);
+  const outToward = Math.max(low - toward, 0, toward - high);
+  return Math.hypot(outAcross, outToward);
+}
+
+/** True when a point lies in a channel or within `margin` meters of one. */
+export function nearChannel(x: number, z: number, margin: number): boolean {
+  return CHANNELS.some((corridor) => channelDistance(corridor, x, z) <= margin);
+}
+
 function buildBounds(): RegionBounds {
   const xs: number[] = [];
   const zs: number[] = [];
@@ -548,10 +638,9 @@ const AREA_BLEND_METERS = 50;
 const BANK_METERS = 3;
 /** Depth of the lakebed in the middle of the water, below the surface. */
 const LAKE_DEPTH_METERS = 3.5;
-/** The creek under the bridge. */
-const CREEK_DEPTH_METERS = 3.2;
-const CREEK_FLOOR_HALF_METERS = 5;
-const CREEK_HALF_LENGTH_METERS = 160;
+/** Flat ground on each side of a channel before the land may rise, and the blend after it. */
+const CHANNEL_SHOULDER_METERS = 4;
+const CHANNEL_BLEND_METERS = 40;
 const NOISE_SEED = 0x5eed;
 const NOISE_OCTAVES: readonly (readonly [wavelength: number, weight: number])[] = [
   [380, 0.55],
@@ -593,7 +682,7 @@ function hills(x: number, z: number): number {
   return HILL_METERS * smoothstep(0.3, 0.85, sum);
 }
 
-/** 1 where the ground must be flat (roads, Town, lake areas), falling to 0 in open land. */
+/** 1 where the ground must be flat (roads, Town, lake areas, channels), falling to 0 in open land. */
 function flatness(x: number, z: number): number {
   let flat =
     1 -
@@ -602,6 +691,19 @@ function flatness(x: number, z: number): number {
       ROAD_SHOULDER_METERS + ROAD_BLEND_METERS,
       roadEdgeDistance(x, z),
     );
+  for (const corridor of CHANNELS) {
+    if (flat >= 1) return 1;
+    const distance = channelDistance(corridor, x, z);
+    flat = Math.max(
+      flat,
+      1 -
+        smoothstep(
+          CHANNEL_SHOULDER_METERS,
+          CHANNEL_SHOULDER_METERS + CHANNEL_BLEND_METERS,
+          distance,
+        ),
+    );
+  }
   for (const location of LOCATION_IDS) {
     if (flat >= 1) return 1;
     const center = placeOf(location);
@@ -633,33 +735,15 @@ function lakeGround(x: number, z: number, height: number): number {
   return height;
 }
 
-/** How deep the creek under the bridge cuts into the ground at a point. */
-function creekDepth(x: number, z: number): number {
-  const bridge = bridgeOf(BRIDGE_LAKE);
-  if (bridge === undefined) return 0;
-  const middle = pointAlong(BRIDGE_LAKE, (bridge.start + bridge.end) / 2);
-  const forward = forwardOf(middle.heading);
-  const dx = x - middle.x;
-  const dz = z - middle.z;
-  const along = Math.abs(dx * forward.x + dz * forward.z);
-  const across = Math.abs(dx * forward.z - dz * forward.x);
-  const bankHalf = (bridge.end - bridge.start) / 2 - 2;
-  if (along >= bankHalf || across >= CREEK_HALF_LENGTH_METERS) return 0;
-  return (
-    CREEK_DEPTH_METERS *
-    (1 - smoothstep(CREEK_FLOOR_HALF_METERS, bankHalf, along)) *
-    (1 - smoothstep(CREEK_HALF_LENGTH_METERS - 50, CREEK_HALF_LENGTH_METERS, across))
-  );
-}
-
 /**
- * Height of the ground at a point. Roads, Town, and the lake areas are flat at height 0; the
- * land between them rolls into hills of up to 22 meters. Two places go below 0: the bank and
- * the bed of each lake (the water surface is `WATER_LEVEL`), and the creek that the Village
- * Pond bridge spans, whose deck stays at 0.
+ * Height of the ground at a point. Roads, Town, the lake areas, and the channels are flat at
+ * height 0; the land between them rolls into hills of up to 22 meters. The bank and the bed of
+ * each lake go below 0 (the water surface is `WATER_LEVEL`). The creek under the Village Pond
+ * bridge and the City River beyond its area are channels narrower than the terrain's cells:
+ * their ground is a mesh of its own (`channelCorridors`), and the terrain under them stays at 0.
  */
 export function terrainHeight(x: number, z: number): number {
   const flat = flatness(x, z);
   const height = flat >= 1 ? 0 : hills(x, z) * (1 - flat);
-  return lakeGround(x, z, height) - creekDepth(x, z);
+  return lakeGround(x, z, height);
 }

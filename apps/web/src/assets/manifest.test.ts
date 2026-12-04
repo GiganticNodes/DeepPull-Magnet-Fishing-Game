@@ -5,17 +5,29 @@ import {
   HAZARDS,
   LAKEBED_ENTRIES,
 } from '@deeppull/game-data';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
+import generated from './available-models.generated.json' with { type: 'json' };
 import {
+  BRIDGE_CREEK,
+  LOCATION_SLUGS,
   MODEL_SLOTS,
   SOUND_SLOTS,
   assetUrl,
   catalogModelId,
+  lakeLocation,
+  locationAvailable,
+  locationPath,
   modelSlotOf,
   soundFiles,
   soundSlotOf,
 } from './manifest.ts';
+
+/** The folder the site serves `/assets/...` from. */
+const PUBLIC = path.resolve(import.meta.dirname, '..', '..', 'public');
 
 describe('model slots', () => {
   it('have unique ids and GLB paths under /assets/models/', () => {
@@ -52,9 +64,43 @@ describe('model slots', () => {
     expect(MODEL_SLOTS.filter((slot) => slot.group === 'cosmetics')).toHaveLength(6);
   });
 
-  it('are all placeholders until the asset pipeline writes their files', () => {
-    expect(MODEL_SLOTS.every((slot) => !slot.available)).toBe(true);
+  it('are available exactly when the asset pipeline wrote their file', () => {
+    const written = new Set(generated.models);
+    for (const slot of MODEL_SLOTS) {
+      expect(slot.available, slot.id).toBe(written.has(slot.id));
+      if (slot.available) expect(existsSync(path.join(PUBLIC, slot.path)), slot.path).toBe(true);
+    }
+    // Every slot the pipeline names is a slot of this manifest.
+    for (const id of written)
+      expect(
+        MODEL_SLOTS.some((slot) => slot.id === id),
+        id,
+      ).toBe(true);
     expect(() => modelSlotOf('item-999')).toThrow(RangeError);
+  });
+});
+
+describe('locations', () => {
+  it('name the four lakes in lake order and the bridge creek', () => {
+    expect([lakeLocation(1), lakeLocation(2), lakeLocation(3), lakeLocation(4)]).toEqual([
+      'village-pond',
+      'forest-lake',
+      'city-river',
+      'quarry-lake',
+    ]);
+    expect(LOCATION_SLUGS).toContain(BRIDGE_CREEK);
+  });
+
+  it('are available exactly when the pipeline wrote their layout and ground', () => {
+    for (const slug of LOCATION_SLUGS) {
+      expect(locationAvailable(slug), slug).toBe(generated.locations.includes(slug));
+      expect(locationPath(slug)).toBe(`/assets/locations/${slug}.json`);
+      if (!locationAvailable(slug)) continue;
+      expect(existsSync(path.join(PUBLIC, locationPath(slug))), slug).toBe(true);
+      expect(existsSync(path.join(PUBLIC, 'assets', 'models', 'locations', `${slug}.glb`))).toBe(
+        true,
+      );
+    }
   });
 });
 

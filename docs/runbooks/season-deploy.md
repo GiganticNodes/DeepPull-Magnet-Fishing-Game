@@ -30,6 +30,19 @@ Three rules hold throughout:
 
 The script builds the contracts with the production profile of Hardhat first, like `hardhat ignition deploy` does.
 
+## The order on Sepolia
+
+The lake tables are part of the deployment: there is no separate initialization command, and the script writes no record unless `tablesReady()` is true.
+
+1. Store the four keystore variables (section 1).
+2. Rehearse on a local node, including a local smoke test and reveal (section 2).
+3. Fund the deployer and the season operations wallet (section 3).
+4. Measure on Sepolia first: deploy a short smoke season and run `test:sepolia` on it (`docs/runbooks/sepolia-smoke.md`, steps 1 to 3). It shows the gas of `cast` against the cap on Sepolia before a season instance is spent. If `cast` leaves too little room below the cap, stop here: a season is deployed once.
+5. Deploy the showcase season (section 4), verify it (section 5), commit the record (section 7), and run `pnpm build` (section 8).
+6. Play the showcase season during its 48 hours, with the client and with `tools/demo-bot` (`BOT_SEASON=showcase`, wallets of their own, never the judge wallets). A season nobody played has nothing to reveal or verify.
+7. After its end, reveal it (`docs/runbooks/season-reveal.md`). Reveal the smoke season too (`docs/runbooks/sepolia-smoke.md`, step 4).
+8. Deploy the live season with steps 5 and 6 of this list, then progress the judge wallets (`docs/runbooks/demo-wallets.md`).
+
 ## 1. One time setup
 
 ### Tools
@@ -61,6 +74,12 @@ pnpm --filter @deeppull/contracts exec hardhat keystore list
 - `ETHERSCAN_API_KEY`: an API key of an etherscan.io account. Hardhat uses the Etherscan API v2, where one key serves every chain, Sepolia included.
 - `keystore list` shows the names, never the values. `keystore path` shows where the file lives. To replace a value, add `--force` to `keystore set`.
 
+The smoke test and the reveal sign with a fourth variable, the key of the season operations wallet. It is a separate wallet, never the deployer (`docs/adr/0005-season-ops-workspace.md`):
+
+```powershell
+pnpm --filter @deeppull/contracts exec hardhat keystore set SEASON_OPS_PRIVATE_KEY
+```
+
 ## 2. Rehearse on a local node
 
 Rehearse the same script on a local Hardhat node before every Sepolia deployment. Pick a free port, for example 8546.
@@ -81,20 +100,43 @@ pnpm --filter @deeppull/contracts rehearse:showcase   # must refuse: the season 
 pnpm --filter @deeppull/fhe-client run codegen        # must report the rehearsed season
 ```
 
-The rehearsal asks for no confirmation and skips Etherscan. To rehearse a later start, set `SEASON_START` first (section 4). When you are done, stop the node with Ctrl+C and remove the rehearsal records, then run the codegen again so the client forgets them:
+The rehearsal asks for no confirmation and skips Etherscan. To rehearse a later start, set `SEASON_START` first (section 4).
+
+Then play and reveal the rehearsed season on the same node. The season scripts read the built bindings, so build the client package first. On a local node the smoke test may play the showcase season; on Sepolia it refuses it.
+
+```powershell
+pnpm --filter @deeppull/fhe-client build
+pnpm --filter @deeppull/contracts smoke:local --season showcase --casts 45 --fast-clock
+pnpm --filter @deeppull/contracts reveal:local --season showcase   # refuses: the season has not ended
+Invoke-RestMethod $env:LOCAL_RPC_URL -Method Post -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":1,"method":"evm_increaseTime","params":[180000]}'
+Invoke-RestMethod $env:LOCAL_RPC_URL -Method Post -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":2,"method":"evm_mine","params":[]}'
+pnpm --filter @deeppull/contracts reveal:local --season showcase   # ends with: The reveal is complete.
+```
+
+When you are done, stop the node with Ctrl+C and remove the rehearsal records, then run the codegen and the build again so the client forgets them:
 
 ```powershell
 Remove-Item packages/contracts/deployments/localhost/showcase.json, packages/contracts/deployments/localhost/live.json -ErrorAction SilentlyContinue
 pnpm --filter @deeppull/fhe-client run codegen
+pnpm --filter @deeppull/fhe-client build
 ```
 
 Rehearsal files are ignored by git: `packages/contracts/deployments/localhost/` and `packages/contracts/ignition/deployments/local-*/`. Leave `deployments/localhost/dev.json` alone; it belongs to `pnpm dev:local`.
 
-## 3. Fund the deployer
+## 3. Fund the deployer and the operations wallet
 
 `packages/contracts/GAS.md` gives the gas of one season deployment, measured on the FHEVM mock: 72,596,947 gas (19,095,196 for the contracts and 53,501,751 for the 12 `initLakeZone` calls). Sepolia numbers replace it once a season is deployed (PRD section 21, item 2).
 
-The cost is that gas times the gas price. Read the current Sepolia gas price on Etherscan and add half again as a margin. At 2 gwei a season costs about 0.15 ETH, at 10 gwei about 0.73 ETH. Send the deployer enough for the season you deploy; the script prints the balance before it asks for the confirmation.
+The cost is that gas times the gas price: about 0.073 ETH per gwei of gas price, or 0.11 ETH per gwei with half again as a margin. Read the current Sepolia gas price on Etherscan. At 2 gwei a season costs about 0.15 ETH, 0.22 ETH with the margin; at 10 gwei about 0.73 ETH, 1.1 ETH with the margin. The script prints the balance before it asks for the confirmation.
+
+The deployer pays for every deployment: the smoke season is a full season deployment as well. With the margin:
+
+| Wallet                                | Pays for                                          | ETH per gwei of gas price  |
+| ------------------------------------- | ------------------------------------------------- | -------------------------- |
+| Deployer (`SEPOLIA_PRIVATE_KEY`)      | The smoke season and the showcase season          | 0.22                       |
+| Deployer (`SEPOLIA_PRIVATE_KEY`)      | The live season, later                            | 0.11                       |
+| Operations (`SEASON_OPS_PRIVATE_KEY`) | The smoke test (`docs/runbooks/sepolia-smoke.md`) | 0.5                        |
+| Operations (`SEASON_OPS_PRIVATE_KEY`) | Each reveal (`docs/runbooks/season-reveal.md`)    | 0.1 per 1,000 cast records |
 
 Running out of ETH halfway is not fatal: fund the deployer and run the same command again (section 6).
 

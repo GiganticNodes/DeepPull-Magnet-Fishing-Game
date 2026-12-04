@@ -1,28 +1,23 @@
 import type { LakeId } from '@deeppull/game-data';
 
+import { lakeLocation } from '../../assets/manifest.ts';
 import { lakeSite } from '../../systems/world-layout.ts';
 import { UNIT_CYLINDER, UNIT_PLANE, WORLD_COLORS, flatMaterial } from '../shared/materials.ts';
+import { LocationScene } from './LocationScene.tsx';
 
 export interface LakeAreaProps {
   readonly lakeId: LakeId;
 }
 
-/**
- * Slot of Task 4 (lake scenes and fishing on the water), mounted once per lake. This
- * placeholder marks the lake: its water square where `lakeSite` puts it, and a post where the
- * angler stands. It sits on the flat placeholder ground, so the water is drawn just above
- * height 0; with the terrain of Task 1 the surface is at `site.waterLevel` over the lakebed.
- * Task 4 replaces it with the water shader, the shore, the jetty or crane pad, the grid
- * overlay (`lakeCellCenter`), and the fishing camera.
- */
-export function LakeArea({ lakeId }: LakeAreaProps) {
+/** The placeholder of a lake: its water square where `lakeSite` puts it and the angler's post. */
+function PlaceholderLake({ lakeId }: LakeAreaProps) {
   const site = lakeSite(lakeId);
   return (
     <>
       <mesh
         geometry={UNIT_PLANE}
         material={flatMaterial(WORLD_COLORS.water)}
-        position={[site.center.x, 0.04, site.center.z]}
+        position={[site.center.x, site.waterLevel + 0.02, site.center.z]}
         rotation-y={site.heading}
         scale={[site.size, 1, site.size]}
         receiveShadow
@@ -35,5 +30,20 @@ export function LakeArea({ lakeId }: LakeAreaProps) {
         castShadow
       />
     </>
+  );
+}
+
+/**
+ * Slot of Task 4 (lake scenes and fishing on the water), mounted once per lake: the lake's
+ * location built in Blender (`LocationScene`: ground, placements, water, colliders), which
+ * streams in once the camera comes near, or the placeholder square of water and the angler's
+ * post while the location is missing, not yet near, loading, or failed. The fishing interactions on the water (grid overlay, fishing camera, cast and
+ * result animations, the water shader) come with the rest of Task 4.
+ */
+export function LakeArea({ lakeId }: LakeAreaProps) {
+  return (
+    <LocationScene slug={lakeLocation(lakeId)}>
+      <PlaceholderLake lakeId={lakeId} />
+    </LocationScene>
   );
 }

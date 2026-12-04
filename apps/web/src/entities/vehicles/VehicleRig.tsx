@@ -1,13 +1,17 @@
+import { useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 
 import { useWorldStore } from '../../state/world-store.ts';
+import { requestSpawn } from '../player/player-state.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { cameraFollows, drivePhase } from '../../systems/driving/trip-machine.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
+import { GET_IN_LABEL, driverDoorPose, getInReach } from '../../systems/driving/vehicle-door.ts';
 import { createVehicleMachine } from '../../systems/driving/vehicle-step.ts';
 import { useAction } from '../../systems/input/input.ts';
+import { registerInteractable } from '../../systems/interaction/registry.ts';
 import { ChaseCamera } from './ChaseCamera.tsx';
 import { DrivenVehicle } from './DrivenVehicle.tsx';
 import { TowTruck } from './TowTruck.tsx';
@@ -23,8 +27,8 @@ const LEAVE_SPEED = 1;
  *
  * While mounted it holds the arrival of a trip until the vehicle reaches the destination area
  * (`setArrivalGate('vehicle')`); unmounted (no WebGL, the world failed), the chain alone
- * decides again. Out of a trip, a player at the wheel gets out with E once stopped; getting in
- * is up to the on foot player (`setMode('driving')` beside `vehicleTelemetry`).
+ * decides again. Out of a trip, the player on foot gets in by walking up to the parked vehicle
+ * and using it (E), and gets out with E once stopped, beside the driver's door.
  */
 export function VehicleRig() {
   const area = useWorldStore((state) => state.area);
@@ -61,9 +65,35 @@ export function VehicleRig() {
     if (world.mode !== 'driving' || world.trip !== undefined) return;
     if (performance.now() - drivingSince.current < LEAVE_GUARD_MS) return;
     if (Math.abs(vehicleTelemetry.speed) > LEAVE_SPEED) return;
+    requestSpawn(driverDoorPose(vehicleTelemetry, VEHICLE_SPECS[vehicleClass].width));
     world.setMode('onFoot');
-  }, []);
+  }, [vehicleClass]);
   useAction('interact', leave);
+
+  // Getting in: a prompt beside the parked vehicle while the player is on foot. Its position
+  // follows the vehicle each frame; without a vehicle in the world it is out of every reach.
+  const door = useRef({ x: Infinity, z: Infinity });
+  const parked = phase.kind === 'parked';
+  const length = VEHICLE_SPECS[vehicleClass].length;
+  useEffect(() => {
+    if (!parked || mode !== 'onFoot') return;
+    return registerInteractable({
+      id: 'vehicle',
+      position: door.current,
+      radius: getInReach(length),
+      label: GET_IN_LABEL,
+      onInteract: () => {
+        const world = useWorldStore.getState();
+        if (!vehicleTelemetry.present || world.mode !== 'onFoot' || world.trip !== undefined)
+          return;
+        world.setMode('driving');
+      },
+    });
+  }, [parked, mode, length]);
+  useFrame(() => {
+    door.current.x = vehicleTelemetry.present ? vehicleTelemetry.x : Infinity;
+    door.current.z = vehicleTelemetry.present ? vehicleTelemetry.z : Infinity;
+  });
 
   return (
     <>

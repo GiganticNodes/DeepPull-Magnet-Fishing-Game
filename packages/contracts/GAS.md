@@ -19,27 +19,27 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 | `travel` | Starter car, which burns no fuel, to a lake and back | 49,143 to 73,422 | 0.4% |
 | `travel` | Pickup, which burns fuel, to Quarry Lake | 47,514 | 0.3% |
 | `towToTown` | Pickup at Quarry Lake with an empty tank | 366,062 | 2.2% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 7,947,536 | 47.4% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,361,346 | 49.8% |
 | `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,626,489 to 8,239,227 | 49.1% |
-| `openContainer` | A caught container, another catch, and a record without an outcome | 3,957,659 to 4,293,851 | 25.6% |
+| `openContainer` | A caught container, another catch, and a record without an outcome | 3,997,459 to 4,254,060 | 25.4% |
 | `sellCargo` | Loaded hold, two cargo values | 374,442 | 2.2% |
 | `sellCargo` | Hold not loaded since the last sale | 425,176 | 2.5% |
 | `requestPurchase` | Magnet upgrade, with and without enough coins | 448,185 to 485,147 | 2.9% |
-| `finalizePurchase` | Proof of a paid magnet upgrade | 270,899 | 1.6% |
-| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,423 | 1.5% |
-| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,260,984 | 25.4% |
-| `scan` | 3 x 3 window over cells touched before | 3,142,106 | 18.7% |
-| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,456,958 | 68.3% |
-| `scan` | 5 x 5 window over cells touched before | 8,404,033 | 50.1% |
+| `finalizePurchase` | Proof of a paid magnet upgrade | 270,887 | 1.6% |
+| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,435 | 1.5% |
+| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,340,566 | 25.9% |
+| `scan` | 3 x 3 window over cells touched before | 3,221,688 | 19.2% |
+| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,536,540 | 68.8% |
+| `scan` | 5 x 5 window over cells touched before | 8,483,615 | 50.6% |
 | `useTreasureMap` | Cell touched before, with and without a map | 603,381 to 621,272 | 3.7% |
 | `claimMission` | A completed mission of the day | 250,853 | 1.5% |
 | `equipCosmetic` | An owned hat into its slot | 42,207 | 0.3% |
 | `exhibit` | A record that was not opened | 98,429 | 0.6% |
-| `finalizeExhibit` | First discovery of a direct item | 321,547 | 1.9% |
+| `finalizeExhibit` | First discovery of a direct item | 321,523 | 1.9% |
 | `revealScores` | Two players who sold | 145,417 | 0.9% |
-| `publishScores` | The proven scores of two players | 319,688 | 1.9% |
+| `publishScores` | The proven scores of two players | 319,712 | 1.9% |
 | `revealRecords` | A full batch of 40 records | 4,172,853 | 24.9% |
-| `verifyRecord` | A caught item, not opened | 283,295 | 1.7% |
+| `verifyRecord` | A caught item, not opened | 283,307 | 1.7% |
 
 ## Contracts
 
@@ -68,11 +68,11 @@ An estimate for funding session keys and judge wallets. The counts are the media
 | --- | --- | --- | --- |
 | `register` | 1 | 390,258 | 390,258 |
 | `cast` | 374 | 8,239,227 | 3,081,470,898 |
-| `openContainer` | 47 | 4,293,851 | 201,810,997 |
+| `openContainer` | 47 | 4,254,060 | 199,940,820 |
 | `travel`, 25 round trips | 50 | 73,422 | 3,671,100 |
 | `sellCargo` | 25 | 374,442 | 9,361,050 |
 | `requestPurchase`, 16 upgrades and 25 fuel purchases | 41 | 485,147 | 19,891,027 |
-| `finalizePurchase` | 41 | 270,899 | 11,106,859 |
-| Total | 579 |  | 3,327,702,189 |
+| `finalizePurchase` | 41 | 270,887 | 11,106,367 |
+| Total | 579 |  | 3,325,831,520 |
 
 At a gas price of 1 gwei this is 3.33 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.

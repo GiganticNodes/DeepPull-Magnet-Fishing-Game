@@ -174,7 +174,7 @@ Each lake is a 12 by 12 grid of cells (144 cells). The cell index is `y * 12 + x
 
 - Day and night cycle (one in game day equals 24 real minutes): morning fog, day, golden hour, night with street lamps and fireflies.
 - Weather: clear, overcast, rain with ripples on lakes. Purely visual.
-- Animals: decorative, idle, walk, and flee from vehicles (section 15).
+- Animals: decorative, idle, walk, and flee from vehicles (section 15). Two species differ: the eagle only perches (idle), and the chicken walks and pecks at feed without fleeing (idle, walk, peck).
 
 Day, night, weather, animals, and NPC behavior never depend on confidential state and never influence outcomes. Client code is public, so any coupling would leak lakebed contents.
 
@@ -1164,7 +1164,7 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 | 5 | Landmarks | City River dock, lighthouse, quarry structures, rails, 2 crane pads, Village Pond jetty | Custom |
 | 6 | Vehicles | Starter car, pickup with winch, heavy truck with hydraulic winch, crane truck, tow truck, 3 ambient cars | Kenney base + custom |
 | 7 | Magnets and lines | 4 magnet sizes x 3 levels, hand rope, winch cable, crane steel cable | Custom |
-| 8 | Player character | Rigged; animations: idle, walk, cast, reel, strain (3 intensities), operate winch, operate crane, sweep detector, celebrate, disappointed | Custom |
+| 8 | Player character | Rigged; animations: idle, walk, jog, cast, reel, strain (3 intensities), operate winch, operate crane, sweep detector, celebrate, disappointed | Custom |
 | 9 | Cosmetics | 3 hats, 2 vests, boots, 3 paint finishes, 8 stickers, 4 magnet skins | Custom |
 | 10 | Characters | Merchant (idle, talk, weigh), mechanic, fuel attendant, curator, street vendor, kid, angler | Custom |
 | 11 | Animals | Duck, chicken, water buffalo, deer, dog, cat, eagle (Quaternius); mouse deer, monitor lizard, macaque, kingfisher, fireflies (custom, adapted from Quaternius rigs) | Mixed |

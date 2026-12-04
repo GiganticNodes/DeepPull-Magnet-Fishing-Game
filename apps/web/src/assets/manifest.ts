@@ -4,18 +4,23 @@ import {
   COSMETICS,
   DIRECT_ITEMS,
   HAZARDS,
+  lakeLocationSlug,
+  type LakeId,
+  type LocationSlug,
 } from '@deeppull/game-data';
 
 import type { VolumeChannel } from '../state/settings-store.ts';
+import generated from './available-models.generated.json' with { type: 'json' };
 
 /**
  * Every model and sound the world can show or play (PRD 15.3 groups 1 to 16, PRD 16.2 and
  * 16.3), with the path its file will have under `apps/web/public/assets/` (open world plan
- * ruling 6). A slot is `available` once `tools/asset-pipeline` has written its file and its id
- * is added to `AVAILABLE_MODELS` or `AVAILABLE_SOUNDS` below. Until then a model slot renders
- * the primitive placeholder of the scene that uses it, a sound slot stays silent, and no
- * request is made for the missing file. Data only: the loaders live in `loaders.ts`, inside
- * the lazily loaded world.
+ * ruling 6). A model slot is `available` once `tools/asset-pipeline` has written its file: the
+ * pipeline lists the slots and locations it wrote in `available-models.generated.json`, which
+ * this module reads. A sound slot is available once its id is added to `AVAILABLE_SOUNDS`
+ * below. Until then a model slot renders the primitive placeholder of the scene that uses it, a
+ * sound slot stays silent, and no request is made for the missing file. Data only: the loaders
+ * live in `loaders.ts`, inside the lazily loaded world.
  */
 
 export type ModelGroup =
@@ -58,7 +63,8 @@ const NAMED_MODELS = {
     'sign-narrow-road',
     'sign-direction',
     'canoe',
-    'camping-props',
+    'camping-tent',
+    'campfire',
   ],
   town: [
     'scrap-shop',
@@ -72,8 +78,19 @@ const NAMED_MODELS = {
     'house-2',
     'house-3',
     'house-4',
+    // The merchant's counter scale, on the counter of the scrap shop.
+    'counter-scale',
   ],
-  museum: ['museum-hall', 'display-pedestal', 'wall-case', 'plaque-frame', 'leaderboard-board'],
+  // The hall is assembled from its modules (`systems/museum/hall-layout.ts`).
+  museum: [
+    'museum-hall-wall',
+    'museum-doorway-arch',
+    'museum-column',
+    'display-pedestal',
+    'wall-case',
+    'plaque-frame',
+    'leaderboard-board',
+  ],
   landmarks: [
     'jetty-village-pond',
     'dock-city-river',
@@ -160,8 +177,8 @@ export interface ModelSlot {
   readonly available: boolean;
 }
 
-/** Model slots whose file the asset pipeline has written. Add an id when its file lands. */
-const AVAILABLE_MODELS: ReadonlySet<ModelSlotId> = new Set<ModelSlotId>([]);
+/** Model slots whose file the asset pipeline has written, from its generated list. */
+const AVAILABLE_MODELS: ReadonlySet<string> = new Set(generated.models);
 
 function code(value: number): string {
   return String(value).padStart(3, '0');
@@ -200,6 +217,33 @@ export function modelSlotOf(id: ModelSlotId): ModelSlot {
   const slot = MODEL_BY_ID.get(id);
   if (slot === undefined) throw new RangeError(`No model slot ${id}.`);
   return slot;
+}
+
+// Locations.
+
+/**
+ * The five fishing locations built in Blender (`assets-src/asset for game/water-scenes/`): the
+ * four lakes and the decorative creek under the Village Pond bridge, as `@deeppull/game-data`
+ * names them for the game and the asset pipeline. The pipeline writes each one's layout to
+ * `/assets/locations/<slug>.json` and its ground to `/assets/models/locations/<slug>.glb`.
+ */
+export { BRIDGE_CREEK, LOCATION_SLUGS, type LocationSlug } from '@deeppull/game-data';
+
+const AVAILABLE_LOCATIONS: ReadonlySet<string> = new Set(generated.locations);
+
+/** The location of a lake. */
+export function lakeLocation(lakeId: LakeId): LocationSlug {
+  return lakeLocationSlug(lakeId);
+}
+
+/** True once the pipeline wrote the layout and the ground of a location. */
+export function locationAvailable(slug: LocationSlug): boolean {
+  return AVAILABLE_LOCATIONS.has(slug);
+}
+
+/** Path of a location's layout from the site root. */
+export function locationPath(slug: LocationSlug): string {
+  return `/assets/locations/${slug}.json`;
 }
 
 /** The model slot of a lakebed entry or container content, by its catalog code. */

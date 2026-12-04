@@ -22,6 +22,13 @@ import {
 
 /** Walking speed in meters per second. */
 export const WALK_SPEED = 3.4;
+/**
+ * How fast the player picks up speed and loses it, in meters per second squared: from standing
+ * to `WALK_SPEED` in about a quarter of a second, and to a stop a little faster. The figure
+ * passes through the walk as it sets off and stops, instead of jumping into the jog.
+ */
+export const WALK_ACCELERATION = 13;
+export const WALK_DECELERATION = 18;
 /** How fast the figure turns to the way it walks, in radians per second. */
 export const TURN_SPEED = 9;
 /** Gravity on the player, in meters per second squared. */
@@ -61,6 +68,21 @@ export function walkVelocity(axes: MoveAxes, cameraYaw: number, speed = WALK_SPE
     z /= length;
   }
   return { x: x * speed, z: z * speed };
+}
+
+/**
+ * The ground velocity after `dt` seconds of speeding up or slowing down toward `target`: it
+ * moves straight toward the target by at most the acceleration times `dt`, the deceleration
+ * when the target is slower than the velocity now.
+ */
+export function approachVelocity(current: Place, target: Place, dt: number): Place {
+  const dx = target.x - current.x;
+  const dz = target.z - current.z;
+  const gap = Math.hypot(dx, dz);
+  const slowing = Math.hypot(target.x, target.z) < Math.hypot(current.x, current.z);
+  const step = (slowing ? WALK_DECELERATION : WALK_ACCELERATION) * Math.max(0, dt);
+  if (gap <= step || gap === 0) return { x: target.x, z: target.z };
+  return { x: current.x + (dx / gap) * step, z: current.z + (dz / gap) * step };
 }
 
 /** The same angle in (-PI, PI]. */
@@ -111,10 +133,10 @@ function outOfWater(lakeId: (typeof LAKE_IDS)[number], point: Place): Place {
 }
 
 /**
- * The nearest point of an area the player may walk on: inside the area, a little short of its
- * edge, so that nobody walks out along a road, and never on the water of a lake.
+ * The nearest point inside an area, a little short of its edge, so that nobody walks out along
+ * a road.
  */
-export function confine(area: LocationId, point: Place): Place {
+export function confineToArea(area: LocationId, point: Place): Place {
   const center = placeOf(area);
   const radius = (area === 0 ? TOWN_RADIUS_METERS : LAKE_AREA_RADIUS_METERS) - AREA_MARGIN_METERS;
   let { x, z } = point;
@@ -123,5 +145,15 @@ export function confine(area: LocationId, point: Place): Place {
     x = center.x + ((x - center.x) / distance) * radius;
     z = center.z + ((z - center.z) / distance) * radius;
   }
-  return area === 0 ? { x, z } : outOfWater(area, { x, z });
+  return { x, z };
+}
+
+/**
+ * The nearest point of an area the player may walk on: inside the area, and never on the water
+ * of a placeholder lake. A lake whose location is in the scene keeps the player on dry footing
+ * by its own ground instead (`slideStep` in `systems/locations/location-data.ts`).
+ */
+export function confine(area: LocationId, point: Place): Place {
+  const inside = confineToArea(area, point);
+  return area === 0 ? inside : outOfWater(area, inside);
 }

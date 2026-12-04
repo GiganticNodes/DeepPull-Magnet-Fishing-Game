@@ -2,54 +2,85 @@ import { Group, type BufferGeometry, type Material } from 'three';
 
 import type { QualityPreset } from '../../systems/quality.ts';
 import { chunkDistance } from '../../systems/terrain/chunks.ts';
+import {
+  BAND_REFRESH_METERS,
+  bandFills,
+  fillHolds,
+  scatterBands,
+  type BandFill,
+  type BandModel,
+  type ScatterBand,
+} from '../../systems/terrain/scatter-bands.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, type ScatterKind } from '../../systems/terrain/scatter.ts';
 import type { TerrainChunk } from '../../systems/terrain/terrain-chunk.ts';
-import { InstanceBatch, createLodMaterial, type LodMaterial } from './instancing.ts';
+import { InstanceBatch, createBandDepthMaterial, createBandMaterial } from './instancing.ts';
 
 /**
- * The scattered props of the visible chunks as a few instanced batches (ADR 0003). Trees have
- * two levels: the near batch holds the trees close to the camera and draws those within the
- * first LOD distance of the preset, the far batch holds every tree and draws the rest, so the
- * far batch is refilled only when chunks come or go. Bushes and small rocks are drawn up to the
- * second LOD distance; large rocks as far as the land is loaded. The prop density of the preset
- * thins every kind by the rank each prop carries.
+ * The scattered props of the visible chunks as instanced batches (ADR 0003): one batch per
+ * distance band of each kind (`systems/terrain/scatter-bands.ts`), each drawing one model, so a
+ * prop shows its asset's finest level near the camera, its coarser level farther away, and the
+ * placeholder beyond, and only the near bands cast shadows. The endless bands hold every prop of
+ * the loaded chunks and are refilled only when chunks come or go; the finite bands are refilled
+ * when the camera has moved a few meters. The prop density of the preset thins every kind by the
+ * rank each prop carries. A new quality preset rebuilds the batches.
  */
 
-/** How the field draws a kind. */
-type KindMode = 'lod' | 'small' | 'all';
-
-const MODES: Readonly<Record<ScatterKind, KindMode>> = {
-  broadleaf: 'lod',
-  conifer: 'lod',
-  palm: 'lod',
-  bush: 'small',
-  rockSmall: 'small',
-  rockLarge: 'all',
-};
-
-/** The near batches hold props up to this far past their distance, so they refill rarely. */
-const NEAR_MARGIN_METERS = 24;
-/** The near batches refill when the camera has moved this far. */
-const NEAR_REFRESH_METERS = 10;
-
-/** The model of a kind: its geometries and the material they were made for. */
+/** The models of a kind: its asset's levels when the file exists, and the placeholder. */
 export interface KindModel {
-  readonly near: BufferGeometry;
-  readonly far?: BufferGeometry | undefined;
-  readonly material: Material;
+  /** The asset's levels, finest first; empty while the kind has no asset file. */
+  readonly levels: readonly BufferGeometry[];
+  /** The material of the asset's levels. */
+  readonly material: Material | undefined;
+  /** The placeholder of the kind, and its cheaper far level (trees). */
+  readonly placeholder: BufferGeometry;
+  readonly placeholderFar: BufferGeometry | undefined;
+  readonly placeholderMaterial: Material;
+}
+
+/** Trees cast shadows but receive none (their foliage would shade itself in stripes). */
+const TREES: ReadonlySet<ScatterKind> = new Set(['broadleaf', 'conifer', 'palm']);
+
+interface BandBatch {
+  readonly band: ScatterBand;
+  readonly fill: BandFill;
+  readonly batch: InstanceBatch;
+  readonly materials: readonly Material[];
 }
 
 interface Layer {
   readonly kind: ScatterKind;
-  readonly mode: KindMode;
-  readonly near: InstanceBatch;
-  readonly far: InstanceBatch | undefined;
-  readonly materials: readonly LodMaterial[];
+  readonly bands: readonly BandBatch[];
+}
+
+/** How many levels of an asset the bands may use. */
+function assetLevelsOf(model: KindModel): number {
+  return model.material === undefined ? 0 : model.levels.length;
+}
+
+/** The geometry and material a band draws. */
+function modelOf(
+  model: KindModel,
+  band: BandModel,
+): { readonly geometry: BufferGeometry; readonly material: Material } {
+  const [finest, coarser] = model.levels;
+  if (model.material !== undefined && finest !== undefined) {
+    if (band === 'fine') return { geometry: finest, material: model.material };
+    if (band === 'coarse') return { geometry: coarser ?? finest, material: model.material };
+  }
+  if (band === 'far') {
+    return {
+      geometry: model.placeholderFar ?? model.placeholder,
+      material: model.placeholderMaterial,
+    };
+  }
+  return { geometry: model.placeholder, material: model.placeholderMaterial };
 }
 
 export class ScatterField {
   readonly group = new Group();
-  private readonly layers: Layer[];
+  private readonly models: Readonly<Record<ScatterKind, KindModel>>;
+  private layers: Layer[] = [];
+  private preset: QualityPreset | undefined;
   private builtVersion = -1;
   private builtDensity = -1;
   private nearX = Infinity;
@@ -57,34 +88,43 @@ export class ScatterField {
 
   constructor(models: Readonly<Record<ScatterKind, KindModel>>) {
     this.group.name = 'scatter';
-    this.layers = SCATTER_KINDS.map((kind) => {
-      const model = models[kind];
-      const mode = MODES[kind];
-      if (mode === 'all') {
-        const near = new InstanceBatch(model.near, model.material, { cast: true, receive: true });
-        this.group.add(near.group);
-        return { kind, mode, near, far: undefined, materials: [] };
-      }
-      const nearMaterial = createLodMaterial(model.material, 'near', 1);
-      const near = new InstanceBatch(model.near, nearMaterial.material, {
-        cast: true,
-        receive: mode === 'small',
-      });
-      this.group.add(near.group);
-      if (mode === 'small' || model.far === undefined) {
-        return { kind, mode, near, far: undefined, materials: [nearMaterial] };
-      }
-      const farMaterial = createLodMaterial(model.material, 'far', 1);
-      const far = new InstanceBatch(model.far, farMaterial.material, {
-        cast: false,
-        receive: false,
-      });
-      this.group.add(far.group);
-      return { kind, mode, near, far, materials: [nearMaterial, farMaterial] };
-    });
+    this.models = models;
   }
 
-  /** Refills what changed: everything when chunks or density changed, the near props on a move. */
+  /** The bands of every kind on the preset the field draws now, for tests and the overlay. */
+  get bands(): Readonly<Record<ScatterKind, readonly ScatterBand[]>> {
+    const bands: Partial<Record<ScatterKind, readonly ScatterBand[]>> = {};
+    for (const layer of this.layers) bands[layer.kind] = layer.bands.map(({ band }) => band);
+    return bands as Readonly<Record<ScatterKind, readonly ScatterBand[]>>;
+  }
+
+  /** Builds one batch per band of every kind for a preset. */
+  private build(preset: QualityPreset): void {
+    this.disposeLayers();
+    this.layers = SCATTER_KINDS.map((kind) => {
+      const model = this.models[kind];
+      const kindBands = scatterBands(kind, preset, assetLevelsOf(model));
+      const fills = bandFills(kindBands);
+      const bands = kindBands.map((band, index): BandBatch => {
+        const fill = fills[index] ?? { holdFrom: 0, holdTo: 0, drawFrom: 0, drawTo: 0 };
+        const { geometry, material } = modelOf(model, band.model);
+        const drawn = createBandMaterial(material, fill.drawFrom, fill.drawTo);
+        const depth = band.cast ? createBandDepthMaterial(fill.drawFrom, fill.drawTo) : undefined;
+        const batch = new InstanceBatch(geometry, drawn, {
+          cast: band.cast,
+          receive: !TREES.has(kind) && band.model !== 'far',
+          depth,
+        });
+        this.group.add(batch.group);
+        return { band, fill, batch, materials: depth === undefined ? [drawn] : [drawn, depth] };
+      });
+      return { kind, bands };
+    });
+    this.preset = preset;
+    this.builtVersion = -1;
+  }
+
+  /** Refills what changed: everything for new chunks, density, or preset; near bands on a move. */
   update(
     chunks: () => Iterable<TerrainChunk>,
     version: number,
@@ -92,36 +132,33 @@ export class ScatterField {
     z: number,
     preset: QualityPreset,
   ): void {
-    const [lod, small] = preset.lodDistances;
-    for (const layer of this.layers) {
-      for (const material of layer.materials)
-        material.split.value = layer.mode === 'lod' ? lod : small;
-    }
+    if (preset !== this.preset) this.build(preset);
     const changed = version !== this.builtVersion || preset.propDensity !== this.builtDensity;
     if (changed) {
-      this.fillFar(chunks(), preset.propDensity);
+      this.fillEndless(chunks(), preset.propDensity);
       this.builtVersion = version;
       this.builtDensity = preset.propDensity;
     }
-    if (changed || Math.hypot(x - this.nearX, z - this.nearZ) > NEAR_REFRESH_METERS) {
-      this.fillNear(chunks(), x, z, preset);
+    if (changed || Math.hypot(x - this.nearX, z - this.nearZ) > BAND_REFRESH_METERS) {
+      this.fillFinite(chunks(), x, z, preset.propDensity);
       this.nearX = x;
       this.nearZ = z;
     }
   }
 
-  /** Props drawn now, per batch, for the frame budget. */
+  /** Props drawn now, over every batch, for the frame budget. */
   get instances(): number {
     let total = 0;
-    for (const layer of this.layers) total += layer.near.size + (layer.far?.size ?? 0);
+    for (const layer of this.layers) for (const { batch } of layer.bands) total += batch.size;
     return total;
   }
 
-  private fillFar(chunks: Iterable<TerrainChunk>, density: number): void {
-    const targets = this.layers.flatMap((layer) => {
-      const batch = layer.mode === 'all' ? layer.near : layer.far;
-      return batch === undefined ? [] : [{ kind: layer.kind, batch }];
-    });
+  private fillEndless(chunks: Iterable<TerrainChunk>, density: number): void {
+    const targets = this.layers.flatMap((layer) =>
+      layer.bands
+        .filter(({ fill }) => fill.holdTo === Infinity)
+        .map(({ batch }) => ({ kind: layer.kind, batch })),
+    );
     for (const { batch } of targets) batch.begin();
     for (const chunk of chunks) {
       for (const { kind, batch } of targets) push(batch, chunk.scatter[kind], density, undefined);
@@ -129,50 +166,53 @@ export class ScatterField {
     for (const { batch } of targets) batch.end();
   }
 
-  private fillNear(chunks: Iterable<TerrainChunk>, x: number, z: number, preset: QualityPreset) {
-    const targets = this.layers.filter((layer) => layer.mode !== 'all');
-    const reachOf = (layer: Layer) =>
-      (layer.mode === 'lod' ? preset.lodDistances[0] : preset.lodDistances[1]) + NEAR_MARGIN_METERS;
-    const farthest = Math.max(...targets.map(reachOf));
-    for (const layer of targets) layer.near.begin();
+  private fillFinite(chunks: Iterable<TerrainChunk>, x: number, z: number, density: number) {
+    const targets = this.layers.flatMap((layer) =>
+      layer.bands
+        .filter(({ fill }) => fill.holdTo !== Infinity)
+        .map(({ fill, batch }) => ({ kind: layer.kind, fill, batch })),
+    );
+    const farthest = Math.max(0, ...targets.map(({ fill }) => fill.holdTo));
+    for (const { batch } of targets) batch.begin();
     for (const chunk of chunks) {
-      const distance = chunkDistance(chunk.column, chunk.row, x, z);
-      if (distance > farthest) continue;
-      for (const layer of targets) {
-        const reach = reachOf(layer);
-        if (distance > reach) continue;
-        push(layer.near, chunk.scatter[layer.kind], preset.propDensity, { x, z, reach });
+      if (chunkDistance(chunk.column, chunk.row, x, z) > farthest) continue;
+      for (const { kind, fill, batch } of targets) {
+        push(batch, chunk.scatter[kind], density, { x, z, fill });
       }
     }
-    for (const layer of targets) layer.near.end();
+    for (const { batch } of targets) batch.end();
+  }
+
+  private disposeLayers(): void {
+    for (const layer of this.layers) {
+      for (const { batch, materials } of layer.bands) {
+        this.group.remove(batch.group);
+        batch.dispose();
+        for (const material of materials) material.dispose();
+      }
+    }
+    this.layers = [];
   }
 
   dispose(): void {
-    for (const layer of this.layers) {
-      layer.near.dispose();
-      layer.far?.dispose();
-      for (const material of layer.materials) material.material.dispose();
-    }
+    this.disposeLayers();
   }
 }
 
-/** Pushes the props of one array that pass the density, and the reach when one is given. */
+/** Pushes the props of one array that pass the density, and the band when one is given. */
 function push(
   batch: InstanceBatch,
   props: Float32Array,
   density: number,
-  within: { readonly x: number; readonly z: number; readonly reach: number } | undefined,
+  within: { readonly x: number; readonly z: number; readonly fill: BandFill } | undefined,
 ): void {
-  const reachSquared = within === undefined ? Infinity : within.reach * within.reach;
   for (let offset = 0; offset < props.length; offset += SCATTER_STRIDE) {
     const rank = props[offset + 5] ?? 1;
     if (rank >= density) continue;
     const x = props[offset] ?? 0;
     const z = props[offset + 2] ?? 0;
-    if (within !== undefined) {
-      const dx = x - within.x;
-      const dz = z - within.z;
-      if (dx * dx + dz * dz > reachSquared) continue;
+    if (within !== undefined && !fillHolds(within.fill, Math.hypot(x - within.x, z - within.z))) {
+      continue;
     }
     const scale = props[offset + 4] ?? 1;
     batch.push(x, props[offset + 1] ?? 0, z, props[offset + 3] ?? 0, scale, scale, scale);

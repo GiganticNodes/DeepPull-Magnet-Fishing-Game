@@ -13,6 +13,7 @@ import { MathUtils, Quaternion, Vector3, type PerspectiveCamera as Camera } from
 
 import type { LocationId } from '@deeppull/game-data';
 
+import { mountedLocationOf, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { readMove, type MoveAxes } from '../../systems/input/input.ts';
 import { LEAVE_TALK_METERS, useConversationStore } from '../../systems/interaction/conversation.ts';
@@ -23,15 +24,23 @@ import {
 } from '../../systems/interaction/registry.ts';
 import { registerFishingSpots } from '../../systems/interaction/spots.ts';
 import { canWalkUp } from '../../systems/interaction/use-interaction.ts';
+import {
+  STEP_METERS,
+  isDryFooting,
+  nearestDryPoint,
+  slideStep,
+} from '../../systems/locations/location-data.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
-import { forwardOf, headingOf, terrainHeight } from '../../systems/world-layout.ts';
+import { forwardOf, headingOf, terrainHeight, type Place } from '../../systems/world-layout.ts';
 import {
   CAPSULE_CENTER,
   CAPSULE_HALF_HEIGHT,
   CAPSULE_RADIUS,
   GRAVITY,
   TURN_SPEED,
+  approachVelocity,
   confine,
+  confineToArea,
   rightOf,
   spawnPose,
   turnToward,
@@ -39,6 +48,7 @@ import {
   wrapAngle,
 } from './on-foot.ts';
 import { PlayerFigure } from './PlayerFigure.tsx';
+import { PlayerModel } from './PlayerModel.tsx';
 import { playerState, takeSpawnRequest } from './player-state.ts';
 
 /** The third person camera: meters behind the player, its pitch, and its height of aim. */
@@ -62,6 +72,17 @@ const DRAG_PITCH = 0.004;
 const CAMERA_CLEARANCE = 0.3;
 /** Falls never get faster than this, in meters per second. */
 const TERMINAL_SPEED = 30;
+/** At a location the floor of last resort lies this far below its water. */
+const LOCATION_FLOOR_DEPTH = 10;
+/** The footing ray starts this far above the feet and reaches this far below them. */
+const FOOTING_RISE = 1;
+const FOOTING_REACH = 4;
+/**
+ * A player found in the water looks for dry land with rays from this high above the water down
+ * this far: from above the highest deck to below the deepest bed of the locations.
+ */
+const RESCUE_RISE = 8;
+const RESCUE_REACH = 20;
 
 const STILL: MoveAxes = { x: 0, y: 0 };
 
@@ -81,10 +102,14 @@ interface Motion {
   yaw: number;
   pitch: number;
   fallSpeed: number;
+  /** The ground velocity now, which speeds up and slows down toward the input's. */
+  velocity: Place;
   draggedAt: number;
   cameraPlaced: boolean;
   /** True until the player is placed at the spawn of the area it just stood up in. */
   spawnPending: boolean;
+  /** While the fishing panel is open the angler stands at the stance; where it stood before. */
+  holding: { readonly from: { x: number; y: number; z: number } } | undefined;
 }
 
 /**
@@ -101,14 +126,16 @@ function standUp(rigid: RapierRigidBody, area: LocationId, state: Motion): void 
   state.heading = pose.heading;
   state.yaw = pose.heading;
   state.fallSpeed = 0;
+  state.velocity = { x: 0, z: 0 };
   state.cameraPlaced = false;
   state.spawnPending = false;
+  state.holding = undefined;
 }
 
 /**
  * The player on foot (open world plan ruling 4), in Town and at every lake: a capsule moved by
  * Rapier's kinematic character controller with the movement axes of the input core, the
- * placeholder figure, and a third person camera that owns the view while the player walks. It
+ * animated player model (the placeholder figure until it loads), and a third person camera that owns the view while the player walks. It
  * picks what the player faces for the interaction prompt, and over a counter the camera looks
  * past the player's shoulder at the character. Dragging on the world turns the view.
  */
@@ -130,11 +157,51 @@ export function PlayerRig() {
     yaw: 0,
     pitch: CAMERA_PITCH,
     fallSpeed: 0,
+    velocity: { x: 0, z: 0 },
     draggedAt: -Infinity,
     cameraPlaced: false,
     spawnPending: true,
+    holding: undefined,
   });
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), [rapier]);
+  const footing = useMemo(
+    () => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 }),
+    [rapier],
+  );
+  /**
+   * The colliders the walk meets. At a lake whose location is in the scene, the region's
+   * heightfields give way to the location's own ground and structures.
+   */
+  const filter = useMemo(() => {
+    const state = { location: undefined as MountedLocation | undefined };
+    const keep = (candidate: RapierCollider): boolean =>
+      state.location === undefined || candidate.shapeType() !== rapier.ShapeType.HeightField;
+    return { state, keep };
+  }, [rapier]);
+
+  /** Height of the location's surface under a point, from `top` down; undefined over nothing. */
+  const surfaceUnder = (
+    location: MountedLocation,
+    x: number,
+    top: number,
+    z: number,
+    reach = FOOTING_REACH + FOOTING_RISE,
+  ) => {
+    footing.origin.x = x;
+    footing.origin.y = top;
+    footing.origin.z = z;
+    const hit = world.castRay(
+      footing,
+      reach,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (candidate) => location.colliders.has(candidate.handle),
+    );
+    return hit === null ? undefined : top - hit.timeOfImpact;
+  };
 
   // Created and removed in one effect: a memoized controller would outlive the cleanup that
   // frees it when an effect runs twice (React strict mode, a remount), and the next frame
@@ -229,19 +296,80 @@ export function PlayerRig() {
       standUp(rigid, nowArea, state);
       return;
     }
-    const velocity = walkVelocity(canWalkUp() ? readMove() : STILL, state.yaw);
+    const location = mountedLocationOf(nowArea);
+    const from = rigid.translation();
 
+    // Fishing: the angler stands at the stance of the location, on its deck or ground, facing
+    // the grid; afterwards a player who was lifted onto a high deck steps back down.
+    const stance = location?.stance;
+    if (useWorldStore.getState().focus === 'fishing' && location !== undefined && stance) {
+      state.holding ??= { from: { x: from.x, y: from.y, z: from.z } };
+      NEXT.x = stance.x;
+      NEXT.z = stance.z;
+      NEXT.y = surfaceUnder(location, stance.x, stance.y + FOOTING_RISE, stance.z) ?? stance.y;
+      rigid.setNextKinematicTranslation(NEXT);
+      state.heading = stance.heading;
+      TURN.setFromAxisAngle(UP, state.heading);
+      rigid.setNextKinematicRotation(TURN);
+      state.fallSpeed = 0;
+      state.velocity = { x: 0, z: 0 };
+      playerState.speed = 0;
+      return;
+    }
+    if (state.holding !== undefined) {
+      const back = state.holding.from;
+      state.holding = undefined;
+      if (stance !== undefined && stance.y > STEP_METERS) {
+        rigid.setNextKinematicTranslation(back);
+        return;
+      }
+    }
+
+    const wanted = walkVelocity(canWalkUp() ? readMove() : STILL, state.yaw);
+    const velocity = approachVelocity(state.velocity, wanted, dt);
+    state.velocity = velocity;
     state.fallSpeed = Math.min(state.fallSpeed + GRAVITY * dt, TERMINAL_SPEED);
     DESIRED.x = velocity.x * dt;
     DESIRED.y = -state.fallSpeed * dt;
     DESIRED.z = velocity.z * dt;
-    kcc.computeColliderMovement(capsule, DESIRED);
+    filter.state.location = location;
+    kcc.computeColliderMovement(capsule, DESIRED, undefined, undefined, filter.keep);
     const moved = kcc.computedMovement();
     if (kcc.computedGrounded()) state.fallSpeed = 0;
 
-    const from = rigid.translation();
-    const confined = confine(nowArea, { x: from.x + moved.x, z: from.z + moved.z });
-    const floor = terrainHeight(confined.x, confined.z);
+    const target = { x: from.x + moved.x, z: from.z + moved.z };
+    let confined: Place;
+    let floor: number;
+    if (location === undefined) {
+      confined = confine(nowArea, target);
+      floor = terrainHeight(confined.x, confined.z);
+    } else {
+      // On the location's own ground: never onto the water, but onto a jetty or a dock.
+      const top = from.y + FOOTING_RISE;
+      const level = location.data.water.level;
+      if (!isDryFooting(surfaceUnder(location, from.x, top, from.z), level)) {
+        // The location's ground appeared under a player who stood on the region's placeholder
+        // shore, which is its water here, and every step would be wet: out to dry land.
+        const out = nearestDryPoint(
+          from,
+          (x, z) =>
+            isDryFooting(surfaceUnder(location, x, level + RESCUE_RISE, z, RESCUE_REACH), level),
+          location.approach ?? from,
+        );
+        NEXT.x = out.x;
+        NEXT.z = out.z;
+        NEXT.y = surfaceUnder(location, out.x, level + RESCUE_RISE, out.z, RESCUE_REACH) ?? from.y;
+        rigid.setNextKinematicTranslation(NEXT);
+        state.fallSpeed = 0;
+        state.velocity = { x: 0, z: 0 };
+        playerState.speed = 0;
+        return;
+      }
+      confined = slideStep({ x: from.x, z: from.z }, confineToArea(nowArea, target), (x, z) =>
+        isDryFooting(surfaceUnder(location, x, top, z), level),
+      );
+      floor = level - LOCATION_FLOOR_DEPTH;
+    }
     NEXT.x = confined.x;
     NEXT.z = confined.z;
     NEXT.y = Math.max(from.y + moved.y, floor);
@@ -359,7 +487,7 @@ export function PlayerRig() {
           position={[0, CAPSULE_CENTER, 0]}
         />
         <group visible={onFoot}>
-          <PlayerFigure />
+          <PlayerModel fallback={<PlayerFigure />} />
         </group>
       </RigidBody>
       {ownsCamera ? (

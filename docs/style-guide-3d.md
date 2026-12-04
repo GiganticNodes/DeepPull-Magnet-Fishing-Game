@@ -52,7 +52,7 @@ Spend triangles on the silhouette, not on details the camera never sees. No subd
 - Animation at 30 fps, in place (the game moves the model), every loop seamless (the first frame equals the last). Each locomotion action stores its ground speed in meters per second as a custom property `speed`, so the feet do not slide.
 - Action names, exactly:
   - Animals: `idle`, `walk`, `flee`.
-  - Player: `idle`, `walk`, `cast`, `reel`, `strain_almost`, `strain_heavy`, `strain_immovable`, `winch`, `crane`, `detector_sweep`, `celebrate`, `disappointed`.
+  - Player: `idle`, `walk`, `jog`, `cast`, `reel`, `strain_almost`, `strain_heavy`, `strain_immovable`, `winch`, `crane`, `detector_sweep`, `celebrate`, `disappointed`.
   - Town characters: `idle`, `talk`, plus their own (the merchant's `weigh`).
   - Containers: `shake`, `open`. Hazards: `armed` and `defused` are two meshes, not actions.
 

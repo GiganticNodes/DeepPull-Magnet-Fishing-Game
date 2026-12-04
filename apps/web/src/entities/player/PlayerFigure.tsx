@@ -2,7 +2,6 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { MathUtils, type Group } from 'three';
 
-import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { mergeParts } from '../../scenes/town/kit.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
@@ -17,9 +16,10 @@ const STRIDE = 0.65;
 const CADENCE = 2.9;
 
 /**
- * The player's own figure on foot (PRD 15.3 group 8), a low poly placeholder in the manifest's
- * `player` slot: it breathes while standing and swings its legs and arms while walking, at the
- * pace the on foot rig reports. Five meshes: the body and the four limbs on their joints.
+ * The player's own figure on foot (PRD 15.3 group 8) as a low poly placeholder, shown until the
+ * player model of the manifest's `player` slot is loaded (`PlayerModel`): it breathes while
+ * standing and swings its legs and arms while walking, at the pace the on foot rig reports.
+ * Five meshes: the body and the four limbs on their joints.
  */
 export function PlayerFigure() {
   const reducedMotion = useReducedMotion();
@@ -68,22 +68,20 @@ export function PlayerFigure() {
 
   const material = VERTEX_COLOR_MATERIAL;
   return (
-    <ModelSlot id="player">
-      <group ref={root}>
-        <mesh geometry={geometries.body} material={material} castShadow />
-        <group ref={legLeft} position={[...JOINTS.hipLeft]}>
-          <mesh geometry={geometries.legLeft} material={material} castShadow />
-        </group>
-        <group ref={legRight} position={[...JOINTS.hipRight]}>
-          <mesh geometry={geometries.legRight} material={material} castShadow />
-        </group>
-        <group ref={armLeft} position={[...JOINTS.shoulderLeft]}>
-          <mesh geometry={geometries.armLeft} material={material} castShadow />
-        </group>
-        <group ref={armRight} position={[...JOINTS.shoulderRight]}>
-          <mesh geometry={geometries.armRight} material={material} castShadow />
-        </group>
+    <group ref={root}>
+      <mesh geometry={geometries.body} material={material} castShadow />
+      <group ref={legLeft} position={[...JOINTS.hipLeft]}>
+        <mesh geometry={geometries.legLeft} material={material} castShadow />
       </group>
-    </ModelSlot>
+      <group ref={legRight} position={[...JOINTS.hipRight]}>
+        <mesh geometry={geometries.legRight} material={material} castShadow />
+      </group>
+      <group ref={armLeft} position={[...JOINTS.shoulderLeft]}>
+        <mesh geometry={geometries.armLeft} material={material} castShadow />
+      </group>
+      <group ref={armRight} position={[...JOINTS.shoulderRight]}>
+        <mesh geometry={geometries.armRight} material={material} castShadow />
+      </group>
+    </group>
   );
 }

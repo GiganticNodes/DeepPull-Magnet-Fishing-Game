@@ -5,6 +5,14 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@deeppull/asset-pipeline#build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "@deeppull/web#build": {
+      "dependsOn": ["^build", "@deeppull/asset-pipeline#build"],
+      "outputs": ["dist/**"]
+    },
     "codegen": {
       "outputs": ["dist/generated/**"]
     },

@@ -117,6 +117,7 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
   const { state, machine } = useTransactionMachine();
   const catches = usePlayerStore((store) => store.catches);
   const rememberCatch = usePlayerStore((store) => store.rememberCatch);
+  const startCast = usePlayerStore((store) => store.startCast);
   const [cell, setCell] = useState<number>();
   const [chosenTool, setChosenTool] = useState<ToolClass>();
 
@@ -141,6 +142,8 @@ export function FishingScreen({ lakeId }: { readonly lakeId: LakeId }) {
     if (cell === undefined || tool === undefined) return;
     const target = cell;
     const toolClass = tool;
+    // The figure in the world works this tool until the result is known.
+    startCast(toolClass);
     const outcome = await castAndReveal(machine, {
       send: () => client.write(account, 'cast', [target, toolClass]),
       receipt: (hash) => client.receipt(hash),

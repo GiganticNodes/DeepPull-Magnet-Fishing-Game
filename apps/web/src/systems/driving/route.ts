@@ -1,5 +1,7 @@
-import type { LakeId, LocationId } from '@deeppull/game-data';
+import type { LakeId, LocationId, SectionPoint } from '@deeppull/game-data';
 
+import { bridgeCreekDeck, type BridgeDeck } from '../../state/location-store.ts';
+import { worldToFrame } from '../locations/location-data.ts';
 import {
   BRIDGE_ROAD_METERS,
   bridgeOf,
@@ -36,10 +38,43 @@ export const TOWN_PARKING: Pose = { x: 9, z: 9, heading: Math.PI };
  */
 export const DEPARTURE_OFFSET_METERS = 6;
 
-/** The bridge deck lies level with the road (`terrainHeight` keeps the deck at 0). */
+/** The placeholder bridge deck lies level with the road. */
 const BRIDGE_DECK_HEIGHT = 0;
 /** A wheel this close to the center line of the bridge is on the deck. */
 const BRIDGE_HALF_WIDTH = BRIDGE_ROAD_METERS / 2 + 0.5;
+
+/**
+ * Height of the road over the bridge span at `toward` meters along it from the middle of the
+ * span. While the Bridge Creek location is in the scene the road follows its ground and bridge,
+ * as the asset pipeline measured them along the road's center line (`profile`, the layout's
+ * `span.profile`: the location stands the old bridge on plinths 1.39 m above the meadow and
+ * eases the road up to it over its approaches); between two samples the height is interpolated,
+ * and past the ends it keeps the end's height. Without a profile the placeholder bridge lies
+ * level with the road.
+ */
+export function bridgeDeckHeight(
+  toward: number,
+  profile: readonly SectionPoint[] | undefined,
+): number {
+  const first = profile?.[0];
+  const last = profile?.at(-1);
+  if (profile === undefined || first === undefined || last === undefined) {
+    return BRIDGE_DECK_HEIGHT;
+  }
+  if (toward <= first[0]) return first[1];
+  if (toward >= last[0]) return last[1];
+  // The samples are evenly spaced, but a search keeps this right for any profile.
+  let low = 0;
+  let high = profile.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if ((profile[middle]?.[0] ?? 0) <= toward) low = middle;
+    else high = middle;
+  }
+  const [t0, u0] = profile[low] ?? first;
+  const [t1, u1] = profile[high] ?? last;
+  return t1 === t0 ? Math.max(u0, u1) : u0 + ((u1 - u0) * (toward - t0)) / (t1 - t0);
+}
 
 /** Where a vehicle parks at a place: beside the junction, or at the end of the lake's road. */
 export function parkingPose(location: LocationId): Pose {
@@ -57,6 +92,8 @@ interface Span {
   readonly az: number;
   readonly bx: number;
   readonly bz: number;
+  /** Half the length of the span along the road, in road meters. */
+  readonly half: number;
 }
 
 function bridgeSpans(): readonly Span[] {
@@ -66,14 +103,15 @@ function bridgeSpans(): readonly Span[] {
     if (bridge === undefined) continue;
     const a = pointAlong(lakeId, bridge.start);
     const b = pointAlong(lakeId, bridge.end);
-    spans.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z });
+    spans.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, half: (bridge.end - bridge.start) / 2 });
   }
   return spans;
 }
 
 const BRIDGES = bridgeSpans();
 
-function distanceToSpan(span: Span, x: number, z: number): number {
+/** How far a point lies from a span's center line, and its share along the span. */
+function onSpan(span: Span, x: number, z: number): { distance: number; share: number } {
   const dx = span.bx - span.ax;
   const dz = span.bz - span.az;
   const lengthSquared = dx * dx + dz * dz;
@@ -81,16 +119,26 @@ function distanceToSpan(span: Span, x: number, z: number): number {
     lengthSquared === 0
       ? 0
       : Math.min(1, Math.max(0, ((x - span.ax) * dx + (z - span.az) * dz) / lengthSquared));
-  return Math.hypot(x - (span.ax + dx * share), z - (span.az + dz * share));
+  return { distance: Math.hypot(x - (span.ax + dx * share), z - (span.az + dz * share)), share };
 }
 
 /**
- * Height of the surface a wheel rolls on: the ground, or the deck of the weight limited bridge,
- * which spans the creek that `terrainHeight` cuts under it.
+ * Height of the surface a wheel rolls on: the ground, or the deck of the weight limited bridge
+ * and the approaches of the Bridge Creek location, which span the creek. `deck` is the Bridge
+ * Creek location while it is in the scene (by default the one the location store lists now),
+ * or undefined for the placeholder bridge level with the road.
  */
-export function groundHeight(x: number, z: number): number {
+export function groundHeight(
+  x: number,
+  z: number,
+  deck: BridgeDeck | undefined = bridgeCreekDeck(),
+): number {
   for (const span of BRIDGES) {
-    if (distanceToSpan(span, x, z) <= BRIDGE_HALF_WIDTH) return BRIDGE_DECK_HEIGHT;
+    const { distance, share } = onSpan(span, x, z);
+    if (distance > BRIDGE_HALF_WIDTH) continue;
+    const toward =
+      deck === undefined ? (share * 2 - 1) * span.half : worldToFrame(deck.frame, x, z).toward;
+    return Math.max(terrainHeight(x, z), bridgeDeckHeight(toward, deck?.profile));
   }
   return terrainHeight(x, z);
 }

@@ -60,6 +60,18 @@ export const QUALITY_PRESETS: Readonly<Record<Quality, QualityPreset>> = {
   },
 };
 
+/** Props cast shadows up to this far past the reach of the shadow map. */
+export const SHADOW_CAST_MARGIN_METERS = 10;
+
+/**
+ * How far from the camera props cast shadows on a preset, in meters on the ground; 0 without
+ * shadows. The sun's shadow map covers only `shadowReach` around the point the camera looks at,
+ * so farther casters would cost the shadow pass their triangles for shadows nobody sees.
+ */
+export function shadowCastDistance(preset: QualityPreset): number {
+  return preset.shadowMapSize > 0 ? preset.shadowReach + SHADOW_CAST_MARGIN_METERS : 0;
+}
+
 /** What the browser says about the device. Every field may be missing. */
 export interface DeviceHints {
   /** `navigator.hardwareConcurrency`: logical processor cores. */

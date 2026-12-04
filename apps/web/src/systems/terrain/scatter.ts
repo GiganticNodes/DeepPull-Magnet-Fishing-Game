@@ -1,4 +1,4 @@
-import { areaAt, roadEdgeDistance } from '../world-layout.ts';
+import { areaAt, nearChannel, roadEdgeDistance } from '../world-layout.ts';
 import { BIOMES, biomeWeights, emptyWeights, type Biome } from './biomes.ts';
 import { CHUNK_METERS } from './chunks.ts';
 import { patchNoise } from './noise.ts';
@@ -8,9 +8,9 @@ import { createRandom, hashUnit, smoothstep, type Random } from './random.ts';
  * Props scattered over the land (PRD 15.3 group 2): trees, bushes, and rocks, from a seed per
  * chunk, so every client sees the same forest. Candidates sit on a jittered grid; each one
  * becomes a prop or nothing by the odds of the biome under it. Props never stand on a road, in
- * Town, in a lake area, or in the creek. Each prop carries a `rank`: the renderer draws it when
- * the rank is below the prop density of the quality preset, so a lower preset thins the same
- * props instead of choosing other ones. Pure and deterministic.
+ * Town, in a lake area, or in a channel (the creek and the City River). Each prop carries a
+ * `rank`: the renderer draws it when the rank is below the prop density of the quality preset,
+ * so a lower preset thins the same props instead of choosing other ones. Pure and deterministic.
  */
 
 export const SCATTER_KINDS = [
@@ -150,10 +150,11 @@ function pickKind(
   return undefined;
 }
 
-/** True where a prop of a kind may stand. */
+/** True where a prop of a kind may stand: never in a channel, nor as close to it as to a road. */
 export function canStand(kind: ScatterKind, x: number, z: number, ground: number): boolean {
   if (ground < WET_GROUND) return false;
   if (areaAt(x, z) !== undefined) return false;
+  if (nearChannel(x, z, ROAD_CLEARANCE[kind])) return false;
   return roadEdgeDistance(x, z) >= ROAD_CLEARANCE[kind];
 }
 

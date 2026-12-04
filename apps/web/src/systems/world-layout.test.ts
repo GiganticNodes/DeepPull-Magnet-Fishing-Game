@@ -11,9 +11,12 @@ import {
   areaAt,
   areaRadius,
   bridgeOf,
+  channelCorridors,
+  channelDistance,
   forwardOf,
   lakeCellCenter,
   lakeSite,
+  nearChannel,
   placeOf,
   pointAlong,
   roadEdgeDistance,
@@ -244,6 +247,58 @@ describe('areas and lakes', () => {
   });
 });
 
+describe('channels', () => {
+  it('cross the Village Pond road square at the middle of the bridge span', () => {
+    const bridge = bridgeOf(1);
+    if (bridge === undefined) throw new Error('The Village Pond road has a bridge.');
+    const creek = channelCorridors().find((corridor) => corridor.id === 'creek');
+    if (creek === undefined) throw new Error('The region has a creek.');
+    const middle = pointAlong(1, (bridge.start + bridge.end) / 2);
+    expect(creek.origin.x).toBeCloseTo(middle.x, 9);
+    expect(creek.origin.z).toBeCloseTo(middle.z, 9);
+    expect(creek.heading).toBeCloseTo(middle.heading, 9);
+    // The road leaves the creek's ground well before the ends of the span.
+    for (const meters of [bridge.start, bridge.end]) {
+      const end = pointAlong(1, meters);
+      expect(channelDistance(creek, end.x, end.z)).toBeGreaterThan(10);
+    }
+    expect(channelDistance(creek, middle.x, middle.z)).toBe(0);
+  });
+
+  it('run the City River along its lake area and keep clear of every road and other area', () => {
+    const river = channelCorridors().find((corridor) => corridor.id === 'river');
+    if (river === undefined) throw new Error('The region has a river.');
+    expect(river.origin).toEqual(lakeSite(3).center);
+    expect(river.heading).toBe(lakeSite(3).heading);
+    const forward = forwardOf(river.heading);
+    for (let across = -river.halfLength; across <= river.halfLength; across += 4) {
+      for (let toward = river.toward[0]; toward <= river.toward[1]; toward += 4) {
+        const x = river.origin.x - forward.z * across + forward.x * toward;
+        const z = river.origin.z + forward.x * across + forward.z * toward;
+        const area = areaAt(x, z);
+        expect(area === undefined || area === 3, `${across}, ${toward}`).toBe(true);
+        if (area === undefined) expect(roadEdgeDistance(x, z)).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it('tell how near a point is to a channel', () => {
+    const river = channelCorridors().find((corridor) => corridor.id === 'river');
+    if (river === undefined) throw new Error('The region has a river.');
+    const forward = forwardOf(river.heading);
+    const at = (across: number, toward: number) => ({
+      x: river.origin.x - forward.z * across + forward.x * toward,
+      z: river.origin.z + forward.x * across + forward.z * toward,
+    });
+    const beyond = at(river.halfLength + 30, 0);
+    expect(channelDistance(river, beyond.x, beyond.z)).toBeCloseTo(30, 6);
+    const behind = at(200, river.toward[0] - 12);
+    expect(channelDistance(river, behind.x, behind.z)).toBeCloseTo(12, 6);
+    expect(nearChannel(behind.x, behind.z, 11)).toBe(false);
+    expect(nearChannel(behind.x, behind.z, 13)).toBe(true);
+  });
+});
+
 describe('terrainHeight', () => {
   it('is the same for the same point, whatever was asked before', () => {
     const points: [number, number][] = [];
@@ -262,10 +317,9 @@ describe('terrainHeight', () => {
     expect(Math.max(...first)).toBeGreaterThan(5);
   });
 
-  it('is flat across every road, except over the creek under the bridge', () => {
+  it('is flat across every road, the bridge included', () => {
     for (const lakeId of LAKE_IDS) {
       for (const point of roadOf(lakeId)) {
-        if (onBridge(lakeId, point.meters, 5)) continue;
         const pose = pointAlong(lakeId, point.meters);
         const forward = forwardOf(pose.heading);
         for (const offset of [-point.width / 2, 0, point.width / 2]) {
@@ -278,15 +332,25 @@ describe('terrainHeight', () => {
     }
   });
 
-  it('dips under the bridge, so the deck spans a creek', () => {
-    const bridge = bridgeOf(1);
-    if (bridge === undefined) throw new Error('The Village Pond road has a bridge.');
-    const middle = pointAlong(1, (bridge.start + bridge.end) / 2);
-    expect(terrainHeight(middle.x, middle.z)).toBeLessThan(-2);
-    const before = pointAlong(1, bridge.start - 3);
-    const after = pointAlong(1, bridge.end + 3);
-    expect(terrainHeight(before.x, before.z)).toBe(0);
-    expect(terrainHeight(after.x, after.z)).toBe(0);
+  it('stays level along the channels, whose ground is a mesh of its own', () => {
+    for (const corridor of channelCorridors()) {
+      const forward = forwardOf(corridor.heading);
+      for (let across = -corridor.halfLength; across <= corridor.halfLength; across += 37) {
+        for (const toward of [
+          corridor.toward[0] - 4,
+          corridor.toward[0],
+          (corridor.toward[0] + corridor.toward[1]) / 2,
+          corridor.toward[1],
+          corridor.toward[1] + 4,
+        ]) {
+          const x = corridor.origin.x - forward.z * across + forward.x * toward;
+          const z = corridor.origin.z + forward.x * across + forward.z * toward;
+          // Inside the City River lake area the lake basin of the placeholder lake dips.
+          if (areaAt(x, z) !== undefined) continue;
+          expect(terrainHeight(x, z), `${corridor.id} at ${across}, ${toward}`).toBe(0);
+        }
+      }
+    }
   });
 
   it('is flat inside Town and around each lake, down to the water', () => {

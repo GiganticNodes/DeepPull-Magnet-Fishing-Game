@@ -43,6 +43,8 @@ export interface WorldState extends WorldView {
   readonly vehicleClass: ToolClass;
   /** Seconds to add to `Date.now() / 1000` to get the chain time. See `worldChainTime`. */
   readonly chainOffset: number;
+  /** The public equipped cosmetics word of the profile: what the player's figure wears. */
+  readonly cosmeticsEquipped: bigint;
   /** Who decides when a trip ends in the world besides the chain. `chain` until a driving system sets it. */
   readonly arrivalGate: ArrivalGate;
   /**
@@ -57,6 +59,8 @@ export interface WorldState extends WorldView {
   /** Sets the preset the world renders at, never above the player's setting. */
   readonly setQuality: (quality: Quality) => void;
   readonly setArrivalGate: (gate: ArrivalGate) => void;
+  /** Takes the equipped cosmetics word of the profile. Called by `useWorldSync` only. */
+  readonly setCosmeticsEquipped: (word: bigint) => void;
   /** The vehicle reached the destination area of the trip under way. */
   readonly reachDestination: () => void;
   /** Forgets the player: the world starts over at the next sync. */
@@ -71,6 +75,7 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   quality: settingsQuality(),
   vehicleClass: 1,
   chainOffset: 0,
+  cosmeticsEquipped: 0n,
   arrivalGate: 'chain',
   sync(facts, start, offset) {
     const state = get();
@@ -108,12 +113,21 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   setArrivalGate(arrivalGate) {
     set({ arrivalGate });
   },
+  setCosmeticsEquipped(cosmeticsEquipped) {
+    if (get().cosmeticsEquipped !== cosmeticsEquipped) set({ cosmeticsEquipped });
+  },
   reachDestination() {
     const { trip } = get();
     if (trip !== undefined && !trip.reached) set({ trip: { ...trip, reached: true } });
   },
   reset() {
-    set({ ...INITIAL_WORLD_VIEW, focus: 'free', vehicleClass: 1, chainOffset: 0 });
+    set({
+      ...INITIAL_WORLD_VIEW,
+      focus: 'free',
+      vehicleClass: 1,
+      chainOffset: 0,
+      cosmeticsEquipped: 0n,
+    });
   },
 }));
 
@@ -166,6 +180,11 @@ export function useWorldSync(): void {
       .getState()
       .sync({ location, vehicleClass, arrivalTime, now, observedAt }, start, offset);
   }, [location, vehicleClass, arrivalTime, now, readAtMs, clockOffset, start]);
+
+  const cosmeticsEquipped = profile.cosmeticsEquipped;
+  useEffect(() => {
+    useWorldStore.getState().setCosmeticsEquipped(cosmeticsEquipped);
+  }, [cosmeticsEquipped]);
 
   useEffect(
     () => () => {

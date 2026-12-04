@@ -10,6 +10,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { placeOf } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
+import { CounterScale } from './CounterScale.tsx';
 import { FUEL_PUMP_POSES, LAMP_POSES } from './town-layout.ts';
 import {
   buildTownModels,
@@ -120,6 +121,7 @@ export function TownArea({ lampGlow = 0 }: TownAreaProps) {
         <instancedMesh ref={heads} args={[models.lampHead, LAMP_GLASS, LAMP_POSES.length]} />
       </group>
       <Characters />
+      <CounterScale />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map((box, index) => (
           <CuboidCollider

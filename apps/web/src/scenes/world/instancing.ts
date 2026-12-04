@@ -1,7 +1,9 @@
 import {
   Group,
   InstancedMesh,
+  MeshDepthMaterial,
   MeshStandardMaterial,
+  RGBADepthPacking,
   Vector2,
   type BufferGeometry,
   type Material,
@@ -59,6 +61,59 @@ export function createLodMaterial(base: Material, side: LodSide, split: number):
   return { material, split: splitUniform };
 }
 
+const BAND_UNIFORMS = /* glsl */ `#include <common>
+uniform vec2 uLodCamera;
+uniform vec2 uBand;`;
+
+// An instance outside the band [from, to) collapses to a point and draws nothing.
+const BAND_TEST = /* glsl */ `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  float bandDistance = distance(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), uLodCamera);
+  transformed *= step(uBand.x, bandDistance) * (1.0 - step(uBand.y, bandDistance));
+#endif`;
+
+/** Farther than any distance in the world: the end of an endless band. */
+const ENDLESS_METERS = 1e9;
+
+/**
+ * A copy of `base` that draws the instances from `from` up to `to` meters from the camera on
+ * the ground (`to` may be `Infinity`): the bands of the scatter field
+ * (`systems/terrain/scatter-bands.ts`). Every such material compiles to one shared program;
+ * the distances are fixed per band.
+ */
+export function createBandMaterial(base: Material, from: number, to: number): Material {
+  const material = base.clone();
+  const band = { value: new Vector2(from, Math.min(to, ENDLESS_METERS)) };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uLodCamera = LOD_CAMERA;
+    shader.uniforms.uBand = band;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', BAND_UNIFORMS)
+      .replace('#include <begin_vertex>', BAND_TEST);
+  };
+  material.customProgramCacheKey = () => 'deeppull-band';
+  return material;
+}
+
+/**
+ * The shadow depth material of a band: the same distance test in the shadow pass, so a prop
+ * outside the band casts no shadow either (three gives it the alpha map and test of the band's
+ * own material when it draws the shadow).
+ */
+export function createBandDepthMaterial(from: number, to: number): MeshDepthMaterial {
+  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  const band = { value: new Vector2(from, Math.min(to, ENDLESS_METERS)) };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uLodCamera = LOD_CAMERA;
+    shader.uniforms.uBand = band;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', BAND_UNIFORMS)
+      .replace('#include <begin_vertex>', BAND_TEST);
+  };
+  material.customProgramCacheKey = () => 'deeppull-band-depth';
+  return material;
+}
+
 /** The flat shaded vertex color material of the placeholder props. */
 export function createPropMaterial(): MeshStandardMaterial {
   return new MeshStandardMaterial({
@@ -79,12 +134,21 @@ export class InstanceBatch {
   private count = 0;
   private readonly geometry: BufferGeometry;
   private readonly material: Material;
-  private readonly shadows: { readonly cast: boolean; readonly receive: boolean };
+  private readonly shadows: {
+    readonly cast: boolean;
+    readonly receive: boolean;
+    /** The material of the shadow pass, when it must differ from three's own. */
+    readonly depth?: Material | undefined;
+  };
 
   constructor(
     geometry: BufferGeometry,
     material: Material,
-    shadows: { readonly cast: boolean; readonly receive: boolean },
+    shadows: {
+      readonly cast: boolean;
+      readonly receive: boolean;
+      readonly depth?: Material | undefined;
+    },
     capacity = 64,
   ) {
     this.geometry = geometry;
@@ -99,6 +163,7 @@ export class InstanceBatch {
     mesh.frustumCulled = false;
     mesh.castShadow = this.shadows.cast;
     mesh.receiveShadow = this.shadows.receive;
+    if (this.shadows.depth !== undefined) mesh.customDepthMaterial = this.shadows.depth;
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     mesh.visible = false;

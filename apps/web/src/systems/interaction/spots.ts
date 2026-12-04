@@ -1,7 +1,9 @@
-import { CHARACTERS, LAKE_IDS, type CharacterId } from '@deeppull/game-data';
+import { CHARACTERS, LAKE_IDS, type CharacterId, type LakeId } from '@deeppull/game-data';
 
+import { lakeLocation } from '../../assets/manifest.ts';
+import { useLocationStore, type MountedLocation } from '../../state/location-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
-import { lakeSite, type Pose } from '../world-layout.ts';
+import { lakeSite, type Place, type Pose } from '../world-layout.ts';
 import { useConversationStore } from './conversation.ts';
 import { registerInteractable } from './registry.ts';
 
@@ -12,25 +14,46 @@ export const FISHING_REACH_METERS = 2.5;
 export const FISHING_LABEL = 'Fish';
 
 /**
+ * Where the player walks up to fish at a lake: the approach of the lake's location when it is in
+ * the scene (its fishing spot, or the foot of a deck too high to step onto), else the fishing
+ * spot of the placeholder lake.
+ */
+export function fishingApproachOf(lakeId: LakeId, mounted: MountedLocation | undefined): Place {
+  return mounted?.approach ?? lakeSite(lakeId).fishingSpot;
+}
+
+/**
  * The fishing spot of every lake (open world plan ruling 4): walking onto it and using it opens
- * the fishing panel; the lake scene frames the water while the panel is open.
+ * the fishing panel; the angler then stands at the stance of the lake's location, and the lake
+ * scene frames the water while the panel is open. The spots move when a location enters or
+ * leaves the scene.
  *
  * @returns A function that removes them.
  */
 export function registerFishingSpots(): () => void {
-  const removers = LAKE_IDS.map((lakeId) =>
-    registerInteractable({
-      id: `fishing:${lakeId}`,
-      position: lakeSite(lakeId).fishingSpot,
-      radius: FISHING_REACH_METERS,
-      label: FISHING_LABEL,
-      onInteract: () => {
-        usePlayerStore.getState().openPanel('fishing');
-      },
-    }),
-  );
-  return () => {
+  let removers: (() => void)[] = [];
+  const register = (loaded: ReturnType<typeof useLocationStore.getState>['loaded']) => {
     for (const remove of removers) remove();
+    removers = LAKE_IDS.map((lakeId) =>
+      registerInteractable({
+        id: `fishing:${lakeId}`,
+        position: fishingApproachOf(lakeId, loaded[lakeLocation(lakeId)]),
+        radius: FISHING_REACH_METERS,
+        label: FISHING_LABEL,
+        onInteract: () => {
+          usePlayerStore.getState().openPanel('fishing');
+        },
+      }),
+    );
+  };
+  register(useLocationStore.getState().loaded);
+  const unsubscribe = useLocationStore.subscribe((state, previous) => {
+    if (state.loaded !== previous.loaded) register(state.loaded);
+  });
+  return () => {
+    unsubscribe();
+    for (const remove of removers) remove();
+    removers = [];
   };
 }
 

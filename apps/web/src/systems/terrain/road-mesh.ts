@@ -112,8 +112,31 @@ function stripColor(
   return LINEAR[strip];
 }
 
-/** Builds the ribbons of every road. */
-export function buildRoadMesh(lakeIds: readonly LakeId[] = LAKE_IDS): RoadMesh {
+/**
+ * A stretch of a road the ribbon leaves out, in meters from the junction: the bridge span while
+ * the Bridge Creek location draws its own approaches and deck there.
+ */
+export interface RoadGap {
+  readonly lakeId: LakeId;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** True when the segment from `from` to `to` meters of a road lies inside a gap. */
+export function inRoadGap(
+  gaps: readonly RoadGap[],
+  lakeId: LakeId,
+  from: number,
+  to: number,
+): boolean {
+  return gaps.some((gap) => gap.lakeId === lakeId && from >= gap.start && to <= gap.end);
+}
+
+/** Builds the ribbons of every road, without the stretches of `gaps`. */
+export function buildRoadMesh(
+  lakeIds: readonly LakeId[] = LAKE_IDS,
+  gaps: readonly RoadGap[] = [],
+): RoadMesh {
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
@@ -143,6 +166,8 @@ export function buildRoadMesh(lakeIds: readonly LakeId[] = LAKE_IDS): RoadMesh {
       const here = sections[index];
       const next = sections[index + 1];
       if (point === undefined || here === undefined || next === undefined) continue;
+      const after = road[index + 1];
+      if (after !== undefined && inRoadGap(gaps, lakeId, point.meters, after.meters)) continue;
       const surface = surfaceOf(lakeId, point);
       const profile = profileOf(surface, point.width);
       for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
