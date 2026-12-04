@@ -1,14 +1,16 @@
-import { useFrame } from '@react-three/fiber';
-import { useRapier } from '@react-three/rapier';
-import { useEffect, useMemo } from 'react';
+import { Vec3 } from 'playcanvas';
+import { Suspense, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { usePhysics } from '../../engine/physics/physics-context.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import type { ScatterKind } from '../../systems/terrain/scatter.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
+import { useAttached } from './attached-entity.ts';
 import { createHoledMaterial } from './ground-holes.ts';
-import { LOD_CAMERA } from './instancing.ts';
-import { buildScatterGeometries } from './prop-geometries.ts';
+import { setLodCamera } from './instancing.ts';
+import { SCATTER_MESHES } from './prop-geometries.ts';
 import { ScatterField, type KindModel } from './scatter-field.ts';
 import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
 import { TerrainStreamer } from './terrain-streamer.ts';
@@ -21,16 +23,7 @@ const TERRAIN_MATERIAL = createHoledMaterial(VERTEX_COLOR_MATERIAL);
 
 /** The models of the scattered kinds: the asset when its file exists, else the placeholder. */
 function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
-  const placeholders = useMemo(buildScatterGeometries, []);
-  useEffect(
-    () => () => {
-      for (const levels of Object.values(placeholders)) {
-        levels.near.dispose();
-        levels.far?.dispose();
-      }
-    },
-    [placeholders],
-  );
+  const { app } = useEngine();
   const broadleaf = useSlotMesh('tree-broadleaf');
   const conifer = useSlotMesh('tree-conifer');
   const palm = useSlotMesh('tree-palm');
@@ -38,13 +31,14 @@ function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
   const rockSmall = useSlotMesh('rock-small');
   const rockLarge = useSlotMesh('rock-large');
   return useMemo(() => {
+    const device = app.graphicsDevice;
     // The asset's levels near the camera, the placeholder beyond them (with its own material):
     // thousands of distant props stand in view, too many for any level of an asset.
     const pick = (kind: ScatterKind, asset: SlotMesh | undefined): KindModel => ({
       levels: asset?.levels ?? [],
       material: asset?.material,
-      placeholder: placeholders[kind].near,
-      placeholderFar: placeholders[kind].far,
+      placeholder: SCATTER_MESHES[kind].near.get(device),
+      placeholderFar: SCATTER_MESHES[kind].far?.get(device),
       placeholderMaterial: VERTEX_COLOR_MATERIAL,
     });
     return {
@@ -55,7 +49,28 @@ function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
       rockSmall: pick('rockSmall', rockSmall),
       rockLarge: pick('rockLarge', rockLarge),
     };
-  }, [placeholders, broadleaf, conifer, palm, bush, rockSmall, rockLarge]);
+  }, [app, broadleaf, conifer, palm, bush, rockSmall, rockLarge]);
+}
+
+// Scratch vector of the frame loop: one terrain exists.
+const CAMERA = new Vec3();
+
+/**
+ * The trees, bushes, and rocks: the field is built once the models of the scattered kinds have
+ * loaded, and handed to the terrain's frame loop through `field`.
+ */
+function Scatter({ field }: { readonly field: RefObject<ScatterField | null> }) {
+  const { app } = useEngine();
+  const models = useScatterModels();
+  const built = useMemo(() => new ScatterField(app, models), [app, models]);
+  useAttached(built);
+  useLayoutEffect(() => {
+    field.current = built;
+    return () => {
+      if (field.current === built) field.current = null;
+    };
+  }, [field, built]);
+  return null;
 }
 
 /**
@@ -64,40 +79,34 @@ function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
  * draw inside the ground holes of the locations and channels. The radius, the level of detail
  * distances, and the prop density follow the quality preset the world renders at now; nothing
  * here sets React state per frame (ADR 0003).
+ *
+ * The scatter waits for its models behind a boundary of its own: a suspended terrain would hide
+ * the physics world around it, which frees the world and builds it again.
  */
 export function Terrain() {
-  const { world, rapier } = useRapier();
+  const { app } = useEngine();
+  const physics = usePhysics();
+  // The streamer builds its entities lazily and drops them on dispose: StrictMode's second
+  // mount, and any remount, starts it over at the next frame.
   const streamer = useMemo(
-    () => new TerrainStreamer(world, rapier, TERRAIN_MATERIAL),
-    [world, rapier],
+    () => new TerrainStreamer(app, physics, TERRAIN_MATERIAL),
+    [app, physics],
   );
-  useEffect(
-    () => () => {
-      streamer.dispose();
-    },
-    [streamer],
-  );
-  const models = useScatterModels();
-  const field = useMemo(() => new ScatterField(models), [models]);
-  useEffect(
-    () => () => {
-      field.dispose();
-    },
-    [field],
-  );
+  useAttached(streamer);
+  const field = useRef<ScatterField | null>(null);
 
   useFrame(({ camera }) => {
     const preset = QUALITY_PRESETS[useWorldStore.getState().quality];
-    const { x, z } = camera.position;
-    LOD_CAMERA.value.set(x, z);
+    CAMERA.copy(camera.getPosition());
+    const { x, z } = CAMERA;
+    setLodCamera(x, z);
     streamer.update(x, z, preset.loadRadius);
-    field.update(() => streamer.visibleChunks(), streamer.version, x, z, preset);
+    field.current?.update(() => streamer.visibleChunks(), streamer.version, x, z, preset);
   });
 
   return (
-    <>
-      <primitive object={streamer.group} />
-      <primitive object={field.group} />
-    </>
+    <Suspense fallback={null}>
+      <Scatter field={field} />
+    </Suspense>
   );
 }

@@ -6,12 +6,30 @@ import {
   type LakeId,
   type PerZone,
 } from '@deeppull/game-data';
-import { Canvas } from '@react-three/fiber';
-import { Quaternion, Vector3 } from 'three';
+import { useParent } from '@playcanvas/react/hooks';
+import { Color, Entity, Quat, Vec3, type Material } from 'playcanvas';
+import { useLayoutEffect } from 'react';
 
+import { EngineCanvas } from '../../engine/host/EngineCanvas.tsx';
+import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
+import { useEngine } from '../../engine/host/engine-context.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
+import { aimLight } from '../../engine/scene/scene-look.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { MagnetLine, ROD_TIP } from './MagnetLine.tsx';
+import {
+  boxMesh,
+  coneMesh,
+  cylinderMesh,
+  flatPlaneMesh,
+  flatRingMesh,
+  gridMesh,
+  linearToSrgb,
+  litMaterial,
+  meshEntity,
+  unlitMaterial,
+} from './lake-meshes.ts';
 import { GEAR_COLORS, LAKE_PALETTES, type LakePalette } from './palette.ts';
 
 export interface LakeSceneProps {
@@ -26,28 +44,20 @@ export interface LakeSceneProps {
   readonly ripples?: readonly { readonly column: number; readonly row: number }[];
 }
 
-/** Another angler's cast: a ring on the water and a small boat beside it. */
-function ForeignCast({ position }: { readonly position: readonly [number, number, number] }) {
-  return (
-    <group position={[position[0], 0, position[2]]}>
-      <mesh rotation={FLAT} position={[0, 0.07, 0]}>
-        <ringGeometry args={[0.5, 0.65, 20]} />
-        <meshBasicMaterial color={GEAR_COLORS.ripple} transparent opacity={0.7} />
-      </mesh>
-      <mesh position={[0.9, 0.15, 0.4]} rotation={[0, 0.5, 0]}>
-        <boxGeometry args={[0.9, 0.25, 0.4]} />
-        <meshStandardMaterial color={GEAR_COLORS.jetty} flatShading />
-      </mesh>
-    </group>
-  );
-}
-
 /** One lake cell is 2 meters wide: the lake is a 24 meter square around the origin. */
 const CELL_METERS = 2;
 const LAKE_METERS = GRID_SIZE * CELL_METERS;
-const FLAT: readonly [number, number, number] = [-Math.PI / 2, 0, 0];
 const CAMERA_POSITION: readonly [number, number, number] = [0, 13.5, 26];
 const CAMERA_TARGET: readonly [number, number, number] = [0, 0, 1.5];
+/** React Three Fiber's default camera planes, which the view kept. */
+const CAMERA_NEAR = 0.1;
+const CAMERA_FAR = 1_000;
+
+/** three's ambient light of intensity 1.5 (PORTING.md section 6). */
+const AMBIENT_INTENSITY = 1.5;
+/** three's directional light: from this point toward the origin, at intensity 1.8. */
+const SUN_POSITION: readonly [number, number, number] = [9, 16, 7];
+const SUN_INTENSITY = 1.8;
 
 /** The foot of the rod on the jetty. */
 const ROD_FOOT: readonly [number, number, number] = [0.5, 0.3, 13];
@@ -63,15 +73,13 @@ function barBetween(
   from: readonly [number, number, number],
   to: readonly [number, number, number],
 ) {
-  const start = new Vector3(...from);
-  const direction = new Vector3(...to).sub(start);
+  const start = new Vec3(...from);
+  const direction = new Vec3(...to).sub(start);
   const length = direction.length();
+  const middle = start.clone().add(direction.clone().mulScalar(0.5));
   return {
-    position: start.addScaledVector(direction, 0.5).toArray(),
-    quaternion: new Quaternion().setFromUnitVectors(
-      new Vector3(0, 1, 0),
-      direction.divideScalar(length),
-    ),
+    position: [middle.x, middle.y, middle.z] as const,
+    quaternion: new Quat().setFromDirections(Vec3.UP, direction.mulScalar(1 / length)),
     length,
   };
 }
@@ -91,73 +99,213 @@ const SCENERY: readonly (readonly [number, number, number])[] = [
   [18, -5, 3.3],
 ];
 
-/** The water in its three zones, the bank around it, and the land behind. */
-function Lakebed({ palette }: { readonly palette: LakePalette }) {
-  const waters: PerZone<string> = [palette.shallows, palette.midwater, palette.depths];
-  return (
-    <>
-      <mesh rotation={FLAT} position={[0, -0.08, 0]}>
-        <planeGeometry args={[120, 120]} />
-        <meshStandardMaterial color={palette.land} />
-      </mesh>
-      <mesh rotation={FLAT} position={[0, -0.04, 0]}>
-        <planeGeometry args={[LAKE_METERS + 3, LAKE_METERS + 3]} />
-        <meshStandardMaterial color={palette.bank} />
-      </mesh>
-      {ZONES.map((zone) => {
-        // A zone is the square of all cells at least `minRing` cells from the shore.
-        const side = (GRID_SIZE - 2 * zone.minRing) * CELL_METERS;
-        return (
-          <mesh key={zone.id} rotation={FLAT} position={[0, zone.id * 0.01, 0]}>
-            <planeGeometry args={[side, side]} />
-            <meshStandardMaterial color={waters[zone.id]} />
-          </mesh>
-        );
-      })}
-      <gridHelper
-        args={[LAKE_METERS, GRID_SIZE, GEAR_COLORS.gridLine, GEAR_COLORS.gridLine]}
-        position={[0, 0.04, 0]}
-        material-transparent
-        material-opacity={0.22}
-      />
-    </>
-  );
+/** The materials a piece of the scene made, destroyed with it. */
+interface Owned {
+  readonly entities: Entity[];
+  readonly materials: Material[];
 }
 
-/** The far bank: simple shapes in the colors of the lake. */
+/** Adds an entity under `parent` and remembers it for the cleanup. */
+function adopt(owned: Owned, parent: Entity, entity: Entity): Entity {
+  parent.addChild(entity);
+  owned.entities.push(entity);
+  return entity;
+}
+
+function release(owned: Owned): void {
+  for (const entity of owned.entities) entity.destroy();
+  for (const material of owned.materials) material.destroy();
+}
+
+/**
+ * The water in its three zones, the bank around it, the land behind, the grid of the cells, the
+ * far bank (simple shapes in the colors of the lake), and the jetty with the rod.
+ */
 function Scenery({ palette }: { readonly palette: LakePalette }) {
-  return (
-    <>
-      {SCENERY.map(([x, z, height]) => (
-        <mesh key={`${x}:${z}`} position={[x, height / 2, z]}>
-          <coneGeometry args={[height * 0.42, height, 6]} />
-          <meshStandardMaterial color={palette.backdrop} flatShading />
-        </mesh>
-      ))}
-    </>
-  );
+  const { app } = useEngine();
+  const parent = useParent();
+  useLayoutEffect(() => {
+    const device = app.graphicsDevice;
+    const owned: Owned = { entities: [], materials: [] };
+    const lit = (color: string, flat: boolean) => {
+      const material = litMaterial(color, flat);
+      owned.materials.push(material);
+      return material;
+    };
+
+    // The lakebed.
+    adopt(
+      owned,
+      parent,
+      meshEntity(app, 'land', flatPlaneMesh(device, 120, 120), lit(palette.land, false)),
+    ).setLocalPosition(0, -0.08, 0);
+    adopt(
+      owned,
+      parent,
+      meshEntity(
+        app,
+        'bank',
+        flatPlaneMesh(device, LAKE_METERS + 3, LAKE_METERS + 3),
+        lit(palette.bank, false),
+      ),
+    ).setLocalPosition(0, -0.04, 0);
+    const waters: PerZone<string> = [palette.shallows, palette.midwater, palette.depths];
+    for (const zone of ZONES) {
+      // A zone is the square of all cells at least `minRing` cells from the shore.
+      const side = (GRID_SIZE - 2 * zone.minRing) * CELL_METERS;
+      adopt(
+        owned,
+        parent,
+        meshEntity(
+          app,
+          `zone-${zone.id}`,
+          flatPlaneMesh(device, side, side),
+          lit(waters[zone.id], false),
+        ),
+      ).setLocalPosition(0, zone.id * 0.01, 0);
+    }
+    const gridMaterial = unlitMaterial(GEAR_COLORS.gridLine, 0.22);
+    owned.materials.push(gridMaterial);
+    adopt(
+      owned,
+      parent,
+      meshEntity(app, 'grid', gridMesh(device, LAKE_METERS, GRID_SIZE), gridMaterial),
+    ).setLocalPosition(0, 0.04, 0);
+
+    // The far bank.
+    const backdrop = lit(palette.backdrop, true);
+    for (const [x, z, height] of SCENERY) {
+      adopt(
+        owned,
+        parent,
+        meshEntity(app, 'backdrop', coneMesh(device, height * 0.42, height, 6), backdrop),
+      ).setLocalPosition(x, height / 2, z);
+    }
+
+    // The jetty the angler stands on, with the rod.
+    adopt(
+      owned,
+      parent,
+      meshEntity(app, 'jetty', boxMesh(device, 2.6, 0.3, 3.6), lit(GEAR_COLORS.jetty, true)),
+    ).setLocalPosition(0, 0.12, 13.4);
+    const rod = adopt(
+      owned,
+      parent,
+      meshEntity(
+        app,
+        'rod',
+        cylinderMesh(device, 0.04, 0.07, ROD.length, 6),
+        lit(GEAR_COLORS.rod, true),
+      ),
+    );
+    rod.setLocalPosition(...ROD.position);
+    rod.setLocalRotation(ROD.quaternion);
+
+    return () => {
+      release(owned);
+    };
+  }, [app, parent, palette]);
+  return null;
 }
 
-/** The jetty the angler stands on, with the rod. */
-function Jetty() {
+/** The cell the player aims at: a square ring on the water. */
+function AimMark({ at }: { readonly at: readonly [number, number, number] }) {
+  const { app } = useEngine();
+  const parent = useParent();
+  const [x, , z] = at;
+  useLayoutEffect(() => {
+    const material = unlitMaterial(GEAR_COLORS.target);
+    const entity = meshEntity(
+      app,
+      'aim',
+      flatRingMesh(app.graphicsDevice, 0.66, 0.92, 4, Math.PI / 4),
+      material,
+    );
+    entity.setLocalPosition(x, 0.06, z);
+    parent.addChild(entity);
+    return () => {
+      entity.destroy();
+      material.destroy();
+    };
+  }, [app, parent, x, z]);
+  return null;
+}
+
+/** Another angler's cast: a ring on the water and a small boat beside it. */
+function ForeignCast({ position }: { readonly position: readonly [number, number, number] }) {
+  const { app } = useEngine();
+  const parent = useParent();
+  const [x, , z] = position;
+  useLayoutEffect(() => {
+    const device = app.graphicsDevice;
+    const ringMaterial = unlitMaterial(GEAR_COLORS.ripple, 0.7);
+    const boatMaterial = litMaterial(GEAR_COLORS.jetty, true);
+    const group = new Entity('foreign-cast', app);
+    group.setLocalPosition(x, 0, z);
+    const ring = meshEntity(app, 'ring', flatRingMesh(device, 0.5, 0.65, 20), ringMaterial);
+    ring.setLocalPosition(0, 0.07, 0);
+    group.addChild(ring);
+    const boat = meshEntity(app, 'boat', boxMesh(device, 0.9, 0.25, 0.4), boatMaterial);
+    boat.setLocalPosition(0.9, 0.15, 0.4);
+    boat.setLocalRotation(quatFromEuler(new Quat(), 0, 0.5, 0));
+    group.addChild(boat);
+    parent.addChild(group);
+    return () => {
+      group.destroy();
+      ringMaterial.destroy();
+      boatMaterial.destroy();
+    };
+  }, [app, parent, x, z]);
+  return null;
+}
+
+/**
+ * The light of the view: three's ambient light of 1.5 as the scene's constant ambient (linear
+ * white times 1.5 / pi, back in sRGB) and its directional light of 1.8 shining from
+ * `SUN_POSITION` toward the origin, at 1.8 / pi (PORTING.md section 6).
+ */
+function Lights() {
+  const { app } = useEngine();
+  useLayoutEffect(() => {
+    const ambient = linearToSrgb(AMBIENT_INTENSITY / Math.PI);
+    const before = app.scene.ambientLight.clone();
+    app.scene.ambientLight = new Color(ambient, ambient, ambient);
+    const sun = new Entity('lake-sun', app);
+    sun.addComponent('light', {
+      type: 'directional',
+      color: new Color(1, 1, 1),
+      intensity: SUN_INTENSITY / Math.PI,
+      castShadows: false,
+    });
+    aimLight(sun, -SUN_POSITION[0], -SUN_POSITION[1], -SUN_POSITION[2]);
+    app.root.addChild(sun);
+    return () => {
+      sun.destroy();
+      app.scene.ambientLight = before;
+    };
+  }, [app]);
+  return null;
+}
+
+/** Places the camera of the view once it exists (three's `onCreated` look at the target). */
+function placeCamera(camera: Entity | null): void {
+  if (camera === null) return;
+  camera.setPosition(...CAMERA_POSITION);
+  camera.lookAt(...CAMERA_TARGET);
+}
+
+/** The camera of the view, from behind the jetty toward the middle of the lake. */
+function ViewCamera() {
   return (
-    <>
-      <mesh position={[0, 0.12, 13.4]}>
-        <boxGeometry args={[2.6, 0.3, 3.6]} />
-        <meshStandardMaterial color={GEAR_COLORS.jetty} flatShading />
-      </mesh>
-      <mesh position={ROD.position} quaternion={ROD.quaternion}>
-        <cylinderGeometry args={[0.04, 0.07, ROD.length, 6]} />
-        <meshStandardMaterial color={GEAR_COLORS.rod} flatShading />
-      </mesh>
-    </>
+    <PerspectiveCamera ref={placeCamera} makeDefault fov={40} near={CAMERA_NEAR} far={CAMERA_FAR} />
   );
 }
 
 /**
  * A lake seen from the jetty: flat shaded primitives, the cell the player aims at, and the
  * magnet line. The scene shows public facts and the stage of the player's own cast; it holds
- * no game logic and knows nothing about what the lakebed hides.
+ * no game logic and knows nothing about what the lakebed hides. It is a second engine host
+ * (ADR 0010) without tone mapping, mounted only while the fishing panel shows it.
  */
 export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeSceneProps) {
   const palette = forLake(LAKE_PALETTES, lakeId);
@@ -166,26 +314,11 @@ export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeS
 
   return (
     <div className="dp-scene" role="img" aria-label={`The water of ${lakeById(lakeId).name}`}>
-      <Canvas
-        flat
-        dpr={[1, 2]}
-        camera={{ position: CAMERA_POSITION, fov: 40 }}
-        onCreated={({ camera }) => {
-          camera.lookAt(...CAMERA_TARGET);
-        }}
-      >
-        <color attach="background" args={[palette.sky]} />
-        <ambientLight intensity={1.5} />
-        <directionalLight position={[9, 16, 7]} intensity={1.8} />
-        <Lakebed palette={palette} />
+      <EngineCanvas toneMapping="none" dpr={[1, 2]} clearColor={palette.sky}>
+        <ViewCamera />
+        <Lights />
         <Scenery palette={palette} />
-        <Jetty />
-        {aim === undefined ? null : (
-          <mesh rotation={FLAT} position={[aim[0], 0.06, aim[2]]}>
-            <ringGeometry args={[0.66, 0.92, 4, 1, Math.PI / 4]} />
-            <meshBasicMaterial color={GEAR_COLORS.target} />
-          </mesh>
-        )}
+        {aim === undefined ? null : <AimMark at={aim} />}
         {ripples.map((ripple) => (
           <ForeignCast
             key={`${ripple.column}:${ripple.row}`}
@@ -193,7 +326,7 @@ export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeS
           />
         ))}
         <MagnetLine stage={stage} strain={strain} target={aim} reducedMotion={reducedMotion} />
-      </Canvas>
+      </EngineCanvas>
     </div>
   );
 }

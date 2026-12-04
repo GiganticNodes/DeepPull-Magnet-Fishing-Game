@@ -1,5 +1,5 @@
-import type { RapierRigidBody } from '@react-three/rapier';
-import { Euler, Quaternion } from 'three';
+import { quatFromEuler, type QuatLike } from '../../engine/math/euler.ts';
+import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 
 import { useWorldStore } from '../../state/world-store.ts';
 import { readMove } from '../input/input.ts';
@@ -111,14 +111,13 @@ const SETTLE_STEPS = 20;
 const FALL_METERS = 6;
 
 // Scratch values of the physics step: one vehicle exists, and nothing here allocates.
-const EULER = new Euler(0, 0, 0, 'YXZ');
-const ROTATION = new Quaternion();
+const ROTATION: QuatLike = { x: 0, y: 0, z: 0, w: 1 };
 const TARGET = { x: 0, y: 0, z: 0 };
 const STILL = { x: 0, y: 0, z: 0 };
 const VELOCITY = { x: 0, y: 0, z: 0 };
 
-function rotationOf(pose: GroundPose): Quaternion {
-  return ROTATION.setFromEuler(EULER.set(-pose.pitch, pose.heading, 0, 'YXZ'));
+function rotationOf(pose: GroundPose): QuatLike {
+  return quatFromEuler(ROTATION, -pose.pitch, pose.heading, 0, 'YXZ');
 }
 
 /** Puts the vehicle somewhere at once, at rest. */

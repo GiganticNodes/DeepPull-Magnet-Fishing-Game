@@ -1,35 +1,32 @@
 import { LAKE_IDS } from '@deeppull/game-data';
-import { useEffect, useMemo } from 'react';
-import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial } from 'three';
+import { StandardMaterial } from 'playcanvas';
+import { useMemo } from 'react';
 
 import { BRIDGE_CREEK } from '../../assets/manifest.ts';
 import { useLocationStore } from '../../state/location-store.ts';
-import { buildRoadMesh, type RoadGap } from '../../systems/terrain/road-mesh.ts';
+import { buildRoadMesh } from '../../systems/terrain/road-mesh.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
+import { BuiltMesh } from './BuiltMesh.tsx';
 
 /**
- * The road surfaces sit a few centimeters above the flat ground under them; a polygon offset
- * keeps them in front of it at any distance, so they never flicker into the terrain.
+ * The road surfaces sit a few centimeters above the flat ground under them; a depth bias (three's
+ * polygon offset) keeps them in front of it at any distance, so they never flicker into the
+ * terrain.
  */
-const ROAD_MATERIAL = new MeshStandardMaterial({
-  vertexColors: true,
-  flatShading: true,
-  roughness: 0.92,
-  metalness: 0,
-  polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
-});
-
-function buildGeometry(gaps: readonly RoadGap[]): BufferGeometry {
-  const mesh = buildRoadMesh(LAKE_IDS, gaps);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(mesh.positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(mesh.normals, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(mesh.colors, 3));
-  geometry.computeBoundingSphere();
-  return geometry;
-}
+const ROAD_MATERIAL = (() => {
+  const material = new StandardMaterial();
+  material.name = 'road';
+  material.diffuseVertexColor = true;
+  material.flatShading = true;
+  material.useMetalness = true;
+  material.metalness = 0;
+  // three's roughness 0.92.
+  material.gloss = 0.08;
+  material.depthBias = -2;
+  material.slopeDepthBias = -2;
+  material.update();
+  return material;
+})();
 
 /**
  * Every road of the region as one mesh and one draw call: the wide asphalt roads with their
@@ -39,17 +36,12 @@ function buildGeometry(gaps: readonly RoadGap[]): BufferGeometry {
  */
 export function Roads() {
   const creekMounted = useLocationStore((state) => state.loaded[BRIDGE_CREEK] !== undefined);
-  const geometry = useMemo(() => {
+  const road = useMemo(() => {
     const span = bridgeOf(1);
-    return buildGeometry(
+    return buildRoadMesh(
+      LAKE_IDS,
       creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [],
     );
   }, [creekMounted]);
-  useEffect(
-    () => () => {
-      geometry.dispose();
-    },
-    [geometry],
-  );
-  return <mesh geometry={geometry} material={ROAD_MATERIAL} receiveShadow />;
+  return <BuiltMesh name="roads" data={road} material={ROAD_MATERIAL} receiveShadows />;
 }

@@ -1,11 +1,14 @@
 import type { CharacterId } from '@deeppull/game-data';
-import { useFrame } from '@react-three/fiber';
+import { Quat, type Entity } from 'playcanvas';
 import { useEffect, useMemo, useRef } from 'react';
-import type { BufferGeometry, Group } from 'three';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
+import { Group } from '../../engine/scene/Group.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
-import { mergeParts } from '../../scenes/town/kit.ts';
+import { PartsMesh } from '../../scenes/town/PartsMesh.tsx';
+import { mergeParts, type MergedParts } from '../../scenes/town/kit.ts';
 import { useConversationStore } from '../../systems/interaction/conversation.ts';
 import { registerCharacters } from '../../systems/interaction/spots.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
@@ -32,9 +35,12 @@ const GESTURE_MS = 2_200;
 
 interface CharacterMeshes {
   readonly id: CharacterId;
-  readonly body: BufferGeometry;
-  readonly arm: BufferGeometry;
+  readonly body: MergedParts;
+  readonly arm: MergedParts;
 }
+
+// Scratch rotation of the frame loop.
+const TURN = new Quat();
 
 /** The arm at rest, raised in a wave, or out in a talking gesture, in radians about Z and X. */
 function armPose(
@@ -68,24 +74,14 @@ export function Characters() {
       }),
     [],
   );
-  useEffect(
-    () => () => {
-      for (const mesh of meshes) {
-        mesh.body.dispose();
-        mesh.arm.dispose();
-      }
-    },
-    [meshes],
-  );
-
   useEffect(() => registerCharacters(CHARACTER_POSES, TALK_REACH_METERS), []);
 
-  const roots = useRef<(Group | null)[]>([]);
-  const arms = useRef<(Group | null)[]>([]);
+  const roots = useRef<(Entity | null)[]>([]);
+  const arms = useRef<(Entity | null)[]>([]);
   const yaws = useRef<number[]>(ROSTER.map((id) => CHARACTER_POSES[id].heading));
 
   useFrame((state, delta) => {
-    const time = state.clock.elapsedTime;
+    const time = state.elapsed;
     const { partner } = useConversationStore.getState();
     const now = performance.now();
     for (const [index, id] of ROSTER.entries()) {
@@ -108,8 +104,11 @@ export function Characters() {
         ? goal
         : current + wrapAngle(goal - current) * Math.min(1, delta * 4);
       yaws.current[index] = next;
-      root.rotation.y = next;
-      if (!reducedMotion) root.position.y = 0.006 * Math.sin(time * 1.8 + index);
+      root.setLocalRotation(quatFromEuler(TURN, 0, next, 0));
+      if (!reducedMotion) {
+        const at = root.getLocalPosition();
+        root.setLocalPosition(at.x, 0.006 * Math.sin(time * 1.8 + index), at.z);
+      }
 
       if (arm === null || arm === undefined) continue;
       const talk = partner?.id === id && now - partner.since < GESTURE_MS;
@@ -120,7 +119,7 @@ export function Characters() {
         distance < 30 &&
         Math.sin(time * 0.9) > 0.55;
       const { x, z } = reducedMotion ? { x: 0, z: 0 } : armPose(wave, talk, time, index);
-      arm.rotation.set(x, 0, z);
+      arm.setLocalRotation(quatFromEuler(TURN, x, 0, z));
     }
   });
 
@@ -130,27 +129,27 @@ export function Characters() {
         const pose = CHARACTER_POSES[mesh.id];
         const scale = CHARACTER_LOOKS[mesh.id].scale ?? 1;
         return (
-          <group key={mesh.id} position={[pose.x, 0, pose.z]}>
-            <group
+          <Group key={mesh.id} name={mesh.id} position={[pose.x, 0, pose.z]}>
+            <Group
               ref={(group) => {
                 roots.current[index] = group;
               }}
-              rotation-y={pose.heading}
+              rotation={[0, pose.heading, 0]}
               scale={scale}
             >
               <ModelSlot id={CHARACTER_SLOTS[mesh.id]}>
-                <mesh geometry={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadow />
-                <group
+                <PartsMesh parts={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadows />
+                <Group
                   ref={(group) => {
                     arms.current[index] = group;
                   }}
                   position={[...JOINTS.shoulderRight]}
                 >
-                  <mesh geometry={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadow />
-                </group>
+                  <PartsMesh parts={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadows />
+                </Group>
               </ModelSlot>
-            </group>
-          </group>
+            </Group>
+          </Group>
         );
       })}
     </>

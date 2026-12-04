@@ -1,4 +1,15 @@
-import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import {
+  BUFFER_DYNAMIC,
+  BoundingBox,
+  Entity,
+  Mat4,
+  MeshInstance,
+  Quat,
+  Vec3,
+  VertexBuffer,
+  VertexFormat,
+  type AppBase,
+} from 'playcanvas';
 
 import {
   instancedCullDistance,
@@ -6,22 +17,26 @@ import {
   levelForDistance,
   type ModelLevel,
 } from '../../assets/model-levels.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
 
 /**
  * Every copy of one asset in a location as instanced meshes (ADR 0003 and 0008): per level of
- * detail and mesh one `InstancedMesh` of the copies that cast shadows and one of those that do
- * not, so an asset type costs a draw call per level in view (and one more in the shadow pass),
+ * detail one instanced batch of the copies that cast shadows and one of those that do not, so an
+ * asset type costs a draw call per level and part in view (and one more in the shadow pass),
  * and each copy is drawn at the one level its distance from the camera picks
  * (`instancedLevelSwitches`). Small assets vanish past their cull distance. Only large copies
  * near the camera cast shadows: the shadow map covers the near area only, and farther casters
  * would cost the shadow pass their triangles for nothing. The copies never move: only the
  * camera does, and the batches are refilled when it moved a few meters or the quality preset
  * changed.
+ *
+ * The instance matrices are world matrices (PlayCanvas draws an instance at its matrix alone),
+ * so the batch's `group` must hang under an entity at the world origin.
  */
 
 /** One copy: where it stands in the world and its whole transform. */
 export interface InstancePose {
-  readonly matrix: Matrix4;
+  readonly matrix: Mat4;
   /** Its position, for the distance to the camera. */
   readonly x: number;
   readonly y: number;
@@ -39,15 +54,107 @@ const REFRESH_METERS = 2;
  */
 const SHADOW_RADIUS_METERS = 2.5;
 
-/** The meshes of one level of the asset: the casting and the other copies of each part. */
-interface LevelMeshes {
-  readonly casting: readonly InstancedMesh[];
-  readonly plain: readonly InstancedMesh[];
+/**
+ * One instanced batch: an entity whose render component draws every part of one level, all
+ * parts reading the same instance matrices.
+ */
+class Batch {
+  readonly entity: Entity;
+  private readonly instances: readonly MeshInstance[];
+  private readonly buffer: VertexBuffer;
+  private readonly matrices: Float32Array;
+  private readonly bounds = new BoundingBox();
+  private count = 0;
+
+  constructor(app: AppBase, name: string, level: ModelLevel, capacity: number, cast: boolean) {
+    const device = app.graphicsDevice;
+    this.matrices = new Float32Array(capacity * 16);
+    this.buffer = new VertexBuffer(
+      device,
+      VertexFormat.getDefaultInstancingFormat(device),
+      capacity,
+      { usage: BUFFER_DYNAMIC, data: this.matrices },
+    );
+    this.instances = level.parts.map((part) => {
+      const instance = new MeshInstance(part.mesh, part.material);
+      // Culled by the box around the copies drawn now (three's bounding sphere of them).
+      instance.setInstancing(this.buffer, true);
+      instance.instancingCount = 0;
+      instance.visible = false;
+      return instance;
+    });
+    this.entity = new Entity(name, app);
+    this.entity.addComponent('render', {
+      meshInstances: [...this.instances],
+      castShadows: cast,
+      receiveShadows: true,
+    });
+  }
+
+  /** How many copies it draws now. */
+  get drawn(): number {
+    return this.count;
+  }
+
+  /** True when the batch casts shadows. */
+  get casts(): boolean {
+    return this.entity.render?.castShadows ?? false;
+  }
+
+  /** Writes the matrix of the copy at `slot`. */
+  set(slot: number, pose: InstancePose): void {
+    this.matrices.set(pose.matrix.data, slot * 16);
+    PLACED.setFromTransformedAabb(this.partBounds(), pose.matrix);
+    if (slot === 0) this.bounds.copy(PLACED);
+    else this.bounds.add(PLACED);
+  }
+
+  /** Shows the first `count` copies and uploads them. */
+  finish(count: number): void {
+    this.count = count;
+    for (const instance of this.instances) {
+      instance.instancingCount = count;
+      instance.visible = count > 0;
+    }
+    if (count === 0) return;
+    this.buffer.setData(this.matrices);
+    const render = this.entity.render;
+    if (render !== undefined) render.customAabb = this.bounds;
+  }
+
+  destroy(): void {
+    // The meshes belong to the levels (each holds its own reference), so they survive this.
+    this.entity.destroy();
+    this.buffer.destroy();
+  }
+
+  /** The box around every part of the level, in the model's frame. */
+  private partBounds(): BoundingBox {
+    let first = true;
+    for (const instance of this.instances) {
+      const mesh = instance.mesh;
+      if (mesh === null) continue;
+      if (first) PART.copy(mesh.aabb);
+      else PART.add(mesh.aabb);
+      first = false;
+    }
+    return PART;
+  }
+}
+
+// Scratch boxes of `Batch.set`.
+const PART = new BoundingBox();
+const PLACED = new BoundingBox();
+
+/** The batches of one level: the casting and the other copies. */
+interface LevelBatches {
+  readonly casting: Batch | undefined;
+  readonly plain: Batch;
 }
 
 export class LevelInstances {
-  readonly group = new Group();
-  private readonly meshes: readonly LevelMeshes[];
+  readonly group: Entity;
+  private readonly batches: readonly LevelBatches[];
   private readonly poses: readonly InstancePose[];
   private readonly radius: number;
   private readonly casts: boolean;
@@ -61,36 +168,39 @@ export class LevelInstances {
   private lastCast = -1;
 
   /**
-   * @param levels The levels of the asset, finest first, baked into its own frame.
+   * @param app The application whose device draws the meshes of `levels`.
+   * @param levels The levels of the asset, finest first, baked into its own frame. They stay
+   * owned by the caller (`destroyLevels`).
    * @param radius The bounding radius of its finest level at scale 1.
    */
   constructor(
+    app: AppBase,
     name: string,
     levels: readonly ModelLevel[],
     poses: readonly InstancePose[],
     radius: number,
   ) {
-    this.group.name = name;
+    this.group = new Entity(name, app);
     this.poses = poses;
     this.radius = radius;
     this.shown = new Int8Array(poses.length).fill(-1);
     this.casting = new Uint8Array(poses.length);
     this.casts = Math.max(...poses.map((pose) => pose.scale)) * radius >= SHADOW_RADIUS_METERS;
     const capacity = Math.max(1, poses.length);
-    const make = (level: ModelLevel, cast: boolean) =>
-      level.parts.map((part) => {
-        const mesh = new InstancedMesh(part.geometry, part.material, capacity);
-        mesh.name = `${name}_LOD${level.level}${cast ? '_cast' : ''}`;
-        mesh.castShadow = cast;
-        mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        mesh.count = 0;
-        mesh.visible = false;
-        this.group.add(mesh);
-        return mesh;
-      });
-    this.meshes = levels.map((level) => ({
-      casting: this.casts ? make(level, true) : [],
+    const make = (level: ModelLevel, cast: boolean) => {
+      const batch = new Batch(
+        app,
+        `${name}_LOD${level.level}${cast ? '_cast' : ''}`,
+        level,
+        capacity,
+        cast,
+      );
+      this.group.addChild(batch.entity);
+      return batch;
+    };
+    // The casting batch of a level comes before its other batch, as three's meshes did.
+    this.batches = levels.map((level) => ({
+      casting: this.casts ? make(level, true) : undefined,
       plain: make(level, false),
     }));
   }
@@ -98,9 +208,7 @@ export class LevelInstances {
   /** How many copies the batches draw now, over every level. */
   get drawn(): number {
     let total = 0;
-    for (const level of this.meshes) {
-      total += (level.casting[0]?.count ?? 0) + (level.plain[0]?.count ?? 0);
-    }
+    for (const level of this.batches) total += (level.casting?.drawn ?? 0) + level.plain.drawn;
     return total;
   }
 
@@ -112,6 +220,18 @@ export class LevelInstances {
   /** Which copies cast shadows now, for tests and the debug overlay. */
   get castingCopies(): readonly boolean[] {
     return [...this.casting].map((value) => value === 1);
+  }
+
+  /**
+   * The copies each batch draws now, casting batch then other batch per level (a level without
+   * casters has no casting batch), and whether that batch casts shadows.
+   */
+  get batchCounts(): readonly { readonly drawn: number; readonly casts: boolean }[] {
+    return this.batches.flatMap((level) =>
+      [level.casting, level.plain]
+        .filter((batch): batch is Batch => batch !== undefined)
+        .map((batch) => ({ drawn: batch.drawn, casts: batch.casts })),
+    );
   }
 
   /**
@@ -141,8 +261,8 @@ export class LevelInstances {
     [this.lastNear, this.lastFar] = lodDistances;
     this.lastCast = castDistance;
 
-    const casting = this.meshes.map(() => 0);
-    const plain = this.meshes.map(() => 0);
+    const casting = this.batches.map(() => 0);
+    const plain = this.batches.map(() => 0);
     for (const [index, pose] of this.poses.entries()) {
       const size = this.radius * pose.scale;
       const distance = Math.hypot(pose.x - x, pose.y - y, pose.z - z);
@@ -153,58 +273,59 @@ export class LevelInstances {
           : levelForDistance(
               distance,
               instancedLevelSwitches(size, lodDistances),
-              this.meshes.length,
+              this.batches.length,
               current < 0 ? undefined : current,
             );
       this.shown[index] = level;
-      const meshes = this.meshes[level];
-      if (level < 0 || meshes === undefined) {
+      const batches = this.batches[level];
+      if (level < 0 || batches === undefined) {
         this.casting[index] = 0;
         continue;
       }
       const casts =
-        this.casts && castDistance > 0 && Math.hypot(pose.x - x, pose.z - z) <= castDistance + size;
+        batches.casting !== undefined &&
+        castDistance > 0 &&
+        Math.hypot(pose.x - x, pose.z - z) <= castDistance + size;
       this.casting[index] = casts ? 1 : 0;
       const counts = casts ? casting : plain;
       const slot = counts[level] ?? 0;
-      for (const mesh of casts ? meshes.casting : meshes.plain) mesh.setMatrixAt(slot, pose.matrix);
+      const batch = casts ? batches.casting : batches.plain;
+      batch.set(slot, pose);
       counts[level] = slot + 1;
     }
-    for (const [level, meshes] of this.meshes.entries()) {
-      finish(meshes.casting, casting[level] ?? 0);
-      finish(meshes.plain, plain[level] ?? 0);
+    for (const [level, batches] of this.batches.entries()) {
+      batches.casting?.finish(casting[level] ?? 0);
+      batches.plain.finish(plain[level] ?? 0);
     }
   }
 
+  /** Frees the batches; the meshes of the levels stay with their owner. */
   dispose(): void {
-    for (const level of this.meshes) {
-      for (const mesh of [...level.casting, ...level.plain]) {
-        this.group.remove(mesh);
-        mesh.dispose();
-      }
+    for (const level of this.batches) {
+      level.casting?.destroy();
+      level.plain.destroy();
+    }
+    this.group.destroy();
+  }
+}
+
+/**
+ * Releases the meshes of baked levels (`modelLevels`, `loadedModelLevels`): each holds a
+ * reference of its own, so it is destroyed once no batch draws it any more.
+ */
+export function destroyLevels(levels: readonly ModelLevel[]): void {
+  for (const level of levels) {
+    for (const { mesh } of level.parts) {
+      mesh.decRefCount();
+      if (mesh.refCount < 1) mesh.destroy();
     }
   }
 }
 
-/** Shows the first `count` copies of each mesh and uploads only them. */
-function finish(meshes: readonly InstancedMesh[], count: number): void {
-  for (const mesh of meshes) {
-    mesh.count = count;
-    mesh.visible = count > 0;
-    if (count === 0) continue;
-    mesh.instanceMatrix.clearUpdateRanges();
-    mesh.instanceMatrix.addUpdateRange(0, count * 16);
-    mesh.instanceMatrix.needsUpdate = true;
-    // The bounds of the copies drawn now, so a batch behind the camera is culled.
-    mesh.computeBoundingSphere();
-  }
-}
-
-// Scratch values of `placementMatrix`.
-const POSITION = new Vector3();
-const TURN = new Quaternion();
-const SCALE = new Vector3();
-const UP = new Vector3(0, 1, 0);
+// Scratch values of `poseMatrix`.
+const POSITION = new Vec3();
+const TURN = new Quat();
+const SCALE = new Vec3();
 
 /** The world matrix of a translation, a turn about +Y, and a uniform scale. */
 export function poseMatrix(
@@ -213,11 +334,11 @@ export function poseMatrix(
   z: number,
   yaw: number,
   scale: number,
-  out = new Matrix4(),
-): Matrix4 {
-  return out.compose(
+  out = new Mat4(),
+): Mat4 {
+  return out.setTRS(
     POSITION.set(x, y, z),
-    TURN.setFromAxisAngle(UP, yaw),
+    quatFromEuler(TURN, 0, yaw, 0),
     SCALE.set(scale, scale, scale),
   );
 }

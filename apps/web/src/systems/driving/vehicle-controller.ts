@@ -1,4 +1,4 @@
-import type { RapierContext } from '@react-three/rapier';
+import type { RapierWorld } from '../../engine/physics/rapier.ts';
 
 import type { DriveCommand } from './handling.ts';
 import {
@@ -16,8 +16,8 @@ import {
  * with the springs, the engine, the brakes, and the tire grip.
  */
 
-/** The controller as `@react-three/rapier` creates it, without a direct Rapier dependency. */
-export type VehicleController = ReturnType<RapierContext['world']['createVehicleController']>;
+/** The controller as the physics world of the engine creates it (ADR 0010). */
+export type VehicleController = ReturnType<RapierWorld['createVehicleController']>;
 
 const UP_AXIS = 1;
 const FORWARD_AXIS = 2;

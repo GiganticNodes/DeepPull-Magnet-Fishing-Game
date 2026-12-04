@@ -1,12 +1,6 @@
-import {
-  AnimationMixer,
-  LoopOnce,
-  LoopRepeat,
-  type AnimationAction,
-  type AnimationClip,
-  type Object3D,
-} from 'three';
+import { AnimClip, AnimEvaluator, AnimTrack, DefaultAnimBinder, type GraphNode } from 'playcanvas';
 
+import type { LoadedModel } from '../../assets/loaders.ts';
 import {
   JOG_CLIP_SPEED,
   WALK_CLIP_SPEED,
@@ -26,19 +20,64 @@ function groupOf(clip: PlayerClip): PlayerClip {
   return GAIT.has(clip) ? 'walk' : clip;
 }
 
+/** One animation of the model: its track and the glTF extras of its animation. */
+export interface PlayerClipSource {
+  readonly track: AnimTrack;
+  /** The animation's glTF extras (three's `clip.userData`): the gait clips carry `speed`. */
+  readonly extras?: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The animations of a loaded model with the glTF extras of each. PlayCanvas's GLB parser keeps
+ * the extras of an animation only in the raw glTF of the container (`data.gltf`, not part of
+ * its typed surface), so they are read from there with every step checked; without them the
+ * gait falls back to the documented clip speeds (`WALK_CLIP_SPEED`, `JOG_CLIP_SPEED`).
+ */
+export function clipSources(model: LoadedModel): readonly PlayerClipSource[] {
+  const data: unknown = (model as unknown as { readonly data?: unknown }).data;
+  const gltf = isRecord(data) ? data.gltf : undefined;
+  const animations = isRecord(gltf) && Array.isArray(gltf.animations) ? gltf.animations : [];
+  const sources: PlayerClipSource[] = [];
+  for (const [index, asset] of model.animations.entries()) {
+    const track = asset.resource;
+    if (!(track instanceof AnimTrack)) continue;
+    const animation: unknown = animations[index];
+    sources.push({ track, extras: isRecord(animation) ? animation.extras : undefined });
+  }
+  return sources;
+}
+
+/** A clip of the model with the state three's `AnimationAction` kept. */
+interface Action {
+  readonly clip: AnimClip;
+  /** How fast it plays when it is not a gait clip: 1 as authored, 0 to hold its pose. */
+  timeScale: number;
+  /** True between `play` and `stop`, as three's active actions. */
+  running: boolean;
+}
+
 /**
  * Plays the clips of the player model on its skeleton: one clip at a time, cross-faded, with
  * the walk and the jog blended by the ground speed at one shared gait phase, so the legs of the
  * two line up and the soles stay planted at any speed. Which clip plays is chosen by
- * `selectPlayerClip`; this class only drives three's mixer. One instance per mounted model.
+ * `selectPlayerClip`; this class only drives PlayCanvas's animation evaluator. One instance per
+ * mounted model.
  *
- * The weights are set here every frame instead of with three's fades, so that the cross-fade
- * and the gait blend never fight, and they always add up to one: a blend never pulls the
- * skeleton toward its rest pose.
+ * The weights are set here every frame instead of with fades of the engine, so that the
+ * cross-fade and the gait blend never fight, and they always add up to one: a blend never pulls
+ * the skeleton toward its rest pose. The evaluator blends its clips one after the other (the
+ * first sets the pose, each next one is mixed in by its blend weight), so each clip gets its
+ * share of the running total as its blend weight: the result is the weighted average three's
+ * mixer made of the same weights.
  */
 export class PlayerAnimator {
-  private readonly mixer: AnimationMixer;
-  private readonly actions = new Map<PlayerClip, AnimationAction>();
+  private readonly evaluator: AnimEvaluator;
+  /** The clips, in the order the evaluator blends them. */
+  private readonly actions = new Map<PlayerClip, Action>();
   /** How present each clip group is, 0 to 1, while it fades in or out. */
   private readonly presence = new Map<PlayerClip, number>();
   private playing: PlayerClip | undefined;
@@ -52,24 +91,21 @@ export class PlayerAnimator {
   /** The ground speed of the jog clip, from its glTF extras, or undefined without a jog. */
   readonly jogClipSpeed: number | undefined;
 
-  constructor(root: Object3D, clips: readonly AnimationClip[]) {
-    this.mixer = new AnimationMixer(root);
+  constructor(root: GraphNode, clips: readonly PlayerClipSource[]) {
+    this.evaluator = new AnimEvaluator(new DefaultAnimBinder(root));
     let walkSpeed: number | undefined;
     let jogSpeed: number | undefined;
-    for (const clip of clips) {
-      if (!isPlayerClip(clip.name) || this.actions.has(clip.name)) continue;
-      const action = this.mixer.clipAction(clip);
-      if (playsOnce(clip.name)) {
-        action.setLoop(LoopOnce, 1);
-        action.clampWhenFinished = true;
-      } else {
-        action.setLoop(LoopRepeat, Infinity);
-      }
-      // The gait clips are posed by the shared phase, never by the mixer's clock.
-      if (GAIT.has(clip.name)) action.timeScale = 0;
-      this.actions.set(clip.name, action);
-      if (clip.name === 'walk') walkSpeed = clipSpeedOf(clip.userData, WALK_CLIP_SPEED);
-      if (clip.name === 'jog') jogSpeed = clipSpeedOf(clip.userData, JOG_CLIP_SPEED);
+    for (const { track, extras } of clips) {
+      const name = track.name;
+      if (!isPlayerClip(name) || this.actions.has(name)) continue;
+      // Once clips stop on their last frame (three's `LoopOnce` with `clampWhenFinished`); the
+      // gait clips are posed by the shared phase, never by the evaluator's clock.
+      const clip = new AnimClip(track, 0, GAIT.has(name) ? 0 : 1, false, !playsOnce(name));
+      clip.blendWeight = 0;
+      this.evaluator.addClip(clip);
+      this.actions.set(name, { clip, timeScale: 1, running: false });
+      if (name === 'walk') walkSpeed = clipSpeedOf(extras, WALK_CLIP_SPEED);
+      if (name === 'jog') jogSpeed = clipSpeedOf(extras, JOG_CLIP_SPEED);
     }
     this.walkClipSpeed = walkSpeed ?? clipSpeedOf(undefined);
     this.jogClipSpeed = jogSpeed;
@@ -107,12 +143,15 @@ export class PlayerAnimator {
     for (const member of members) {
       const action = this.actions.get(member);
       if (action === undefined) continue;
-      if (!GAIT.has(member) || !action.isRunning()) {
-        action.reset();
-        if (GAIT.has(member)) action.timeScale = 0;
+      if (GAIT.has(member)) {
+        // Posed by the phase: it only has to run.
+        action.clip.resume();
+      } else {
+        // From its first frame, at its own pace.
+        action.clip.speed = action.timeScale;
+        action.clip.play();
       }
-      action.enabled = true;
-      action.play();
+      action.running = true;
     }
     if (first) {
       this.presence.clear();
@@ -128,7 +167,9 @@ export class PlayerAnimator {
   setTimeScale(clip: PlayerClip, scale: number): void {
     if (GAIT.has(clip)) return;
     const action = this.actions.get(clip);
-    if (action !== undefined) action.timeScale = scale;
+    if (action === undefined) return;
+    action.timeScale = scale;
+    action.clip.speed = scale;
   }
 
   /** The ground speed of the figure this frame, in meters per second: it drives the gait. */
@@ -142,20 +183,26 @@ export class PlayerAnimator {
     this.advancePresence(step);
     this.advanceGait(step);
     this.applyWeights();
-    this.mixer.update(step);
+    this.evaluator.update(step);
   }
 
   /**
    * Stops every clip and forgets what played, so the next `play` starts afresh. The animator
-   * stays usable: in development React runs an effect's cleanup and mounts again while the
-   * memoized animator lives on, and uncaching the mixer's bindings here would break the next
-   * `play`. The mixer and its bindings go with the model's copy of the scene.
+   * stays usable: React may run an effect's cleanup and mount again while the animator lives
+   * on (a remount in development once broke the next `play` this way), so the evaluator and its
+   * bindings stay; they go with the model's entities.
    */
   dispose(): void {
-    this.mixer.stopAllAction();
+    for (const action of this.actions.values()) this.stop(action);
     this.presence.clear();
     this.playing = undefined;
     this.gaitPhase = 0;
+  }
+
+  private stop(action: Action): void {
+    action.clip.stop();
+    action.running = false;
+    action.clip.blendWeight = 0;
   }
 
   /** Moves every group toward full presence (the one playing) or none, linearly over the fade. */
@@ -167,7 +214,8 @@ export class PlayerAnimator {
       if (next <= 0 && group !== this.playing) {
         this.presence.delete(group);
         for (const clip of group === 'walk' ? (['walk', 'jog'] as const) : [group]) {
-          this.actions.get(clip)?.stop();
+          const action = this.actions.get(clip);
+          if (action !== undefined) this.stop(action);
         }
       } else {
         this.presence.set(group, next);
@@ -178,34 +226,40 @@ export class PlayerAnimator {
   /** Advances the shared gait phase and poses the walk and the jog at it. */
   private advanceGait(delta: number): void {
     if (!this.presence.has('walk')) return;
-    const walk = this.actions.get('walk');
-    const jog = this.actions.get('jog');
+    const walk = this.actions.get('walk')?.clip;
+    const jog = this.actions.get('jog')?.clip;
     const share = this.jogShare;
-    const walkStride = this.walkClipSpeed * (walk?.getClip().duration ?? 0);
+    const walkStride = this.walkClipSpeed * (walk?.track.duration ?? 0);
     const jogStride =
-      jog === undefined
-        ? walkStride
-        : (this.jogClipSpeed ?? JOG_CLIP_SPEED) * jog.getClip().duration;
+      jog === undefined ? walkStride : (this.jogClipSpeed ?? JOG_CLIP_SPEED) * jog.track.duration;
     const cycles = gaitCyclesPerSecond(this.groundSpeed, walkStride, jogStride, share);
     this.gaitPhase = (this.gaitPhase + cycles * delta) % 1;
-    for (const action of [walk, jog]) {
-      if (action === undefined) continue;
-      action.time = this.gaitPhase * action.getClip().duration;
+    for (const clip of [walk, jog]) {
+      if (clip === undefined) continue;
+      clip.time = this.gaitPhase * clip.track.duration;
     }
   }
 
-  /** Gives every action its weight: presence, split by the gait share, normalized to one. */
+  /** Gives every clip its weight: presence, split by the gait share, normalized to one. */
   private applyWeights(): void {
     const share = this.jogShare;
     let total = 0;
     for (const value of this.presence.values()) total += value;
     const scale = total > 0 ? 1 / total : 0;
+    // Blended in order: each clip's blend weight is its share of the weights so far, so the
+    // first sets the pose and the sum comes out as the weighted average.
+    let sofar = 0;
     for (const [clip, action] of this.actions) {
-      const presence = this.presence.get(groupOf(clip)) ?? 0;
+      const presence = action.running ? (this.presence.get(groupOf(clip)) ?? 0) : 0;
       let weight = presence * scale;
       if (clip === 'walk') weight *= 1 - share;
       if (clip === 'jog') weight *= share;
-      action.setEffectiveWeight(weight);
+      if (weight <= 0) {
+        action.clip.blendWeight = 0;
+        continue;
+      }
+      sofar += weight;
+      action.clip.blendWeight = weight / sofar;
     }
   }
 }

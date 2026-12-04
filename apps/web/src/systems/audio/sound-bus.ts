@@ -4,7 +4,7 @@ import { CLEAR_DAY, type OutdoorConditions } from './soundscape.ts';
 /**
  * How the rest of the game talks to the audio system without loading it: a screen asks for a
  * sound (`emitSound('buy')` once a purchase is paid), and the living world reports night and
- * rain. Both are cheap no-ops while no audio runs, and nothing here imports three, so DOM code
+ * rain. Both are cheap no-ops while no audio runs, and nothing here imports the engine, so DOM code
  * of the landing bundle may call it.
  */
 

@@ -1,14 +1,15 @@
-import { useFrame } from '@react-three/fiber';
-import { useRapier } from '@react-three/rapier';
-import { Suspense, use, useEffect, useMemo, type ReactNode } from 'react';
-import { AnimationMixer, LoopRepeat, Vector3, type Group, type Object3D } from 'three';
-import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { useParent } from '@playcanvas/react/hooks';
+import { Vec3, type AppBase, type Entity } from 'playcanvas';
+import { Suspense, use, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { ErrorBoundary } from '../../app/ErrorBoundary.tsx';
-import { loadLocation, loadModel } from '../../assets/loaders.ts';
+import { loadLocation, loadModel, type LoadedModel } from '../../assets/loaders.ts';
 import { assetUrl, locationAvailable, type LocationSlug } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { RAD_TO_DEG } from '../../engine/math/scalar.ts';
+import { usePhysics } from '../../engine/physics/physics-context.ts';
+import { ModelAnimator, modelTracks } from '../../entities/characters/model-animator.ts';
 import { useLocationStore, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import {
@@ -21,38 +22,58 @@ import { QUALITY_PRESETS, shadowCastDistance } from '../../systems/quality.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { LAKE_AREA_RADIUS_METERS } from '../../systems/world-layout.ts';
 import { openGroundHole } from '../world/ground-holes.ts';
-import { buildLocation, idleStart, type AnimatedPlacement } from './location-build.ts';
+import {
+  buildLocation,
+  idleStart,
+  type AnimatedPlacement,
+  type BuiltLocation,
+} from './location-build.ts';
 
 interface LocationModels {
-  readonly ground: GLTF | undefined;
-  readonly models: ReadonlyMap<string, GLTF | undefined>;
+  readonly ground: LoadedModel | undefined;
+  readonly models: ReadonlyMap<string, LoadedModel | undefined>;
 }
 
-const modelLoads = new Map<LocationSlug, Promise<LocationModels>>();
+/** Models live on the device of the application that loaded them: one load per application. */
+const modelLoads = new WeakMap<AppBase, Map<LocationSlug, Promise<LocationModels>>>();
 
-/** Loads the ground and every model a location places, once per visit. */
-function loadLocationModels(data: LocationData): Promise<LocationModels> {
-  let pending = modelLoads.get(data.location);
+/** Loads the ground and every model a location places, once per visit and application. */
+function loadLocationModels(app: AppBase, data: LocationData): Promise<LocationModels> {
+  let loads = modelLoads.get(app);
+  if (loads === undefined) {
+    loads = new Map();
+    modelLoads.set(app, loads);
+  }
+  let pending = loads.get(data.location);
   if (pending === undefined) {
     const urls = [...new Set(data.placements.map((placement) => placement.model))];
     pending = Promise.all([
-      loadModel(assetUrl(data.groundModel)),
-      ...urls.map((url) => loadModel(assetUrl(url))),
+      loadModel(app, assetUrl(data.groundModel)),
+      ...urls.map((url) => loadModel(app, assetUrl(url))),
     ]).then(([ground, ...models]) => ({
       ground,
       models: new Map(urls.map((url, index) => [url, models[index]])),
     }));
-    modelLoads.set(data.location, pending);
+    loads.set(data.location, pending);
   }
   return pending;
 }
 
-// Scratch vector of the frame loops.
-const WORLD = new Vector3();
+// Scratch vectors of the frame loops.
+const WORLD = new Vec3();
+const CAMERA = new Vec3();
+
+/** One animal as placed: its entity tree, its idle, and its levels of detail. */
+interface PlacedAnimal {
+  readonly entity: Entity;
+  readonly animator: ModelAnimator;
+  readonly levels: LevelSwitch;
+  readonly radius: number;
+}
 
 /**
  * An animal of the layout: its own skinned copy, idling, at one level of detail. It hangs under
- * the location's root, so it hides with the location, and while it is hidden its mixer and its
+ * the location's root, so it hides with the location, and while it is hidden its clips and its
  * level of detail do not run.
  */
 function Animal({
@@ -60,61 +81,73 @@ function Animal({
   root,
 }: {
   readonly placement: AnimatedPlacement;
-  readonly root: Group;
+  readonly root: Entity;
 }) {
   const reducedMotion = useReducedMotion();
-  const model = useMemo(() => {
-    const scene: Object3D = clone(placement.gltf.scene);
-    scene.matrixAutoUpdate = false;
-    scene.matrix.copy(placement.matrix);
-    scene.matrixWorldNeedsUpdate = true;
-    const mixer = new AnimationMixer(scene);
-    const idle = placement.gltf.animations.find((clip) => clip.name === 'idle');
-    if (idle !== undefined) {
-      const action = mixer.clipAction(idle);
-      action.setLoop(LoopRepeat, Infinity);
-      action.time = idleStart(placement.index, idle.duration);
-      action.play();
+  const [animal, setAnimal] = useState<PlacedAnimal | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const entity = placement.model.instantiateRenderEntity({
+      castShadows: false,
+      receiveShadows: false,
+    });
+    entity.setLocalPosition(placement.x, placement.y, placement.z);
+    entity.setLocalEulerAngles(0, placement.yaw * RAD_TO_DEG, 0);
+    entity.setLocalScale(placement.scale, placement.scale, placement.scale);
+    root.addChild(entity);
+    const animator = new ModelAnimator(entity, modelTracks(placement.model));
+    const idleTrack = modelTracks(placement.model).find((track) => track.name === 'idle');
+    if (idleTrack !== undefined) {
+      animator.play('idle', { loop: true, time: idleStart(placement.index, idleTrack.duration) });
     }
-    return { scene, mixer, levels: new LevelSwitch(scene), radius: finestBounds(scene).radius };
-  }, [placement]);
-  useEffect(
-    () => () => {
-      model.mixer.stopAllAction();
-    },
-    [model],
-  );
+    setAnimal({
+      entity,
+      animator,
+      levels: new LevelSwitch(entity),
+      radius: finestBounds(entity).radius,
+    });
+    return () => {
+      setAnimal(undefined);
+      animator.destroy();
+      entity.destroy();
+    };
+  }, [placement, root]);
+
   useFrame(({ camera }, delta) => {
-    if (!root.visible) return;
-    WORLD.setFromMatrixPosition(model.scene.matrixWorld);
+    if (animal === undefined || !root.enabled) return;
+    WORLD.copy(animal.entity.getPosition());
+    CAMERA.copy(camera.getPosition());
     const { lodDistances } = QUALITY_PRESETS[useWorldStore.getState().quality];
-    model.levels.update(
-      camera.position.distanceTo(WORLD),
-      levelSwitches(model.radius, lodDistances),
-    );
-    model.mixer.update(reducedMotion ? 0 : delta);
+    animal.levels.update(CAMERA.distance(WORLD), levelSwitches(animal.radius, lodDistances));
+    animal.animator.update(reducedMotion ? 0 : delta);
   });
-  return <primitive object={model.scene} />;
+  return null;
 }
 
 function LoadedLocation({ slug, fallback }: { slug: LocationSlug; fallback: ReactNode }) {
+  const { app } = useEngine();
+  const parent = useParent();
+  const physics = usePhysics();
   const data = use(loadLocation(slug));
-  const { ground, models } = use(loadLocationModels(data));
-  const { world, rapier } = useRapier();
-  const built = useMemo(
-    () => (ground === undefined ? undefined : buildLocation(data, ground, models)),
-    [data, ground, models],
-  );
-  useEffect(
-    () => () => {
-      built?.dispose();
-    },
-    [built],
-  );
+  const { ground, models } = use(loadLocationModels(app, data));
+  const [built, setBuilt] = useState<BuiltLocation | undefined>(undefined);
+
+  // The entities of the location, made in an effect so StrictMode's second mount builds anew.
+  useLayoutEffect(() => {
+    if (ground === undefined) return undefined;
+    const location = buildLocation(app, data, ground, models);
+    parent.addChild(location.root);
+    setBuilt(location);
+    return () => {
+      setBuilt(undefined);
+      location.dispose();
+    };
+  }, [app, parent, data, ground, models]);
 
   // The fixed colliders, the hole in the region terrain, and the entry in the location store.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (built === undefined) return;
+    const { world, rapier } = physics;
     const colliders = built.colliders.map((mesh) =>
       world.createCollider(rapier.ColliderDesc.trimesh(mesh.vertices, mesh.indices)),
     );
@@ -133,6 +166,7 @@ function LoadedLocation({ slug, fallback }: { slug: LocationSlug; fallback: Reac
     return () => {
       useLocationStore.getState().unmount(slug, mounted);
       closeHole();
+      if (!physics.alive()) return;
       for (const collider of colliders) {
         try {
           // Rapier returns null for a handle it no longer knows, whatever its types say.
@@ -143,16 +177,16 @@ function LoadedLocation({ slug, fallback }: { slug: LocationSlug; fallback: Reac
         }
       }
     };
-  }, [built, world, rapier, slug]);
+  }, [built, physics, slug]);
 
   useFrame(({ camera }) => {
     if (built === undefined) return;
     const preset = QUALITY_PRESETS[useWorldStore.getState().quality];
     const { lodDistances, loadRadius } = preset;
-    const visible = locationVisible(camera.position, built.frame.origin, loadRadius);
-    built.root.visible = visible;
+    const { x, y, z } = CAMERA.copy(camera.getPosition());
+    const visible = locationVisible(CAMERA, built.frame.origin, loadRadius);
+    built.root.enabled = visible;
     if (!visible) return;
-    const { x, y, z } = camera.position;
     // The ground is one large model: its level follows the distance to its edge.
     const fromCenter = Math.hypot(x - built.frame.origin.x, z - built.frame.origin.z);
     built.ground.update(Math.max(0, fromCenter - LAKE_AREA_RADIUS_METERS), lodDistances);
@@ -162,11 +196,11 @@ function LoadedLocation({ slug, fallback }: { slug: LocationSlug; fallback: Reac
 
   if (built === undefined) return fallback;
   return (
-    <primitive object={built.root}>
+    <>
       {built.animated.map((placement) => (
         <Animal key={placement.key} placement={placement} root={built.root} />
       ))}
-    </primitive>
+    </>
   );
 }
 
@@ -181,7 +215,7 @@ function StreamedLocation({ slug, children }: LocationSceneProps) {
     if (useLocationStore.getState().requested[slug] === true) return;
     const { loadRadius } = QUALITY_PRESETS[useWorldStore.getState().quality];
     // A rare event (once per location and visit): the only store write of this loop.
-    if (shouldStreamIn(camera.position, center, loadRadius)) {
+    if (shouldStreamIn(CAMERA.copy(camera.getPosition()), center, loadRadius)) {
       useLocationStore.getState().request(slug);
     }
   });

@@ -1,7 +1,12 @@
-import { MeshStandardMaterial } from 'three';
+import { SHADERLANGUAGE_GLSL, StandardMaterial, type Material } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import { createHoledMaterial, insideGroundHoles, openGroundHole } from './ground-holes.ts';
+
+/** The value a material hands its shader for a uniform. */
+function parameter(material: Material, name: string): unknown {
+  return (material.getParameter(name) as { readonly data: unknown } | undefined)?.data;
+}
 
 describe('ground holes', () => {
   it('leave the terrain out inside a location disc while it is open', () => {
@@ -43,8 +48,28 @@ describe('ground holes', () => {
   });
 
   it('give copies of a material one shared program', () => {
-    const material = createHoledMaterial(new MeshStandardMaterial({ vertexColors: true }));
-    expect(material.vertexColors).toBe(true);
-    expect(material.customProgramCacheKey()).toBe('deeppull-ground-holes');
+    const base = new StandardMaterial();
+    base.diffuseVertexColor = true;
+    const first = createHoledMaterial(base);
+    const second = createHoledMaterial(base);
+    expect(first).toBeInstanceOf(StandardMaterial);
+    expect(first.diffuseVertexColor).toBe(true);
+    // The base keeps its own shader; the copies carry the same chunks, so they share a program.
+    expect(base.hasShaderChunks).toBe(false);
+    const chunks = first.getShaderChunks(SHADERLANGUAGE_GLSL);
+    expect(chunks.get('litUserMainStartPS')).toContain('discard');
+    expect(chunks.get('litUserDeclarationPS')).toContain('uHoleDiscs');
+    expect(second.getShaderChunks(SHADERLANGUAGE_GLSL).key).toBe(chunks.key);
+  });
+
+  it('hand every holed material the holes open now', () => {
+    const material = createHoledMaterial(new StandardMaterial());
+    expect(parameter(material, 'uHoleDiscCount')).toBe(0);
+    const close = openGroundHole('test:params', { kind: 'disc', x: 10, z: 20, radius: 3 });
+    expect(parameter(material, 'uHoleDiscCount')).toBe(1);
+    const discs = parameter(material, 'uHoleDiscs[0]') as Float32Array;
+    expect(Array.from(discs.subarray(0, 4))).toEqual([10, 20, 9, 0]);
+    close();
+    expect(parameter(material, 'uHoleDiscCount')).toBe(0);
   });
 });

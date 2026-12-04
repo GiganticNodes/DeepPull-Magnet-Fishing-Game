@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
+import type { Entity } from 'playcanvas';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Group } from 'three';
 
+import { useFrame } from '../../engine/host/engine-context.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { requestSpawn } from '../player/player-state.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
@@ -38,7 +38,7 @@ export function VehicleRig() {
   const quality = useWorldStore((state) => state.quality);
   const departure = useDriveStore((state) => state.departure);
   const [machine] = useState(() => createVehicleMachine(useDriveStore.getState().rescues));
-  const anchor = useRef<Group>(null);
+  const anchor = useRef<Entity | null>(null);
   const drivingSince = useRef(0);
 
   const phase = drivePhase(area, trip, departure);

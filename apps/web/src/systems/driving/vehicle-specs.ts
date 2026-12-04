@@ -9,7 +9,7 @@ import type { ModelSlotId } from '../../assets/manifest.ts';
  * with the origin at the base center, +Z forward, and Y up (PRD 15.1).
  */
 
-/** Gravity of the physics world, as `@react-three/rapier` sets it by default. */
+/** Gravity of the physics world (`WORLD_SETTINGS` of the engine, ADR 0010). */
 export const GRAVITY = 9.81;
 
 /** The normal pace of a drive (PRD 8.3): "Drive for me" follows the road at this speed. */

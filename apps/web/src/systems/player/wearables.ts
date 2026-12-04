@@ -1,5 +1,5 @@
 import { COSMETIC_SLOTS, type CosmeticCategory } from '@deeppull/game-data';
-import { Bone, Matrix4, PropertyBinding, Skeleton, SkinnedMesh, type Object3D } from 'three';
+import { Mat4, Quat, Vec3, type Entity, type GraphNode, type Skin } from 'playcanvas';
 
 import type { CatalogModelId } from '../../assets/manifest.ts';
 import { cosmeticById, equippedOf } from '../../knowledge/cosmetics.ts';
@@ -116,111 +116,127 @@ export function wearsVest(worn: readonly WornWearable[]): boolean {
 
 // Bones by name.
 
+/** three's reserved characters of animation track paths. */
+const RESERVED = /[[\].:/]/g;
+
 /**
- * The name GLTFLoader gives a node: `mixamorig:Head` becomes `mixamorigHead`, because three
- * reserves `:` and `.` in animation track paths. Comparing keys matches a bone whether it is
- * named the glTF way or the three way.
+ * A bone name with whitespace turned into `_` and the characters `[ ] . : /` removed, the way
+ * three's `PropertyBinding.sanitizeNodeName` named nodes: `mixamorig:Head` becomes
+ * `mixamorigHead`. PlayCanvas keeps the glTF names (ADR 0010), but the boot tuck data and older
+ * exports may use either spelling, so lookups compare keys and match a bone named either way.
  */
 export function boneKey(name: string): string {
-  return PropertyBinding.sanitizeNodeName(name);
+  return name.replace(/\s/g, '_').replace(RESERVED, '');
 }
 
-/** Every bone under a root by its key. The first bone of a name wins. */
-export function bonesByKey(root: Object3D): ReadonlyMap<string, Bone> {
-  const bones = new Map<string, Bone>();
-  root.traverse((object) => {
-    if (!(object instanceof Bone)) return;
-    const key = boneKey(object.name);
-    // `instanceof` narrows to `Bone<any>`; the event map plays no part here.
-    if (!bones.has(key)) bones.set(key, object as Bone);
+/**
+ * Every node under a root (the root itself excluded) by its key, the first of a name in depth
+ * first order winning. PlayCanvas has no bone type: the joints of a skin are plain nodes, found
+ * by their glTF names.
+ */
+export function bonesByKey(root: GraphNode): ReadonlyMap<string, GraphNode> {
+  const bones = new Map<string, GraphNode>();
+  root.forEach((node) => {
+    if (node === root) return;
+    const key = boneKey(node.name);
+    if (!bones.has(key)) bones.set(key, node);
   });
   return bones;
 }
 
 /** The bone of a glTF name, or undefined when the model has none of that name. */
-export function boneNamed(bones: ReadonlyMap<string, Bone>, name: string): Bone | undefined {
+export function boneNamed(
+  bones: ReadonlyMap<string, GraphNode>,
+  name: string,
+): GraphNode | undefined {
   return bones.get(boneKey(name));
 }
 
 /**
- * A new skeleton for a wearable's skinned mesh made of the player's bones, matched by name in
- * the order of the mesh's own joints, with the mesh's own inverse bind matrices. Undefined when
- * the player lacks one of the joints: the wearable then cannot follow the player.
+ * The player's bones for a wearable's skin, matched by name in the order of the skin's joints.
+ * Undefined when the player lacks one of the joints, or names it differently: the engine binds a
+ * skin to the bones of its exact glTF names, so the wearable then cannot follow the player.
  */
 export function playerSkeletonFor(
-  mesh: SkinnedMesh,
-  playerBones: ReadonlyMap<string, Bone>,
-): Skeleton | undefined {
-  const bones: Bone[] = [];
-  for (const own of mesh.skeleton.bones) {
-    const bone = playerBones.get(boneKey(own.name));
-    if (bone === undefined) return undefined;
+  skin: Skin,
+  playerBones: ReadonlyMap<string, GraphNode>,
+): readonly GraphNode[] | undefined {
+  const bones: GraphNode[] = [];
+  for (const name of skin.boneNames) {
+    const bone = boneNamed(playerBones, name);
+    if (bone?.name !== name) return undefined;
     bones.push(bone);
   }
-  return new Skeleton(
-    bones,
-    mesh.skeleton.boneInverses.map((inverse) => inverse.clone()),
-  );
+  return bones;
 }
 
 /**
  * Binds every skinned mesh of a wearable to the player's bones by name, then takes the
- * wearable's own copy of the skeleton out of it. In the attached bind mode a skinned mesh is
- * placed by its bones alone, so the wearable can hang anywhere under the player.
+ * wearable's own copy of the skeleton out of it. The render components of the wearable take the
+ * player's root as their root bone, so the engine resolves their skins against the player's
+ * skeleton (and again whenever a level of detail is switched back on). A skinned mesh is placed
+ * by its bones alone, so the wearable can hang anywhere under the player.
  *
  * @returns False, with the wearable left untouched, when it has no skinned mesh or the player
  *   lacks one of its joints.
  */
 export function bindSkinnedWearable(
-  wearable: Object3D,
-  playerBones: ReadonlyMap<string, Bone>,
+  wearable: Entity,
+  playerRoot: Entity,
+  playerBones: ReadonlyMap<string, GraphNode>,
 ): boolean {
-  const meshes: SkinnedMesh[] = [];
-  wearable.traverse((object) => {
-    if (object instanceof SkinnedMesh) meshes.push(object as SkinnedMesh);
-  });
-  if (meshes.length === 0) return false;
-  const skeletons = meshes.map((mesh) => playerSkeletonFor(mesh, playerBones));
-  if (skeletons.some((skeleton) => skeleton === undefined)) return false;
-  const ownBones = new Set<Bone>();
-  for (const [index, mesh] of meshes.entries()) {
-    const skeleton = skeletons[index];
-    if (skeleton === undefined) return false;
-    for (const bone of mesh.skeleton.bones) ownBones.add(bone);
-    mesh.bind(skeleton, mesh.bindMatrix);
+  const renders = wearable
+    .findComponents('render')
+    .filter((render) => render.meshInstances.some((instance) => instance.mesh?.skin));
+  if (renders.length === 0) return false;
+  const ownBones = new Set<GraphNode>();
+  for (const render of renders) {
+    for (const instance of render.meshInstances) {
+      const skin = instance.mesh?.skin;
+      if (!skin) continue;
+      if (playerSkeletonFor(skin, playerBones) === undefined) return false;
+      for (const name of skin.boneNames) {
+        const own = wearable.findByName(name);
+        if (own !== null && own !== wearable) ownBones.add(own);
+      }
+    }
   }
+  for (const render of renders) render.rootBone = playerRoot;
   // The wearable's own joints are not animated any more: drop the roots of their trees.
   for (const bone of ownBones) {
-    if (!(bone.parent instanceof Bone)) bone.removeFromParent();
+    if (bone.parent === null || !ownBones.has(bone.parent)) bone.destroy();
   }
   return true;
 }
 
 /**
  * The socket matrix of a rigid wearable from its column-major numbers (the order of
- * `Matrix4.fromArray`). Throws for anything but 16 finite numbers.
+ * `Mat4.set`, as of three's `Matrix4.fromArray`). Throws for anything but 16 finite numbers.
  */
-export function socketMatrix(columnMajor: readonly number[]): Matrix4 {
+export function socketMatrix(columnMajor: readonly number[]): Mat4 {
   if (columnMajor.length !== 16 || columnMajor.some((value) => !Number.isFinite(value))) {
     throw new RangeError('A socket matrix has 16 finite numbers.');
   }
-  return new Matrix4().fromArray([...columnMajor]);
+  return new Mat4().set([...columnMajor]);
 }
 
 /**
  * Places a rigid wearable in the frame of its bone with its socket matrix, and finds that bone
- * of the player. The caller hangs the wearable on the bone (`bone.add`).
+ * of the player. The caller hangs the wearable on the bone (`bone.addChild`).
  *
  * @returns The bone, or undefined, with the wearable left untouched, when the player has no
  *   bone of that name.
  */
 export function socketRigidWearable(
-  wearable: Object3D,
+  wearable: GraphNode,
   fit: Extract<WearableFit, { kind: 'rigid' }>,
-  playerBones: ReadonlyMap<string, Bone>,
-): Bone | undefined {
+  playerBones: ReadonlyMap<string, GraphNode>,
+): GraphNode | undefined {
   const bone = boneNamed(playerBones, fit.bone);
   if (bone === undefined) return undefined;
-  socketMatrix(fit.socket).decompose(wearable.position, wearable.quaternion, wearable.scale);
+  const socket = socketMatrix(fit.socket);
+  wearable.setLocalPosition(socket.getTranslation(new Vec3()));
+  wearable.setLocalRotation(new Quat().setFromMat4(socket));
+  wearable.setLocalScale(socket.getScale(new Vec3()));
   return bone;
 }

@@ -1,13 +1,16 @@
 import {
-  BufferAttribute,
-  Matrix4,
-  SkinnedMesh,
-  Vector3,
-  type BufferGeometry,
-  type InterleavedBufferAttribute,
-  type Object3D,
-} from 'three';
+  Mesh,
+  SEMANTIC_BLENDINDICES,
+  SEMANTIC_BLENDWEIGHT,
+  SEMANTIC_POSITION,
+  Vec3,
+  type Entity,
+  type GraphNode,
+  type Mat4,
+  type MeshInstance,
+} from 'playcanvas';
 
+import { floatStream } from '../../assets/model-levels.ts';
 import rubberBoots from './rubber-boots-tuck.json' with { type: 'json' };
 import { boneKey } from './wearables.ts';
 
@@ -218,84 +221,184 @@ export function partOfBone(tuck: BootTuck, boneName: string): TuckPart | undefin
 }
 
 /** A model point (glTF axes) in the spec's axes, and back. */
-export function toSpec(point: Vector3): SpecPoint {
+export function toSpec(point: Vec3): SpecPoint {
   return { x: point.x, y: -point.z, z: point.y };
 }
 
-export function fromSpec(point: SpecPoint, target: Vector3 = new Vector3()): Vector3 {
+export function fromSpec(point: SpecPoint, target: Vec3 = new Vec3()): Vec3 {
   return target.set(point.x, point.z, -point.y);
 }
 
-/**
- * The bind pose of a skinned mesh: for each joint, the matrix that takes a position of the mesh
- * to the model (`root`) frame while the skeleton stands in its rest pose. Call it before any
- * clip has posed the skeleton. With quantized positions it holds the dequantization too.
- */
-export function restSkinMatrices(mesh: SkinnedMesh, rootInverse: Matrix4): readonly Matrix4[] {
-  return mesh.skeleton.bones.map((bone, index) =>
-    new Matrix4()
-      .multiplyMatrices(rootInverse, bone.matrixWorld)
-      .multiply(mesh.skeleton.boneInverses[index] ?? new Matrix4())
-      .multiply(mesh.bindMatrix),
+// Matrices of the tuck. The tuck moves vertices by their bind pose and back again, so it works in
+// double precision, as three did: PlayCanvas's `Mat4` keeps single precision.
+
+/** A 4x4 matrix in double precision, column-major (the order of `Mat4.data`). */
+export type Matrix = Float64Array;
+
+/** A matrix of the numbers of a PlayCanvas matrix. */
+export function matrixOf(source: Mat4): Matrix {
+  return Float64Array.from(source.data);
+}
+
+/** `a * b`. */
+export function multiplyMatrices(
+  a: Matrix,
+  b: Matrix,
+  target: Matrix = new Float64Array(16),
+): Matrix {
+  const result = target === a || target === b ? new Float64Array(16) : target;
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      let sum = 0;
+      for (let k = 0; k < 4; k += 1) sum += (a[k * 4 + row] ?? 0) * (b[column * 4 + k] ?? 0);
+      result[column * 4 + row] = sum;
+    }
+  }
+  if (result !== target) target.set(result);
+  return target;
+}
+
+/** The inverse of a matrix, by Gauss-Jordan elimination; all zeros for a singular one. */
+export function invertMatrix(m: Matrix, target: Matrix = new Float64Array(16)): Matrix {
+  // Rows of [m | I], read from the column-major cells.
+  const rows = [0, 1, 2, 3].map((row) => [
+    m[row] ?? 0,
+    m[4 + row] ?? 0,
+    m[8 + row] ?? 0,
+    m[12 + row] ?? 0,
+    row === 0 ? 1 : 0,
+    row === 1 ? 1 : 0,
+    row === 2 ? 1 : 0,
+    row === 3 ? 1 : 0,
+  ]);
+  const cell = (row: number, column: number): number => rows[row]?.[column] ?? 0;
+  for (let column = 0; column < 4; column += 1) {
+    let pivot = column;
+    for (let row = column + 1; row < 4; row += 1) {
+      if (Math.abs(cell(row, column)) > Math.abs(cell(pivot, column))) pivot = row;
+    }
+    const lead = cell(pivot, column);
+    if (lead === 0) return target.fill(0);
+    const swap = rows[pivot];
+    const current = rows[column];
+    if (swap === undefined || current === undefined) return target.fill(0);
+    rows[pivot] = current;
+    rows[column] = swap;
+    for (let index = 0; index < 8; index += 1) swap[index] = (swap[index] ?? 0) / lead;
+    for (let row = 0; row < 4; row += 1) {
+      const other = rows[row];
+      if (row === column || other === undefined) continue;
+      const factor = other[column] ?? 0;
+      if (factor === 0) continue;
+      for (let index = 0; index < 8; index += 1) {
+        other[index] = (other[index] ?? 0) - factor * (swap[index] ?? 0);
+      }
+    }
+  }
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) target[column * 4 + row] = cell(row, 4 + column);
+  }
+  return target;
+}
+
+/** Moves a point by a matrix, with three's perspective divide (`Vector3.applyMatrix4`). */
+export function transformPoint(m: Matrix, point: Vec3): Vec3 {
+  const { x, y, z } = point;
+  const at = (index: number): number => m[index] ?? 0;
+  const w = 1 / (at(3) * x + at(7) * y + at(11) * z + at(15));
+  return point.set(
+    (at(0) * x + at(4) * y + at(8) * z + at(12)) * w,
+    (at(1) * x + at(5) * y + at(9) * z + at(13)) * w,
+    (at(2) * x + at(6) * y + at(10) * z + at(14)) * w,
   );
 }
 
-function component(
-  attribute: BufferAttribute | InterleavedBufferAttribute,
-  index: number,
-  item: number,
-): number {
-  return attribute.getComponent(index, item);
+/** The bones a mesh instance is skinned to, in the order of its skin's joints. */
+function skinBones(instance: MeshInstance, root: GraphNode): readonly (GraphNode | null)[] {
+  const bound = instance.skinInstance?.bones;
+  if (bound !== undefined && bound.length > 0) return bound;
+  return (instance.mesh?.skin?.boneNames ?? []).map((name) => root.findByName(name));
+}
+
+/**
+ * The bind pose of a skinned mesh instance: for each joint, the matrix that takes a position of
+ * the mesh to the model (`root`) frame while the skeleton stands in its rest pose
+ * (`rootInverse * bone * inverseBindPose`, the glTF skinning PlayCanvas draws with). Call it
+ * before any clip has posed the skeleton. With quantized positions it holds the dequantization
+ * too, in the inverse bind matrices.
+ */
+export function restSkinMatrices(
+  instance: MeshInstance,
+  root: GraphNode,
+  rootInverse: Matrix,
+): readonly Matrix[] {
+  const inverses = instance.mesh?.skin?.inverseBindPose ?? [];
+  return skinBones(instance, root).map((bone, index) => {
+    const inverse = inverses[index];
+    const rest = multiplyMatrices(
+      rootInverse,
+      bone === null ? identity() : matrixOf(bone.getWorldTransform()),
+    );
+    return inverse === undefined ? rest : multiplyMatrices(rest, matrixOf(inverse));
+  });
+}
+
+function identity(): Matrix {
+  return Float64Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 }
 
 // Scratch values of `tuckedGeometry`.
-const BLEND = new Matrix4();
-const INVERSE = new Matrix4();
-const POINT = new Vector3();
+const BLEND = new Float64Array(16);
+const INVERSE = new Float64Array(16);
+const POINT = new Vec3();
 
 /**
- * A copy of a skinned mesh's geometry with the tuck applied to its bind pose: every vertex
- * whose strongest joint is a bone of a tuck part is moved by `tuckPoint` in the model frame and
- * taken back into the mesh's own (possibly quantized) frame, as float positions. Undefined when
- * the tuck moves no vertex of the mesh. The source geometry is left untouched.
+ * A copy of a skinned mesh with the tuck applied to its bind pose: every vertex whose strongest
+ * joint is a bone of a tuck part is moved by `tuckPoint` in the model frame and taken back into
+ * the mesh's own (possibly quantized) frame, as float positions. Every other vertex stream, the
+ * indices, and the skin are copied as they are. Undefined when the tuck moves no vertex of the
+ * mesh. The source mesh is left untouched; the new mesh is the caller's.
  *
- * @param rest `restSkinMatrices` of the mesh.
+ * @param rest `restSkinMatrices` of the mesh instance.
  */
 export function tuckedGeometry(
-  mesh: SkinnedMesh,
-  rest: readonly Matrix4[],
+  instance: MeshInstance,
+  rest: readonly Matrix[],
   tuck: BootTuck,
-): BufferGeometry | undefined {
-  const source = mesh.geometry;
-  const position = source.getAttribute('position') as
-    BufferAttribute | InterleavedBufferAttribute | undefined;
-  const indices = source.getAttribute('skinIndex') as
-    BufferAttribute | InterleavedBufferAttribute | undefined;
-  const weights = source.getAttribute('skinWeight') as
-    BufferAttribute | InterleavedBufferAttribute | undefined;
-  if (position === undefined || indices === undefined || weights === undefined) return undefined;
-  const parts = mesh.skeleton.bones.map((bone) => partOfBone(tuck, bone.name));
+): Mesh | undefined {
+  const source = instance.mesh;
+  if (source === null) return undefined;
+  const skin = source.skin;
+  const position = floatStream(source, SEMANTIC_POSITION);
+  const indices = floatStream(source, SEMANTIC_BLENDINDICES);
+  const weights = floatStream(source, SEMANTIC_BLENDWEIGHT);
+  if (skin === null || position === undefined || indices === undefined || weights === undefined) {
+    return undefined;
+  }
+  const parts = skin.boneNames.map((name) => partOfBone(tuck, name));
   if (parts.every((part) => part === undefined)) return undefined;
 
-  const array = new Float32Array(position.count * 3);
+  const count = position.data.length / position.components;
+  const array = new Float32Array(count * 3);
   let moved = 0;
-  for (let vertex = 0; vertex < position.count; vertex += 1) {
-    POINT.fromBufferAttribute(position, vertex);
+  for (let vertex = 0; vertex < count; vertex += 1) {
+    const at = vertex * position.components;
+    POINT.set(position.data[at] ?? 0, position.data[at + 1] ?? 0, position.data[at + 2] ?? 0);
     array[vertex * 3] = POINT.x;
     array[vertex * 3 + 1] = POINT.y;
     array[vertex * 3 + 2] = POINT.z;
     // The strongest joint decides the part; the bind pose is the weighted blend of the joints.
     let strongest = -1;
     let strongestWeight = 0;
-    BLEND.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    BLEND.fill(0);
     for (let item = 0; item < 4; item += 1) {
-      const weight = component(weights, vertex, item);
+      const weight = weights.data[vertex * weights.components + item] ?? 0;
       if (weight <= 0) continue;
-      const joint = component(indices, vertex, item);
+      const joint = indices.data[vertex * indices.components + item] ?? 0;
       const matrix = rest[joint];
       if (matrix === undefined) continue;
       for (let cell = 0; cell < 16; cell += 1) {
-        BLEND.elements[cell] = (BLEND.elements[cell] ?? 0) + (matrix.elements[cell] ?? 0) * weight;
+        BLEND[cell] = (BLEND[cell] ?? 0) + (matrix[cell] ?? 0) * weight;
       }
       if (weight > strongestWeight) {
         strongestWeight = weight;
@@ -304,73 +407,109 @@ export function tuckedGeometry(
     }
     const part = parts[strongest];
     if (part === undefined) continue;
-    POINT.applyMatrix4(BLEND);
+    transformPoint(BLEND, POINT);
     const before = toSpec(POINT);
     const after = tuckPoint(tuck, part, before);
     if (after.x === before.x && after.y === before.y && after.z === before.z) continue;
-    fromSpec(after, POINT).applyMatrix4(INVERSE.copy(BLEND).invert());
+    transformPoint(invertMatrix(BLEND, INVERSE), fromSpec(after, POINT));
     array[vertex * 3] = POINT.x;
     array[vertex * 3 + 1] = POINT.y;
     array[vertex * 3 + 2] = POINT.z;
     moved += 1;
   }
   if (moved === 0) return undefined;
-  const geometry = source.clone();
-  geometry.setAttribute('position', new BufferAttribute(array, 3));
-  return geometry;
+  return meshWithPositions(source, array, count);
 }
 
-/** A skinned mesh of the player the tuck can change, with its bind pose and its own geometry. */
+/** A copy of a mesh with new float positions: every other stream and the indices as they were. */
+function meshWithPositions(source: Mesh, positions: Float32Array, count: number): Mesh {
+  const mesh = new Mesh(source.device);
+  for (const element of source.vertexBuffer.getFormat().elements) {
+    if (element.name === SEMANTIC_POSITION) {
+      mesh.setVertexStream(SEMANTIC_POSITION, positions, 3, count);
+      continue;
+    }
+    const raw: number[] = [];
+    source.getVertexStream(element.name, raw);
+    mesh.setVertexStream(
+      element.name,
+      raw,
+      element.numComponents,
+      count,
+      element.dataType,
+      element.normalize,
+      element.asInt,
+    );
+  }
+  const indices: number[] = [];
+  if (source.getIndices(indices) > 0) mesh.setIndices(Uint32Array.from(indices));
+  mesh.skin = source.skin;
+  mesh.update();
+  return mesh;
+}
+
+/** A skinned mesh of the player the tuck can change, with its bind pose and its own mesh. */
 export interface TuckableSkin {
-  readonly mesh: SkinnedMesh;
-  /** The geometry the mesh had when it was found: the untucked one. */
-  readonly original: BufferGeometry;
-  readonly rest: readonly Matrix4[];
-  /** Tucked geometries made so far, by tuck; undefined for a tuck that moves nothing. */
-  readonly tucked: Map<BootTuck, BufferGeometry | undefined>;
+  readonly meshInstance: MeshInstance;
+  /** The mesh the instance drew when it was found: the untucked one. */
+  readonly original: Mesh;
+  readonly rest: readonly Matrix[];
+  /** Tucked meshes made so far, by tuck; undefined for a tuck that moves nothing. */
+  readonly tucked: Map<BootTuck, Mesh | undefined>;
 }
 
 /**
- * The skinned meshes under a model root with their bind pose. Call it while the skeleton is in
- * its rest pose, before any clip played: right after the model is loaded or cloned.
+ * The skinned mesh instances under a model root with their bind pose. Call it while the
+ * skeleton is in its rest pose, before any clip played: right after the model is instantiated.
  */
-export function tuckableSkins(root: Object3D): readonly TuckableSkin[] {
-  root.updateMatrixWorld(true);
-  const rootInverse = root.matrixWorld.clone().invert();
+export function tuckableSkins(root: Entity): readonly TuckableSkin[] {
+  const rootInverse = invertMatrix(matrixOf(root.getWorldTransform()));
   const skins: TuckableSkin[] = [];
-  root.traverse((object) => {
-    if (!(object instanceof SkinnedMesh)) return;
-    const mesh = object as SkinnedMesh;
-    skins.push({
-      mesh,
-      original: mesh.geometry,
-      rest: restSkinMatrices(mesh, rootInverse),
-      tucked: new Map(),
-    });
-  });
+  for (const render of root.findComponents('render')) {
+    for (const meshInstance of render.meshInstances) {
+      const mesh = meshInstance.mesh;
+      if (mesh?.skin == null) continue;
+      skins.push({
+        meshInstance,
+        original: mesh,
+        rest: restSkinMatrices(meshInstance, root, rootInverse),
+        tucked: new Map(),
+      });
+    }
+  }
   return skins;
 }
 
 /**
- * Puts the tucked geometry on every skin the tuck changes, made once per skin and tuck.
+ * Puts the tucked mesh on every skin the tuck changes, made once per skin and tuck.
  *
- * @returns The undo: puts the untucked geometries back.
+ * @returns The undo: puts the untucked meshes back.
  */
 export function wearTuck(skins: readonly TuckableSkin[], tuck: BootTuck): () => void {
   for (const skin of skins) {
-    if (!skin.tucked.has(tuck)) skin.tucked.set(tuck, tuckedGeometry(skin.mesh, skin.rest, tuck));
-    const geometry = skin.tucked.get(tuck);
-    if (geometry !== undefined) skin.mesh.geometry = geometry;
+    if (!skin.tucked.has(tuck)) {
+      const made = tuckedGeometry(skin.meshInstance, skin.rest, tuck);
+      // Held until `disposeTucks`: a mesh instance destroys a mesh nobody else holds.
+      made?.incRefCount();
+      skin.tucked.set(tuck, made);
+    }
+    const mesh = skin.tucked.get(tuck);
+    if (mesh !== undefined) skin.meshInstance.mesh = mesh;
   }
   return () => {
-    for (const skin of skins) skin.mesh.geometry = skin.original;
+    for (const skin of skins) skin.meshInstance.mesh = skin.original;
   };
 }
 
-/** Frees the tucked geometries made for the skins; the original ones stay. */
+/** Frees the tucked meshes made for the skins; the original ones stay. */
 export function disposeTucks(skins: readonly TuckableSkin[]): void {
   for (const skin of skins) {
-    for (const geometry of skin.tucked.values()) geometry?.dispose();
+    for (const mesh of skin.tucked.values()) {
+      if (mesh === undefined) continue;
+      mesh.decRefCount();
+      // A mesh instance that still draws it destroys it when it goes.
+      if (mesh.refCount < 1) mesh.destroy();
+    }
     skin.tucked.clear();
   }
 }

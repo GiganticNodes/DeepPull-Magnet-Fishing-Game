@@ -1,13 +1,7 @@
-import type { RapierCollider, useRapier } from '@react-three/rapier';
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Group,
-  Mesh,
-  Sphere,
-  Vector3,
-  type Material,
-} from 'three';
+import { Entity, MeshInstance, type AppBase, type Material } from 'playcanvas';
+
+import type { PhysicsApi } from '../../engine/physics/physics-context.ts';
+import type { RapierCollider } from '../../engine/physics/rapier.ts';
 
 import { worldCounters } from '../../screens/debug/world-counters.ts';
 import {
@@ -23,13 +17,12 @@ import {
   type TerrainChunk,
 } from '../../systems/terrain/terrain-chunk.ts';
 import type { TerrainReply, TerrainRequest } from '../../systems/terrain/terrain.worker.ts';
-
-type RapierApi = ReturnType<typeof useRapier>;
+import { meshFromData } from './mesh-data.ts';
 
 /**
  * Streams the terrain around the camera (ADR 0003): asks a worker to build the chunks within
  * the load radius, nearest first, turns each finished chunk into one mesh and one Rapier
- * heightfield collider, hides chunks that drift past the radius (`visible`, not unmounted), and
+ * heightfield collider, hides chunks that drift past the radius (`enabled`, not destroyed), and
  * drops chunks far past it. The ground under the camera always collides: if its chunk has not
  * arrived yet, its heights are computed on the spot. Without workers (an old browser, the test
  * environment), chunks are built on the main thread, one per frame.
@@ -46,7 +39,8 @@ interface HeldChunk {
   visible: boolean;
   requested: boolean;
   chunk: TerrainChunk | undefined;
-  mesh: Mesh | undefined;
+  /** The entity that draws the chunk. */
+  mesh: Entity | undefined;
   collider: RapierCollider | undefined;
 }
 
@@ -61,38 +55,24 @@ function startWorker(): Worker | undefined {
   }
 }
 
-function geometryOf(chunk: TerrainChunk): BufferGeometry {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(chunk.positions, 3));
-  geometry.setAttribute('normal', new BufferAttribute(chunk.normals, 3, true));
-  geometry.setAttribute('color', new BufferAttribute(chunk.colors, 3, true));
-  const middle = (chunk.minHeight + chunk.maxHeight) / 2;
-  const half = CHUNK_METERS / 2;
-  geometry.boundingSphere = new Sphere(
-    new Vector3(half, middle, half),
-    Math.hypot(half, half, (chunk.maxHeight - chunk.minHeight) / 2) + 0.5,
-  );
-  return geometry;
-}
-
 export class TerrainStreamer {
-  /** The chunk meshes. Mount it once. */
-  readonly group = new Group();
+  /** The chunk meshes hang under this entity. Hang it under a parent once. */
+  readonly root: Entity;
   /** Changes whenever the set of visible chunks changes, so the scatter knows to refill. */
   version = 0;
   private readonly held = new Map<number, HeldChunk>();
   private worker: Worker | undefined;
   private started = false;
   private inFlight = 0;
-  private readonly world: RapierApi['world'];
-  private readonly rapier: RapierApi['rapier'];
+  private readonly app: AppBase;
+  private readonly physics: PhysicsApi;
   private readonly material: Material;
 
-  constructor(world: RapierApi['world'], rapier: RapierApi['rapier'], material: Material) {
-    this.world = world;
-    this.rapier = rapier;
+  constructor(app: AppBase, physics: PhysicsApi, material: Material) {
+    this.app = app;
+    this.physics = physics;
     this.material = material;
-    this.group.name = 'terrain';
+    this.root = new Entity('terrain', app);
   }
 
   /** Streams the chunks around a point of the ground. Call once per frame. */
@@ -193,12 +173,13 @@ export class TerrainStreamer {
 
   private addCollider(held: HeldChunk, heights: Float32Array): void {
     const half = CHUNK_METERS / 2;
-    const description = this.rapier.ColliderDesc.heightfield(CHUNK_CELLS, CHUNK_CELLS, heights, {
+    const { world, rapier } = this.physics;
+    const description = rapier.ColliderDesc.heightfield(CHUNK_CELLS, CHUNK_CELLS, heights, {
       x: CHUNK_METERS,
       y: 1,
       z: CHUNK_METERS,
     }).setTranslation(held.column * CHUNK_METERS + half, 0, held.row * CHUNK_METERS + half);
-    held.collider = this.world.createCollider(description);
+    held.collider = world.createCollider(description);
   }
 
   private attach(key: number, chunk: TerrainChunk): void {
@@ -206,14 +187,18 @@ export class TerrainStreamer {
     // The chunk was dropped while it was being built.
     if (held === undefined || held.chunk !== undefined) return;
     held.chunk = chunk;
-    const mesh = new Mesh(geometryOf(chunk), this.material);
-    mesh.position.set(chunk.originX, 0, chunk.originZ);
-    mesh.matrixAutoUpdate = false;
-    mesh.updateMatrix();
-    mesh.receiveShadow = true;
-    mesh.visible = held.visible;
-    held.mesh = mesh;
-    this.group.add(mesh);
+    // Positions relative to the chunk's corner, normals as signed bytes, colors as bytes.
+    const mesh = meshFromData(this.app.graphicsDevice, chunk);
+    const entity = new Entity(`terrain-${key}`, this.app);
+    entity.addComponent('render', {
+      meshInstances: [new MeshInstance(mesh, this.material)],
+      castShadows: false,
+      receiveShadows: true,
+    });
+    entity.setLocalPosition(chunk.originX, 0, chunk.originZ);
+    entity.enabled = held.visible;
+    held.mesh = entity;
+    this.root.addChild(entity);
     if (held.collider === undefined) this.addCollider(held, chunk.heights);
     this.version += 1;
   }
@@ -222,23 +207,22 @@ export class TerrainStreamer {
     const held = this.held.get(key);
     if (held === undefined || held.visible === visible) return;
     held.visible = visible;
-    if (held.mesh !== undefined) held.mesh.visible = visible;
+    if (held.mesh !== undefined) held.mesh.enabled = visible;
     this.version += 1;
   }
 
   private evict(key: number): void {
     const held = this.held.get(key);
     if (held === undefined) return;
-    if (held.mesh !== undefined) {
-      this.group.remove(held.mesh);
-      held.mesh.geometry.dispose();
-    }
+    // Destroying the entity destroys its mesh instance and with it the chunk's mesh.
+    held.mesh?.destroy();
     const collider = held.collider;
-    if (collider !== undefined) {
+    if (collider !== undefined && this.physics.alive()) {
+      const { world } = this.physics;
       try {
         // Rapier returns null for a handle it no longer knows, whatever its types say.
-        const known = this.world.getCollider(collider.handle) as RapierCollider | null;
-        if (known !== null) this.world.removeCollider(collider, false);
+        const known = world.getCollider(collider.handle) as RapierCollider | null;
+        if (known !== null) world.removeCollider(collider, false);
       } catch {
         // The physics world is already gone, and its colliders with it.
       }

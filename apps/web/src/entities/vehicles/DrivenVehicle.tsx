@@ -1,14 +1,14 @@
 import type { ToolClass } from '@deeppull/game-data';
-import { useFrame } from '@react-three/fiber';
-import {
-  CuboidCollider,
-  RigidBody,
-  useBeforePhysicsStep,
-  useRapier,
-  type RapierRigidBody,
-} from '@react-three/rapier';
+import type { Entity } from 'playcanvas';
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Euler, Quaternion, type Group, type InstancedMesh } from 'three';
+
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
+import { CuboidCollider } from '../../engine/physics/colliders.tsx';
+import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
+import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
+import { RigidBody } from '../../engine/physics/RigidBody.tsx';
+import { Group } from '../../engine/scene/Group.tsx';
 
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
@@ -27,7 +27,7 @@ import {
   type FilterFlags,
   type VehicleMachine,
 } from '../../systems/driving/vehicle-step.ts';
-import { VehicleModel, poseWheels } from './VehicleModel.tsx';
+import { VehicleModel, poseWheels, type WheelSet } from './VehicleModel.tsx';
 
 /** Slows a spin or a roll of the chassis: a vehicle leans in a bend but settles at once. */
 const ANGULAR_DAMPING = 1.2;
@@ -63,7 +63,7 @@ export interface DrivenVehicleProps {
   /** What the vehicle remembers between steps; it outlives this component. */
   readonly machine: VehicleMachine;
   /** Rides on the chassis, for the chase camera. */
-  readonly anchor: RefObject<Group | null>;
+  readonly anchor: RefObject<Entity | null>;
   /** False on the low preset: the wheels stay still. */
   readonly animateWheels: boolean;
 }
@@ -82,15 +82,15 @@ export function DrivenVehicle({
   animateWheels,
 }: DrivenVehicleProps) {
   const spec = VEHICLE_SPECS[vehicleClass];
-  const { world, rapier } = useRapier();
-  const body = useRef<RapierRigidBody>(null);
+  const { world, rapier } = usePhysics();
+  const body = useRef<RapierRigidBody | null>(null);
   const controller = useRef<VehicleController | undefined>(undefined);
-  const wheels = useRef<InstancedMesh>(null);
+  const wheels = useRef<WheelSet | null>(null);
   // The first pose only: the physics step moves the body from then on.
   const [start] = useState(() => {
     const pose = machine.pose ?? startPose(spec);
     const position: [number, number, number] = [pose.x, pose.y, pose.z];
-    const rotation = new Quaternion().setFromEuler(new Euler(-pose.pitch, pose.heading, 0, 'YXZ'));
+    const rotation = quatFromEuler({ x: 0, y: 0, z: 0, w: 1 }, -pose.pitch, pose.heading, 0, 'YXZ');
     return { position, rotation };
   });
   const massProperties = useMemo(() => massPropertiesOf(spec), [spec]);
@@ -141,20 +141,19 @@ export function DrivenVehicle({
   });
 
   useFrame((_, delta) => {
-    const mesh = wheels.current;
-    if (!animateWheels || mesh === null) return;
+    const set = wheels.current;
+    if (!animateWheels || set === null) return;
     const driven = machine.bodyMode === 'drive' ? controller.current : undefined;
     if (driven === undefined) {
       machine.spin += (vehicleTelemetry.speed * delta) / spec.wheelRadius;
     }
-    poseWheels(mesh, spec, spec.suspension.restLength, driven, machine.spin);
+    poseWheels(set, spec, spec.suspension.restLength, driven, machine.spin);
   });
 
   return (
     <RigidBody
       ref={body}
       type="kinematicPosition"
-      colliders={false}
       canSleep={false}
       position={start.position}
       quaternion={start.rotation}
@@ -167,7 +166,7 @@ export function DrivenVehicle({
         massProperties={massProperties}
         friction={HULL_FRICTION}
       />
-      <group ref={anchor} />
+      <Group ref={anchor} name="vehicle-anchor" />
       <VehicleModel kind={vehicleClass} wheels={wheels} />
     </RigidBody>
   );

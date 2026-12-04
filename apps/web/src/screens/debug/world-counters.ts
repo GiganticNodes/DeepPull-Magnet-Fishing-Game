@@ -6,9 +6,9 @@
 export interface WorldCounters {
   /** Frames per second over the last measurement. */
   fps: number;
-  /** `gl.info.render.calls` of the last frame. Budget: 300. */
+  /** Draw calls of the last frame (`app.stats.drawCalls.total`). Budget: 300. */
   drawCalls: number;
-  /** `gl.info.render.triangles` of the last frame. Budget: 500,000. */
+  /** Triangles drawn in the last frame (`triangle-counter.ts`). Budget: 500,000. */
   triangles: number;
   /** Terrain chunks loaded now. Task 1 writes it. */
   loadedChunks: number;

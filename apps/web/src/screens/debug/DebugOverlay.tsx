@@ -57,7 +57,7 @@ function Readout() {
  * The debug overlay of ADR 0003 above the world canvas: fps, draw calls, triangles, and loaded
  * chunks, with a value past its PRD 19 budget marked in rust. The debug key (F3 by default)
  * shows and hides it. Hidden, it renders nothing and runs no timer. It is part of the landing
- * bundle, so it imports no three.
+ * bundle, so it imports no engine code.
  */
 export function DebugOverlay() {
   const visible = useDebugVisible();

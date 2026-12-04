@@ -1,13 +1,18 @@
 import type { ToolClass } from '@deeppull/game-data';
-import { useFrame } from '@react-three/fiber';
+import { Quat, type Entity } from 'playcanvas';
 import { useRef } from 'react';
-import type { Group, InstancedMesh } from 'three';
 
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
+import { Group } from '../../engine/scene/Group.tsx';
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
 import { drivePhase, towTruckPlacement } from '../../systems/driving/trip-machine.ts';
 import { TOW_TRUCK, VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
-import { VehicleModel, poseWheels } from './VehicleModel.tsx';
+import { VehicleModel, poseWheels, type WheelSet } from './VehicleModel.tsx';
+
+// Scratch rotation of the frame loop: one tow truck exists, and nothing here allocates.
+const ROTATION = new Quat();
 
 export interface TowTruckProps {
   /** The vehicle it tows: its length sets the gap between the two. */
@@ -22,8 +27,8 @@ export interface TowTruckProps {
  * the time (ADR 0003). It has no body: nothing drives into it on a road nobody else uses.
  */
 export function TowTruck({ towedClass, animateWheels }: TowTruckProps) {
-  const group = useRef<Group>(null);
-  const wheels = useRef<InstancedMesh>(null);
+  const group = useRef<Entity | null>(null);
+  const wheels = useRef<WheelSet | null>(null);
   const spin = useRef(0);
   const last = useRef({ x: 0, z: 0 });
 
@@ -33,7 +38,7 @@ export function TowTruck({ towedClass, animateWheels }: TowTruckProps) {
     const { area, trip } = useWorldStore.getState();
     const { departure } = useDriveStore.getState();
     if (trip?.tow !== true && departure?.tow !== true) {
-      truck.visible = false;
+      truck.enabled = false;
       return;
     }
     const phase = drivePhase(area, trip, departure);
@@ -43,23 +48,23 @@ export function TowTruck({ towedClass, animateWheels }: TowTruckProps) {
       VEHICLE_SPECS[towedClass],
       TOW_TRUCK,
     );
-    truck.visible = placement !== undefined;
+    truck.enabled = placement !== undefined;
     if (placement === undefined) return;
-    truck.position.set(placement.x, placement.y, placement.z);
-    truck.rotation.set(-placement.pitch, placement.heading, 0, 'YXZ');
+    truck.setLocalPosition(placement.x, placement.y, placement.z);
+    truck.setLocalRotation(quatFromEuler(ROTATION, -placement.pitch, placement.heading, 0, 'YXZ'));
     const moved = Math.hypot(placement.x - last.current.x, placement.z - last.current.z);
     last.current.x = placement.x;
     last.current.z = placement.z;
-    const mesh = wheels.current;
+    const set = wheels.current;
     // A jump (the first frame, a new tow) is not a roll of the wheels.
-    if (!animateWheels || mesh === null || moved > TOW_TRUCK.length) return;
+    if (!animateWheels || set === null || moved > TOW_TRUCK.length) return;
     spin.current += moved / TOW_TRUCK.wheelRadius;
-    poseWheels(mesh, TOW_TRUCK, 0, undefined, spin.current);
+    poseWheels(set, TOW_TRUCK, 0, undefined, spin.current);
   });
 
   return (
-    <group ref={group} visible={false}>
+    <Group ref={group} name="tow-truck" visible={false}>
       <VehicleModel kind="tow" wheels={wheels} />
-    </group>
+    </Group>
   );
 }

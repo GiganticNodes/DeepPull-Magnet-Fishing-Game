@@ -1,17 +1,15 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
+import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
 import { BRIDGE_CREEK } from '../../assets/manifest.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import { bridgePose, roadSigns } from '../../systems/terrain/furniture.ts';
 import { ROAD_LIFT } from '../../systems/terrain/road-mesh.ts';
 import { BRIDGE_ROAD_METERS } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
-import {
-  buildBridgeGeometry,
-  buildNarrowSignGeometry,
-  buildWeightSignGeometry,
-} from './prop-geometries.ts';
+import { BuiltMesh } from './BuiltMesh.tsx';
+import { NARROW_SIGN_MESH, WEIGHT_SIGN_MESH, buildBridgeGeometry } from './prop-geometries.ts';
 
 /**
  * The landmarks of the roads (PRD 5.1, 15.3 groups 1 and 2): the old weight limited bridge on
@@ -31,50 +29,44 @@ export function Landmarks() {
     () => roadSigns().filter((sign) => !creekMounted || sign.kind !== 'weightLimit'),
     [creekMounted],
   );
-  const geometries = useMemo(
-    () => ({
-      bridge:
-        bridge === undefined ? undefined : buildBridgeGeometry(bridge.length, BRIDGE_ROAD_METERS),
-      weight: buildWeightSignGeometry(),
-      narrow: buildNarrowSignGeometry(),
-    }),
+  const bridgeGeometry = useMemo(
+    () =>
+      bridge === undefined ? undefined : buildBridgeGeometry(bridge.length, BRIDGE_ROAD_METERS),
     [bridge],
-  );
-  useEffect(
-    () => () => {
-      geometries.bridge?.dispose();
-      geometries.weight.dispose();
-      geometries.narrow.dispose();
-    },
-    [geometries],
   );
 
   return (
     <>
-      {creekMounted || bridge === undefined || geometries.bridge === undefined ? null : (
-        <group position={[bridge.x, ROAD_LIFT, bridge.z]} rotation-y={bridge.heading}>
-          <mesh
-            geometry={geometries.bridge}
+      {creekMounted || bridge === undefined || bridgeGeometry === undefined ? null : (
+        <Group
+          name="bridge"
+          position={[bridge.x, ROAD_LIFT, bridge.z]}
+          rotation={[0, bridge.heading, 0]}
+        >
+          <BuiltMesh
+            name="bridge-placeholder"
+            data={bridgeGeometry}
             material={VERTEX_COLOR_MATERIAL}
-            castShadow
-            receiveShadow
+            castShadows
+            receiveShadows
           />
-        </group>
+        </Group>
       )}
       {signs.map((sign) => (
-        <group
+        <Group
           key={`${sign.kind}:${sign.pose.x.toFixed(1)}`}
+          name={sign.kind}
           position={[sign.pose.x, sign.pose.y, sign.pose.z]}
-          rotation-y={sign.pose.heading}
+          rotation={[0, sign.pose.heading, 0]}
         >
           <ModelSlot id={sign.kind === 'weightLimit' ? 'sign-weight-limit' : 'sign-narrow-road'}>
-            <mesh
-              geometry={sign.kind === 'weightLimit' ? geometries.weight : geometries.narrow}
+            <MeshEntity
+              mesh={sign.kind === 'weightLimit' ? WEIGHT_SIGN_MESH : NARROW_SIGN_MESH}
               material={VERTEX_COLOR_MATERIAL}
-              castShadow
+              castShadows
             />
           </ModelSlot>
-        </group>
+        </Group>
       ))}
     </>
   );

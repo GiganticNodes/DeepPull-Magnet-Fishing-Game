@@ -1,12 +1,13 @@
-import { useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { MathUtils, Mesh, Quaternion, Vector3, type Object3D } from 'three';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { useParent } from '@playcanvas/react/hooks';
+import { Quat, Vec3, type Entity, type GraphNode } from 'playcanvas';
+import { Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useSlotModel } from '../../assets/loaders.ts';
 import { modelSlotOf } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { damp } from '../../engine/math/scalar.ts';
 import { useActivityStore } from '../../state/activity-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -42,7 +43,7 @@ import {
 } from '../../systems/player/wearables.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
-import { PlayerAnimator } from './player-animator.ts';
+import { PlayerAnimator, clipSources } from './player-animator.ts';
 import { playerState } from './player-state.ts';
 
 /** How fast the measured ground speed is smoothed for the gait (walk and jog). */
@@ -50,8 +51,12 @@ const SPEED_DAMPING = 12;
 /** How fast the vest arm angle follows a change of clip, so the arms never jump. */
 const ARM_DAMPING = 8;
 
-// Scratch vector of the frame loop: frame loops run one at a time.
-const WORLD = new Vector3();
+/** The figure and what it wears cast shadows, and receive none, as the three meshes did. */
+const SHADOWS = { castShadows: true, receiveShadows: false } as const;
+
+// Scratch vectors of the frame loop: frame loops run one at a time.
+const WORLD = new Vec3();
+const CAMERA = new Vec3();
 
 /** What the figure remembers between frames, on a ref: never React state. */
 interface Motion {
@@ -61,14 +66,14 @@ interface Motion {
   /** The vest arm angle now, in radians. */
   armAngle: number;
   /** The upper arms as the clip posed them, before the vest pose of the last frame. */
-  readonly clipArms: { readonly left: Quaternion; readonly right: Quaternion };
+  readonly clipArms: { readonly left: Quat; readonly right: Quat };
   /** True while the last frame turned the arms for a vest. */
   armsTurned: boolean;
 }
 
-/** The loaded player model: its own copy of the scene, the clips, and the levels of detail. */
+/** The mounted player model: its own entities, the clips, and the levels of detail. */
 interface PlayerModelState {
-  readonly scene: Object3D;
+  readonly root: Entity;
   readonly animator: PlayerAnimator;
   readonly bones: ReturnType<typeof bonesByKey>;
   readonly arms: Readonly<Record<ArmSide, ArmBones>> | undefined;
@@ -78,6 +83,8 @@ interface PlayerModelState {
   readonly wearableLevels: Set<LevelSwitch>;
   /** The player's skinned meshes in their bind pose, for the boots' trouser tuck. */
   readonly skins: readonly TuckableSkin[];
+  /** True once the model's entities are destroyed: whatever hung on them went with them. */
+  disposed: boolean;
 }
 
 /** The bones of both arms, or undefined when the model lacks one of them. */
@@ -92,14 +99,12 @@ function armBonesOf(bones: ReturnType<typeof bonesByKey>): PlayerModelState['arm
   return left === undefined || right === undefined ? undefined : { left, right };
 }
 
-/** Lets the figure and what it wears cast shadows, and never be culled by its rest bounds. */
-function prepareMeshes(root: Object3D): void {
-  root.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    object.castShadow = true;
+/** Lets the figure and what it wears never be culled by their rest bounds. */
+function prepareMeshes(root: Entity): void {
+  for (const render of root.findComponents('render')) {
     // A clip moves the arms well outside the rest pose's bounds; one figure is always drawn.
-    object.frustumCulled = false;
-  });
+    for (const instance of render.meshInstances) instance.cull = false;
+  }
 }
 
 /**
@@ -108,19 +113,19 @@ function prepareMeshes(root: Object3D): void {
  * bone. Undefined when it does not fit the loaded player model.
  */
 function fitWearable(
-  copy: Object3D,
+  copy: Entity,
   wearable: WornWearable,
   player: PlayerModelState,
-): Object3D | undefined {
+): GraphNode | undefined {
   const { fit } = wearable;
   if (fit.kind === 'rigid') return socketRigidWearable(copy, fit, player.bones);
-  return bindSkinnedWearable(copy, player.bones) ? player.scene : undefined;
+  return bindSkinnedWearable(copy, player.root, player.bones) ? player.root : undefined;
 }
 
 /**
  * One worn wearable on the player model: its own copy of the model, bound to the player's
  * bones (skinned) or hung on the head (rigid), switched with the player's level of detail.
- * Renders nothing itself; it adds the copy to the player's scene while it is mounted.
+ * Renders nothing itself; it adds the copy to the player's entities while it is mounted.
  */
 function WornModel({
   wearable,
@@ -129,35 +134,34 @@ function WornModel({
   readonly wearable: WornWearable;
   readonly player: PlayerModelState;
 }) {
-  const gltf = useSlotModel(wearable.modelId);
-  const fitted = useMemo(() => {
-    if (gltf === undefined) return undefined;
-    const copy = clone(gltf.scene);
+  const model = useSlotModel(wearable.modelId);
+
+  useLayoutEffect(() => {
+    if (model === undefined) return undefined;
+    const copy = model.instantiateRenderEntity(SHADOWS);
     const parent = fitWearable(copy, wearable, player);
     if (parent === undefined) {
       if (import.meta.env.DEV) {
         console.warn(`The wearable ${wearable.modelId} does not fit the player model.`);
       }
+      copy.destroy();
       return undefined;
     }
     prepareMeshes(copy);
-    return { copy, parent, levels: new LevelSwitch(copy) };
-  }, [gltf, wearable, player]);
-
-  useEffect(() => {
-    if (fitted === undefined) return;
-    const { copy, parent, levels } = fitted;
-    parent.add(copy);
+    const levels = new LevelSwitch(copy);
+    parent.addChild(copy);
     player.wearableLevels.add(levels);
     // Boots with a tuck pull the trouser legs in and lift the soles while they are on.
     const tuck = BOOT_TUCKS.get(wearable.cosmeticId);
     const untuck = tuck === undefined ? undefined : wearTuck(player.skins, tuck);
     return () => {
-      untuck?.();
       player.wearableLevels.delete(levels);
-      copy.removeFromParent();
+      // When the player's entities went first, the copy went with them.
+      if (player.disposed) return;
+      untuck?.();
+      copy.destroy();
     };
-  }, [fitted, player, wearable]);
+  }, [model, wearable, player]);
 
   return null;
 }
@@ -169,45 +173,50 @@ function WornModel({
  * skeleton. Until the file loads, `fallback` shows.
  */
 function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
-  const gltf = useSlotModel('player');
+  const loaded = useSlotModel('player');
+  const parent = useParent();
   const reducedMotion = useReducedMotion();
   const equipped = useWorldStore((state) => state.cosmeticsEquipped);
   const worn = useMemo(() => wornWearables(equipped), [equipped]);
   const vest = wearsVest(worn);
+  const [model, setModel] = useState<PlayerModelState | undefined>(undefined);
 
-  const model = useMemo((): PlayerModelState | undefined => {
-    if (gltf === undefined) return undefined;
-    // One player, one copy: the shared GLTF stays untouched for the loader's cache.
-    const scene = clone(gltf.scene);
-    prepareMeshes(scene);
-    const bones = bonesByKey(scene);
+  // Each mount gets its own entities, made in an effect so StrictMode's second mount builds a
+  // fresh set; the loaded container stays untouched for the loader's cache.
+  useLayoutEffect(() => {
+    if (loaded === undefined) return undefined;
+    const root = loaded.instantiateRenderEntity(SHADOWS);
+    prepareMeshes(root);
+    const bones = bonesByKey(root);
     // Measured now, while the skeleton still stands in its rest pose.
-    const skins = tuckableSkins(scene);
-    return {
-      scene,
-      animator: new PlayerAnimator(scene, gltf.animations),
+    const skins = tuckableSkins(root);
+    const state: PlayerModelState = {
+      root,
+      animator: new PlayerAnimator(root, clipSources(loaded)),
       bones,
       arms: armBonesOf(bones),
-      levels: new LevelSwitch(scene),
-      radius: finestBounds(scene).radius,
+      levels: new LevelSwitch(root),
+      radius: finestBounds(root).radius,
       wearableLevels: new Set(),
       skins,
+      disposed: false,
     };
-  }, [gltf]);
-
-  useEffect(
-    () => () => {
-      model?.animator.dispose();
-      if (model !== undefined) disposeTucks(model.skins);
-    },
-    [model],
-  );
+    parent.addChild(root);
+    setModel(state);
+    return () => {
+      setModel(undefined);
+      state.disposed = true;
+      state.animator.dispose();
+      root.destroy();
+      disposeTucks(skins);
+    };
+  }, [loaded, parent]);
 
   const motionRef = useRef<Motion>({
     walking: false,
     speed: 0,
     armAngle: 0,
-    clipArms: { left: new Quaternion(), right: new Quaternion() },
+    clipArms: { left: new Quat(), right: new Quat() },
     armsTurned: false,
   });
 
@@ -217,7 +226,7 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     const motion = motionRef.current;
 
     // The clip for this frame.
-    motion.speed = MathUtils.damp(motion.speed, playerState.speed, SPEED_DAMPING, delta);
+    motion.speed = damp(motion.speed, playerState.speed, SPEED_DAMPING, delta);
     motion.walking = isWalking(playerState.speed, motion.walking);
     const { activities } = useActivityStore.getState();
     const current = usePlayerStore.getState().currentCast;
@@ -238,8 +247,8 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     // The clip poses the skeleton. The vest pose of the last frame is taken back first, so an
     // arm that a clip does not key never turns further frame by frame.
     if (arms !== undefined && motion.armsTurned) {
-      arms.left.upper.quaternion.copy(motion.clipArms.left);
-      arms.right.upper.quaternion.copy(motion.clipArms.right);
+      arms.left.upper.setLocalRotation(motion.clipArms.left);
+      arms.right.upper.setLocalRotation(motion.clipArms.right);
     }
     animator.update(delta);
 
@@ -247,21 +256,19 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     motion.armsTurned = false;
     if (arms !== undefined) {
       const target = vestArmAngle(animator.current ?? clip, vest);
-      motion.armAngle = reducedMotion
-        ? target
-        : MathUtils.damp(motion.armAngle, target, ARM_DAMPING, delta);
+      motion.armAngle = reducedMotion ? target : damp(motion.armAngle, target, ARM_DAMPING, delta);
       if (motion.armAngle > 1e-4) {
-        motion.clipArms.left.copy(arms.left.upper.quaternion);
-        motion.clipArms.right.copy(arms.right.upper.quaternion);
-        model.scene.updateMatrixWorld(true);
-        poseArmsClear(model.scene, arms, motion.armAngle);
+        motion.clipArms.left.copy(arms.left.upper.getLocalRotation());
+        motion.clipArms.right.copy(arms.right.upper.getLocalRotation());
+        poseArmsClear(model.root, arms, motion.armAngle);
         motion.armsTurned = true;
       }
     }
 
     // One level of detail at a time, by the distance from the camera (ADR 0008).
-    model.scene.getWorldPosition(WORLD);
-    const distance = camera.position.distanceTo(WORLD);
+    WORLD.copy(model.root.getPosition());
+    CAMERA.copy(camera.getPosition());
+    const distance = CAMERA.distance(WORLD);
     const switches = levelSwitches(
       model.radius,
       QUALITY_PRESETS[useWorldStore.getState().quality].lodDistances,
@@ -273,7 +280,6 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
   if (model === undefined) return fallback;
   return (
     <>
-      <primitive object={model.scene} />
       {worn.map((wearable) =>
         modelSlotOf(wearable.modelId).available ? (
           <Suspense key={wearable.modelId} fallback={null}>

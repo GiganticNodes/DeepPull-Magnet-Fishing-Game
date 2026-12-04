@@ -1,5 +1,3 @@
-import type { BufferGeometry } from 'three';
-
 import { TOWN_RADIUS_METERS, headingOf, placeOf } from '../../systems/world-layout.ts';
 import {
   TOWN_COLORS,
@@ -10,7 +8,14 @@ import {
   lampHeadParts,
   lampPostParts,
 } from './buildings.ts';
-import { mergeParts, placeParts, solidBoxes, type Part, type SolidBox } from './kit.ts';
+import {
+  mergeParts,
+  placeParts,
+  solidBoxes,
+  type MergedParts,
+  type Part,
+  type SolidBox,
+} from './kit.ts';
 import {
   BENCH_POSES,
   LAMP_POSES,
@@ -23,9 +28,10 @@ import {
 } from './town-layout.ts';
 
 /**
- * Town assembled from its layout and its placeholder parts: the merged geometries the scene
+ * Town assembled from its layout and its placeholder parts: the merged triangles the scene
  * draws and the colliders of everything solid, in world coordinates (the layout already places
- * Town around `placeOf(0)`). Built once when Town mounts; pure and testable without a renderer.
+ * Town around `placeOf(0)`). Built once when Town mounts; pure and testable without a graphics
+ * device (the scene turns the parts into meshes, `PartsMesh`).
  */
 
 /** The town square's paving and its paths lie just above the ground and under the roads. */
@@ -73,12 +79,12 @@ export function squareParts(): Part[] {
 export interface TownModels {
   readonly buildings: readonly {
     readonly building: TownBuilding;
-    readonly geometry: BufferGeometry;
+    readonly geometry: MergedParts;
   }[];
-  readonly square: BufferGeometry;
-  readonly pump: BufferGeometry;
-  readonly lampPost: BufferGeometry;
-  readonly lampHead: BufferGeometry;
+  readonly square: MergedParts;
+  readonly pump: MergedParts;
+  readonly lampPost: MergedParts;
+  readonly lampHead: MergedParts;
 }
 
 export function buildTownModels(): TownModels {
@@ -92,14 +98,6 @@ export function buildTownModels(): TownModels {
     lampPost: mergeParts(lampPostParts()),
     lampHead: mergeParts(lampHeadParts()),
   };
-}
-
-export function disposeTownModels(models: TownModels): void {
-  for (const { geometry } of models.buildings) geometry.dispose();
-  models.square.dispose();
-  models.pump.dispose();
-  models.lampPost.dispose();
-  models.lampHead.dispose();
 }
 
 /** A collider of Town in world coordinates. Town lies at the origin of the region. */

@@ -1,9 +1,12 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import { MathUtils, type Group } from 'three';
+import type { Entity } from 'playcanvas';
+import { useMemo, useRef } from 'react';
 
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { RAD_TO_DEG, damp } from '../../engine/math/scalar.ts';
+import { Group } from '../../engine/scene/Group.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { mergeParts } from '../../scenes/town/kit.ts';
+import { PartsMesh } from '../../scenes/town/PartsMesh.tsx';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { JOINTS, figureParts } from '../characters/figure.ts';
 import { PLAYER_LOOK } from '../characters/roster.ts';
@@ -15,6 +18,11 @@ const STRIDE = 0.65;
 /** Steps per meter walked, in radians of the stride cycle. */
 const CADENCE = 2.9;
 
+/** Turns a limb about its joint's X axis (three's `rotation.x`; one angle needs no Euler order). */
+function swingLimb(limb: Entity | null, radians: number): void {
+  limb?.setLocalEulerAngles(radians * RAD_TO_DEG, 0, 0);
+}
+
 /**
  * The player's own figure on foot (PRD 15.3 group 8) as a low poly placeholder, shown until the
  * player model of the manifest's `player` slot is loaded (`PlayerModel`): it breathes while
@@ -23,28 +31,23 @@ const CADENCE = 2.9;
  */
 export function PlayerFigure() {
   const reducedMotion = useReducedMotion();
-  const geometries = useMemo(() => {
-    const parts = figureParts(PLAYER_LOOK);
+  // CPU geometry only: each `PartsMesh` builds its mesh on the device and frees it again.
+  const parts = useMemo(() => {
+    const figure = figureParts(PLAYER_LOOK);
     return {
-      body: mergeParts(parts.body),
-      legLeft: mergeParts(parts.legLeft),
-      legRight: mergeParts(parts.legRight),
-      armLeft: mergeParts(parts.armLeft),
-      armRight: mergeParts(parts.armRight),
+      body: mergeParts(figure.body),
+      legLeft: mergeParts(figure.legLeft),
+      legRight: mergeParts(figure.legRight),
+      armLeft: mergeParts(figure.armLeft),
+      armRight: mergeParts(figure.armRight),
     };
   }, []);
-  useEffect(
-    () => () => {
-      for (const geometry of Object.values(geometries)) geometry.dispose();
-    },
-    [geometries],
-  );
 
-  const root = useRef<Group>(null);
-  const legLeft = useRef<Group>(null);
-  const legRight = useRef<Group>(null);
-  const armLeft = useRef<Group>(null);
-  const armRight = useRef<Group>(null);
+  const root = useRef<Entity>(null);
+  const legLeft = useRef<Entity>(null);
+  const legRight = useRef<Entity>(null);
+  const armLeft = useRef<Entity>(null);
+  const armRight = useRef<Entity>(null);
   const phase = useRef(0);
   const swing = useRef(0);
 
@@ -53,35 +56,38 @@ export function PlayerFigure() {
     const pace = Math.min(1, speed / WALK_SPEED);
     phase.current += delta * speed * CADENCE;
     const target = reducedMotion ? 0 : pace;
-    swing.current = MathUtils.damp(swing.current, target, 10, delta);
+    swing.current = damp(swing.current, target, 10, delta);
     const angle = Math.sin(phase.current) * STRIDE * swing.current;
-    if (legLeft.current !== null) legLeft.current.rotation.x = angle;
-    if (legRight.current !== null) legRight.current.rotation.x = -angle;
-    if (armLeft.current !== null) armLeft.current.rotation.x = -angle * 0.8;
-    if (armRight.current !== null) armRight.current.rotation.x = angle * 0.8;
+    swingLimb(legLeft.current, angle);
+    swingLimb(legRight.current, -angle);
+    swingLimb(armLeft.current, -angle * 0.8);
+    swingLimb(armRight.current, angle * 0.8);
     if (root.current !== null && !reducedMotion) {
-      const breath = 0.006 * Math.sin(state.clock.elapsedTime * 1.8);
-      root.current.position.y =
-        swing.current > 0.05 ? Math.abs(Math.sin(phase.current)) * 0.035 * swing.current : breath;
+      const breath = 0.006 * Math.sin(state.elapsed * 1.8);
+      root.current.setLocalPosition(
+        0,
+        swing.current > 0.05 ? Math.abs(Math.sin(phase.current)) * 0.035 * swing.current : breath,
+        0,
+      );
     }
   });
 
   const material = VERTEX_COLOR_MATERIAL;
   return (
-    <group ref={root}>
-      <mesh geometry={geometries.body} material={material} castShadow />
-      <group ref={legLeft} position={[...JOINTS.hipLeft]}>
-        <mesh geometry={geometries.legLeft} material={material} castShadow />
-      </group>
-      <group ref={legRight} position={[...JOINTS.hipRight]}>
-        <mesh geometry={geometries.legRight} material={material} castShadow />
-      </group>
-      <group ref={armLeft} position={[...JOINTS.shoulderLeft]}>
-        <mesh geometry={geometries.armLeft} material={material} castShadow />
-      </group>
-      <group ref={armRight} position={[...JOINTS.shoulderRight]}>
-        <mesh geometry={geometries.armRight} material={material} castShadow />
-      </group>
-    </group>
+    <Group ref={root} name="player-figure">
+      <PartsMesh parts={parts.body} material={material} castShadows />
+      <Group ref={legLeft} position={[...JOINTS.hipLeft]}>
+        <PartsMesh parts={parts.legLeft} material={material} castShadows />
+      </Group>
+      <Group ref={legRight} position={[...JOINTS.hipRight]}>
+        <PartsMesh parts={parts.legRight} material={material} castShadows />
+      </Group>
+      <Group ref={armLeft} position={[...JOINTS.shoulderLeft]}>
+        <PartsMesh parts={parts.armLeft} material={material} castShadows />
+      </Group>
+      <Group ref={armRight} position={[...JOINTS.shoulderRight]}>
+        <PartsMesh parts={parts.armRight} material={material} castShadows />
+      </Group>
+    </Group>
   );
 }

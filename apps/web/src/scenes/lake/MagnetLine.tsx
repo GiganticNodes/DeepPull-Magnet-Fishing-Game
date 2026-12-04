@@ -1,8 +1,20 @@
-import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
-import { MathUtils, Vector3, type Group, type Mesh, type MeshBasicMaterial } from 'three';
+import { useParent } from '@playcanvas/react/hooks';
+import { Entity, Quat, Vec3, type StandardMaterial } from 'playcanvas';
+import { useLayoutEffect, useRef, useState } from 'react';
 
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { quatFromEuler } from '../../engine/math/euler.ts';
+import { damp } from '../../engine/math/scalar.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
+import {
+  boxMesh,
+  cylinderMesh,
+  flatRingMesh,
+  icosahedronMesh,
+  litMaterial,
+  meshEntity,
+  unlitMaterial,
+} from './lake-meshes.ts';
 import { GEAR_COLORS } from './palette.ts';
 
 export interface MagnetLineProps {
@@ -50,12 +62,13 @@ const IN_WATER: ReadonlySet<LineStage> = new Set(['sinking', 'tension', 'reeling
 const CARRIES: ReadonlySet<LineStage> = new Set(['lifted', 'defused', 'dropped']);
 
 // Scratch vectors of the frame loop: one line exists at a time, and nothing here allocates.
-const SURFACE = new Vector3();
-const GOAL = new Vector3();
-const TIP = new Vector3(...ROD_TIP);
-const TOP = new Vector3();
-const DIRECTION = new Vector3();
-const UP = new Vector3(0, 1, 0);
+const SURFACE = new Vec3();
+const GOAL = new Vec3();
+const TIP = new Vec3(...ROD_TIP);
+const TOP = new Vec3();
+const DIRECTION = new Vec3();
+const MIDDLE = new Vec3();
+const TURN = new Quat();
 
 /** Seconds a stuck line fights before it snaps back: longer the heavier the object is. */
 function snapSeconds(strain: number): number {
@@ -73,25 +86,25 @@ function setGoal(stage: LineStage, elapsed: number, strain: number): void {
       return;
     case 'sinking':
     case 'tension':
-      GOAL.copy(SURFACE).setY(-SINK_DEPTH);
+      GOAL.set(SURFACE.x, -SINK_DEPTH, SURFACE.z);
       return;
     case 'reeling':
-      GOAL.copy(SURFACE).setY(-0.4);
+      GOAL.set(SURFACE.x, -0.4, SURFACE.z);
       return;
     case 'lifted':
     case 'defused':
     case 'bare':
-      GOAL.copy(SURFACE).setY(LIFT_HEIGHT);
+      GOAL.set(SURFACE.x, LIFT_HEIGHT, SURFACE.z);
       return;
     case 'dropped':
-      GOAL.copy(SURFACE).setY(elapsed < DROP_SECONDS ? 0.9 : LIFT_HEIGHT);
+      GOAL.set(SURFACE.x, elapsed < DROP_SECONDS ? 0.9 : LIFT_HEIGHT, SURFACE.z);
       return;
     case 'snapback':
-      if (elapsed < snapSeconds(strain)) GOAL.copy(SURFACE).setY(-SINK_DEPTH);
+      if (elapsed < snapSeconds(strain)) GOAL.set(SURFACE.x, -SINK_DEPTH, SURFACE.z);
       else GOAL.set(...REST_POSITION);
       return;
     case 'blast':
-      if (elapsed < 0.25) GOAL.copy(SURFACE).setY(0.2);
+      if (elapsed < 0.25) GOAL.set(SURFACE.x, 0.2, SURFACE.z);
       else GOAL.set(...REST_POSITION);
       return;
   }
@@ -105,16 +118,26 @@ function shakeOf(stage: LineStage, elapsed: number, strain: number): number {
   return 0;
 }
 
+/** The entities and the materials of a line, made together and destroyed together. */
+interface LineParts {
+  readonly cable: Entity;
+  readonly magnet: Entity;
+  readonly cargo: Entity;
+  readonly cargoMaterial: StandardMaterial;
+  readonly ripple: Entity;
+  readonly rippleMaterial: StandardMaterial;
+  readonly blast: Entity;
+  readonly blastMaterial: StandardMaterial;
+}
+
 /**
  * The magnet, its cable, what hangs on it, and the marks it leaves on the water. It only
  * animates: which stage a cast is in, and what came up, is decided outside the scene.
  */
 export function MagnetLine({ stage, strain, target, reducedMotion }: MagnetLineProps) {
-  const magnet = useRef<Group>(null);
-  const cable = useRef<Mesh>(null);
-  const cargo = useRef<Mesh>(null);
-  const ripple = useRef<Mesh>(null);
-  const blast = useRef<Mesh>(null);
+  const { app } = useEngine();
+  const parent = useParent();
+  const [parts, setParts] = useState<LineParts | undefined>(undefined);
   /** Seconds this line has been animating, and when its stage began on that scale. */
   const timing = useRef<{ stage: LineStage; since: number; time: number }>({
     stage,
@@ -122,13 +145,71 @@ export function MagnetLine({ stage, strain, target, reducedMotion }: MagnetLineP
     time: 0,
   });
 
+  useLayoutEffect(() => {
+    const device = app.graphicsDevice;
+    const cableMaterial = unlitMaterial(GEAR_COLORS.cable);
+    const magnetMaterial = litMaterial(GEAR_COLORS.magnet, true);
+    const capMaterial = litMaterial(GEAR_COLORS.magnetCap, true);
+    const cargoMaterial = litMaterial(GEAR_COLORS.catch, true);
+    const rippleMaterial = unlitMaterial(GEAR_COLORS.ripple, 0.8);
+    const blastMaterial = unlitMaterial(GEAR_COLORS.blast, 1);
+
+    const cable = meshEntity(app, 'cable', cylinderMesh(device, 0.025, 0.025, 1, 5), cableMaterial);
+
+    const magnet = new Entity('magnet', app);
+    magnet.setLocalPosition(...REST_POSITION);
+    magnet.addChild(
+      meshEntity(app, 'magnet-body', cylinderMesh(device, 0.3, 0.3, 0.28, 10), magnetMaterial),
+    );
+    const cap = meshEntity(
+      app,
+      'magnet-cap',
+      cylinderMesh(device, 0.12, 0.2, 0.14, 8),
+      capMaterial,
+    );
+    cap.setLocalPosition(0, MAGNET_TOP - 0.02, 0);
+    magnet.addChild(cap);
+    const cargo = meshEntity(app, 'cargo', boxMesh(device, 0.5, 0.5, 0.5), cargoMaterial);
+    cargo.setLocalPosition(0, -0.42, 0);
+    cargo.setLocalRotation(quatFromEuler(new Quat(), 0.3, 0.6, 0.1));
+    cargo.enabled = false;
+    magnet.addChild(cargo);
+
+    const ripple = meshEntity(app, 'ripple', flatRingMesh(device, 0.55, 0.7, 20), rippleMaterial);
+    ripple.enabled = false;
+    const blast = meshEntity(app, 'blast', icosahedronMesh(device, 0.5, 1), blastMaterial);
+    blast.enabled = false;
+
+    for (const entity of [cable, magnet, ripple, blast]) parent.addChild(entity);
+    setParts({ cable, magnet, cargo, cargoMaterial, ripple, rippleMaterial, blast, blastMaterial });
+    return () => {
+      setParts(undefined);
+      for (const entity of [cable, magnet, ripple, blast]) entity.destroy();
+      for (const material of [
+        cableMaterial,
+        magnetMaterial,
+        capMaterial,
+        cargoMaterial,
+        rippleMaterial,
+        blastMaterial,
+      ]) {
+        material.destroy();
+      }
+    };
+  }, [app, parent]);
+
+  // What hangs on the magnet: a defused hazard is green, anything else a catch.
+  useLayoutEffect(() => {
+    if (parts === undefined) return;
+    parts.cargoMaterial.diffuse.fromString(
+      stage === 'defused' ? GEAR_COLORS.defused : GEAR_COLORS.catch,
+    );
+    parts.cargoMaterial.update();
+  }, [parts, stage]);
+
   useFrame((_, delta) => {
-    const magnetNow = magnet.current;
-    const cableNow = cable.current;
-    const cargoNow = cargo.current;
-    const rippleNow = ripple.current;
-    const blastNow = blast.current;
-    if (!magnetNow || !cableNow || !cargoNow || !rippleNow || !blastNow) return;
+    if (parts === undefined) return;
+    const { cable, magnet, cargo, ripple, rippleMaterial, blast, blastMaterial } = parts;
 
     const time = timing.current.time + delta;
     const since = timing.current.stage === stage ? timing.current.since : time;
@@ -140,75 +221,48 @@ export function MagnetLine({ stage, strain, target, reducedMotion }: MagnetLineP
     setGoal(stage, elapsed, strain);
     const shake = reducedMotion ? 0 : shakeOf(stage, elapsed, strain);
     const speed = STAGE_SPEED[stage];
-    const position = magnetNow.position;
-    position.x = MathUtils.damp(position.x, GOAL.x + Math.sin(time * 41) * shake, speed, delta);
-    position.y = MathUtils.damp(position.y, GOAL.y, speed, delta);
-    position.z = MathUtils.damp(position.z, GOAL.z + Math.cos(time * 37) * shake, speed, delta);
+    const position = magnet.getLocalPosition();
+    const x = damp(position.x, GOAL.x + Math.sin(time * 41) * shake, speed, delta);
+    const y = damp(position.y, GOAL.y, speed, delta);
+    const z = damp(position.z, GOAL.z + Math.cos(time * 37) * shake, speed, delta);
+    magnet.setLocalPosition(x, y, z);
 
     // The cable runs from the tip of the rod to the top of the magnet.
-    TOP.copy(position).setY(position.y + MAGNET_TOP);
-    DIRECTION.subVectors(TOP, TIP);
+    TOP.set(x, y + MAGNET_TOP, z);
+    DIRECTION.sub2(TOP, TIP);
     const length = DIRECTION.length();
-    cableNow.position.copy(TIP).addScaledVector(DIRECTION, 0.5);
-    cableNow.scale.set(1, length, 1);
-    cableNow.quaternion.setFromUnitVectors(UP, DIRECTION.divideScalar(length));
+    MIDDLE.copy(DIRECTION).mulScalar(0.5).add(TIP);
+    cable.setLocalPosition(MIDDLE);
+    cable.setLocalScale(1, length, 1);
+    cable.setLocalRotation(TURN.setFromDirections(Vec3.UP, DIRECTION.mulScalar(1 / length)));
 
     // What hangs on the magnet: an item, a defused hazard, or an item about to slip back.
-    cargoNow.visible = CARRIES.has(stage) && !(stage === 'dropped' && elapsed >= DROP_SECONDS);
+    cargo.enabled = CARRIES.has(stage) && !(stage === 'dropped' && elapsed >= DROP_SECONDS);
 
     // Rings on the water while the magnet is in it.
-    rippleNow.visible = IN_WATER.has(stage);
-    if (rippleNow.visible) {
+    const inWater = IN_WATER.has(stage);
+    ripple.enabled = inWater;
+    if (inWater) {
       const phase = reducedMotion ? 0.4 : (time % RIPPLE_PERIOD_SECONDS) / RIPPLE_PERIOD_SECONDS;
-      rippleNow.position.set(SURFACE.x, 0.05, SURFACE.z);
-      rippleNow.scale.setScalar(0.6 + phase * 1.8);
-      (rippleNow.material as MeshBasicMaterial).opacity = 0.8 * (1 - phase);
+      const scale = 0.6 + phase * 1.8;
+      ripple.setLocalPosition(SURFACE.x, 0.05, SURFACE.z);
+      ripple.setLocalScale(scale, scale, scale);
+      rippleMaterial.opacity = 0.8 * (1 - phase);
+      rippleMaterial.update();
     }
 
     // A hazard that goes off: a flash that grows and fades.
-    blastNow.visible = stage === 'blast' && elapsed < BLAST_SECONDS;
-    if (blastNow.visible) {
+    const flashing = stage === 'blast' && elapsed < BLAST_SECONDS;
+    blast.enabled = flashing;
+    if (flashing) {
       const phase = elapsed / BLAST_SECONDS;
-      blastNow.position.set(SURFACE.x, 0.3, SURFACE.z);
-      blastNow.scale.setScalar(reducedMotion ? 2 : 0.4 + phase * 4);
-      (blastNow.material as MeshBasicMaterial).opacity = 1 - phase;
+      const scale = reducedMotion ? 2 : 0.4 + phase * 4;
+      blast.setLocalPosition(SURFACE.x, 0.3, SURFACE.z);
+      blast.setLocalScale(scale, scale, scale);
+      blastMaterial.opacity = 1 - phase;
+      blastMaterial.update();
     }
   });
 
-  return (
-    <>
-      <mesh ref={cable}>
-        <cylinderGeometry args={[0.025, 0.025, 1, 5]} />
-        <meshBasicMaterial color={GEAR_COLORS.cable} />
-      </mesh>
-
-      <group ref={magnet} position={REST_POSITION}>
-        <mesh>
-          <cylinderGeometry args={[0.3, 0.3, 0.28, 10]} />
-          <meshStandardMaterial color={GEAR_COLORS.magnet} flatShading />
-        </mesh>
-        <mesh position={[0, MAGNET_TOP - 0.02, 0]}>
-          <cylinderGeometry args={[0.12, 0.2, 0.14, 8]} />
-          <meshStandardMaterial color={GEAR_COLORS.magnetCap} flatShading />
-        </mesh>
-        <mesh ref={cargo} position={[0, -0.42, 0]} rotation={[0.3, 0.6, 0.1]} visible={false}>
-          <boxGeometry args={[0.5, 0.5, 0.5]} />
-          <meshStandardMaterial
-            color={stage === 'defused' ? GEAR_COLORS.defused : GEAR_COLORS.catch}
-            flatShading
-          />
-        </mesh>
-      </group>
-
-      <mesh ref={ripple} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.55, 0.7, 20]} />
-        <meshBasicMaterial color={GEAR_COLORS.ripple} transparent opacity={0.8} />
-      </mesh>
-
-      <mesh ref={blast} visible={false}>
-        <icosahedronGeometry args={[0.5, 1]} />
-        <meshBasicMaterial color={GEAR_COLORS.blast} transparent opacity={1} />
-      </mesh>
-    </>
-  );
+  return null;
 }

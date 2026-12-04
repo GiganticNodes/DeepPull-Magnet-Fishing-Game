@@ -1,3 +1,4 @@
+import { LAKE_IDS } from '@deeppull/game-data';
 import { Vec3, type Entity } from 'playcanvas';
 import { Suspense, useCallback, useRef, useState } from 'react';
 
@@ -9,8 +10,12 @@ import { damp } from '../engine/math/scalar.ts';
 import { PHYSICS_STEP_SECONDS } from '../engine/physics/fixed-step.ts';
 import { Physics } from '../engine/physics/Physics.tsx';
 import { Animals } from '../entities/animals/Animals.tsx';
+import { PlayerRig } from '../entities/player/PlayerRig.tsx';
+import { VehicleRig } from '../entities/vehicles/VehicleRig.tsx';
+import { DebugProbe } from '../screens/debug/DebugProbe.tsx';
 import { useSettingsStore } from '../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../state/world-store.ts';
+import { AudioRig } from '../systems/audio/AudioRig.tsx';
 import {
   DPR_STEPS,
   declineBudget,
@@ -21,7 +26,11 @@ import {
 import { useReducedMotion } from '../systems/use-reduced-motion.ts';
 import { forwardOf, lakeSite, type Pose } from '../systems/world-layout.ts';
 import { tripPose } from '../systems/world-sync.ts';
+import { LakeArea } from './lake/LakeArea.tsx';
 import { WORLD_COLORS } from './shared/materials.ts';
+import { SkyRig } from './sky/SkyRig.tsx';
+import { TownArea } from './town/TownArea.tsx';
+import { Region } from './world/Region.tsx';
 
 function deviceDpr(): number {
   return typeof window === 'undefined' ? 1 : window.devicePixelRatio;
@@ -176,24 +185,34 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       <OverviewCamera />
 
       {/* P1: SkyRig */}
+      <SkyRig />
 
       <Suspense fallback={null}>
         <Physics timeStep={PHYSICS_STEP_SECONDS} paused={paused}>
           {/* P1: Region */}
+          <Region />
 
           {/* P2: TownArea, then LakeArea per lake */}
+          <TownArea />
+          {LAKE_IDS.map((lakeId) => (
+            <LakeArea key={lakeId} lakeId={lakeId} />
+          ))}
 
           {/* P4: VehicleRig */}
+          <VehicleRig />
 
           {/* P3: PlayerRig */}
+          <PlayerRig />
         </Physics>
       </Suspense>
 
       <Animals />
 
       {/* P5: AudioRig */}
+      <AudioRig />
 
       {/* P5: DebugProbe */}
+      <DebugProbe />
     </EngineCanvas>
   );
 }

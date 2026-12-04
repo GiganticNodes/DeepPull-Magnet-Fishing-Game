@@ -1,4 +1,4 @@
-import { Vector4, type Material } from 'three';
+import { SHADERLANGUAGE_GLSL, type Material } from 'playcanvas';
 
 import { forwardOf } from '../../systems/world-layout.ts';
 
@@ -33,42 +33,48 @@ export type GroundHole = DiscHole | StripHole;
 export const MAX_DISC_HOLES = 6;
 export const MAX_STRIP_HOLES = 4;
 
-const discs = Array.from({ length: MAX_DISC_HOLES }, () => new Vector4());
-const stripFrames = Array.from({ length: MAX_STRIP_HOLES }, () => new Vector4());
-const stripRanges = Array.from({ length: MAX_STRIP_HOLES }, () => new Vector4());
+/** The hole data every holed material shares: four floats per disc and per strip. */
+const discs = new Float32Array(MAX_DISC_HOLES * 4);
+const stripFrames = new Float32Array(MAX_STRIP_HOLES * 4);
+const stripRanges = new Float32Array(MAX_STRIP_HOLES * 4);
+let discCount = 0;
+let stripCount = 0;
 
-/** The uniforms every holed material shares. */
-const UNIFORMS = {
-  uHoleDiscs: { value: discs },
-  uHoleDiscCount: { value: 0 },
-  uHoleStripFrames: { value: stripFrames },
-  uHoleStripRanges: { value: stripRanges },
-  uHoleStripCount: { value: 0 },
-};
+/** The materials that draw the holes; each gets the counts again whenever they change. */
+const holedMaterials = new Set<Material>();
+
+function applyUniforms(material: Material): void {
+  // PlayCanvas names an array uniform by its first element. The arrays are shared by
+  // reference, and array uniforms are uploaded at every draw, so only the counts need setting.
+  material.setParameter('uHoleDiscs[0]', discs);
+  material.setParameter('uHoleStripFrames[0]', stripFrames);
+  material.setParameter('uHoleStripRanges[0]', stripRanges);
+  material.setParameter('uHoleDiscCount', discCount);
+  material.setParameter('uHoleStripCount', stripCount);
+}
 
 const holes = new Map<string, GroundHole>();
 
 function upload(): void {
-  let discCount = 0;
-  let stripCount = 0;
+  discCount = 0;
+  stripCount = 0;
   for (const hole of holes.values()) {
     if (hole.kind === 'disc') {
-      const slot = discs[discCount];
-      if (slot === undefined) continue;
-      slot.set(hole.x, hole.z, hole.radius * hole.radius, 0);
+      if (discCount >= MAX_DISC_HOLES) continue;
+      discs.set([hole.x, hole.z, hole.radius * hole.radius, 0], discCount * 4);
       discCount += 1;
     } else {
-      const frame = stripFrames[stripCount];
-      const range = stripRanges[stripCount];
-      if (frame === undefined || range === undefined) continue;
+      if (stripCount >= MAX_STRIP_HOLES) continue;
       const forward = forwardOf(hole.heading);
-      frame.set(hole.x, hole.z, forward.x, forward.z);
-      range.set(hole.across[0], hole.across[1], hole.toward[0], hole.toward[1]);
+      stripFrames.set([hole.x, hole.z, forward.x, forward.z], stripCount * 4);
+      stripRanges.set(
+        [hole.across[0], hole.across[1], hole.toward[0], hole.toward[1]],
+        stripCount * 4,
+      );
       stripCount += 1;
     }
   }
-  UNIFORMS.uHoleDiscCount.value = discCount;
-  UNIFORMS.uHoleStripCount.value = stripCount;
+  for (const material of holedMaterials) applyUniforms(material);
 }
 
 /** Opens a hole, or replaces the one with the same id. Returns a function that closes it. */
@@ -106,48 +112,49 @@ export function insideGroundHoles(x: number, z: number): boolean {
   return false;
 }
 
-const VERTEX_HEAD = /* glsl */ `#include <common>
-varying vec2 vHoleXZ;`;
-
-const VERTEX_BODY = /* glsl */ `#include <begin_vertex>
-vHoleXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`;
-
-const FRAGMENT_HEAD = /* glsl */ `#include <common>
-varying vec2 vHoleXZ;
+/** The hole uniforms, declared after the varyings (the world position `vPositionW`). */
+const FRAGMENT_DECLARATION = /* glsl */ `
 uniform vec4 uHoleDiscs[${MAX_DISC_HOLES}];
 uniform int uHoleDiscCount;
 uniform vec4 uHoleStripFrames[${MAX_STRIP_HOLES}];
 uniform vec4 uHoleStripRanges[${MAX_STRIP_HOLES}];
-uniform int uHoleStripCount;`;
+uniform int uHoleStripCount;
+`;
 
-const FRAGMENT_BODY = /* glsl */ `#include <clipping_planes_fragment>
+/** The test at the start of every pass of the fragment shader (forward, shadow, depth). */
+const FRAGMENT_START = /* glsl */ `
+vec2 holeXZ = vPositionW.xz;
 for (int i = 0; i < ${MAX_DISC_HOLES}; i++) {
   if (i >= uHoleDiscCount) break;
-  vec2 d = vHoleXZ - uHoleDiscs[i].xy;
+  vec2 d = holeXZ - uHoleDiscs[i].xy;
   if (dot(d, d) < uHoleDiscs[i].z) discard;
 }
 for (int i = 0; i < ${MAX_STRIP_HOLES}; i++) {
   if (i >= uHoleStripCount) break;
-  vec2 d = vHoleXZ - uHoleStripFrames[i].xy;
+  vec2 d = holeXZ - uHoleStripFrames[i].xy;
   vec2 f = uHoleStripFrames[i].zw;
   float across = -d.x * f.y + d.y * f.x;
   float toward = d.x * f.x + d.y * f.y;
   vec4 r = uHoleStripRanges[i];
   if (across > r.x && across < r.y && toward > r.z && toward < r.w) discard;
-}`;
+}
+`;
 
-/** A copy of `base` that does not draw inside the ground holes. All copies share one program. */
+/**
+ * A copy of `base` that does not draw inside the ground holes. All copies share one program:
+ * the same user chunks of PlayCanvas's lit shader (ADR 0010; three's `onBeforeCompile`). The
+ * copy lives as long as the page: holes reach it until then.
+ */
 export function createHoledMaterial<T extends Material>(base: T): T {
+  // `clone` makes a material of the same class.
   const material = base.clone();
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, UNIFORMS);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', VERTEX_HEAD)
-      .replace('#include <begin_vertex>', VERTEX_BODY);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', FRAGMENT_HEAD)
-      .replace('#include <clipping_planes_fragment>', FRAGMENT_BODY);
-  };
-  material.customProgramCacheKey = () => 'deeppull-ground-holes';
+  const chunks = material.getShaderChunks(SHADERLANGUAGE_GLSL);
+  chunks.set('litUserDeclarationPS', FRAGMENT_DECLARATION);
+  chunks.set('litUserMainStartPS', FRAGMENT_START);
+  // The chunk API these chunks follow (PlayCanvas 2.8 and later).
+  material.shaderChunksVersion = '2.8';
+  holedMaterials.add(material);
+  applyUniforms(material);
+  material.update();
   return material;
 }

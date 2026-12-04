@@ -6,7 +6,8 @@ import { pickVariation, playableFiles } from './slots.ts';
 /**
  * The audio engine (PRD 16): three channel gains (music, SFX, ambience) fed by the settings
  * volumes, one shot sounds, and looping beds that crossfade. It uses the Web Audio API only, so
- * it is tested with a fake context; the world canvas hands it three's context and listener.
+ * it is tested with a fake context; the world canvas hands it the page's shared context and the
+ * input of the listener (`spatial.ts`).
  *
  * - A slot the manifest has not marked available plays nothing and requests nothing.
  * - A muted channel plays nothing, and its files are neither fetched nor decoded until it is
@@ -60,7 +61,7 @@ export interface AudioEngine {
 
 export interface EngineDeps {
   readonly context: BaseAudioContext;
-  /** Where the channels end: the input of three's `AudioListener`. */
+  /** Where the channels end: the input of the listener (`SpatialListener.input`). */
   readonly destination: AudioNode;
   readonly volumes: Volumes;
   /** Fetches and decodes a file by its path in the manifest. */

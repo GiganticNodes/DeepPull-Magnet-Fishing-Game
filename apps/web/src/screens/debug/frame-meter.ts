@@ -3,7 +3,7 @@ import type { WorldCounters } from './world-counters.ts';
 /**
  * Turns frames into the counters of the debug overlay: the draw calls and triangles of the last
  * whole frame, and the frame rate over a short window so the number does not flicker. Pure:
- * the probe in the canvas feeds it the time and `gl.info.render`.
+ * the probe in the canvas feeds it the time and what the graphics device counted.
  */
 
 /** The frame rate is counted over this window, in milliseconds. */

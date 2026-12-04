@@ -1,4 +1,4 @@
-import { Group, Vector3 } from 'three';
+import { GraphNode, Vec3 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import { CHARACTER_POSES } from '../../entities/characters/roster.ts';
@@ -26,15 +26,17 @@ describe('counter scale placement', () => {
     for (const heading of [0, 0.7, Math.PI / 2, -2.4, Math.PI]) {
       const merchant = { x: 12.5, z: -40, heading };
       const pose = counterScalePose(merchant, 0.2);
-      const model = new Group();
-      model.position.set(merchant.x, 0.2, merchant.z);
-      model.rotation.y = heading;
-      model.updateMatrixWorld(true);
+      const model = new GraphNode();
+      model.setLocalPosition(merchant.x, 0.2, merchant.z);
+      model.setLocalEulerAngles(0, (heading * 180) / Math.PI, 0);
       const offset = scaleOffsetInModel();
-      const expected = model.localToWorld(new Vector3(offset.x, offset.y, offset.z));
-      expect(pose.x, `heading ${heading}`).toBeCloseTo(expected.x, 10);
-      expect(pose.y).toBeCloseTo(expected.y, 10);
-      expect(pose.z).toBeCloseTo(expected.z, 10);
+      const expected = model
+        .getWorldTransform()
+        .transformPoint(new Vec3(offset.x, offset.y, offset.z), new Vec3());
+      // PlayCanvas matrices hold 32 bit floats: the reference is good to about 1e-6.
+      expect(pose.x, `heading ${heading}`).toBeCloseTo(expected.x, 5);
+      expect(pose.y).toBeCloseTo(expected.y, 5);
+      expect(pose.z).toBeCloseTo(expected.z, 5);
       // No turn of its own in the merchant's frame.
       expect(pose.heading).toBe(heading);
     }

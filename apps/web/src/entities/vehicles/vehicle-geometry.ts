@@ -1,13 +1,8 @@
 import type { ToolClass } from '@deeppull/game-data';
-import {
-  BoxGeometry,
-  Color,
-  CylinderGeometry,
-  Float32BufferAttribute,
-  type BufferGeometry,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Mesh, type GraphicsDevice } from 'playcanvas';
 
+import { linearColor } from '../../engine/math/color.ts';
+import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 import { WORLD_COLORS } from '../../scenes/shared/materials.ts';
 import {
   TOW_TRUCK,
@@ -18,10 +13,11 @@ import {
 
 /**
  * The placeholder vehicles (open world plan ruling 6): low poly bodies built from a few
- * tapered boxes in the shared palette, merged into one geometry with vertex colors, so that a
+ * tapered boxes in the shared palette, merged into one mesh with vertex colors, so that a
  * vehicle costs one draw call and its wheels one more (ADR 0003). They are sized like the real
  * vehicles of `vehicle-specs.ts` and face +Z with the origin at the base center, as the models
- * of the asset batches will. Geometries are built once per visit and shared.
+ * of the asset batches will. Meshes are built once per graphics device and shared
+ * (`SharedMesh`); the vertex data behind them is plain arrays, built once per visit.
  */
 
 type Vec3 = readonly [x: number, y: number, z: number];
@@ -67,39 +63,172 @@ function pair(part: Part): readonly Part[] {
   return [part, { ...part, at: [-x, y, z] }];
 }
 
-function paint(geometry: BufferGeometry, hex: string): void {
-  const color = new Color(hex);
-  const count = geometry.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  for (let index = 0; index < count; index += 1) {
-    colors[index * 3] = color.r;
-    colors[index * 3 + 1] = color.g;
-    colors[index * 3 + 2] = color.b;
-  }
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  geometry.deleteAttribute('uv');
+/**
+ * Vertex data of a placeholder mesh: positions, normals, and linear RGBA colors per vertex, and
+ * three indices per triangle, counter clockwise seen from the front (the face that shows).
+ */
+export interface MeshData {
+  readonly positions: Float32Array;
+  readonly normals: Float32Array;
+  readonly colors: Float32Array;
+  readonly indices: Uint16Array | Uint32Array;
 }
 
-function partGeometry(part: Part): BufferGeometry {
+/** Vertex data being built, as plain arrays. */
+interface Builder {
+  readonly positions: number[];
+  readonly normals: number[];
+  readonly colors: number[];
+  readonly indices: number[];
+}
+
+function builder(): Builder {
+  return { positions: [], normals: [], colors: [], indices: [] };
+}
+
+/** Gives every vertex added since `from` one color (`#rrggbb`, sRGB), stored linear. */
+function paint(target: Builder, from: number, hex: string): void {
+  const [r, g, b] = linearColor(hex);
+  const count = target.positions.length / 3;
+  for (let index = from; index < count; index += 1) target.colors.push(r, g, b, 1);
+}
+
+function finish(target: Builder): MeshData {
+  const vertexCount = target.positions.length / 3;
+  return {
+    positions: Float32Array.from(target.positions),
+    normals: Float32Array.from(target.normals),
+    colors: Float32Array.from(target.colors),
+    indices:
+      vertexCount > 0xffff ? Uint32Array.from(target.indices) : Uint16Array.from(target.indices),
+  };
+}
+
+type Axis = readonly [number, number, number];
+
+/**
+ * The faces of a box: the outward normal and two axes along the face whose cross product is
+ * the normal, so that the corners below run counter clockwise seen from outside.
+ */
+const BOX_FACES: readonly { readonly normal: Axis; readonly u: Axis; readonly v: Axis }[] = [
+  { normal: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+  { normal: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] },
+  { normal: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0] },
+  { normal: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  { normal: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+  { normal: [0, 0, -1], u: [0, 1, 0], v: [1, 0, 0] },
+];
+const CORNERS: readonly (readonly [number, number])[] = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+];
+
+/** Pushes the unit normal of a planar quad, from its diagonals, once for each corner. */
+function quadNormal(quad: readonly number[], out: number[]): void {
+  const ax = (quad[6] ?? 0) - (quad[0] ?? 0);
+  const ay = (quad[7] ?? 0) - (quad[1] ?? 0);
+  const az = (quad[8] ?? 0) - (quad[2] ?? 0);
+  const bx = (quad[9] ?? 0) - (quad[3] ?? 0);
+  const by = (quad[10] ?? 0) - (quad[4] ?? 0);
+  const bz = (quad[11] ?? 0) - (quad[5] ?? 0);
+  const nx = ay * bz - az * by;
+  const ny = az * bx - ax * bz;
+  const nz = ax * by - ay * bx;
+  const length = Math.hypot(nx, ny, nz) || 1;
+  for (let corner = 0; corner < 4; corner += 1) out.push(nx / length, ny / length, nz / length);
+}
+
+/**
+ * Adds one part: a box of its size with the top tapered, standing on its bottom middle, tilted
+ * about X through that point, and moved to its place (the steps three's `BoxGeometry` took
+ * before the migration, ADR 0010). Every face keeps its own four corners, so it shades flat.
+ */
+function addPart(target: Builder, part: Part): void {
   const [width, height, length] = part.size;
-  const box = new BoxGeometry(width, height, length);
-  const position = box.getAttribute('position');
   const front = part.taper?.front ?? 0;
   const back = part.taper?.back ?? 0;
   const side = part.taper?.side ?? 0;
-  for (let index = 0; index < position.count; index += 1) {
-    if (position.getY(index) <= 0) continue;
-    const x = position.getX(index);
-    const z = position.getZ(index);
-    position.setX(index, x > 0 ? x - side : x + side);
-    position.setZ(index, z > 0 ? z - front : z + back);
+  const cos = Math.cos(part.tilt ?? 0);
+  const sin = Math.sin(part.tilt ?? 0);
+  const first = target.positions.length / 3;
+  for (const face of BOX_FACES) {
+    const base = target.positions.length / 3;
+    const quad: number[] = [];
+    for (const [su, sv] of CORNERS) {
+      let x = ((face.normal[0] + su * face.u[0] + sv * face.v[0]) * width) / 2;
+      let y = ((face.normal[1] + su * face.u[1] + sv * face.v[1]) * height) / 2;
+      let z = ((face.normal[2] + su * face.u[2] + sv * face.v[2]) * length) / 2;
+      if (y > 0) {
+        x = x > 0 ? x - side : x + side;
+        z = z > 0 ? z - front : z + back;
+      }
+      y += height / 2;
+      // A turn about X (three's `rotateX`): positive lowers the front (+Z).
+      const turnedY = y * cos - z * sin;
+      const turnedZ = y * sin + z * cos;
+      quad.push(x + part.at[0], turnedY + part.at[1], turnedZ + part.at[2]);
+    }
+    target.positions.push(...quad);
+    quadNormal(quad, target.normals);
+    target.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
-  box.translate(0, height / 2, 0);
-  if (part.tilt !== undefined) box.rotateX(part.tilt);
-  box.translate(part.at[0], part.at[1], part.at[2]);
-  box.computeVertexNormals();
-  paint(box, part.color);
-  return box;
+  paint(target, first, part.color);
+}
+
+/**
+ * Adds a closed cylinder (three's `CylinderGeometry` with one height segment): its axis along
+ * X, `width` long, centered on the origin. The ring starts at +Z and turns toward +Y, as three's
+ * cylinder turned a quarter about Z did, so a hexagonal hub keeps its corners where they were.
+ */
+function addCylinder(
+  target: Builder,
+  radius: number,
+  width: number,
+  segments: number,
+  hex: string,
+): void {
+  const first = target.positions.length / 3;
+  const half = width / 2;
+  // three's cylinder has Y as its axis; a quarter turn about Z maps (x, y, z) to (-y, x, z).
+  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => {
+    target.positions.push(-y, x, z);
+    target.normals.push(-ny, nx, nz);
+    return target.positions.length / 3 - 1;
+  };
+  // The side: one column of two vertices per step around, smooth normals, the seam doubled.
+  const side: number[] = [];
+  for (let step = 0; step <= segments; step += 1) {
+    const theta = (step / segments) * Math.PI * 2;
+    const sin = Math.sin(theta);
+    const cos = Math.cos(theta);
+    side.push(push(radius * sin, half, radius * cos, sin, 0, cos));
+    side.push(push(radius * sin, -half, radius * cos, sin, 0, cos));
+  }
+  for (let step = 0; step < segments; step += 1) {
+    const top = side[step * 2] ?? 0;
+    const bottom = side[step * 2 + 1] ?? 0;
+    const nextTop = side[step * 2 + 2] ?? 0;
+    const nextBottom = side[step * 2 + 3] ?? 0;
+    target.indices.push(top, bottom, nextTop, bottom, nextBottom, nextTop);
+  }
+  // The two caps: a fan around the middle of each end.
+  for (const end of [1, -1] as const) {
+    const center = push(0, end * half, 0, 0, end, 0);
+    const ring: number[] = [];
+    for (let step = 0; step <= segments; step += 1) {
+      const theta = (step / segments) * Math.PI * 2;
+      ring.push(push(radius * Math.sin(theta), end * half, radius * Math.cos(theta), 0, end, 0));
+    }
+    for (let step = 0; step < segments; step += 1) {
+      const a = ring[step] ?? 0;
+      const b = ring[step + 1] ?? 0;
+      if (end === 1) target.indices.push(center, a, b);
+      else target.indices.push(center, b, a);
+    }
+  }
+  paint(target, first, hex);
 }
 
 /** A flare over each wheel of a vehicle whose body sits between its wheels. */
@@ -264,47 +393,60 @@ function towTruck(): readonly Part[] {
   ];
 }
 
-function merge(parts: readonly Part[]): BufferGeometry {
-  const geometries = parts.map(partGeometry);
-  const merged = mergeGeometries(geometries);
-  for (const geometry of geometries) geometry.dispose();
-  merged.computeBoundingSphere();
-  return merged;
-}
-
-const bodies = new Map<ToolClass | 'tow', BufferGeometry>();
-
-/** The body of a vehicle class (or of the tow truck): one merged geometry, built once. */
-export function vehicleBodyGeometry(kind: ToolClass | 'tow'): BufferGeometry {
-  let geometry = bodies.get(kind);
-  if (geometry === undefined) {
-    if (kind === 'tow') geometry = merge(towTruck());
-    else {
-      const body = bodyColor(kind);
-      const parts = { 1: starterCar, 2: pickup, 3: heavyTruck, 4: craneTruck }[kind](body);
-      geometry = merge(parts);
-    }
-    bodies.set(kind, geometry);
+/** The vertex data of a vehicle body (or of the tow truck): every part in one mesh. */
+export function vehicleBodyData(kind: ToolClass | 'tow'): MeshData {
+  let parts: readonly Part[];
+  if (kind === 'tow') parts = towTruck();
+  else {
+    const body = bodyColor(kind);
+    parts = { 1: starterCar, 2: pickup, 3: heavyTruck, 4: craneTruck }[kind](body);
   }
-  return geometry;
+  const target = builder();
+  for (const part of parts) addPart(target, part);
+  return finish(target);
 }
-
-let wheel: BufferGeometry | undefined;
 
 /**
- * One wheel of radius 1 and width 1 on the X axis: a tire and a hub that shows on both sides,
- * so that one geometry serves the left and the right wheels. Scale it to the wheel's size.
+ * The vertex data of one wheel of radius 1 and width 1 on the X axis: a tire and a hub that
+ * shows on both sides, so that one mesh serves the left and the right wheels. Scale it to the
+ * wheel's size.
  */
-export function wheelGeometry(): BufferGeometry {
-  if (wheel === undefined) {
-    const tire = new CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2);
-    paint(tire, TRIM.tire);
-    const hub = new CylinderGeometry(0.58, 0.58, 1.06, 6).rotateZ(Math.PI / 2);
-    paint(hub, TRIM.hub);
-    wheel = mergeGeometries([tire, hub]);
-    tire.dispose();
-    hub.dispose();
+export function wheelData(): MeshData {
+  const target = builder();
+  addCylinder(target, 1, 1, 12, TRIM.tire);
+  addCylinder(target, 0.58, 1.06, 6, TRIM.hub);
+  return finish(target);
+}
+
+/** A PlayCanvas mesh of vertex data on a graphics device. */
+export function meshOf(device: GraphicsDevice, data: MeshData): Mesh {
+  const mesh = new Mesh(device);
+  mesh.setPositions(data.positions);
+  mesh.setNormals(data.normals);
+  mesh.setColors(data.colors, 4);
+  mesh.setIndices(data.indices);
+  mesh.update();
+  return mesh;
+}
+
+const bodies = new Map<ToolClass | 'tow', SharedMesh>();
+
+/** The body of a vehicle class (or of the tow truck): one merged mesh, built once per device. */
+export function vehicleBodyMesh(kind: ToolClass | 'tow'): SharedMesh {
+  let mesh = bodies.get(kind);
+  if (mesh === undefined) {
+    const data = vehicleBodyData(kind);
+    mesh = new SharedMesh(`vehicle-body-${String(kind)}`, (device) => meshOf(device, data));
+    bodies.set(kind, mesh);
   }
+  return mesh;
+}
+
+let wheel: SharedMesh | undefined;
+
+/** One wheel (see `wheelData`), built once per device and shared by every vehicle. */
+export function wheelMesh(): SharedMesh {
+  wheel ??= new SharedMesh('vehicle-wheel', (device) => meshOf(device, wheelData()));
   return wheel;
 }
 

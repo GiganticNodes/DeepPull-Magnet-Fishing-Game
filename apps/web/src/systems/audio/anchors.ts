@@ -1,29 +1,29 @@
+import type { Entity } from 'playcanvas';
 import { useEffect, type RefObject } from 'react';
-import type { Object3D } from 'three';
 
 /**
- * Where the engine sound of the player's vehicle sits. The driving system registers its
- * vehicle body here (one line: `useVehicleAudioAnchor(bodyRef)`); until one is registered, the
- * engine follows the trip pose on the road, or the camera.
+ * Where the engine sound of the player's vehicle sits. The driving system registers the entity
+ * that draws its vehicle body here (one line: `useVehicleAudioAnchor(entityRef)`); until one is
+ * registered, the engine follows the trip pose on the road, or the camera.
  */
 
-let vehicle: Object3D | undefined;
+let vehicle: Entity | undefined;
 
-export function vehicleAudioAnchor(): Object3D | undefined {
+export function vehicleAudioAnchor(): Entity | undefined {
   return vehicle;
 }
 
-export function setVehicleAudioAnchor(object: Object3D | undefined): void {
-  vehicle = object;
+export function setVehicleAudioAnchor(entity: Entity | undefined): void {
+  vehicle = entity;
 }
 
-/** Registers the object of a vehicle body while the component that holds it is mounted. */
-export function useVehicleAudioAnchor(ref: RefObject<Object3D | null>): void {
+/** Registers the entity of a vehicle body while the component that holds it is mounted. */
+export function useVehicleAudioAnchor(ref: RefObject<Entity | null>): void {
   useEffect(() => {
-    const object = ref.current ?? undefined;
-    setVehicleAudioAnchor(object);
+    const entity = ref.current ?? undefined;
+    setVehicleAudioAnchor(entity);
     return () => {
-      if (vehicle === object) setVehicleAudioAnchor(undefined);
+      if (vehicle === entity) setVehicleAudioAnchor(undefined);
     };
   }, [ref]);
 }

@@ -1,18 +1,16 @@
-import { PerspectiveCamera } from '@react-three/drei';
-import { useFrame, useThree } from '@react-three/fiber';
-import {
-  CapsuleCollider,
-  RigidBody,
-  useBeforePhysicsStep,
-  useRapier,
-  type RapierCollider,
-  type RapierRigidBody,
-} from '@react-three/rapier';
+import { Vec3, type Entity } from 'playcanvas';
 import { useEffect, useMemo, useRef } from 'react';
-import { MathUtils, Quaternion, Vector3, type PerspectiveCamera as Camera } from 'three';
 
 import type { LocationId } from '@deeppull/game-data';
 
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
+import { clamp, damp } from '../../engine/math/scalar.ts';
+import { CapsuleCollider } from '../../engine/physics/colliders.tsx';
+import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
+import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapier.ts';
+import { RigidBody } from '../../engine/physics/RigidBody.tsx';
+import { Group } from '../../engine/scene/Group.tsx';
 import { mountedLocationOf, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { readMove, type MoveAxes } from '../../systems/input/input.ts';
@@ -89,12 +87,20 @@ const STILL: MoveAxes = { x: 0, y: 0 };
 // Scratch values of the frame loop and the physics step: one player exists, so one set of each.
 const DESIRED = { x: 0, y: 0, z: 0 };
 const NEXT = { x: 0, y: 0, z: 0 };
-const TURN = new Quaternion();
-const UP = new Vector3(0, 1, 0);
-const FEET = new Vector3();
-const AIM = new Vector3();
-const GOAL = new Vector3();
-const LOOK = new Vector3();
+const TURN = { x: 0, y: 0, z: 0, w: 1 };
+const AIM = new Vec3();
+const GOAL = new Vec3();
+const LOOK = new Vec3();
+const VIEW = new Vec3();
+
+/** The rotation about the up axis by `heading` radians (three's `setFromAxisAngle` on +Y). */
+function turnTo(heading: number): typeof TURN {
+  TURN.x = 0;
+  TURN.y = Math.sin(heading / 2);
+  TURN.z = 0;
+  TURN.w = Math.cos(heading / 2);
+  return TURN;
+}
 
 /** What the rig remembers between steps and frames, on a ref: never React state. */
 interface Motion {
@@ -121,8 +127,7 @@ function standUp(rigid: RapierRigidBody, area: LocationId, state: Motion): void 
   rigid.setEnabled(true);
   rigid.setTranslation(feet, true);
   rigid.setNextKinematicTranslation(feet);
-  TURN.setFromAxisAngle(UP, pose.heading);
-  rigid.setRotation(TURN, true);
+  rigid.setRotation(turnTo(pose.heading), true);
   state.heading = pose.heading;
   state.yaw = pose.heading;
   state.fallSpeed = 0;
@@ -146,12 +151,12 @@ export function PlayerRig() {
   const onFoot = mode === 'onFoot' && area !== 'road';
   const ownsCamera = onFoot && focus !== 'fishing';
 
-  const { world, rapier } = useRapier();
-  const gl = useThree((state) => state.gl);
+  const { world, rapier } = usePhysics();
+  const { canvas } = useEngine();
   const reducedMotion = useReducedMotion();
   const body = useRef<RapierRigidBody>(null);
   const collider = useRef<RapierCollider>(null);
-  const camera = useRef<Camera>(null);
+  const camera = useRef<Entity>(null);
   const motion = useRef<Motion>({
     heading: 0,
     yaw: 0,
@@ -246,7 +251,6 @@ export function PlayerRig() {
   // Dragging on the world turns the view around the player.
   useEffect(() => {
     if (!ownsCamera) return;
-    const canvas = gl.domElement;
     let last: { x: number; y: number; id: number } | undefined;
     const down = (event: PointerEvent): void => {
       if (event.button !== 0) return;
@@ -257,7 +261,7 @@ export function PlayerRig() {
       if (last?.id !== event.pointerId) return;
       const state = motion.current;
       state.yaw = wrapAngle(state.yaw - (event.clientX - last.x) * DRAG_YAW);
-      state.pitch = MathUtils.clamp(
+      state.pitch = clamp(
         state.pitch + (event.clientY - last.y) * DRAG_PITCH,
         CAMERA_PITCH_RANGE[0],
         CAMERA_PITCH_RANGE[1],
@@ -280,7 +284,7 @@ export function PlayerRig() {
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
     };
-  }, [gl, ownsCamera]);
+  }, [canvas, ownsCamera]);
 
   // Walking, at the fixed rate of the physics world.
   useBeforePhysicsStep((physics) => {
@@ -309,8 +313,7 @@ export function PlayerRig() {
       NEXT.y = surfaceUnder(location, stance.x, stance.y + FOOTING_RISE, stance.z) ?? stance.y;
       rigid.setNextKinematicTranslation(NEXT);
       state.heading = stance.heading;
-      TURN.setFromAxisAngle(UP, state.heading);
-      rigid.setNextKinematicRotation(TURN);
+      rigid.setNextKinematicRotation(turnTo(state.heading));
       state.fallSpeed = 0;
       state.velocity = { x: 0, z: 0 };
       playerState.speed = 0;
@@ -385,8 +388,7 @@ export function PlayerRig() {
       const toward = headingOf(partner.position.x - NEXT.x, partner.position.z - NEXT.z);
       state.heading = turnToward(state.heading, toward, TURN_SPEED * dt);
     }
-    TURN.setFromAxisAngle(UP, state.heading);
-    rigid.setNextKinematicRotation(TURN);
+    rigid.setNextKinematicRotation(turnTo(state.heading));
     playerState.speed = speed;
   });
 
@@ -398,7 +400,6 @@ export function PlayerRig() {
     // Placed here too, so a paused physics world still shows the player where it stands up.
     if (state.spawnPending && nowArea !== 'road') standUp(rigid, nowArea, state);
     const feet = rigid.translation();
-    FEET.set(feet.x, feet.y, feet.z);
     playerState.x = feet.x;
     playerState.y = feet.y;
     playerState.z = feet.z;
@@ -437,7 +438,7 @@ export function PlayerRig() {
       // Swing behind a player who walks, unless the player walks toward the camera.
       const gap = wrapAngle(state.heading - state.yaw);
       if (Math.abs(gap) < Math.PI * 0.6) {
-        state.yaw = wrapAngle(state.yaw + MathUtils.clamp(gap, -1, 1) * FOLLOW_RATE * delta);
+        state.yaw = wrapAngle(state.yaw + clamp(gap, -1, 1) * FOLLOW_RATE * delta);
       }
     }
     const forward = forwardOf(state.yaw);
@@ -453,7 +454,7 @@ export function PlayerRig() {
     LOOK.copy(GOAL).sub(AIM);
     const reach = LOOK.length();
     if (reach > 1e-3) {
-      LOOK.divideScalar(reach);
+      LOOK.mulScalar(1 / reach);
       ray.origin.x = AIM.x;
       ray.origin.y = AIM.y;
       ray.origin.z = AIM.z;
@@ -462,33 +463,35 @@ export function PlayerRig() {
       ray.dir.z = LOOK.z;
       const hit = world.castRay(ray, reach, true, undefined, undefined, undefined, rigid);
       if (hit !== null) {
-        GOAL.copy(AIM).addScaledVector(LOOK, Math.max(0.5, hit.timeOfImpact - CAMERA_CLEARANCE));
+        GOAL.copy(AIM).addScaled(LOOK, Math.max(0.5, hit.timeOfImpact - CAMERA_CLEARANCE));
       }
     }
     GOAL.y = Math.max(GOAL.y, terrainHeight(GOAL.x, GOAL.z) + 0.4);
 
     if (reducedMotion || !state.cameraPlaced) {
-      view.position.copy(GOAL);
+      VIEW.copy(GOAL);
       state.cameraPlaced = true;
     } else {
-      view.position.x = MathUtils.damp(view.position.x, GOAL.x, CAMERA_DAMPING, delta);
-      view.position.y = MathUtils.damp(view.position.y, GOAL.y, CAMERA_DAMPING, delta);
-      view.position.z = MathUtils.damp(view.position.z, GOAL.z, CAMERA_DAMPING, delta);
+      VIEW.copy(view.getPosition());
+      VIEW.x = damp(VIEW.x, GOAL.x, CAMERA_DAMPING, delta);
+      VIEW.y = damp(VIEW.y, GOAL.y, CAMERA_DAMPING, delta);
+      VIEW.z = damp(VIEW.z, GOAL.z, CAMERA_DAMPING, delta);
     }
+    view.setPosition(VIEW);
     view.lookAt(AIM);
   });
 
   return (
     <>
-      <RigidBody ref={body} type="kinematicPosition" colliders={false}>
+      <RigidBody ref={body} type="kinematicPosition">
         <CapsuleCollider
           ref={collider}
           args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]}
           position={[0, CAPSULE_CENTER, 0]}
         />
-        <group visible={onFoot}>
+        <Group name="player" visible={onFoot}>
           <PlayerModel fallback={<PlayerFigure />} />
-        </group>
+        </Group>
       </RigidBody>
       {ownsCamera ? (
         <PerspectiveCamera ref={camera} makeDefault fov={55} near={0.2} far={1_200} />

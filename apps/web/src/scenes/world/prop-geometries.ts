@@ -1,15 +1,16 @@
-﻿import type { BufferGeometry } from 'three';
-
+import type { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 import type { ScatterKind } from '../../systems/terrain/scatter.ts';
 import type { ShoreKind } from '../../systems/terrain/shores.ts';
-import { buildParts, standing, type Part } from './low-poly.ts';
+import { buildParts, standing, type Part, type PartsGeometry } from './low-poly.ts';
+import { sharedMeshOf } from './mesh-data.ts';
 
 /**
  * The placeholder props of the region (PRD 15.3 group 2), modeled from a few primitives with
  * the proportions of the real things: a broadleaf tree is about 6 meters tall, a lamp post 5,
  * a fence 1.1. Origins sit at the base center and fronts face +Z (PRD 15.1), so a model from
  * the asset batches can replace each one in place. Trees have a second, much cheaper level for
- * distance (ADR 0003). Built once per visit and shared by every instance.
+ * distance (ADR 0003). The geometry is plain arrays (`low-poly.ts`); the meshes below build it
+ * once per graphics device and are shared by every instance.
  */
 
 const WOOD = 0x6b4f35;
@@ -188,8 +189,8 @@ function rockLarge(): Part[] {
 
 /** Both levels of each scattered kind; kinds without a far level draw the near one throughout. */
 export interface PropLevels {
-  readonly near: BufferGeometry;
-  readonly far?: BufferGeometry;
+  readonly near: PartsGeometry;
+  readonly far?: PartsGeometry;
 }
 
 export function buildScatterGeometries(): Readonly<Record<ScatterKind, PropLevels>> {
@@ -204,7 +205,7 @@ export function buildScatterGeometries(): Readonly<Record<ScatterKind, PropLevel
 }
 
 /** A fence panel 3 meters long along +Z: two posts and two rails. */
-export function buildFenceGeometry(): BufferGeometry {
+export function buildFenceGeometry(): PartsGeometry {
   return buildParts([
     standing('box', FENCE_POST, [0, 0, 0], [0.12, 1.1, 0.12]),
     standing('box', FENCE_POST, [0, 0, 3], [0.12, 1.1, 0.12]),
@@ -217,7 +218,7 @@ export function buildFenceGeometry(): BufferGeometry {
 export const LAMP_HEAD: readonly [number, number, number] = [0, 4.85, 1.3];
 
 /** A street lamp: a post with an arm over the road (+Z) and a housing. The glass is separate. */
-export function buildLampPostGeometry(): BufferGeometry {
+export function buildLampPostGeometry(): PartsGeometry {
   return buildParts([
     standing('box', METAL_DARK, [0, 0, 0], [0.34, 0.4, 0.34]),
     standing('post', METAL, [0, 0.4, 0], [0.16, 4.9, 0.16]),
@@ -227,7 +228,7 @@ export function buildLampPostGeometry(): BufferGeometry {
 }
 
 /** The glass of a street lamp, lit at night by an emissive material. */
-export function buildLampGlassGeometry(): BufferGeometry {
+export function buildLampGlassGeometry(): PartsGeometry {
   return buildParts([standing('box', SIGN_WHITE, [0, 4.84, 1.3], [0.36, 0.08, 0.52])]);
 }
 
@@ -239,7 +240,7 @@ function signPost(): Part[] {
 const FACING_Z: readonly [number, number, number] = [Math.PI / 2, 0, 0];
 
 /** The weight limit sign: a red ring with a lorry on white. No words (PRD 14, style guide). */
-export function buildWeightSignGeometry(): BufferGeometry {
+export function buildWeightSignGeometry(): PartsGeometry {
   const y = 2.05;
   return buildParts([
     ...signPost(),
@@ -273,7 +274,7 @@ export function buildWeightSignGeometry(): BufferGeometry {
 }
 
 /** The narrow road warning: a red triangle with the road narrowing on white. */
-export function buildNarrowSignGeometry(): BufferGeometry {
+export function buildNarrowSignGeometry(): PartsGeometry {
   const y = 2.08;
   const pointUp: readonly [number, number, number] = [-Math.PI / 2, 0, 0];
   return buildParts([
@@ -322,7 +323,7 @@ export function buildNarrowSignGeometry(): BufferGeometry {
  * along the road toward Village Pond. The road mesh draws the planks of the deck; this adds the
  * girders, railings, piers, and abutments.
  */
-export function buildBridgeGeometry(span: number, width: number): BufferGeometry {
+export function buildBridgeGeometry(span: number, width: number): PartsGeometry {
   const half = span / 2;
   const edge = width / 2 + 0.15;
   const parts: Part[] = [
@@ -350,7 +351,7 @@ export function buildBridgeGeometry(span: number, width: number): BufferGeometry
 }
 
 /** The shore props: a clump of reeds, a stone, a fallen log, and a mooring bollard. */
-export function buildShoreGeometries(): Readonly<Record<ShoreKind, BufferGeometry>> {
+export function buildShoreGeometries(): Readonly<Record<ShoreKind, PartsGeometry>> {
   const reeds: Part[] = [];
   const blades: readonly (readonly [number, number, number])[] = [
     [0, 0, 0],
@@ -399,6 +400,37 @@ export function buildShoreGeometries(): Readonly<Record<ShoreKind, BufferGeometr
 }
 
 /** A quay block one meter on each side, standing on its base; instances stretch it. */
-export function buildQuayGeometry(): BufferGeometry {
+export function buildQuayGeometry(): PartsGeometry {
   return buildParts([standing('box', CONCRETE, [0, 0, 0], [1, 1, 1])]);
 }
+
+/**
+ * The placeholder meshes of the scattered kinds, both levels (a few hundred triangles each,
+ * built when the world loads), shared by every visit.
+ */
+export const SCATTER_MESHES: Readonly<
+  Record<ScatterKind, { readonly near: SharedMesh; readonly far: SharedMesh | undefined }>
+> = (() => {
+  const levels = buildScatterGeometries();
+  const of = (kind: ScatterKind) => {
+    const { near, far } = levels[kind];
+    return {
+      near: sharedMeshOf(`placeholder-${kind}`, () => near),
+      far: far === undefined ? undefined : sharedMeshOf(`placeholder-${kind}-far`, () => far),
+    };
+  };
+  return {
+    broadleaf: of('broadleaf'),
+    conifer: of('conifer'),
+    palm: of('palm'),
+    bush: of('bush'),
+    rockSmall: of('rockSmall'),
+    rockLarge: of('rockLarge'),
+  };
+})();
+
+export const FENCE_MESH = sharedMeshOf('placeholder-fence', buildFenceGeometry);
+export const LAMP_POST_MESH = sharedMeshOf('placeholder-lamp-post', buildLampPostGeometry);
+export const LAMP_GLASS_MESH = sharedMeshOf('placeholder-lamp-glass', buildLampGlassGeometry);
+export const WEIGHT_SIGN_MESH = sharedMeshOf('placeholder-weight-sign', buildWeightSignGeometry);
+export const NARROW_SIGN_MESH = sharedMeshOf('placeholder-narrow-sign', buildNarrowSignGeometry);

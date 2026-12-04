@@ -1,13 +1,6 @@
 import { CREEK_TOWARD_METERS } from '@deeppull/game-data';
+import { BLEND_NORMAL, Color, StandardMaterial } from 'playcanvas';
 import { useEffect, useMemo } from 'react';
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  Mesh,
-  MeshStandardMaterial,
-  type Material,
-} from 'three';
 
 import { BRIDGE_CREEK, lakeLocation } from '../../assets/manifest.ts';
 import { useLocationStore } from '../../state/location-store.ts';
@@ -24,8 +17,11 @@ import {
   channelCorridors,
   type ChannelCorridor,
 } from '../../systems/world-layout.ts';
+import { linearColor } from '../../engine/math/color.ts';
 import { createChannelMaterial } from '../lake/location-build.ts';
+import { BuiltMesh } from './BuiltMesh.tsx';
 import { openGroundHole } from './ground-holes.ts';
+import type { MeshData } from './mesh-data.ts';
 
 /**
  * The channels of the region (ADR 0008 seams): the creek under the weight limited bridge and
@@ -53,15 +49,23 @@ const RIVER_WATER_LEVEL = WATER_LEVEL;
 const STRIP_STEP_METERS = 6;
 const TAPER_METERS = 40;
 
-const BANK = new Color('#6f7a4a');
-const MUD = new Color('#6a5a42');
-const BED = new Color('#4f4636');
-const STONE = new Color('#8d8b84');
-const PAVING = new Color('#9a958c');
-const BRICK = new Color('#8a5a46');
+type Linear = readonly [number, number, number];
+
+/** The vertex colors of the channels, linear as vertex colors are. */
+const BANK = linearColor('#6f7a4a');
+const MUD = linearColor('#6a5a42');
+const BED = linearColor('#4f4636');
+const STONE = linearColor('#8d8b84');
+const PAVING = linearColor('#9a958c');
+const BRICK = linearColor('#8a5a46');
 
 /** The color of a segment of a cross section: grass banks, mud, bed, stone walls, paving. */
-function segmentColor(a: SectionPoint, b: SectionPoint, waterLevel: number, urban: boolean): Color {
+function segmentColor(
+  a: SectionPoint,
+  b: SectionPoint,
+  waterLevel: number,
+  urban: boolean,
+): Linear {
   const low = Math.min(a[1], b[1]);
   const vertical = Math.abs(b[0] - a[0]) < 0.05;
   if (urban) {
@@ -77,31 +81,41 @@ function segmentColor(a: SectionPoint, b: SectionPoint, waterLevel: number, urba
   return low < -0.3 ? MUD : BANK;
 }
 
-function geometryOf(mesh: StripMesh, color?: (segment: number) => Color): BufferGeometry {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-  geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
-  if (color !== undefined) {
-    const colors = new Float32Array(mesh.segments.length * 3);
-    for (const [index, segment] of mesh.segments.entries()) {
-      const shade = color(segment);
-      colors[index * 3] = shade.r;
-      colors[index * 3 + 1] = shade.g;
-      colors[index * 3 + 2] = shade.b;
-    }
-    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+function geometryOf(mesh: StripMesh, color?: (segment: number) => Linear): MeshData {
+  if (color === undefined) return { positions: mesh.positions, normals: mesh.normals };
+  const colors = new Float32Array(mesh.segments.length * 3);
+  for (const [index, segment] of mesh.segments.entries()) {
+    const [r, g, b] = color(segment);
+    colors[index * 3] = r;
+    colors[index * 3 + 1] = g;
+    colors[index * 3 + 2] = b;
   }
-  geometry.computeBoundingSphere();
-  return geometry;
+  return { positions: mesh.positions, normals: mesh.normals, colors };
 }
 
-const WATER_MATERIAL = new MeshStandardMaterial({
-  color: '#466f6c',
-  roughness: 0.12,
-  metalness: 0,
-  transparent: true,
-  opacity: 0.86,
-});
+const WATER_MATERIAL = (() => {
+  const material = new StandardMaterial();
+  material.name = 'channel-water';
+  material.diffuse = new Color().fromString('#466f6c');
+  material.useMetalness = true;
+  material.metalness = 0;
+  // three's roughness 0.12.
+  material.gloss = 0.88;
+  material.blendType = BLEND_NORMAL;
+  material.opacity = 0.86;
+  material.update();
+  return material;
+})();
+
+/** The ground of every channel: vertex colors, both faces drawn (`location-build.ts`). */
+const CHANNEL_MATERIAL = createChannelMaterial();
+
+/** A mesh of a channel: its ground, with vertex colors, or its water. */
+interface ChannelMesh {
+  readonly key: string;
+  readonly data: MeshData;
+  readonly water: boolean;
+}
 
 interface ChannelPart {
   readonly section: readonly SectionPoint[];
@@ -116,9 +130,8 @@ function buildMeshes(
   innerRadius: number,
   waterLevel: number,
   urban: boolean,
-  material: Material,
-): Mesh[] {
-  return parts.flatMap(({ section, side }) => {
+): ChannelMesh[] {
+  return parts.flatMap(({ section, side }, index) => {
     const strip: ChannelStrip = {
       frame,
       section,
@@ -128,15 +141,14 @@ function buildMeshes(
       step: STRIP_STEP_METERS,
       taper: TAPER_METERS,
     };
-    const ground = new Mesh(
-      geometryOf(buildChannelGround(strip), (segment) =>
-        segmentColor(section[segment] ?? [0, 0], section[segment + 1] ?? [0, 0], waterLevel, urban),
-      ),
-      material,
+    const ground = geometryOf(buildChannelGround(strip), (segment) =>
+      segmentColor(section[segment] ?? [0, 0], section[segment + 1] ?? [0, 0], waterLevel, urban),
     );
-    ground.receiveShadow = true;
-    const water = new Mesh(geometryOf(buildChannelWater(strip, waterLevel)), WATER_MATERIAL);
-    return [ground, water];
+    const water = geometryOf(buildChannelWater(strip, waterLevel));
+    return [
+      { key: `${corridor.id}:${index}:ground`, data: ground, water: false },
+      { key: `${corridor.id}:${index}:water`, data: water, water: true },
+    ];
   });
 }
 
@@ -146,13 +158,12 @@ function useChannel(
   innerRadius: number,
   waterLevel: number,
   urban: boolean,
-): readonly Mesh[] {
-  const material = useMemo(createChannelMaterial, []);
+): readonly ChannelMesh[] {
   const meshes = useMemo(() => {
     if (corridor === undefined || parts === undefined) return [];
     const frame = { origin: corridor.origin, heading: corridor.heading };
-    return buildMeshes(frame, corridor, parts, innerRadius, waterLevel, urban, material);
-  }, [corridor, parts, innerRadius, waterLevel, urban, material]);
+    return buildMeshes(frame, corridor, parts, innerRadius, waterLevel, urban);
+  }, [corridor, parts, innerRadius, waterLevel, urban]);
   useEffect(() => {
     if (corridor === undefined || parts === undefined) return undefined;
     const toward = parts.flatMap(({ section }) => section.map(([value]) => value));
@@ -165,18 +176,6 @@ function useChannel(
       toward: [Math.min(...toward), Math.max(...toward)],
     });
   }, [corridor, parts]);
-  useEffect(
-    () => () => {
-      for (const mesh of meshes) mesh.geometry.dispose();
-    },
-    [meshes],
-  );
-  useEffect(
-    () => () => {
-      material.dispose();
-    },
-    [material],
-  );
   return meshes;
 }
 
@@ -230,7 +229,13 @@ export function Channels() {
   return (
     <>
       {[...creekMeshes, ...riverMeshes].map((mesh) => (
-        <primitive key={mesh.uuid} object={mesh} />
+        <BuiltMesh
+          key={mesh.key}
+          name={`channel-${mesh.key}`}
+          data={mesh.data}
+          material={mesh.water ? WATER_MATERIAL : CHANNEL_MATERIAL}
+          receiveShadows={!mesh.water}
+        />
       ))}
     </>
   );

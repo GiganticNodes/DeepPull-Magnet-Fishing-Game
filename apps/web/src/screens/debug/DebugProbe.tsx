@@ -1,8 +1,9 @@
-import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { useDebugVisible } from './debug-visibility.ts';
 import { createFrameMeter } from './frame-meter.ts';
+import { countDrawnTriangles, type TriangleCounter } from './triangle-counter.ts';
 import { worldCounters } from './world-counters.ts';
 
 /**
@@ -12,28 +13,33 @@ import { worldCounters } from './world-counters.ts';
 const FIRST = -1_000;
 
 /**
- * Measures while the overlay shows: the renderer stops resetting its counters at each render,
- * and the probe reads and resets them once per frame instead, so a frame with extra renders
- * (an environment map, a shadow pass) is counted whole. Writes `worldCounters`, no React state.
+ * Measures while the overlay shows. PlayCanvas counts the draw calls of a whole frame, extra
+ * renders and shadow passes included, and resets the count when the next frame starts, before
+ * any frame callback (`app.stats.drawCalls.total`). Its release build counts no triangles, so
+ * the probe counts the triangles of every draw of the device itself and takes them once per
+ * frame. Writes `worldCounters`, no React state.
  */
 function Probe() {
-  const gl = useThree((state) => state.gl);
+  const { app } = useEngine();
   const meter = useMemo(() => createFrameMeter(worldCounters, performance.now()), []);
+  const triangles = useRef<TriangleCounter | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // A rate from an earlier showing is stale: 0 reads as not measured yet.
     worldCounters.fps = 0;
-    gl.info.autoReset = false;
-    gl.info.reset();
+    const counter = countDrawnTriangles(app.graphicsDevice);
+    triangles.current = counter;
     return () => {
-      gl.info.autoReset = true;
+      triangles.current = null;
+      counter.dispose();
     };
-  }, [gl]);
+  }, [app]);
 
-  useFrame(() => {
-    const { render } = gl.info;
-    meter.frame(performance.now(), render);
-    gl.info.reset();
+  useFrame((state) => {
+    meter.frame(performance.now(), {
+      calls: state.app.stats.drawCalls.total,
+      triangles: triangles.current?.take() ?? 0,
+    });
   }, FIRST);
 
   return null;
@@ -41,7 +47,8 @@ function Probe() {
 
 /**
  * The measuring side of the debug overlay, inside the world canvas. It mounts its probe only
- * while the overlay shows: hidden, it registers no frame callback and costs nothing.
+ * while the overlay shows: hidden, it registers no frame callback, leaves the device as it is,
+ * and costs nothing.
  */
 export function DebugProbe() {
   return useDebugVisible() ? <Probe /> : null;

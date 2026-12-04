@@ -66,6 +66,9 @@ export interface FakeBuffer {
 export class FakeSource extends FakeNode {
   buffer: FakeBuffer | null = null;
   loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  readonly playbackRate = new FakeParam(1);
   startedAt: number | undefined;
   offset: number | undefined;
   stoppedAt: number | undefined;
@@ -86,11 +89,47 @@ export class FakeSource extends FakeNode {
   }
 }
 
+/** A panner: where a positional sound is, and how it fades with distance. */
+export class FakePanner extends FakeNode {
+  panningModel = 'equalpower';
+  distanceModel = 'inverse';
+  refDistance = 1;
+  maxDistance = 10_000;
+  rolloffFactor = 1;
+  readonly positionX = new FakeParam(0);
+  readonly positionY = new FakeParam(0);
+  readonly positionZ = new FakeParam(0);
+  readonly orientationX = new FakeParam(1);
+  readonly orientationY = new FakeParam(0);
+  readonly orientationZ = new FakeParam(0);
+}
+
+/** The ears of a context, with the automation parameters of current browsers. */
+export class FakeListener {
+  readonly positionX = new FakeParam(0);
+  readonly positionY = new FakeParam(0);
+  readonly positionZ = new FakeParam(0);
+  readonly forwardX = new FakeParam(0);
+  readonly forwardY = new FakeParam(0);
+  readonly forwardZ = new FakeParam(-1);
+  readonly upX = new FakeParam(0);
+  readonly upY = new FakeParam(1);
+  readonly upZ = new FakeParam(0);
+}
+
 export class FakeContext {
   currentTime = 0;
   readonly destination = new FakeNode();
+  readonly listener = new FakeListener();
   readonly gains: FakeGain[] = [];
   readonly sources: FakeSource[] = [];
+  readonly panners: FakePanner[] = [];
+
+  createPanner(): FakePanner {
+    const panner = new FakePanner();
+    this.panners.push(panner);
+    return panner;
+  }
 
   createGain(): FakeGain {
     const gain = new FakeGain();

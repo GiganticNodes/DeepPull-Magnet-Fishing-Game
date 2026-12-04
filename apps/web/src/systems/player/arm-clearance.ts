@@ -1,5 +1,6 @@
-import { MathUtils, Quaternion, Vector3, type Object3D } from 'three';
+import { Quat, Vec3, type GraphNode } from 'playcanvas';
 
+import { DEG_TO_RAD } from '../../engine/math/scalar.ts';
 import type { PlayerClip } from './player-clips.ts';
 
 /**
@@ -53,18 +54,18 @@ export const VEST_ARM_DEGREES: Readonly<Record<PlayerClip, number>> = {
 
 /** The vest angle of a clip in radians, 0 without a vest. */
 export function vestArmAngle(clip: PlayerClip, vest: boolean): number {
-  return vest ? MathUtils.degToRad(VEST_ARM_DEGREES[clip]) : 0;
+  return vest ? VEST_ARM_DEGREES[clip] * DEG_TO_RAD : 0;
 }
 
 // Scratch values: one player is posed at a time.
-const AXIS = new Vector3();
-const SHOULDER = new Vector3();
-const ELBOW = new Vector3();
-const OUTWARD = new Vector3();
-const ROTATION = new Quaternion();
-const PARENT = new Quaternion();
-const ROOT = new Quaternion();
-const TURN = new Quaternion();
+const AXIS = new Vec3();
+const SHOULDER = new Vec3();
+const ELBOW = new Vec3();
+const OUTWARD = new Vec3();
+const ROTATION = new Quat();
+const PARENT = new Quat();
+const ROOT = new Quat();
+const TURN = new Quat();
 
 /**
  * The rotation that turns an arm along `armDirection` by `angle` toward `outward`, about the
@@ -73,56 +74,61 @@ const TURN = new Quaternion();
  * such axis and is left alone (the identity).
  */
 export function abductionRotation(
-  armDirection: Vector3,
-  outward: Vector3,
+  armDirection: Vec3,
+  outward: Vec3,
   angle: number,
-  target: Quaternion = new Quaternion(),
-): Quaternion {
-  AXIS.crossVectors(armDirection, outward);
-  if (AXIS.lengthSq() < 1e-8 || angle === 0) return target.identity();
-  return target.setFromAxisAngle(AXIS.normalize(), angle);
+  target: Quat = new Quat(),
+): Quat {
+  AXIS.cross(armDirection, outward);
+  if (AXIS.lengthSq() < 1e-8 || angle === 0) return target.set(0, 0, 0, 1);
+  AXIS.normalize();
+  // In radians, as three's `setFromAxisAngle` (PlayCanvas's takes degrees).
+  const half = angle / 2;
+  const sine = Math.sin(half);
+  return target.set(AXIS.x * sine, AXIS.y * sine, AXIS.z * sine, Math.cos(half));
 }
 
 /**
  * Turns a bone by a rotation given in world axes, about its own origin (the joint): the
  * rotation is taken into the frame of the bone's parent and applied before the bone's own.
- * The world matrices of the bone's ancestors must be current.
  */
-export function rotateInWorld(bone: Object3D, worldRotation: Quaternion): void {
-  if (bone.parent === null) {
-    bone.quaternion.premultiply(worldRotation);
+export function rotateInWorld(bone: GraphNode, worldRotation: Quat): void {
+  const parent = bone.parent;
+  if (parent === null) {
+    bone.setLocalRotation(ROTATION.mul2(worldRotation, bone.getLocalRotation()));
     return;
   }
-  bone.parent.getWorldQuaternion(PARENT);
+  PARENT.copy(parent.getRotation());
   // parent^-1 * R * parent, then the bone's own rotation.
-  ROTATION.copy(PARENT).invert().multiply(worldRotation).multiply(PARENT);
-  bone.quaternion.premultiply(ROTATION);
+  ROTATION.copy(PARENT).invert().mul(worldRotation).mul(PARENT);
+  bone.setLocalRotation(ROTATION.mul(bone.getLocalRotation()));
 }
 
 /** The bones of one arm. */
 export interface ArmBones {
-  readonly upper: Object3D;
-  readonly lower: Object3D;
+  readonly upper: GraphNode;
+  readonly lower: GraphNode;
 }
 
 /**
  * Turns both upper arms away from the torso by `angle` radians. `root` is the model's root: its
- * world rotation says where the player's sides are. The world matrices of the arms and their
- * ancestors must be current (the clip was just applied and the model updated).
+ * world rotation says where the player's sides are. Call it after the clip posed the skeleton;
+ * PlayCanvas brings the world transforms up to date when they are read.
  */
 export function poseArmsClear(
-  root: Object3D,
+  root: GraphNode,
   arms: Readonly<Record<ArmSide, ArmBones>>,
   angle: number,
 ): void {
   if (angle === 0) return;
-  root.getWorldQuaternion(ROOT);
+  ROOT.copy(root.getRotation());
   for (const side of ['left', 'right'] as const) {
     const { upper, lower } = arms[side];
-    upper.getWorldPosition(SHOULDER);
-    lower.getWorldPosition(ELBOW);
+    SHOULDER.copy(upper.getPosition());
+    ELBOW.copy(lower.getPosition());
     const direction = ELBOW.sub(SHOULDER);
-    OUTWARD.set(OUTWARD_X[side], 0, 0).applyQuaternion(ROOT);
+    OUTWARD.set(OUTWARD_X[side], 0, 0);
+    ROOT.transformVector(OUTWARD, OUTWARD);
     rotateInWorld(upper, abductionRotation(direction, OUTWARD, angle, TURN));
   }
 }

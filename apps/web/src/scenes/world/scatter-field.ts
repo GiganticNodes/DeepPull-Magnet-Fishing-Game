@@ -1,4 +1,4 @@
-import { Group, type BufferGeometry, type Material } from 'three';
+import { Entity, type AppBase, type Material, type Mesh } from 'playcanvas';
 
 import type { QualityPreset } from '../../systems/quality.ts';
 import { chunkDistance } from '../../systems/terrain/chunks.ts';
@@ -13,7 +13,7 @@ import {
 } from '../../systems/terrain/scatter-bands.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, type ScatterKind } from '../../systems/terrain/scatter.ts';
 import type { TerrainChunk } from '../../systems/terrain/terrain-chunk.ts';
-import { InstanceBatch, createBandDepthMaterial, createBandMaterial } from './instancing.ts';
+import { InstanceBatch, createBandMaterial } from './instancing.ts';
 
 /**
  * The scattered props of the visible chunks as instanced batches (ADR 0003): one batch per
@@ -22,18 +22,19 @@ import { InstanceBatch, createBandDepthMaterial, createBandMaterial } from './in
  * placeholder beyond, and only the near bands cast shadows. The endless bands hold every prop of
  * the loaded chunks and are refilled only when chunks come or go; the finite bands are refilled
  * when the camera has moved a few meters. The prop density of the preset thins every kind by the
- * rank each prop carries. A new quality preset rebuilds the batches.
+ * rank each prop carries. A new quality preset rebuilds the batches. A band's distance test
+ * also holds in the shadow pass (`instancing.ts`), so a prop outside its band casts no shadow.
  */
 
 /** The models of a kind: its asset's levels when the file exists, and the placeholder. */
 export interface KindModel {
   /** The asset's levels, finest first; empty while the kind has no asset file. */
-  readonly levels: readonly BufferGeometry[];
+  readonly levels: readonly Mesh[];
   /** The material of the asset's levels. */
   readonly material: Material | undefined;
   /** The placeholder of the kind, and its cheaper far level (trees). */
-  readonly placeholder: BufferGeometry;
-  readonly placeholderFar: BufferGeometry | undefined;
+  readonly placeholder: Mesh;
+  readonly placeholderFar: Mesh | undefined;
   readonly placeholderMaterial: Material;
 }
 
@@ -44,7 +45,7 @@ interface BandBatch {
   readonly band: ScatterBand;
   readonly fill: BandFill;
   readonly batch: InstanceBatch;
-  readonly materials: readonly Material[];
+  readonly material: Material;
 }
 
 interface Layer {
@@ -57,27 +58,29 @@ function assetLevelsOf(model: KindModel): number {
   return model.material === undefined ? 0 : model.levels.length;
 }
 
-/** The geometry and material a band draws. */
+/** The mesh and material a band draws. */
 function modelOf(
   model: KindModel,
   band: BandModel,
-): { readonly geometry: BufferGeometry; readonly material: Material } {
+): { readonly mesh: Mesh; readonly material: Material } {
   const [finest, coarser] = model.levels;
   if (model.material !== undefined && finest !== undefined) {
-    if (band === 'fine') return { geometry: finest, material: model.material };
-    if (band === 'coarse') return { geometry: coarser ?? finest, material: model.material };
+    if (band === 'fine') return { mesh: finest, material: model.material };
+    if (band === 'coarse') return { mesh: coarser ?? finest, material: model.material };
   }
   if (band === 'far') {
     return {
-      geometry: model.placeholderFar ?? model.placeholder,
+      mesh: model.placeholderFar ?? model.placeholder,
       material: model.placeholderMaterial,
     };
   }
-  return { geometry: model.placeholder, material: model.placeholderMaterial };
+  return { mesh: model.placeholder, material: model.placeholderMaterial };
 }
 
 export class ScatterField {
-  readonly group = new Group();
+  /** The batches hang under this entity. Hang it under a parent once. */
+  readonly root: Entity;
+  private readonly app: AppBase;
   private readonly models: Readonly<Record<ScatterKind, KindModel>>;
   private layers: Layer[] = [];
   private preset: QualityPreset | undefined;
@@ -86,8 +89,9 @@ export class ScatterField {
   private nearX = Infinity;
   private nearZ = Infinity;
 
-  constructor(models: Readonly<Record<ScatterKind, KindModel>>) {
-    this.group.name = 'scatter';
+  constructor(app: AppBase, models: Readonly<Record<ScatterKind, KindModel>>) {
+    this.app = app;
+    this.root = new Entity('scatter', app);
     this.models = models;
   }
 
@@ -107,16 +111,19 @@ export class ScatterField {
       const fills = bandFills(kindBands);
       const bands = kindBands.map((band, index): BandBatch => {
         const fill = fills[index] ?? { holdFrom: 0, holdTo: 0, drawFrom: 0, drawTo: 0 };
-        const { geometry, material } = modelOf(model, band.model);
-        const drawn = createBandMaterial(material, fill.drawFrom, fill.drawTo);
-        const depth = band.cast ? createBandDepthMaterial(fill.drawFrom, fill.drawTo) : undefined;
-        const batch = new InstanceBatch(geometry, drawn, {
+        const { mesh, material } = modelOf(model, band.model);
+        const drawn = createBandMaterial(
+          this.app.graphicsDevice,
+          material,
+          fill.drawFrom,
+          fill.drawTo,
+        );
+        const batch = new InstanceBatch(this.app, mesh, drawn, {
           cast: band.cast,
           receive: !TREES.has(kind) && band.model !== 'far',
-          depth,
         });
-        this.group.add(batch.group);
-        return { band, fill, batch, materials: depth === undefined ? [drawn] : [drawn, depth] };
+        this.root.addChild(batch.entity);
+        return { band, fill, batch, material: drawn };
       });
       return { kind, bands };
     });
@@ -185,17 +192,18 @@ export class ScatterField {
 
   private disposeLayers(): void {
     for (const layer of this.layers) {
-      for (const { batch, materials } of layer.bands) {
-        this.group.remove(batch.group);
+      for (const { batch, material } of layer.bands) {
         batch.dispose();
-        for (const material of materials) material.dispose();
+        material.destroy();
       }
     }
     this.layers = [];
   }
 
+  /** Removes every batch. The field builds them again at the next update. */
   dispose(): void {
     this.disposeLayers();
+    this.preset = undefined;
   }
 }
 

@@ -1,14 +1,9 @@
-import { PerspectiveCamera } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { Quat, Vec3, type Entity } from 'playcanvas';
 import { useRef, type RefObject } from 'react';
-import {
-  MathUtils,
-  Quaternion,
-  Vector3,
-  type Object3D,
-  type PerspectiveCamera as Camera,
-} from 'three';
 
+import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
+import { useFrame } from '../../engine/host/engine-context.ts';
+import { damp } from '../../engine/math/scalar.ts';
 import {
   CHASE_FOV,
   CHASE_HEADING_DAMPING,
@@ -25,25 +20,27 @@ import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { forwardOf } from '../../systems/world-layout.ts';
 
 // Scratch values of the frame loop: one chase camera exists, and nothing here allocates.
-const VEHICLE = new Vector3();
-const ROTATION = new Quaternion();
-const GOAL = new Vector3();
-const LOOK_GOAL = new Vector3();
-const LOOK = new Vector3();
+const VEHICLE = new Vec3();
+const ROTATION = new Quat();
+const GOAL = new Vec3();
+const LOOK_GOAL = new Vec3();
+const LOOK = new Vec3();
+const AT = new Vec3();
 
 export interface ChaseCameraProps {
-  /** An object that rides on the vehicle: its world pose is the vehicle's, as rendered. */
-  readonly anchor: RefObject<Object3D | null>;
+  /** An entity that rides on the vehicle: its world pose is the vehicle's, as drawn. */
+  readonly anchor: RefObject<Entity | null>;
   readonly spec: VehicleSpec;
 }
 
 /**
  * The camera while the player is at the wheel or waiting to set off: behind and above the
  * vehicle, turning with it (`systems/driving/chase-camera.ts`). It is the default camera while
- * mounted and gives the view back when it unmounts.
+ * mounted (`PerspectiveCamera makeDefault`, which claims the engine's camera stack) and gives
+ * the view back when it unmounts.
  */
 export function ChaseCamera({ anchor, spec }: ChaseCameraProps) {
-  const camera = useRef<Camera>(null);
+  const camera = useRef<Entity | null>(null);
   const reducedMotion = useReducedMotion();
   const placed = useRef(false);
   const heading = useRef(0);
@@ -52,9 +49,10 @@ export function ChaseCamera({ anchor, spec }: ChaseCameraProps) {
   useFrame((_, delta) => {
     const view = camera.current;
     const target = anchor.current;
-    if (view === null || target === null) return;
-    target.getWorldPosition(VEHICLE);
-    target.getWorldQuaternion(ROTATION);
+    const lens = view?.camera;
+    if (view === null || target === null || lens === undefined) return;
+    VEHICLE.copy(target.getPosition());
+    ROTATION.copy(target.getRotation());
     const bodyHeading = headingOfRotation(ROTATION);
     heading.current = placed.current
       ? dampAngle(heading.current, bodyHeading, CHASE_HEADING_DAMPING, delta)
@@ -72,23 +70,22 @@ export function ChaseCamera({ anchor, spec }: ChaseCameraProps) {
       VEHICLE.z + forward.z * rig.lookAhead,
     );
     if (!placed.current || reducedMotion) {
-      view.position.copy(GOAL);
+      AT.copy(GOAL);
       LOOK.copy(LOOK_GOAL);
       placed.current = true;
     } else {
-      view.position.x = MathUtils.damp(view.position.x, GOAL.x, CHASE_POSITION_DAMPING, delta);
-      view.position.y = MathUtils.damp(view.position.y, GOAL.y, CHASE_POSITION_DAMPING, delta);
-      view.position.z = MathUtils.damp(view.position.z, GOAL.z, CHASE_POSITION_DAMPING, delta);
-      LOOK.x = MathUtils.damp(LOOK.x, LOOK_GOAL.x, CHASE_POSITION_DAMPING, delta);
-      LOOK.y = MathUtils.damp(LOOK.y, LOOK_GOAL.y, CHASE_POSITION_DAMPING, delta);
-      LOOK.z = MathUtils.damp(LOOK.z, LOOK_GOAL.z, CHASE_POSITION_DAMPING, delta);
+      AT.copy(view.getPosition());
+      AT.x = damp(AT.x, GOAL.x, CHASE_POSITION_DAMPING, delta);
+      AT.y = damp(AT.y, GOAL.y, CHASE_POSITION_DAMPING, delta);
+      AT.z = damp(AT.z, GOAL.z, CHASE_POSITION_DAMPING, delta);
+      LOOK.x = damp(LOOK.x, LOOK_GOAL.x, CHASE_POSITION_DAMPING, delta);
+      LOOK.y = damp(LOOK.y, LOOK_GOAL.y, CHASE_POSITION_DAMPING, delta);
+      LOOK.z = damp(LOOK.z, LOOK_GOAL.z, CHASE_POSITION_DAMPING, delta);
     }
+    view.setPosition(AT);
     view.lookAt(LOOK);
     const fov = chaseFov(vehicleTelemetry.speed, spec.topSpeed, reducedMotion);
-    if (Math.abs(view.fov - fov) > 0.05) {
-      view.fov = fov;
-      view.updateProjectionMatrix();
-    }
+    if (Math.abs(lens.fov - fov) > 0.05) lens.fov = fov;
   });
 
   return <PerspectiveCamera ref={camera} makeDefault fov={CHASE_FOV} near={0.3} far={1_200} />;

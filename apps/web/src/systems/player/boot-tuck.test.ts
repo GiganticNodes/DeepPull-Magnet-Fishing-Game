@@ -1,36 +1,59 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 import {
-  Bone,
-  BufferAttribute,
-  BufferGeometry,
-  Group,
-  Matrix4,
-  MeshBasicMaterial,
-  Skeleton,
-  SkinnedMesh,
-  Vector3,
-} from 'three';
+  AppBase,
+  AppOptions,
+  Entity,
+  Mat4,
+  Mesh,
+  MeshInstance,
+  NullGraphicsDevice,
+  Quat,
+  RenderComponentSystem,
+  SEMANTIC_BLENDINDICES,
+  SEMANTIC_BLENDWEIGHT,
+  SEMANTIC_POSITION,
+  Skin,
+  StandardMaterial,
+  TYPE_UINT8,
+  Vec3,
+} from 'playcanvas';
 import { describe, expect, it } from 'vitest';
+
+import { floatStream } from '../../assets/model-levels.ts';
 
 import {
   BOOT_TUCKS,
   disposeTucks,
   ellipseAt,
   fromSpec,
+  invertMatrix,
   marginAt,
+  matrixOf,
+  multiplyMatrices,
   parseBootTuck,
   partOfBone,
   restSkinMatrices,
   toSpec,
   tuckPoint,
   tuckableSkins,
+  transformPoint,
   tuckedGeometry,
   wearTuck,
   type BootTuck,
+  type Matrix,
   type TuckPart,
 } from './boot-tuck.ts';
 import rubberBoots from './rubber-boots-tuck.json' with { type: 'json' };
+
+const device = new NullGraphicsDevice({ width: 1, height: 1 });
+
+// Entities need an application with the render component system; nothing is drawn.
+const app = new AppBase(document.createElement('canvas'));
+const options = new AppOptions();
+options.graphicsDevice = device;
+options.componentSystems = [RenderComponentSystem];
+app.init(options);
 
 function rubberBootsTuck(): BootTuck {
   const tuck = BOOT_TUCKS.get(6);
@@ -226,119 +249,178 @@ describe('bones and axes', () => {
 
   it('reads glTF axes as the spec axes: x right, y back, z up', () => {
     // A point in front of the player (+Z in glTF) lies at -y (toward the front) in the spec.
-    expect(toSpec(new Vector3(0.1, 0.3, 0.05))).toEqual({ x: 0.1, y: -0.05, z: 0.3 });
+    expect(toSpec(new Vec3(0.1, 0.3, 0.05))).toEqual({ x: 0.1, y: -0.05, z: 0.3 });
     const back = fromSpec({ x: 0.1, y: -0.05, z: 0.3 });
-    expect(back.toArray()).toEqual([0.1, 0.3, 0.05]);
+    expect([back.x, back.y, back.z]).toEqual([0.1, 0.3, 0.05]);
   });
 });
 
 /**
- * A left leg like the player's, skinned with a bind matrix that halves positions, as a
- * quantized mesh does: the tuck must work in the model frame, not the mesh's own.
+ * A left leg like the player's, skinned with inverse bind matrices that halve positions, as a
+ * quantized mesh's are: the tuck must work in the model frame, not the mesh's own.
  */
-function leg(): { readonly root: Group; readonly mesh: SkinnedMesh } {
-  const root = new Group();
-  const hips = new Bone();
-  hips.name = 'mixamorigHips';
-  hips.position.set(0, 0.92, 0);
-  const thigh = new Bone();
-  thigh.name = 'mixamorigLeftUpLeg';
-  thigh.position.set(0.09, -0.05, 0);
-  const shin = new Bone();
-  shin.name = 'mixamorigLeftLeg';
-  shin.position.set(0, -0.4, 0);
-  hips.add(thigh);
-  thigh.add(shin);
-  root.add(hips);
+function leg(): {
+  readonly root: Entity;
+  readonly instance: MeshInstance;
+  readonly mesh: Mesh;
+} {
+  const root = new Entity('Scene', app);
+  const hips = new Entity('mixamorig:Hips', app);
+  hips.setLocalPosition(0, 0.92, 0);
+  const thigh = new Entity('mixamorig:LeftUpLeg', app);
+  thigh.setLocalPosition(0.09, -0.05, 0);
+  const shin = new Entity('mixamorig:LeftLeg', app);
+  shin.setLocalPosition(0, -0.4, 0);
+  hips.addChild(thigh);
+  thigh.addChild(shin);
+  root.addChild(hips);
   // Model points: a shin point far outside the boot, a hip point, a cuff point under the floor.
   const model = [
     [0.4, 0.3, 0.0],
     [0, 0.95, 0.1],
     [0.176, 0.01, 0.0],
   ];
-  const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new BufferAttribute(new Float32Array(model.flat().map((value) => value * 2)), 3),
+  const mesh = new Mesh(device);
+  mesh.setVertexStream(
+    SEMANTIC_POSITION,
+    model.flat().map((value) => value * 2),
+    3,
   );
-  geometry.setAttribute(
-    'skinIndex',
-    new BufferAttribute(new Uint16Array([2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0]), 4),
+  mesh.setVertexStream(
+    SEMANTIC_BLENDINDICES,
+    [2, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0, 0],
+    4,
+    3,
+    TYPE_UINT8,
   );
-  geometry.setAttribute(
-    'skinWeight',
-    new BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 0.7, 0.3, 0, 0]), 4),
+  mesh.setVertexStream(SEMANTIC_BLENDWEIGHT, [1, 0, 0, 0, 1, 0, 0, 0, 0.7, 0.3, 0, 0], 4);
+  mesh.setIndices([0, 1, 2]);
+  mesh.update();
+  const halve = new Mat4().setScale(0.5, 0.5, 0.5);
+  const bones = [hips, thigh, shin];
+  mesh.skin = new Skin(
+    device,
+    bones.map((bone) => new Mat4().copy(bone.getWorldTransform()).invert().mul(halve)),
+    bones.map((bone) => bone.name),
   );
-  const mesh = new SkinnedMesh(geometry, new MeshBasicMaterial());
-  root.add(mesh);
-  root.updateMatrixWorld(true);
-  mesh.bind(new Skeleton([hips, thigh, shin]), new Matrix4().makeScale(0.5, 0.5, 0.5));
-  return { root, mesh };
+  const instance = new MeshInstance(mesh, new StandardMaterial());
+  const holder = new Entity('leg_LOD0', app);
+  holder.addComponent('render', { meshInstances: [instance] });
+  root.addChild(holder);
+  const render = holder.render;
+  if (render !== undefined) render.rootBone = root;
+  return { root, instance, mesh };
 }
 
-/** Where a vertex of the leg sits in the model frame in the rest pose. */
-function restPoint(mesh: SkinnedMesh, rest: readonly Matrix4[], vertex: number): Vector3 {
-  const position = mesh.geometry.getAttribute('position') as BufferAttribute;
-  const point = new Vector3().fromBufferAttribute(position, vertex);
-  const blend = new Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  const indices = mesh.geometry.getAttribute('skinIndex') as BufferAttribute;
-  const weights = mesh.geometry.getAttribute('skinWeight') as BufferAttribute;
+/** The inverse of the root's world matrix, in double precision. */
+function rootInverse(root: Entity): Matrix {
+  return invertMatrix(matrixOf(root.getWorldTransform()));
+}
+
+/** Where a vertex of a mesh sits in the model frame in the rest pose. */
+function restPoint(mesh: Mesh, rest: readonly Matrix[], vertex: number): Vec3 {
+  const positions = floatStream(mesh, SEMANTIC_POSITION);
+  const indices = floatStream(mesh, SEMANTIC_BLENDINDICES);
+  const weights = floatStream(mesh, SEMANTIC_BLENDWEIGHT);
+  if (positions === undefined || indices === undefined || weights === undefined) {
+    throw new Error('The mesh is not skinned.');
+  }
+  const at = vertex * positions.components;
+  const point = new Vec3(
+    positions.data[at] ?? 0,
+    positions.data[at + 1] ?? 0,
+    positions.data[at + 2] ?? 0,
+  );
+  const blend = new Float64Array(16);
   for (let item = 0; item < 4; item += 1) {
-    const weight = weights.getComponent(vertex, item);
-    const matrix = rest[indices.getComponent(vertex, item)];
+    const weight = weights.data[vertex * 4 + item] ?? 0;
+    const matrix = rest[indices.data[vertex * 4 + item] ?? 0];
     if (weight === 0 || matrix === undefined) continue;
     for (let cell = 0; cell < 16; cell += 1) {
-      blend.elements[cell] = (blend.elements[cell] ?? 0) + (matrix.elements[cell] ?? 0) * weight;
+      blend[cell] = (blend[cell] ?? 0) + (matrix[cell] ?? 0) * weight;
     }
   }
-  return point.applyMatrix4(blend);
+  return transformPoint(blend, point);
 }
 
 describe('tucked geometry', () => {
   it('moves the trouser vertices in the model frame and leaves the rest', () => {
-    const { root, mesh } = leg();
-    root.updateMatrixWorld(true);
-    const rest = restSkinMatrices(mesh, root.matrixWorld.clone().invert());
-    const before = [0, 1, 2].map((vertex) => restPoint(mesh, rest, vertex));
-    expect(before[0]?.toArray().map((value) => Number(value.toFixed(6)))).toEqual([0.4, 0.3, 0]);
+    const { root, instance, mesh: source } = leg();
+    const rest = restSkinMatrices(instance, root, rootInverse(root));
+    const before = [0, 1, 2].map((vertex) => restPoint(source, rest, vertex));
+    expect(
+      [before[0]?.x, before[0]?.y, before[0]?.z].map((value) => Number(value?.toFixed(6))),
+    ).toEqual([0.4, 0.3, 0]);
 
-    const geometry = tuckedGeometry(mesh, rest, TUCK);
-    if (geometry === undefined) throw new Error('The tuck moved nothing.');
-    const tucked = new SkinnedMesh(geometry, mesh.material);
-    tucked.bind(mesh.skeleton, mesh.bindMatrix);
+    const tucked = tuckedGeometry(instance, rest, TUCK);
+    if (tucked === undefined) throw new Error('The tuck moved nothing.');
+    expect(tucked.skin).toBe(source.skin);
     for (const [vertex, point] of before.entries()) {
       const expected =
         vertex === 1 ? point : fromSpec(tuckPoint(TUCK, LEFT_TROUSERS, toSpec(point)));
       const after = restPoint(tucked, rest, vertex);
-      expect(after.distanceTo(expected), `vertex ${vertex}`).toBeLessThan(1e-6);
+      expect(after.distance(expected), `vertex ${vertex}`).toBeLessThan(1e-6);
     }
     // The shin point was pulled in; the cuff point lifted; the source is untouched.
     expect(restPoint(tucked, rest, 0).x).toBeLessThan(0.3);
     expect(restPoint(tucked, rest, 2).y).toBeCloseTo(0.035, 6);
-    expect(restPoint(mesh, rest, 0).x).toBeCloseTo(0.4, 6);
+    expect(restPoint(source, rest, 0).x).toBeCloseTo(0.4, 6);
+    // The other streams and the indices are copied.
+    expect(floatStream(tucked, SEMANTIC_BLENDWEIGHT)?.data).toEqual(
+      floatStream(source, SEMANTIC_BLENDWEIGHT)?.data,
+    );
+    const indices: number[] = [];
+    tucked.getIndices(indices);
+    expect(indices).toEqual([0, 1, 2]);
   });
 
   it('makes nothing for a mesh no tuck part moves', () => {
-    const { root, mesh } = leg();
-    for (const bone of mesh.skeleton.bones) bone.name = `other${bone.name}`;
-    const rest = restSkinMatrices(mesh, root.matrixWorld.clone().invert());
-    expect(tuckedGeometry(mesh, rest, TUCK)).toBeUndefined();
+    const { root, instance, mesh } = leg();
+    const skin = mesh.skin;
+    if (skin === null) throw new Error('No skin.');
+    skin.boneNames = skin.boneNames.map((name) => `other${name}`);
+    const rest = restSkinMatrices(instance, root, rootInverse(root));
+    expect(tuckedGeometry(instance, rest, TUCK)).toBeUndefined();
   });
 
-  it('puts the tucked geometry on while the boots are worn, and takes it off again', () => {
-    const { root, mesh } = leg();
-    const original = mesh.geometry;
+  it('puts the tucked mesh on while the boots are worn, and takes it off again', () => {
+    const { root, instance, mesh: original } = leg();
     const skins = tuckableSkins(root);
     expect(skins).toHaveLength(1);
     const untuck = wearTuck(skins, TUCK);
-    const tucked = mesh.geometry;
+    const tucked = skins[0]?.tucked.get(TUCK);
+    if (tucked === undefined) throw new Error('The tuck moved nothing.');
+    expect(instance.mesh).toBe(tucked);
     expect(tucked).not.toBe(original);
     untuck();
-    expect(mesh.geometry).toBe(original);
+    expect(instance.mesh).toBe(original);
     // Made once per tuck.
     wearTuck(skins, TUCK)();
     expect(skins[0]?.tucked.get(TUCK)).toBe(tucked);
     disposeTucks(skins);
     expect(skins[0]?.tucked.size).toBe(0);
+    // Nothing draws the tucked mesh any more: it is freed.
+    expect(tucked.vertexBuffer).toBeNull();
+  });
+});
+
+describe('double precision matrices', () => {
+  it('inverts and multiplies as PlayCanvas does, in double precision', () => {
+    const turn = new Quat().setFromAxisAngle(new Vec3(0.2, 0.9, -0.4).normalize(), 47);
+    const source = new Mat4().setTRS(new Vec3(0.3, -1.2, 2), turn, new Vec3(0.5, 2, 1));
+    const matrix = matrixOf(source);
+    const inverse = invertMatrix(matrix);
+    const engine = new Mat4().copy(source).invert();
+    for (const [index, value] of inverse.entries()) {
+      expect(value).toBeCloseTo(engine.data[index] ?? Number.NaN, 5);
+    }
+    const product = multiplyMatrices(matrix, inverse);
+    for (const [index, value] of product.entries()) {
+      expect(value).toBeCloseTo(index % 5 === 0 ? 1 : 0, 12);
+    }
+    expect([...invertMatrix(new Float64Array(16))]).toEqual(new Array<number>(16).fill(0));
+    const point = transformPoint(matrix, new Vec3(1, 2, 3));
+    const expected = source.transformPoint(new Vec3(1, 2, 3), new Vec3());
+    expect(point.distance(expected)).toBeLessThan(1e-6);
   });
 });
