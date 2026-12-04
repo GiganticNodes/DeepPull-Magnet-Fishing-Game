@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, type ForwardedRef } from 'react';
 
-import { assignRef, useStableArray } from '../host/refs.ts';
+import { assignRef, clearRef, useStableArray } from '../host/refs.ts';
 import { useRetained } from '../host/retained.ts';
 import { quatFromEuler } from '../math/euler.ts';
 import { usePhysics } from './physics-context.ts';
@@ -143,13 +143,17 @@ function useCollider(
   useRetained(
     () => {
       const target = forwarded.current;
+      // The collider this record handed out last: a late release clears only that one.
+      let handed: RapierCollider | null = null;
       const record: ColliderRecord = {
         create: (rapier) => {
           const description = latestShape.current(rapier);
           return description === null ? null : describeCollider(description, stable);
         },
         attached: (collider) => {
-          assignRef(target, collider);
+          if (collider !== null) assignRef(target, collider);
+          else if (handed !== null) clearRef(target, handed);
+          handed = collider;
         },
         collider: null,
       };

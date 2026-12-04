@@ -23,9 +23,14 @@ import {
  * the atlas never shows as a background.
  */
 
-/** The environment atlas side for a cube face side: small cubes need no large atlas. */
+/**
+ * The environment atlas side for a cube face side: small cubes need no large atlas. Never below
+ * 256: PlayCanvas keeps the diffuse (ambient) part of the atlas in a 64 by 32 texel region at
+ * 512 and scales it with the atlas, and at 128 that region was 16 by 8 texels, too coarse for the
+ * light from above (the low preset's 32 texel cube lit the ground about 15 percent too dark).
+ */
 function atlasSize(resolution: number): number {
-  return Math.min(512, Math.max(128, resolution * 4));
+  return Math.min(512, Math.max(256, resolution * 4));
 }
 
 /** Builds the atlas of an environment on `device`. The caller owns and destroys it. */

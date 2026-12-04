@@ -3,6 +3,7 @@ import { Vec3, type Entity } from 'playcanvas';
 import { Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
 
 import { useFrame } from '../engine/host/engine-context.ts';
+import { splitTwoSidedBlend } from '../engine/scene/blend-passes.ts';
 import { useWorldStore } from '../state/world-store.ts';
 import { QUALITY_PRESETS } from '../systems/quality.ts';
 import { useSlotModel } from './loaders.ts';
@@ -48,6 +49,8 @@ function LoadedModel({
   useLayoutEffect(() => {
     if (model === undefined) return undefined;
     const root = model.instantiateRenderEntity({ castShadows, receiveShadows });
+    // Blended two sided parts (vehicle glass) draw back faces, then front faces, as in three.
+    splitTwoSidedBlend(root);
     parent.addChild(root);
     setPlacement({ root, levels: new LevelSwitch(root), radius: finestBounds(root).radius });
     return () => {

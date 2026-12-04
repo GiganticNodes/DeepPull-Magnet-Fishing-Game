@@ -60,3 +60,15 @@ export function aimLight(light: GraphNode, x: number, y: number, z: number): voi
   AIM.setFromDirections(DOWN, TRAVEL);
   light.setRotation(AIM);
 }
+
+/**
+ * The PlayCanvas light intensity of a three punctual light (`DirectionalLight`, `PointLight`,
+ * `SpotLight`) of `intensity`. three's lights include the 1/pi of the Lambert term and PlayCanvas's
+ * do not, so the light is `intensity / pi`. PlayCanvas also raises an intensity below 1 to the
+ * power 2.2 before it scales the linear color (`Light._updateLinearColor`), so such a value is
+ * handed over as its 2.2th root: the linear light is then exactly three's.
+ */
+export function lightIntensity(intensity: number): number {
+  const linear = intensity / Math.PI;
+  return linear >= 1 ? linear : linear ** (1 / 2.2);
+}

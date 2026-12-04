@@ -18,6 +18,7 @@ import {
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { initAssetDecoders } from '../assets/decoders.ts';
+import { installThreeFog } from '../scene/three-fog.ts';
 import { MAX_FRAME_SECONDS } from '../physics/fixed-step.ts';
 import { CameraStack } from './camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from './engine-context.ts';
@@ -83,6 +84,8 @@ function startEngine(
   options: EngineOptions,
 ): RunningEngine {
   initAssetDecoders();
+  // three's fog, before any material of this device compiles (`scene/three-fog.ts`).
+  installThreeFog(app.graphicsDevice);
   // Long frames reach the physics world clamped to the same 0.5 s that @react-three/rapier used.
   app.maxDeltaTime = MAX_FRAME_SECONDS;
   // The background is the clear color, as in three. A skybox would otherwise show the

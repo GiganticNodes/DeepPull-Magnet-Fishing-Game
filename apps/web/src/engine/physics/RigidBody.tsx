@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 import { useEngine } from '../host/engine-context.ts';
-import { assignRef } from '../host/refs.ts';
+import { assignRef, clearRef } from '../host/refs.ts';
 import { useRetained } from '../host/retained.ts';
 import { quatFromEuler } from '../math/euler.ts';
 import { syncedBody } from './body-sync.ts';
@@ -233,7 +233,7 @@ export const RigidBody = forwardRef<RapierRigidBody | null, RigidBodyProps>(func
       return { body, synced, target: forwarded.current };
     },
     ({ body, synced, target }) => {
-      assignRef(target, null);
+      clearRef(target, body);
       physics.synced.delete(synced);
       if (slot.body === body) slot.bodyRemoved();
       removeBodySafely(physics, body);

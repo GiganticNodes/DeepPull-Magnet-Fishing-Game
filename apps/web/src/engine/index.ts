@@ -26,7 +26,7 @@ export {
 } from './host/performance-sampler.ts';
 export { PerformanceMonitor, type PerformanceMonitorProps } from './host/PerformanceMonitor.tsx';
 export { PerspectiveCamera, type PerspectiveCameraProps } from './host/PerspectiveCamera.tsx';
-export { assignRef, sameElements, useStableArray } from './host/refs.ts';
+export { assignRef, clearRef, sameElements, useStableArray } from './host/refs.ts';
 export { Retainer, useRetained } from './host/retained.ts';
 export { WebglUnavailableError, webgl2Available } from './host/webgl-support.ts';
 

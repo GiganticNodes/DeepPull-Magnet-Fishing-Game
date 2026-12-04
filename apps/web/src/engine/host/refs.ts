@@ -6,8 +6,24 @@ import { useRef, type ForwardedRef } from 'react';
  * of the same commit already reads them, as it read the objects of React Three Fiber.
  */
 export function assignRef<T>(ref: ForwardedRef<T>, value: T): void {
-  if (typeof ref === 'function') ref(value);
-  else if (ref !== null) ref.current = value;
+  if (typeof ref === 'function') {
+    assignedByCallback.set(ref, value);
+    ref(value);
+  } else if (ref !== null) ref.current = value;
+}
+
+/** What `assignRef` handed each callback ref last: a callback cannot be read back. */
+const assignedByCallback = new WeakMap<object, unknown>();
+
+/**
+ * Clears a forwarded ref, but only while it still holds `value`. A resource released late (in a
+ * microtask, `useRetained`) must not clear the ref its successor was already handed: under
+ * StrictMode, and when deps change, the new body or collider is assigned before the old one goes.
+ */
+export function clearRef<T>(ref: ForwardedRef<T | null>, value: T): void {
+  if (typeof ref === 'function') {
+    if (assignedByCallback.get(ref) === value) assignRef<T | null>(ref, null);
+  } else if (ref !== null && ref.current === value) ref.current = null;
 }
 
 /** True when two arrays hold the same elements, compared with `Object.is`. */

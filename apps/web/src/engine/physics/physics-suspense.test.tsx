@@ -1,7 +1,15 @@
 import { act } from '@testing-library/react';
 import { AppBase, AppOptions, NullGraphicsDevice, type Entity } from 'playcanvas';
 import { createRoot } from 'react-dom/client';
-import { Suspense, use, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  StrictMode,
+  Suspense,
+  use,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CameraStack } from '../host/camera-stack.ts';
@@ -10,7 +18,7 @@ import { FrameLoop } from '../host/frame-loop.ts';
 import { CuboidCollider } from './colliders.tsx';
 import { Physics } from './Physics.tsx';
 import { usePhysics, type PhysicsApi } from './physics-context.ts';
-import type { RapierRigidBody } from './rapier.ts';
+import type { RapierCollider, RapierRigidBody } from './rapier.ts';
 import { loadRapier } from './rapier.ts';
 import { RigidBody } from './RigidBody.tsx';
 
@@ -143,5 +151,47 @@ describe('Physics under Suspense', () => {
     await flush();
     expect(physics.alive()).toBe(false);
     expect(body.current).toBeNull();
+  });
+
+  it('keeps the body and collider refs under StrictMode, whose first body is released late', async () => {
+    await loadRapier();
+    const seen: PhysicsApi[] = [];
+    const body: { current: RapierRigidBody | null } = { current: null };
+    const collider: { current: RapierCollider | null } = { current: null };
+    const root = createRoot(document.createElement('div'));
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <Scene
+            seen={seen}
+            body={body}
+            extra={
+              <RigidBody position={[4, 5, 6]}>
+                <CuboidCollider ref={collider} args={[0.5, 0.5, 0.5]} />
+              </RigidBody>
+            }
+          />
+        </StrictMode>,
+      );
+      await loadRapier();
+    });
+    await flush();
+    const physics = seen.at(-1);
+    if (physics === undefined) throw new Error('No physics world mounted.');
+    // The second mount's body and collider, not null: the first ones went in a microtask.
+    expect(body.current).not.toBeNull();
+    expect(physics.world.bodies.len()).toBe(2);
+    expect(physics.world.colliders.len()).toBe(2);
+    const handle = body.current?.handle ?? -1;
+    expect(physics.world.getRigidBody(handle)).toBe(body.current);
+    expect(collider.current).not.toBeNull();
+    expect(collider.current?.parent()?.translation()).toEqual({ x: 4, y: 5, z: 6 });
+
+    act(() => {
+      root.unmount();
+    });
+    await flush();
+    expect(body.current).toBeNull();
+    expect(collider.current).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
 import { useEngine } from '../../engine/host/engine-context.ts';
 import { linearToSrgb } from '../../engine/math/color.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
-import { aimLight } from '../../engine/scene/scene-look.ts';
+import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { MagnetLine, ROD_TIP } from './MagnetLine.tsx';
@@ -262,7 +262,8 @@ function ForeignCast({ position }: { readonly position: readonly [number, number
 /**
  * The light of the view: three's ambient light of 1.5 as the scene's constant ambient (linear
  * white times 1.5 / pi, back in sRGB) and its directional light of 1.8 shining from
- * `SUN_POSITION` toward the origin, at 1.8 / pi (PORTING.md section 6).
+ * `SUN_POSITION` toward the origin, at 1.8 / pi in linear light (`lightIntensity`, PORTING.md
+ * section 6).
  */
 function Lights() {
   const { app } = useEngine();
@@ -274,7 +275,7 @@ function Lights() {
     sun.addComponent('light', {
       type: 'directional',
       color: new Color(1, 1, 1),
-      intensity: SUN_INTENSITY / Math.PI,
+      intensity: lightIntensity(SUN_INTENSITY),
       castShadows: false,
     });
     aimLight(sun, -SUN_POSITION[0], -SUN_POSITION[1], -SUN_POSITION[2]);

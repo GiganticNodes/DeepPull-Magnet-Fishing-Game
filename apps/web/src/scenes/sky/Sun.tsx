@@ -3,7 +3,7 @@ import { BoundingBox, Color, Entity, SHADOW_PCF3_32F, Vec3, type LightComponent 
 import { useLayoutEffect, useState } from 'react';
 
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
-import { aimLight } from '../../engine/scene/scene-look.ts';
+import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 
@@ -11,7 +11,7 @@ export interface SunProps {
   /** Unit vector from the ground toward the sun. */
   readonly direction: readonly [number, number, number];
   readonly color: string;
-  /** three's light intensity; PlayCanvas's is this divided by pi (ADR 0010). */
+  /** three's light intensity; `lightIntensity` turns it into PlayCanvas's (ADR 0010). */
   readonly intensity: number;
 }
 
@@ -84,7 +84,7 @@ export function Sun({ direction, color, intensity }: SunProps) {
   useLayoutEffect(() => {
     if (light === undefined) return;
     light.color = new Color().fromString(color);
-    light.intensity = intensity / Math.PI;
+    light.intensity = lightIntensity(intensity);
     // The light travels from the sun toward the ground.
     aimLight(light.entity, -direction[0], -direction[1], -direction[2]);
   }, [light, color, intensity, direction]);
