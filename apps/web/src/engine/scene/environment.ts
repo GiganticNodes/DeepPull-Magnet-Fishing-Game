@@ -29,7 +29,7 @@ import {
  * 512 and scales it with the atlas, and at 128 that region was 16 by 8 texels, too coarse for the
  * light from above (the low preset's 32 texel cube lit the ground about 15 percent too dark).
  */
-function atlasSize(resolution: number): number {
+export function atlasSize(resolution: number): number {
   return Math.min(512, Math.max(256, resolution * 4));
 }
 

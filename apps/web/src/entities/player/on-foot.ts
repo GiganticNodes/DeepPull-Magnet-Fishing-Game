@@ -1,11 +1,10 @@
-import type { LAKE_IDS } from '@deeppull/game-data';
 import { type LocationId } from '@deeppull/game-data';
 
 import { TOWN_SPAWN } from '../../scenes/town/town-layout.ts';
 import type { MoveAxes } from '../../systems/input/input.ts';
+import { walkStep, type WalkStep } from '../../systems/player/walk-bounds.ts';
 import {
-  LAKE_AREA_RADIUS_METERS,
-  TOWN_RADIUS_METERS,
+  areaRadius,
   forwardOf,
   headingOf,
   lakeSite,
@@ -20,12 +19,18 @@ import {
  * for the on foot rig; presentation only.
  */
 
-/** Walking speed in meters per second. */
-export const WALK_SPEED = 3.4;
+/**
+ * Walking speed in meters per second: an unhurried adult walk, a touch above the 1.4 m/s the
+ * walk clip is authored at, so the clip plays about 7 percent faster than authored and its
+ * soles stay planted (the gait phase follows the ground speed). Holding run raises the pace to
+ * `RUN_SPEED` of `pace.ts`.
+ */
+export const WALK_SPEED = 1.5;
 /**
  * How fast the player picks up speed and loses it, in meters per second squared: from standing
- * to `WALK_SPEED` in about a quarter of a second, and to a stop a little faster. The figure
- * passes through the walk as it sets off and stops, instead of jumping into the jog.
+ * to `WALK_SPEED` in about a tenth of a second, and to a stop a little faster, so steering stays
+ * crisp at both paces. The change between the walk and the run is slower (`pace.ts`), so the
+ * gait blends from the walk into the jog over a few steps instead of popping.
  */
 export const WALK_ACCELERATION = 13;
 export const WALK_DECELERATION = 18;
@@ -39,10 +44,6 @@ export const CAPSULE_RADIUS = 0.3;
 /** Height of the capsule's center above the feet. */
 export const CAPSULE_CENTER = CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS;
 
-/** The player keeps this far inside the edge of an area, in meters. */
-const AREA_MARGIN_METERS = 3;
-/** The player keeps this far from the water of a lake, in meters. */
-const WATER_MARGIN_METERS = 1;
 /** Where the player stands up at a lake: beside the landing, toward the shore. */
 const LANDING_SIDE_METERS = 3;
 const LANDING_AHEAD_METERS = 2;
@@ -110,35 +111,13 @@ export function spawnPose(area: LocationId): Pose {
   };
 }
 
-/** Pushes a point out of the water square of a lake, to its nearest shore. */
-function outOfWater(lakeId: (typeof LAKE_IDS)[number], point: Place): Place {
-  const site = lakeSite(lakeId);
-  const forward = forwardOf(site.heading);
-  const right = rightOf(site.heading);
-  const dx = point.x - site.center.x;
-  const dz = point.z - site.center.z;
-  const along = dx * forward.x + dz * forward.z;
-  const across = dx * right.x + dz * right.z;
-  const limit = site.size / 2 + WATER_MARGIN_METERS;
-  if (Math.abs(along) >= limit || Math.abs(across) >= limit) return point;
-  // Out by the side that is nearest.
-  const toAlong = limit - Math.abs(along);
-  const toAcross = limit - Math.abs(across);
-  const nextAlong = toAlong <= toAcross ? Math.sign(along || -1) * limit : along;
-  const nextAcross = toAlong <= toAcross ? across : Math.sign(across || 1) * limit;
-  return {
-    x: site.center.x + forward.x * nextAlong + right.x * nextAcross,
-    z: site.center.z + forward.z * nextAlong + right.z * nextAcross,
-  };
-}
-
 /**
- * The nearest point inside an area, a little short of its edge, so that nobody walks out along
- * a road.
+ * The nearest point inside an area, `margin` meters short of its edge. The walk itself is not
+ * held in its area (`confine`); this is for placing things in one.
  */
-export function confineToArea(area: LocationId, point: Place): Place {
+export function confineToArea(area: LocationId, point: Place, margin = 3): Place {
   const center = placeOf(area);
-  const radius = (area === 0 ? TOWN_RADIUS_METERS : LAKE_AREA_RADIUS_METERS) - AREA_MARGIN_METERS;
+  const radius = areaRadius(area) - margin;
   let { x, z } = point;
   const distance = Math.hypot(x - center.x, z - center.z);
   if (distance > radius) {
@@ -149,11 +128,12 @@ export function confineToArea(area: LocationId, point: Place): Place {
 }
 
 /**
- * The nearest point of an area the player may walk on: inside the area, and never on the water
- * of a placeholder lake. A lake whose location is in the scene keeps the player on dry footing
- * by its own ground instead (`slideStep` in `systems/locations/location-data.ts`).
+ * A step of the player on foot from `from` toward `to` (`walkStep`): anywhere in the region but
+ * into the areas of the places the player is not at or onto the water of a lake, and never a
+ * move for a player who already stands inside one. A lake whose location is in the scene keeps
+ * the player on dry footing by its own ground instead (`slideStep` in
+ * `systems/locations/location-data.ts`).
  */
-export function confine(area: LocationId, point: Place): Place {
-  const inside = confineToArea(area, point);
-  return area === 0 ? inside : outOfWater(area, inside);
+export function confine(area: LocationId, from: Place, to: Place): WalkStep {
+  return walkStep(area, from, to);
 }

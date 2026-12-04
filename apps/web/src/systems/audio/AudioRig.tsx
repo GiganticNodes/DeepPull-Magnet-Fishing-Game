@@ -6,6 +6,7 @@ import { useFrame } from '../../engine/host/engine-context.ts';
 import { Group } from '../../engine/scene/Group.tsx';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
+import { waterfallPlace as dressedWaterfall } from '../placement/lake-dressing.ts';
 import { forwardOf, lakeSite, terrainHeight } from '../world-layout.ts';
 import { tripPose } from '../world-sync.ts';
 import { vehicleAudioAnchor } from './anchors.ts';
@@ -45,8 +46,13 @@ const ENGINE_RATE_DAMPING = 4;
 /** Pitch changes smaller than this are not sent to the audio thread. */
 const ENGINE_RATE_STEP = 0.01;
 
-/** Where the waterfall of Forest Lake sounds: beyond the middle of its far shore. */
+/**
+ * Where the waterfall of Forest Lake sounds: at the waterfall of the lake's dressing
+ * (`systems/placement/lake-dressing.ts`), else beyond the middle of its far shore.
+ */
 function waterfallPlace(): readonly [number, number, number] {
+  const dressed = dressedWaterfall();
+  if (dressed !== undefined) return [dressed.x, terrainHeight(dressed.x, dressed.z) + 2, dressed.z];
   const site = lakeSite(WATERFALL_LAKE);
   const forward = forwardOf(site.heading);
   const reach = site.size / 2 + WATERFALL_SETBACK;

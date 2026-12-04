@@ -37,6 +37,7 @@ describe('settings defaults', () => {
   it('bind WASD and arrows, E, Tab, M, J, and Escape', () => {
     expect(DEFAULT_BINDINGS.forward).toEqual(['KeyW', 'ArrowUp']);
     expect(DEFAULT_BINDINGS.left).toEqual(['KeyA', 'ArrowLeft']);
+    expect(DEFAULT_BINDINGS.run).toEqual(['ShiftLeft', 'ShiftRight']);
     expect(DEFAULT_BINDINGS.interact).toEqual(['KeyE']);
     expect(DEFAULT_BINDINGS.inventory).toEqual(['Tab']);
     expect(DEFAULT_BINDINGS.map).toEqual(['KeyM']);
@@ -73,6 +74,12 @@ describe('parseSettings', () => {
     expect(parsed.bindings.back).toEqual(DEFAULT_BINDINGS.back);
     expect(parsed.bindings).not.toHaveProperty('unknown');
     expect(parsed.reducedMotion).toBe('on');
+  });
+
+  it('gives run its default Shift keys when settings stored before run existed lack it', () => {
+    const parsed = parseSettings({ bindings: { forward: ['KeyI'] } }, FIRST_VISIT);
+    expect(parsed.bindings.run).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(parsed.bindings.forward).toEqual(['KeyI']);
   });
 
   it('gives the fallback for anything that is not an object', () => {
@@ -150,5 +157,22 @@ describe('settings actions', () => {
     const store = createSettingsStore(memoryStorage().storage, FIRST_VISIT);
     store.getState().setReducedMotion('off');
     expect(store.getState().reducedMotion).toBe('off');
+  });
+});
+
+describe('the rain detail', () => {
+  it('starts full and keeps a stored choice, ignoring anything else', () => {
+    expect(FIRST_VISIT.rainDetail).toBe('full');
+    expect(parseSettings({ rainDetail: 'reduced' }, FIRST_VISIT).rainDetail).toBe('reduced');
+    expect(parseSettings({ rainDetail: 'none' }, FIRST_VISIT).rainDetail).toBe('full');
+  });
+
+  it('is saved when the player changes it', () => {
+    const { storage, items } = memoryStorage();
+    const store = createSettingsStore(storage, FIRST_VISIT);
+    store.getState().setRainDetail('reduced');
+    expect(store.getState().rainDetail).toBe('reduced');
+    const saved: unknown = JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '{}');
+    expect(saved).toMatchObject({ rainDetail: 'reduced' });
   });
 });

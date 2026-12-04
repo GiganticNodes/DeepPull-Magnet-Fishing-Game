@@ -1,16 +1,19 @@
 import { useParent } from '@playcanvas/react/hooks';
-import { Quat, Vec3, type Entity, type GraphNode } from 'playcanvas';
+import { Quat, Vec3, type Entity, type GraphNode, type Material } from 'playcanvas';
 import { Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { noteStandIn } from '../../assets/fallback-report.ts';
 import { modelAnimations, useSlotModel } from '../../assets/loaders.ts';
 import { modelSlotOf } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { damp } from '../../engine/math/scalar.ts';
+import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
 import { useActivityStore } from '../../state/activity-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import { takeFigureHandoff } from '../../systems/driving/boarding.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 import {
   BOOT_TUCKS,
@@ -31,6 +34,7 @@ import {
   isWalking,
   newestAction,
   selectPlayerClip,
+  type PlayerClip,
 } from '../../systems/player/player-clips.ts';
 import {
   bindSkinnedWearable,
@@ -41,10 +45,18 @@ import {
   wornWearables,
   type WornWearable,
 } from '../../systems/player/wearables.ts';
+import {
+  DEEP_ARM_ANGLE,
+  nextWetness,
+  playerWater,
+  waterClip,
+} from '../../systems/player/water-state.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
+import { poseRunLean } from '../../systems/player/run-lean.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { PlayerAnimator } from './player-animator.ts';
 import { playerState } from './player-state.ts';
+import { setWet, wetMaterialsOf } from './wet-look.ts';
 
 /** How fast the measured ground speed is smoothed for the gait (walk and jog). */
 const SPEED_DAMPING = 12;
@@ -83,6 +95,8 @@ interface PlayerModelState {
   readonly wearableLevels: Set<LevelSwitch>;
   /** The player's skinned meshes in their bind pose, for the boots' trouser tuck. */
   readonly skins: readonly TuckableSkin[];
+  /** The materials of the figure and what it wears, darkened below the wet line. */
+  readonly wetMaterials: Set<Material>;
   /** True once the model's entities are destroyed: whatever hung on them went with them. */
   disposed: boolean;
 }
@@ -101,6 +115,8 @@ function armBonesOf(bones: ReturnType<typeof bonesByKey>): PlayerModelState['arm
 
 /** Lets the figure and what it wears never be culled by their rest bounds. */
 function prepareMeshes(root: Entity): void {
+  // Rigid blended parts draw in passes like every placed model; skinned parts stay as they are.
+  splitBlendPasses(root);
   for (const render of root.findComponents('render')) {
     // A clip moves the arms well outside the rest pose's bounds; one figure is always drawn.
     for (const instance of render.meshInstances) instance.cull = false;
@@ -151,6 +167,7 @@ function WornModel({
     const levels = new LevelSwitch(copy);
     parent.addChild(copy);
     player.wearableLevels.add(levels);
+    for (const material of wetMaterialsOf(copy)) player.wetMaterials.add(material);
     // Boots with a tuck pull the trouser legs in and lift the soles while they are on.
     const tuck = BOOT_TUCKS.get(wearable.cosmeticId);
     const untuck = tuck === undefined ? undefined : wearTuck(player.skins, tuck);
@@ -170,9 +187,10 @@ function WornModel({
  * The player model (A-043) with its clips: idle and walk follow the on foot rig, the fishing
  * clips follow the player's own cast and scan transactions, and the reaction follows the
  * decrypted result. Worn hats, vests, and boots from the public equipped word go on the same
- * skeleton. Until the file loads, `fallback` shows.
+ * skeleton. Until it is placed nothing shows. With `direction`, the figure plays what it
+ * says instead (the driver in a vehicle).
  */
-function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
+function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
   const loaded = useSlotModel('player');
   const parent = useParent();
   const reducedMotion = useReducedMotion();
@@ -184,7 +202,11 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
   // Each mount gets its own entities, made in an effect so StrictMode's second mount builds a
   // fresh set; the loaded container stays untouched for the loader's cache.
   useLayoutEffect(() => {
-    if (loaded === undefined) return undefined;
+    if (loaded === undefined) {
+      // The file failed to load: nothing is drawn, and the stand-in check lists the slot.
+      noteStandIn('player', 'failed');
+      return undefined;
+    }
     const root = loaded.instantiateRenderEntity(SHADOWS);
     prepareMeshes(root);
     const bones = bonesByKey(root);
@@ -199,6 +221,7 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
       radius: finestBounds(root).radius,
       wearableLevels: new Set(),
       skins,
+      wetMaterials: new Set(wetMaterialsOf(root)),
       disposed: false,
     };
     parent.addChild(root);
@@ -221,24 +244,60 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
   });
 
   useFrame(({ camera }, delta) => {
-    if (model === undefined || !playerState.onFoot) return;
+    if (model === undefined) return;
+    if (direction === undefined ? !playerState.onFoot : !direction.active) return;
     const { animator, arms } = model;
     const motion = motionRef.current;
 
     // The clip for this frame.
-    motion.speed = damp(motion.speed, playerState.speed, SPEED_DAMPING, delta);
-    motion.walking = isWalking(playerState.speed, motion.walking);
+    const groundSpeed = direction?.groundSpeed ?? playerState.speed;
+    motion.speed = damp(motion.speed, groundSpeed, SPEED_DAMPING, delta);
+    motion.walking = isWalking(groundSpeed, motion.walking);
     const { activities } = useActivityStore.getState();
     const current = usePlayerStore.getState().currentCast;
-    const clip = selectPlayerClip({
-      walking: motion.walking,
-      cast: newestAction(activities, CAST_ACTION),
-      castTool: current?.toolClass,
-      castView: current?.view,
-      scan: newestAction(activities, SCAN_ACTION),
-      now: Date.now(),
-    });
-    animator.play(clip, CROSS_FADE_SECONDS);
+    const clip =
+      direction?.clip ??
+      selectPlayerClip({
+        walking: motion.walking,
+        cast: newestAction(activities, CAST_ACTION),
+        castTool: current?.toolClass,
+        castView: current?.view,
+        scan: newestAction(activities, SCAN_ACTION),
+        now: Date.now(),
+      });
+    // In the water the figure wades, swims, and climbs out instead of walking or standing.
+    const water =
+      direction === undefined && (playerWater.mode === 'swim' || clip === 'walk' || clip === 'idle')
+        ? waterClip(
+            playerWater.mode,
+            playerWater.climbSeconds >= 0,
+            groundSpeed,
+            playerWater.running,
+          )
+        : undefined;
+    // Standing up out of the vehicle, the figure starts from the driver figure's last pose for a
+    // frame and blends from it into its own clip (`figureHandoff`).
+    const handoff = direction === undefined ? takeFigureHandoff() : undefined;
+    if (handoff !== undefined) {
+      animator.play(handoff.clip, 0);
+      animator.seek(handoff.clip, handoff.time);
+    } else {
+      animator.play(water?.clip ?? clip, direction?.fade ?? CROSS_FADE_SECONDS);
+    }
+    if (direction !== undefined && direction.clipTime >= 0) animator.seek(clip, direction.clipTime);
+    if (water?.clip === 'climb_out') {
+      animator.seek('climb_out', playerWater.climbSeconds);
+    } else if (water !== undefined) {
+      animator.setTimeScale(
+        water.clip,
+        reducedMotion && water.clip === 'swim_idle' ? 0.5 : water.timeScale,
+      );
+    }
+    // Clothes stay dark below the water line a while; they dry on in the driver's seat too.
+    if (direction !== undefined) {
+      playerWater.wetness = nextWetness(playerWater.wetness, 'dry', 0, delta);
+    }
+    setWet(model.wetMaterials, model.root.getPosition().y, playerWater.wetness);
     // The walk hands over to the jog by the ground speed, the feet planted at every speed.
     animator.setGait(motion.speed);
     // With less motion asked for, the standing figure holds still instead of breathing.
@@ -255,7 +314,9 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     // While a vest is worn the upper arms turn away from it, after the clip.
     motion.armsTurned = false;
     if (arms !== undefined) {
-      const target = vestArmAngle(animator.current ?? clip, vest);
+      // In water to the hips the arms are held up and out a little over it, for balance.
+      const deep = direction === undefined && playerWater.mode === 'deep' ? DEEP_ARM_ANGLE : 0;
+      const target = Math.max(deep, vestArmAngle(animator.current ?? clip, vest));
       motion.armAngle = reducedMotion ? target : damp(motion.armAngle, target, ARM_DAMPING, delta);
       if (motion.armAngle > 1e-4) {
         motion.clipArms.left.copy(arms.left.upper.getLocalRotation());
@@ -263,6 +324,11 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
         poseArmsClear(model.root, arms, motion.armAngle);
         motion.armsTurned = true;
       }
+    }
+    // On foot the gait leans into turns and tips with a start or a stop (`run-lean.ts`).
+    if (direction === undefined) {
+      const gait = animator.current === 'walk' && playerWater.mode !== 'swim';
+      poseRunLean(model.root, motion.speed, playerState.heading, delta, gait && !reducedMotion);
     }
 
     // One level of detail at a time, by the distance from the camera (ADR 0008).
@@ -277,7 +343,7 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     for (const levels of model.wearableLevels) levels.update(distance, switches);
   });
 
-  if (model === undefined) return fallback;
+  if (model === undefined) return null;
   return (
     <>
       {worn.map((wearable) =>
@@ -292,14 +358,37 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
 }
 
 /**
- * The player's figure on foot: the animated player model once the asset pipeline shipped it,
- * and the primitive placeholder (`fallback`) before that and while it loads.
+ * What a figure plays when something other than the on foot rig moves it (the driver getting in,
+ * seated, and getting out), read every frame.
  */
-export function PlayerModel({ fallback }: { readonly fallback: ReactNode }) {
+export interface FigureDirection {
+  /** False while the figure is not shown: its clips hold. */
+  active: boolean;
+  clip: PlayerClip;
+  /** The ground speed of a walk, in meters per second. */
+  groundSpeed: number;
+  /** Seconds into the clip to pose it at, by the director's clock; -1 lets it play on its own. */
+  clipTime: number;
+  /** Seconds the switch to `clip` fades over; undefined for the usual cross-fade. */
+  fade?: number | undefined;
+}
+
+export interface PlayerModelProps {
+  readonly fallback: ReactNode;
+  /** Plays these clips instead of following the on foot rig and the player's actions. */
+  readonly direction?: FigureDirection | undefined;
+}
+
+/**
+ * The player's figure on foot: the animated player model once the asset pipeline shipped it,
+ * and the primitive placeholder (`fallback`) only while the asset pipeline has shipped no file
+ * for it. While the file loads nothing is drawn: the loading screen covers the start.
+ */
+export function PlayerModel({ fallback, direction }: PlayerModelProps) {
   if (!modelSlotOf('player').available) return fallback;
   return (
-    <Suspense fallback={fallback}>
-      <LoadedPlayerModel fallback={fallback} />
+    <Suspense fallback={null}>
+      <LoadedPlayerModel direction={direction} />
     </Suspense>
   );
 }

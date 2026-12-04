@@ -39,8 +39,9 @@ function PlaceholderLake({ lakeId }: LakeAreaProps) {
 /**
  * Slot of Task 4 (lake scenes and fishing on the water), mounted once per lake: the lake's
  * location built in Blender (`LocationScene`: ground, placements, water, colliders), which
- * streams in once the camera comes near, or the placeholder square of water and the angler's
- * post while the location is missing, not yet near, loading, or failed. The fishing interactions
+ * streams in once the camera comes near or a trip heads there, or the placeholder square of
+ * water and the angler's post while the location is missing, not yet asked for (beyond the
+ * fog), or failed. While the location loads nothing stands in. The fishing interactions
  * on the water (grid overlay, fishing camera, cast and result animations, the water shader) come
  * with the rest of Task 4.
  */

@@ -3,17 +3,22 @@ import { Quat, type Entity } from 'playcanvas';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
+import type { SlotClips } from '../../assets/slot-clips.ts';
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { mergeParts, type MergedParts } from '../../scenes/town/kit.ts';
+import { useTownFooting } from '../../scenes/town/town-footing.ts';
+import { merchantClock, useMerchantStore } from '../../state/merchant-store.ts';
 import { useConversationStore } from '../../systems/interaction/conversation.ts';
 import { registerCharacters } from '../../systems/interaction/spots.ts';
+import { scaleClipAt, type ScaleClip } from '../../systems/town/counter-scale.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { headingOf } from '../../systems/world-layout.ts';
 import { wrapAngle } from '../player/on-foot.ts';
 import { playerState } from '../player/player-state.ts';
+import { NO_GREETING, characterClip, nextGreeting, type Greeting } from './character-clips.ts';
 import { JOINTS, standingFigure } from './figure.ts';
 import {
   CHARACTER_LOOKS,
@@ -41,6 +46,9 @@ interface CharacterMeshes {
 // Scratch rotation of the frame loop.
 const TURN = new Quat();
 
+/** The weigh of everyone but the merchant. */
+const NO_WEIGH: ScaleClip = { clip: 'idle' };
+
 /** The arm at rest, raised in a wave, or out in a talking gesture, in radians about Z and X. */
 function armPose(
   wave: boolean,
@@ -57,14 +65,19 @@ function armPose(
 }
 
 /**
- * The seven characters of PRD 5.4 at their places, as low poly placeholders in the manifest's
- * character slots. Each breathes, turns to the player who comes near, gestures while spoken to,
- * and the angler waves at a player walking up the shore. All of it follows the player's position
- * and the conversation, never game state (CLAUDE.md section 9). Each character registers itself
- * for the interaction prompt.
+ * The seven characters of PRD 5.4 at their places: their models from the manifest's character
+ * slots, or low poly placeholders until those load. Each turns to the player who comes near. A
+ * model idles (each from its own point of the loop), greets a player who walks up and talks
+ * when spoken to with its `talk` clip, and the merchant weighs at his counter in step with the
+ * counter scale (`useMerchantStore`). A placeholder breathes, gestures while spoken to, and the
+ * angler's waves at a player walking up the shore. All of it follows the player's position and
+ * the conversation, never game state (CLAUDE.md section 9). Each character registers itself for
+ * the interaction prompt.
  */
 export function Characters() {
   const reducedMotion = useReducedMotion();
+  // Each person stands on the surface under its feet: a building's slab, or the ground.
+  const footing = useTownFooting((state) => state.heights);
   const meshes = useMemo<CharacterMeshes[]>(
     () =>
       ROSTER.map((id) => {
@@ -78,6 +91,9 @@ export function Characters() {
   const roots = useRef<(Entity | null)[]>([]);
   const arms = useRef<(Entity | null)[]>([]);
   const yaws = useRef<number[]>(ROSTER.map((id) => CHARACTER_POSES[id].heading));
+  /** The clips of each loaded character model (`ModelSlot` advances them). */
+  const clips = useRef<(SlotClips | undefined)[]>([]);
+  const greetings = useRef<Greeting[]>(ROSTER.map(() => NO_GREETING));
 
   useFrame((state, delta) => {
     const time = state.elapsed;
@@ -91,6 +107,30 @@ export function Characters() {
       const dx = playerState.x - pose.x;
       const dz = playerState.z - pose.z;
       const distance = playerState.onFoot ? Math.hypot(dx, dz) : Infinity;
+
+      // The model's clip: the idle, a talk when spoken to or greeting, the merchant's weigh.
+      const model = clips.current[index];
+      if (model !== undefined) {
+        const greeting = nextGreeting(
+          greetings.current[index] ?? NO_GREETING,
+          distance,
+          time,
+          NOTICE_METERS,
+        );
+        greetings.current[index] = greeting;
+        const weigh =
+          id === 'merchant'
+            ? scaleClipAt(useMerchantStore.getState().weighStartedAt, merchantClock())
+            : NO_WEIGH;
+        const choice = characterClip({
+          talkingFor: partner?.id === id ? (now - partner.since) / 1_000 : undefined,
+          greeting: time < greeting.until,
+          weigh,
+        });
+        const shown =
+          choice.clip === 'weigh' ? model.playAt('weigh', choice.time) : model.play(choice.clip);
+        if (!shown) model.play('idle');
+      }
       if (distance > ANIMATE_METERS) continue;
 
       // Turn to the player within reach of a glance, back to the counter otherwise.
@@ -104,7 +144,8 @@ export function Characters() {
         : current + wrapAngle(goal - current) * Math.min(1, delta * 4);
       yaws.current[index] = next;
       root.setLocalRotation(quatFromEuler(TURN, 0, next, 0));
-      if (!reducedMotion) {
+      // The placeholder breathes by bobbing; a model breathes in its idle, feet on the ground.
+      if (!reducedMotion && model === undefined) {
         const at = root.getLocalPosition();
         root.setLocalPosition(at.x, 0.006 * Math.sin(time * 1.8 + index), at.z);
       }
@@ -126,25 +167,34 @@ export function Characters() {
     <>
       {meshes.map((mesh, index) => {
         const pose = CHARACTER_POSES[mesh.id];
+        // The placeholder is one adult figure, scaled down for the kid; the models come at
+        // their real size (the kid's is 1.35 m).
         const scale = CHARACTER_LOOKS[mesh.id].scale ?? 1;
         return (
-          <Group key={mesh.id} name={mesh.id} position={[pose.x, 0, pose.z]}>
+          <Group key={mesh.id} name={mesh.id} position={[pose.x, footing[mesh.id] ?? 0, pose.z]}>
             <Group
               ref={(group) => {
                 roots.current[index] = group;
               }}
               rotation={[0, pose.heading, 0]}
-              scale={scale}
             >
-              <ModelSlot id={CHARACTER_SLOTS[mesh.id]}>
-                <MeshEntity mesh={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadows />
-                <Group
-                  ref={(group) => {
-                    arms.current[index] = group;
-                  }}
-                  position={[...JOINTS.shoulderRight]}
-                >
-                  <MeshEntity mesh={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadows />
+              <ModelSlot
+                id={CHARACTER_SLOTS[mesh.id]}
+                castShadows
+                onClips={(placed) => {
+                  clips.current[index] = placed;
+                }}
+              >
+                <Group scale={scale}>
+                  <MeshEntity mesh={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadows />
+                  <Group
+                    ref={(group) => {
+                      arms.current[index] = group;
+                    }}
+                    position={[...JOINTS.shoulderRight]}
+                  >
+                    <MeshEntity mesh={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadows />
+                  </Group>
                 </Group>
               </ModelSlot>
             </Group>

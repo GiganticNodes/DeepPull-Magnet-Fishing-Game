@@ -54,6 +54,8 @@ export const NAMED_SLOT_ASSETS: Readonly<Record<string, string>> = {
   'A-030': 'house-4',
   // The merchant's counter scale, placed on his counter by the town (no PRD 15.3 group entry).
   'C-204': 'counter-scale',
+  // The merchant's counter, in front of the scrap shop under the counter scale.
+  'C-207': 'merchant-counter',
   // Museum interior (group 4). The hall is assembled from its three modules by the game.
   'C-171': 'museum-hall-wall',
   'C-172': 'museum-doorway-arch',

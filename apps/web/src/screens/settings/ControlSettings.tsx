@@ -31,7 +31,7 @@ export function ControlSettings() {
     const onKey = (event: KeyboardEvent): void => {
       event.preventDefault();
       event.stopImmediatePropagation();
-      const outcome = captureOutcome(event);
+      const outcome = captureOutcome(event, capturing);
       if (outcome.kind === 'ignore') return;
       if (outcome.kind === 'bind') {
         const current = useSettingsStore.getState().bindings;

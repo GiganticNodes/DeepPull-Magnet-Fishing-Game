@@ -1,4 +1,4 @@
-import type { DiscreteAction, MoveAxes } from './input.ts';
+import type { DiscreteAction, HeldAction, MoveAxes } from './input.ts';
 
 /**
  * Gamepads (PRD 13.7: driving and casting). A pad in the standard mapping drives with the left
@@ -7,6 +7,7 @@ import type { DiscreteAction, MoveAxes } from './input.ts';
  * | Control | Does |
  * | --- | --- |
  * | Left stick | Steers and walks |
+ * | Left stick pressed in, held | Runs on foot |
  * | Right trigger, left trigger | Throttle, brake and reverse |
  * | D-pad | Steers and walks, like the stick |
  * | A (bottom) | Interact: talk, open, cast |
@@ -21,6 +22,8 @@ import type { DiscreteAction, MoveAxes } from './input.ts';
 
 /** The part of a `Gamepad` the mapping reads. */
 export interface PadState {
+  /** False once the pad is unplugged: the browser may still list it for a moment. */
+  readonly connected?: boolean;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
 }
@@ -39,6 +42,7 @@ const BUTTON = {
   leftTrigger: 6,
   rightTrigger: 7,
   view: 8,
+  leftStick: 10,
   up: 12,
   down: 13,
   left: 14,
@@ -52,6 +56,11 @@ export const PAD_ACTIONS: ReadonlyMap<number, DiscreteAction> = new Map<number, 
   [BUTTON.x, 'inventory'],
   [BUTTON.y, 'map'],
   [BUTTON.view, 'journal'],
+]);
+
+/** The held action of each button that counts while it is down. */
+export const PAD_HOLDS: ReadonlyMap<number, HeldAction> = new Map<number, HeldAction>([
+  [BUTTON.leftStick, 'run'],
 ]);
 
 function clampAxis(value: number): number {
@@ -113,6 +122,13 @@ export function padPresses(pad: PadState): ReadonlySet<number> {
   return pressed;
 }
 
+/** The held actions of one pad whose buttons are down now. */
+export function padHolds(pad: PadState): ReadonlySet<HeldAction> {
+  const holds = new Set<HeldAction>();
+  for (const [index, action] of PAD_HOLDS) if (isPressed(pad, index)) holds.add(action);
+  return holds;
+}
+
 /** The actions of the buttons that went down since the last poll: one per press. */
 export function pressedActions(
   previous: ReadonlySet<number>,
@@ -130,26 +146,37 @@ export function pressedActions(
 export interface PadSink {
   readonly move: (axes: MoveAxes) => void;
   readonly press: (action: DiscreteAction) => void;
+  /** A held action went down or up: reported once per change. */
+  readonly hold: (action: HeldAction, down: boolean) => void;
 }
 
 /**
- * Reads every connected pad once and reports the movement (all pads added) and the new
- * presses. Returns the presses of this poll, to compare with the next one.
+ * Reads every connected pad once and reports the movement (all pads added), the new presses,
+ * and the held actions that went down or up (held on any pad). Returns the presses and the
+ * holds of this poll, to compare with the next one.
  *
  * @param previous The presses of the last poll, per pad index.
  * @param lastMove The movement reported last: an unchanged movement is not reported again.
+ * @param lastHolds The held actions reported down last.
  */
 export function pollPads(
   pads: readonly (PadState | null)[],
   previous: ReadonlyMap<number, ReadonlySet<number>>,
   lastMove: MoveAxes,
   sink: PadSink,
-): { readonly presses: Map<number, ReadonlySet<number>>; readonly move: MoveAxes } {
+  lastHolds: ReadonlySet<HeldAction> = new Set(),
+): {
+  readonly presses: Map<number, ReadonlySet<number>>;
+  readonly move: MoveAxes;
+  readonly holds: ReadonlySet<HeldAction>;
+} {
   let x = 0;
   let y = 0;
   const presses = new Map<number, ReadonlySet<number>>();
+  const holds = new Set<HeldAction>();
   pads.forEach((pad, index) => {
-    if (pad === null) return;
+    // An unplugged pad holds nothing: its last stick and buttons are dropped.
+    if (pad === null || pad.connected === false) return;
     const move = padMove(pad);
     x += move.x;
     y += move.y;
@@ -158,10 +185,13 @@ export function pollPads(
     for (const action of pressedActions(previous.get(index) ?? new Set(), current)) {
       sink.press(action);
     }
+    for (const action of padHolds(pad)) holds.add(action);
   });
   const move = { x: clampAxis(x), y: clampAxis(y) };
   if (move.x !== lastMove.x || move.y !== lastMove.y) sink.move(move);
-  return { presses, move };
+  for (const action of lastHolds) if (!holds.has(action)) sink.hold(action, false);
+  for (const action of holds) if (!lastHolds.has(action)) sink.hold(action, true);
+  return { presses, move, holds };
 }
 
 /** The pads of this browser, or none where the Gamepad API is missing or blocked. */
@@ -174,42 +204,87 @@ function browserPads(): readonly (PadState | null)[] {
   }
 }
 
+/** A running pad poller. */
+export interface GamepadPolling {
+  /** Stops polling and releases the pads' movement and holds. */
+  readonly stop: () => void;
+  /**
+   * Forgets what was last reported, without reporting anything: after the game released all
+   * input itself, the next poll reports the pads as they are now (a stick still pushed moves
+   * again, a run button still held holds again).
+   */
+  readonly resync: () => void;
+}
+
 /**
  * Polls the pads of this browser while at least one is connected, and stops when the last one
- * leaves. Browsers announce a pad only after one of its buttons is pressed.
+ * leaves. Browsers announce a pad only after one of its buttons is pressed. An unplugged pad
+ * releases its stick and buttons at once (`gamepaddisconnected`), not one frame later.
  *
- * @returns A function that stops polling and releases the pad's movement.
+ * @param pads Where the pads are read: the browser's, or fakes in tests.
  */
-export function startGamepadPolling(sink: PadSink): () => void {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return () => undefined;
+export function startGamepadPolling(
+  sink: PadSink,
+  pads: () => readonly (PadState | null)[] = browserPads,
+): GamepadPolling {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { stop: () => undefined, resync: () => undefined };
+  }
   let frame: number | undefined;
   let previous: ReadonlyMap<number, ReadonlySet<number>> = new Map();
   let lastMove: MoveAxes = { x: 0, y: 0 };
+  let lastHolds: ReadonlySet<HeldAction> = new Set();
 
   const poll = (): void => {
-    const pads = browserPads();
-    const result = pollPads(pads, previous, lastMove, sink);
+    const now = pads();
+    const result = pollPads(now, previous, lastMove, sink, lastHolds);
     previous = result.presses;
     lastMove = result.move;
-    frame = pads.some((pad) => pad !== null) ? window.requestAnimationFrame(poll) : undefined;
+    lastHolds = result.holds;
+    const anyPad = now.some((pad) => pad !== null && pad.connected !== false);
+    frame = anyPad ? window.requestAnimationFrame(poll) : undefined;
     if (frame === undefined) release();
   };
   const release = (): void => {
     previous = new Map();
     if (lastMove.x !== 0 || lastMove.y !== 0) sink.move({ x: 0, y: 0 });
     lastMove = { x: 0, y: 0 };
+    for (const action of lastHolds) sink.hold(action, false);
+    lastHolds = new Set();
   };
   const start = (): void => {
     frame ??= window.requestAnimationFrame(poll);
   };
+  const disconnected = (event: GamepadEvent): void => {
+    // Drop the movement and holds at once; a pad still plugged in is reported again by the
+    // next poll. The presses of the other pads are kept, so a held button does not fire again.
+    const kept = new Map(previous);
+    kept.delete(event.gamepad.index);
+    release();
+    previous = kept;
+    if (frame !== undefined) {
+      window.cancelAnimationFrame(frame);
+      frame = undefined;
+    }
+    if (pads().some((pad) => pad !== null && pad.connected !== false)) start();
+  };
 
   window.addEventListener('gamepadconnected', start);
+  window.addEventListener('gamepaddisconnected', disconnected);
   // A pad that was connected before the game mounted is polled at once.
-  if (browserPads().some((pad) => pad !== null)) start();
-  return () => {
-    window.removeEventListener('gamepadconnected', start);
-    if (frame !== undefined) window.cancelAnimationFrame(frame);
-    frame = undefined;
-    release();
+  if (pads().some((pad) => pad !== null && pad.connected !== false)) start();
+  return {
+    stop: () => {
+      window.removeEventListener('gamepadconnected', start);
+      window.removeEventListener('gamepaddisconnected', disconnected);
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      frame = undefined;
+      release();
+    },
+    resync: () => {
+      // The presses stay: a button still held must not fire its action again.
+      lastMove = { x: 0, y: 0 };
+      lastHolds = new Set();
+    },
   };
 }

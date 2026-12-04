@@ -18,19 +18,27 @@ export interface PlayerState {
 
 export const playerState: PlayerState = { x: 0, y: 0, z: 0, heading: 0, onFoot: false, speed: 0 };
 
-let requestedSpawn: Pose | undefined;
+/**
+ * Where the player stands up: a pose, and the height of the surface there when the asker found
+ * it (a bridge deck, a slab); without one, the terrain's height.
+ */
+export interface SpawnPose extends Pose {
+  readonly y?: number;
+}
+
+let requestedSpawn: SpawnPose | undefined;
 
 /**
  * Asks the on foot rig to put the player at `pose` the next time the player stands up, for
  * example beside the vehicle the driving system just parked. Without a request, the player
  * stands up at the spawn of the area.
  */
-export function requestSpawn(pose: Pose): void {
+export function requestSpawn(pose: SpawnPose): void {
   requestedSpawn = pose;
 }
 
 /** Takes the pending spawn request, once. */
-export function takeSpawnRequest(): Pose | undefined {
+export function takeSpawnRequest(): SpawnPose | undefined {
   const pose = requestedSpawn;
   requestedSpawn = undefined;
   return pose;

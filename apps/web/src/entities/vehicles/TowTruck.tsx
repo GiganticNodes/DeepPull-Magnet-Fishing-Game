@@ -9,7 +9,8 @@ import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
 import { drivePhase, towTruckPlacement } from '../../systems/driving/trip-machine.ts';
 import { TOW_TRUCK, VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
-import { VehicleModel, poseWheels, type WheelSet } from './VehicleModel.tsx';
+import type { VehicleParts } from './vehicle-parts.ts';
+import { VehicleModel } from './VehicleModel.tsx';
 
 // Scratch rotation of the frame loop: one tow truck exists, and nothing here allocates.
 const ROTATION = new Quat();
@@ -28,7 +29,7 @@ export interface TowTruckProps {
  */
 export function TowTruck({ towedClass, animateWheels }: TowTruckProps) {
   const group = useRef<Entity | null>(null);
-  const wheels = useRef<WheelSet | null>(null);
+  const parts = useRef<VehicleParts | null>(null);
   const spin = useRef(0);
   const last = useRef({ x: 0, z: 0 });
 
@@ -55,16 +56,16 @@ export function TowTruck({ towedClass, animateWheels }: TowTruckProps) {
     const moved = Math.hypot(placement.x - last.current.x, placement.z - last.current.z);
     last.current.x = placement.x;
     last.current.z = placement.z;
-    const set = wheels.current;
+    const drawn = parts.current;
     // A jump (the first frame, a new tow) is not a roll of the wheels.
-    if (!animateWheels || set === null || moved > TOW_TRUCK.length) return;
+    if (!animateWheels || drawn === null || moved > TOW_TRUCK.length) return;
     spin.current += moved / TOW_TRUCK.wheelRadius;
-    poseWheels(set, TOW_TRUCK, 0, undefined, spin.current);
+    drawn.wheels.pose(TOW_TRUCK, 0, undefined, spin.current);
   });
 
   return (
     <Group ref={group} name="tow-truck" visible={false}>
-      <VehicleModel kind="tow" wheels={wheels} />
+      <VehicleModel kind="tow" parts={parts} />
     </Group>
   );
 }

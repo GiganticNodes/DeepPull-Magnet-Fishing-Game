@@ -284,6 +284,12 @@ export function loadedModelLevels(
 
 /** The bounding sphere of the finest level of a model, in the frame of its root. */
 export function finestBounds(root: Entity): BoundingSphere {
+  const box = finestBox(root);
+  return new BoundingSphere(box.center.clone(), box.halfExtents.length());
+}
+
+/** The bounding box of the finest level of a model, in the frame of its root. */
+export function finestBox(root: Entity): BoundingBox {
   const inverse = new Mat4().copy(root.getWorldTransform()).invert();
   const finest = new Map<number, BoundingBox>();
   const placed = new BoundingBox();
@@ -301,9 +307,7 @@ export function finestBounds(root: Entity): BoundingSphere {
     }
   }
   const first = [...finest.entries()].sort(([a], [b]) => a - b)[0];
-  if (first === undefined) return new BoundingSphere(new Vec3(), 0);
-  const box = first[1];
-  return new BoundingSphere(box.center.clone(), box.halfExtents.length());
+  return first === undefined ? new BoundingBox(new Vec3(), new Vec3()) : first[1];
 }
 
 /** A node whose drawing can be switched off with everything under it. */

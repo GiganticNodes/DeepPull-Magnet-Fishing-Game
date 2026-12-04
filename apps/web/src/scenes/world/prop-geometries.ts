@@ -56,13 +56,6 @@ function broadleafNear(): Part[] {
   ];
 }
 
-function broadleafFar(): Part[] {
-  return [
-    standing('stick', WOOD, [0, 0, 0], [0.4, 2.4, 0.4]),
-    { shape: 'gem', color: LEAF[0], position: [0, 3.6, 0], scale: [3.4, 3.2, 3.4], jitter: 0.12 },
-  ];
-}
-
 /** A conifer about 6.5 meters tall. */
 function coniferNear(): Part[] {
   return [
@@ -70,13 +63,6 @@ function coniferNear(): Part[] {
     standing('cone', NEEDLE[0], [0, 1, 0], [3.2, 2.7, 3.2]),
     standing('cone', NEEDLE[1], [0, 2.4, 0], [2.5, 2.5, 2.5], { rotation: [0, 0.5, 0] }),
     standing('cone', NEEDLE[2], [0, 3.8, 0], [1.7, 2.6, 1.7]),
-  ];
-}
-
-function coniferFar(): Part[] {
-  return [
-    standing('stick', BARK_DARK, [0, 0, 0], [0.35, 1.2, 0.35]),
-    standing('spire', NEEDLE[1], [0, 0.8, 0], [3, 5.6, 3]),
   ];
 }
 
@@ -129,19 +115,6 @@ function palmNear(): Part[] {
   ];
 }
 
-function palmFar(): Part[] {
-  return [
-    {
-      shape: 'stick',
-      color: PALM_BARK,
-      position: [0.2, 2.5, 0],
-      rotation: [0, 0, -0.1],
-      scale: [0.34, 5, 0.34],
-    },
-    { shape: 'gem', color: FROND[0], position: [0.5, 5.2, 0], scale: [4, 1.3, 4] },
-  ];
-}
-
 function bush(): Part[] {
   return [
     { shape: 'blob', color: LEAF[1], position: [0, 0.5, 0], scale: [1.6, 1.1, 1.6], jitter: 0.22 },
@@ -186,17 +159,19 @@ function rockLarge(): Part[] {
   ];
 }
 
-/** Both levels of each scattered kind; kinds without a far level draw the near one throughout. */
+/**
+ * The placeholder of each scattered kind, drawn while its asset is missing. Far trees have no
+ * placeholder level: the baked impostors draw them (`impostor/impostor-batch.ts`).
+ */
 export interface PropLevels {
   readonly near: PartsGeometry;
-  readonly far?: PartsGeometry;
 }
 
 export function buildScatterGeometries(): Readonly<Record<ScatterKind, PropLevels>> {
   return {
-    broadleaf: { near: buildParts(broadleafNear(), { seed: 11 }), far: buildParts(broadleafFar()) },
-    conifer: { near: buildParts(coniferNear()), far: buildParts(coniferFar()) },
-    palm: { near: buildParts(palmNear()), far: buildParts(palmFar()) },
+    broadleaf: { near: buildParts(broadleafNear(), { seed: 11 }) },
+    conifer: { near: buildParts(coniferNear()) },
+    palm: { near: buildParts(palmNear()) },
     bush: { near: buildParts(bush(), { seed: 7 }) },
     rockSmall: { near: buildParts(rockSmall(), { seed: 3 }) },
     rockLarge: { near: buildParts(rockLarge(), { seed: 5 }) },
@@ -323,6 +298,11 @@ export function buildNarrowSignGeometry(): PartsGeometry {
  * girders, railings, piers, and abutments.
  */
 export function buildBridgeGeometry(span: number, width: number): PartsGeometry {
+  return buildParts(bridgeParts(span, width));
+}
+
+/** The parts of the old bridge (`buildBridgeGeometry`), which its colliders follow too. */
+export function bridgeParts(span: number, width: number): Part[] {
   const half = span / 2;
   const edge = width / 2 + 0.15;
   const parts: Part[] = [
@@ -346,7 +326,7 @@ export function buildBridgeGeometry(span: number, width: number): PartsGeometry 
     parts.push(standing('box', FENCE_POST, [-edge, 0, z], [0.13, 1.08, 0.13]));
     parts.push(standing('box', FENCE_POST, [edge, 0, z], [0.13, 1.08, 0.13]));
   }
-  return buildParts(parts);
+  return parts;
 }
 
 /** The shore props: a clump of reeds, a stone, a fallen log, and a mooring bollard. */
@@ -404,21 +384,13 @@ export function buildQuayGeometry(): PartsGeometry {
 }
 
 /**
- * The placeholder meshes of the scattered kinds, both levels (a few hundred triangles each,
- * built when the world loads), shared by every visit.
+ * The placeholder meshes of the scattered kinds (a few hundred triangles each, built when the
+ * world loads), shared by every visit.
  */
-export const SCATTER_MESHES: Readonly<
-  Record<ScatterKind, { readonly near: SharedMesh; readonly far: SharedMesh | undefined }>
-> = (() => {
+export const SCATTER_MESHES: Readonly<Record<ScatterKind, SharedMesh>> = (() => {
   const levels = buildScatterGeometries();
-  const of = (kind: ScatterKind) => {
-    const { near, far } = levels[kind];
-    return {
-      near: SharedMesh.fromArrays(`placeholder-${kind}`, () => near),
-      far:
-        far === undefined ? undefined : SharedMesh.fromArrays(`placeholder-${kind}-far`, () => far),
-    };
-  };
+  const of = (kind: ScatterKind) =>
+    SharedMesh.fromArrays(`placeholder-${kind}`, () => levels[kind].near);
   return {
     broadleaf: of('broadleaf'),
     conifer: of('conifer'),

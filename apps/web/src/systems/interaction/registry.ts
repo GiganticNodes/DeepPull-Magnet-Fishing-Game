@@ -21,6 +21,11 @@ export interface Interactable {
   readonly radius: number;
   /** A word or two for the prompt: `Merchant`, `Fish`. */
   readonly label: string;
+  /**
+   * True when the player reaches it within `radius` whatever way it faces: a parked vehicle,
+   * which the figure walks around to its door on its own (`systems/driving/boarding.ts`).
+   */
+  readonly anyFacing?: boolean;
   readonly onInteract: () => void;
 }
 
@@ -56,6 +61,7 @@ export function pickInteractable(
     const distance = Math.hypot(candidate.position.x - player.x, candidate.position.z - player.z);
     if (distance > candidate.radius) continue;
     const faced =
+      candidate.anyFacing === true ||
       distance <= CLOSE_METERS ||
       headingGap(faceToward(player, candidate.position), player.heading) <= FACING_HALF_ANGLE;
     if (!faced) continue;

@@ -10,9 +10,10 @@ import {
   type SkuFamily,
   type ToolClass,
 } from '@deeppull/game-data';
-import { Button, Row, RowList, Sheet } from '@deeppull/ui';
+import { Button, FuelIcon, Row, RowList, Sheet } from '@deeppull/ui';
 
 import { usePlay } from '../../app/PlayContext.tsx';
+import { vehicleThumbnail } from '../../assets/icons.ts';
 import { usePurchases } from '../../chain/PurchaseProvider.tsx';
 import { isBusy } from '../../chain/transaction-machine.ts';
 import { useCoins } from '../../chain/use-secrets.ts';
@@ -28,6 +29,7 @@ import { ownedVehicles } from '../../systems/travel.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { OfferList } from '../shop/OfferList.tsx';
 import { PurchaseStatus } from '../shop/PurchaseStatus.tsx';
+import { ThingThumb } from '../thumbs.tsx';
 
 /** The shelves of the workshop, in the order a player grows into them. */
 const SHELVES: readonly { readonly title: string; readonly families: readonly SkuFamily[] }[] = [
@@ -89,6 +91,13 @@ function PumpRow({
 
   return (
     <Row
+      media={
+        <ThingThumb
+          picture={vehicleThumbnail(vehicleClass)}
+          alt={vehicle.name}
+          fallback={<FuelIcon />}
+        />
+      }
       label={vehicle.name}
       meta={short === undefined ? tank : `${tank}, need ${formatCoins(short)} more`}
       value={available ? formatCoins(price) : 'Full'}

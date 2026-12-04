@@ -21,6 +21,7 @@ import {
 import type { NodeIO } from '@gltf-transform/core';
 
 import { readGenerationManifest, type SourceAsset } from './catalog.ts';
+import { runImpostors, type ImpostorJob } from './impostor/impostors.ts';
 import { fileSha256, formatJson, isInside, sha256, writeIfChanged } from './files.ts';
 import {
   acrossOnCircle,
@@ -95,6 +96,8 @@ export interface AvailableModels {
   readonly generatedBy: string;
   readonly models: readonly string[];
   readonly locations: readonly string[];
+  /** Model slots with a baked impostor (`impostor/impostors.ts`). */
+  readonly impostors: readonly string[];
 }
 
 const GENERATED_BY = '@deeppull/asset-pipeline (pnpm --filter @deeppull/asset-pipeline build)';
@@ -656,12 +659,35 @@ export async function runPipeline(
     removed.push(output);
   }
 
+  // Impostors: the far pictures of the slots the game draws as impostors, from the same sources.
+  const impostorJobs: ImpostorJob[] = webManifest.impostorModels.flatMap((slot) => {
+    const job = sortedJobs.find((each) => each.slot === slot);
+    return job === undefined || failedUrls.has(job.url) ? [] : [{ slot, source: job.source }];
+  });
+  const impostorStep = await runImpostors(impostorJobs, {
+    io,
+    out: options.out,
+    toktx: strategy.mode === 'ktx2' ? strategy.toktx : undefined,
+    runner,
+    previous: previous?.impostors ?? [],
+    force: options.force,
+    shown,
+    resolve: (output) => path.resolve(displayRoot, output),
+    log,
+  });
+  errors.push(...impostorStep.errors);
+  removed.push(...impostorStep.removed);
+  if (strategy.mode !== 'ktx2' && impostorJobs.length > 0) {
+    warnings.push('Impostors need KTX2 textures (toktx): the impostors of the previous run stay.');
+  }
+
   const available: AvailableModels = {
     generatedBy: GENERATED_BY,
     models: models.flatMap((model) => (model.slot === null ? [] : [model.slot])).sort(),
     locations: locations
       .flatMap((location) => (location.output === null ? [] : [location.location]))
       .sort(),
+    impostors: impostorStep.entries.map((entry) => entry.slot).sort(),
   };
   await writeIfChanged(options.available, await formatJson(available));
 
@@ -677,6 +703,7 @@ export async function runPipeline(
     payload: payloadOf(models),
     models: models.sort((a, b) => a.output.localeCompare(b.output)),
     locations,
+    impostors: [...impostorStep.entries].sort((a, b) => a.slot.localeCompare(b.slot)),
     unmapped,
     removed: removed.sort(),
     kept: [...new Set(kept)].sort(),

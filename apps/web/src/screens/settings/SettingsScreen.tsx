@@ -28,6 +28,7 @@ import { PLENTY_OF_MOVES } from '../../systems/session-gas.ts';
 import { seasonLabel } from '../connect/season-text.ts';
 import { TopUpButton, useSessionGas, useTopUp } from '../hud/SessionGas.tsx';
 import type { SheetPanelProps } from '../panels.ts';
+import { AboutSettings } from './AboutSettings.tsx';
 import { AudioSettings } from './AudioSettings.tsx';
 import { ControlSettings } from './ControlSettings.tsx';
 import { GraphicsSettings } from './GraphicsSettings.tsx';
@@ -244,6 +245,7 @@ export function SettingsScreen({ open, onClose }: SheetPanelProps) {
       <AudioSettings />
       <GraphicsSettings />
       <ControlSettings />
+      <AboutSettings onLeave={onClose} />
     </Sheet>
   );
 }

@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_BINDINGS, DEFAULT_VOLUME, useSettingsStore } from '../../state/settings-store.ts';
+import { useCreditsStore } from '../credits/CreditsScreen.tsx';
+import { AboutSettings } from './AboutSettings.tsx';
 import { AudioSettings } from './AudioSettings.tsx';
 import { ControlSettings } from './ControlSettings.tsx';
 import { GraphicsSettings } from './GraphicsSettings.tsx';
@@ -96,5 +98,17 @@ describe('GraphicsSettings', () => {
     const motion = screen.getByRole('group', { name: 'Reduced motion' });
     fireEvent.click(within(motion).getByRole('button', { name: 'On' }));
     expect(useSettingsStore.getState().reducedMotion).toBe('on');
+  });
+});
+
+describe('AboutSettings', () => {
+  it('closes the settings and opens the credits', () => {
+    useCreditsStore.getState().setOpen(false);
+    const onLeave = vi.fn();
+    render(<AboutSettings onLeave={onLeave} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open the credits' }));
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(useCreditsStore.getState().open).toBe(true);
+    useCreditsStore.getState().setOpen(false);
   });
 });

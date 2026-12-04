@@ -5,6 +5,7 @@ import { useGame } from '../app/GameContext.tsx';
 import { usePlay } from '../app/PlayContext.tsx';
 import { useChainNow } from '../chain/use-chain-now.ts';
 import { secondsUntil } from '../lib/time.ts';
+import { MuseumLayer } from '../scenes/museum/MuseumLayer.tsx';
 import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
@@ -79,6 +80,8 @@ export function GameBoard() {
   // The fishing panel still draws the lake in a canvas of its own: the world waits meanwhile,
   // so that two canvases never render at once.
   const fishingOpen = !onTheRoad && open === 'fishing' && location !== 0;
+  // The museum panel in Town opens inside the museum: its hall replaces the world meanwhile.
+  const museumOpen = !onTheRoad && open === 'museum' && location === 0;
   const setFocus = useWorldStore((store) => store.setFocus);
 
   useEffect(() => {
@@ -97,11 +100,12 @@ export function GameBoard() {
 
   return (
     <div className="dp-board">
-      <WorldLayer paused={fishingOpen} />
+      <WorldLayer paused={fishingOpen || museumOpen} />
+      {museumOpen ? <MuseumLayer /> : null}
       <WorldSync />
       <DialogueLayer />
       <CreditsScreen />
-      <Hud>
+      <Hud panelOpen={open !== undefined}>
         {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
         {onTheRoad ? <TravelProgress remaining={remaining} /> : null}
       </Hud>

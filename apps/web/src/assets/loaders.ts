@@ -3,6 +3,7 @@ import { use } from 'react';
 
 import { useEngine } from '../engine/host/engine-context.ts';
 import { parseLocation, type LocationData } from '../systems/locations/location-data.ts';
+import { loadTrackerOf } from './load-tracker.ts';
 import {
   assetUrl,
   locationPath,
@@ -67,8 +68,8 @@ export function modelTracks(model: Pick<LoadedModel, 'animations'>): AnimTrack[]
 
 /**
  * One promise per URL and application: a model's meshes and textures live on the graphics device
- * of the application that loaded it. A failed load resolves to undefined, and the scene keeps its
- * placeholder.
+ * of the application that loaded it. A failed load resolves to undefined: the scene draws nothing
+ * in its place and the stand-in check lists it (`fallback-report.ts`).
  */
 const loadsByApp = new WeakMap<AppBase, Map<string, Promise<LoadedModel | undefined>>>();
 
@@ -92,6 +93,8 @@ export function loadModel(app: AppBase, url: string): Promise<LoadedModel | unde
         resolve(resource);
       });
     });
+    // The loading screen waits for every file of the application (`load-tracker.ts`).
+    loadTrackerOf(app).track(url, pending, (model) => model === undefined);
     loads.set(url, pending);
   }
   return pending;
@@ -102,24 +105,28 @@ const layouts = new Map<LocationSlug, Promise<LocationData>>();
 /**
  * Loads and checks the layout of a location once (`/assets/locations/<slug>.json`). Rejects when
  * the file is missing or does not follow the contract, so the caller keeps the region's own
- * scenery.
+ * scenery. The application that asked first counts the request for its loading screen.
  */
-export function loadLocation(slug: LocationSlug): Promise<LocationData> {
+export function loadLocation(slug: LocationSlug, app?: AppBase): Promise<LocationData> {
   let pending = layouts.get(slug);
   if (pending === undefined) {
-    pending = fetch(assetUrl(locationPath(slug))).then(async (response) => {
+    const url = assetUrl(locationPath(slug));
+    pending = fetch(url).then(async (response) => {
       if (!response.ok) throw new Error(`The layout of ${slug} answered ${response.status}.`);
       return parseLocation(await response.json(), slug);
     });
+    if (app !== undefined) loadTrackerOf(app).track(url, pending);
     layouts.set(slug, pending);
   }
   return pending;
 }
 
 /**
- * The model of a slot, or undefined while the slot has no file: the caller then renders its
- * primitive placeholder. No request is made for a slot that is not available. While an
- * available file loads, the component suspends. Must render inside an `EngineCanvas`.
+ * The model of a slot, or undefined when the slot has no file or its file failed to load. No
+ * request is made for a slot that is not available. While an available file loads, the
+ * component suspends: its boundary draws nothing meanwhile, never a primitive stand-in (the
+ * loading screen covers the start, `systems/world-readiness.ts`). Must render inside an
+ * `EngineCanvas`.
  */
 export function useSlotModel(id: ModelSlotId): LoadedModel | undefined {
   const { app } = useEngine();

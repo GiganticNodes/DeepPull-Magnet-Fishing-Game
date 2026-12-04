@@ -18,6 +18,8 @@ import {
   type PerLake,
 } from '@deeppull/game-data';
 
+import { GRADED_BLEND_METERS, GRADED_DEPTH_METERS, SETTLEMENTS } from './placement/settlements.ts';
+
 /**
  * The numbers the region shares with the fishing locations and the asset pipeline live in
  * `@deeppull/game-data`: the lake area radius, the fishing grid, the water level, the landing,
@@ -626,6 +628,74 @@ export function roadEdgeDistance(x: number, z: number): number {
   return best <= ROAD_QUERY_METERS ? best : Infinity;
 }
 
+// The graded roadside of the settlements.
+
+interface GradedStretch {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  readonly segments: readonly Segment[];
+}
+
+let graded: readonly GradedStretch[] | undefined;
+
+/** The road segments of each settlement's stretch, with a box around their graded ground. */
+function gradedStretches(): readonly GradedStretch[] {
+  if (graded !== undefined) return graded;
+  const reach = GRADED_DEPTH_METERS + GRADED_BLEND_METERS + WIDE_ROAD_METERS;
+  graded = SETTLEMENTS.map((settlement) => {
+    const road = roadOf(settlement.lakeId);
+    const segments: Segment[] = [];
+    for (let index = 0; index < road.length - 1; index += 1) {
+      const a = road[index];
+      const b = road[index + 1];
+      if (a === undefined || b === undefined) continue;
+      if (b.meters < settlement.from || a.meters > settlement.to) continue;
+      segments.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, halfA: a.width / 2, halfB: b.width / 2 });
+    }
+    const xs = segments.flatMap((segment) => [segment.ax, segment.bx]);
+    const zs = segments.flatMap((segment) => [segment.az, segment.bz]);
+    return {
+      minX: Math.min(...xs) - reach,
+      maxX: Math.max(...xs) + reach,
+      minZ: Math.min(...zs) - reach,
+      maxZ: Math.max(...zs) + reach,
+      segments,
+    };
+  });
+  return graded;
+}
+
+/**
+ * 1 on the graded roadside of a settlement (`systems/placement/settlements.ts`), where the
+ * lots stand level, falling to 0 over the blend beyond it; 0 elsewhere.
+ */
+function gradedFlatness(x: number, z: number): number {
+  let flat = 0;
+  for (const stretch of gradedStretches()) {
+    if (x < stretch.minX || x > stretch.maxX || z < stretch.minZ || z > stretch.maxZ) continue;
+    let best = Infinity;
+    for (const segment of stretch.segments) {
+      const dx = segment.bx - segment.ax;
+      const dz = segment.bz - segment.az;
+      const lengthSquared = dx * dx + dz * dz;
+      const share =
+        lengthSquared === 0
+          ? 0
+          : clamp(((x - segment.ax) * dx + (z - segment.az) * dz) / lengthSquared, 0, 1);
+      const distance = Math.hypot(x - (segment.ax + dx * share), z - (segment.az + dz * share));
+      best = Math.min(best, distance - lerp(segment.halfA, segment.halfB, share));
+    }
+    flat = Math.max(
+      flat,
+      1 - smoothstep(GRADED_DEPTH_METERS, GRADED_DEPTH_METERS + GRADED_BLEND_METERS, best),
+    );
+    if (flat >= 1) return 1;
+  }
+  return flat;
+}
+
 // Terrain.
 
 /** Height of the highest hills above the flat ground of the roads and areas. */
@@ -682,7 +752,10 @@ function hills(x: number, z: number): number {
   return HILL_METERS * smoothstep(0.3, 0.85, sum);
 }
 
-/** 1 where the ground must be flat (roads, Town, lake areas, channels), falling to 0 in open land. */
+/**
+ * 1 where the ground must be flat (roads, the roadside of settlements, Town, lake areas,
+ * channels), falling to 0 in open land.
+ */
 function flatness(x: number, z: number): number {
   let flat =
     1 -
@@ -691,6 +764,7 @@ function flatness(x: number, z: number): number {
       ROAD_SHOULDER_METERS + ROAD_BLEND_METERS,
       roadEdgeDistance(x, z),
     );
+  if (flat < 1) flat = Math.max(flat, gradedFlatness(x, z));
   for (const corridor of CHANNELS) {
     if (flat >= 1) return 1;
     const distance = channelDistance(corridor, x, z);

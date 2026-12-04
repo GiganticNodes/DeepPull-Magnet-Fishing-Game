@@ -1,6 +1,20 @@
-import { Badge, Button, Notice, Row, RowList, Sheet, Spinner } from '@deeppull/ui';
+import type { MissionCounter } from '@deeppull/game-data';
+import {
+  Badge,
+  Button,
+  CoinIcon,
+  FuelIcon,
+  MagnetIcon,
+  MapIcon,
+  MuseumIcon,
+  Notice,
+  Row,
+  RowList,
+  Sheet,
+  Spinner,
+} from '@deeppull/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { PLAYER_REFRESH_MS, SHARED_LAKE_REFRESH_MS } from '../../app/config.ts';
 import { useGame } from '../../app/GameContext.tsx';
@@ -20,6 +34,17 @@ import {
 } from '../../knowledge/missions.ts';
 import { formatCoins, formatDuration } from '../../lib/format.ts';
 import type { SheetPanelProps } from '../panels.ts';
+import { ThingThumb } from '../thumbs.tsx';
+
+/** A mission has no model: its tile shows the icon of what it counts. */
+const MISSION_ICONS: Readonly<Record<MissionCounter, ReactNode>> = {
+  casts: <MagnetIcon />,
+  castsMidOrDeep: <MagnetIcon />,
+  lakesCast: <MapIcon />,
+  trips: <FuelIcon />,
+  purchases: <CoinIcon />,
+  exhibits: <MuseumIcon />,
+};
 
 /** Lines of the public feed the board shows. */
 const FEED_LENGTH = 30;
@@ -129,11 +154,12 @@ function MissionRow({
   readonly busy: boolean;
   readonly onClaim: (entry: DailyMission) => void;
 }) {
-  const { title, target } = entry.mission;
+  const { title, target, counter } = entry.mission;
   const shown = Math.min(entry.progress, target);
   const reward = formatCoins(BigInt(entry.reward));
   return (
     <Row
+      media={<ThingThumb picture={undefined} alt={title} fallback={MISSION_ICONS[counter]} />}
       label={title}
       meta={`${shown} / ${target}`}
       value={entry.claimed ? <Badge tone="good">Claimed</Badge> : `+${reward}`}

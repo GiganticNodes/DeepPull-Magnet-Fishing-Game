@@ -1,4 +1,4 @@
-import { TIERS, lakeById } from '@deeppull/game-data';
+import { TIERS, lakeById, unpackOutcomeWord } from '@deeppull/game-data';
 import {
   Badge,
   Button,
@@ -38,6 +38,7 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import { CatalogThumb } from '../thumbs.tsx';
 import { Boards } from './Boards.tsx';
 import { ExhibitStatus } from './ExhibitStatus.tsx';
 import { anglerName, formatCount, formatMoment, recordName } from './exhibit-text.ts';
@@ -85,6 +86,7 @@ function FindRow({
     status === 'openFirst' ? 'open it first' : status === 'soldClosed' ? 'sold closed' : undefined;
   return (
     <Row
+      media={<CatalogThumb code={content?.code ?? entry.code} name={title} />}
       label={title}
       meta={
         <>
@@ -120,8 +122,10 @@ function WaitingRow({ record }: { readonly record: OwnRecord }) {
   const { state, recordId, resume } = useExhibits();
   const busy = isBusy(state);
   const name = recordName(record) ?? 'A catch';
+  const { code } = unpackOutcomeWord(record.outcome);
   return (
     <Row
+      media={<CatalogThumb code={code} name={name} />}
       label={name}
       meta="Waiting for the curator"
       action={
@@ -240,6 +244,7 @@ function Plaques({ wallet }: { readonly wallet: `0x${string}` }) {
       {plaques.map((plaque) => (
         <Row
           key={plaque.code}
+          media={<CatalogThumb code={plaque.code} name={plaque.name} />}
           label={plaque.name}
           meta={`${anglerName(plaque.finder, wallet)}, ${formatMoment(plaque.at)}`}
           value={
@@ -297,17 +302,28 @@ function CollectionPage({
                   .map((entry) => (
                     <li
                       key={entry.code}
-                      className={entry.registered ? 'dp-entry dp-entry--done' : 'dp-entry'}
+                      className={
+                        entry.registered
+                          ? 'dp-entry dp-entry--thumb dp-entry--done'
+                          : 'dp-entry dp-entry--thumb'
+                      }
                     >
-                      <span className="dp-entry__name">{entry.name}</span>
-                      <span className="dp-entry__meta">
-                        {entry.tier === undefined ? null : (
-                          <Badge tone={TIER_TONES[entry.tier]}>
-                            {tierLabel(TIER_TONES[entry.tier])}
-                          </Badge>
-                        )}{' '}
-                        {entry.points} pts
-                        {entry.registered ? <CheckIcon title="Registered" /> : null}
+                      <CatalogThumb
+                        code={entry.code}
+                        name={entry.name}
+                        dimmed={!entry.registered}
+                      />
+                      <span className="dp-entry__text">
+                        <span className="dp-entry__name">{entry.name}</span>
+                        <span className="dp-entry__meta">
+                          {entry.tier === undefined ? null : (
+                            <Badge tone={TIER_TONES[entry.tier]}>
+                              {tierLabel(TIER_TONES[entry.tier])}
+                            </Badge>
+                          )}{' '}
+                          {entry.points} pts
+                          {entry.registered ? <CheckIcon title="Registered" /> : null}
+                        </span>
                       </span>
                     </li>
                   ))}

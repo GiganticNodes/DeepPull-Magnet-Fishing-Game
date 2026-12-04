@@ -12,6 +12,7 @@ import { useRetiredKeySweep } from '../chain/retired-keys.ts';
 import { useRecordBookLoader } from '../chain/use-record-book.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
 import { useRecordBookStore } from '../state/record-book.ts';
+import { browserWildlifeStorage, useWildlifeStore } from '../state/wildlife-store.ts';
 import { ConnectScreen } from './connect/ConnectScreen.tsx';
 import { JudgeBanner } from './connect/JudgeBanner.tsx';
 import { RegisterScreen } from './connect/RegisterScreen.tsx';
@@ -43,7 +44,10 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
     [wallet, account, profile.data],
   );
 
-  if (profile.isError) {
+  // Without a profile nothing can be shown. Once there is one, a lost connection keeps the game
+  // on screen (the world, the decrypted values, the permit) with a notice, and play goes on when
+  // the node answers again.
+  if (profile.isError && profile.data === undefined) {
     return <Notice tone="error">The season could not be reached. Check your connection.</Notice>;
   }
   if (profile.data === undefined) return <Spinner label="Reading your angler" />;
@@ -52,6 +56,11 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
   if (play === undefined) return <RegisterScreen wallet={wallet} mode="renew" />;
   return (
     <PlayContext value={play}>
+      {profile.isError ? (
+        <div className="dp-connection" role="alert">
+          <Notice tone="error">The season cannot be reached right now. Retrying.</Notice>
+        </div>
+      ) : null}
       <RetiredKeySweep wallet={wallet} />
       <PermitGate>
         <RecordBookLoader />
@@ -79,10 +88,13 @@ export function GameScreens() {
     if (address === undefined) {
       leave();
       leaveBook();
+      useWildlifeStore.getState().leave();
     } else {
       const scope = playerScope(instance.chainId, instance.game, address);
       enter(scope);
       enterBook(scope);
+      // The species this player has seen: not confidential, kept in this browser.
+      useWildlifeStore.getState().enter(scope, browserWildlifeStorage());
     }
   }, [address, instance.chainId, instance.game, enter, leave, enterBook, leaveBook]);
 

@@ -5,6 +5,7 @@ import { useSubtitleStore, type SubtitleLine } from '../interaction/subtitles.ts
 import { loadProgress, saveProgress, type ProgressStorage } from './progress-storage.ts';
 import {
   NO_PROGRESS,
+  isDone,
   replayCue,
   skipStep,
   updateTutorial,
@@ -62,7 +63,14 @@ export const useTutorialStore = create<TutorialState>()((set, get) => ({
       update.cues.length === 0 ? said : new Set([...said, ...update.cues.map((cue) => cue.id)]);
     if (update.progress !== progress) store(scope, update.progress);
     set({ progress: update.progress, facts, said: nextSaid });
-    for (const cue of update.cues) useSubtitleStore.getState().say(cueLines(cue));
+    const subtitles = useSubtitleStore.getState();
+    // A step that just happened takes its waiting lines along: the angler does not ask the player
+    // to drive down once they stand at the pond. The cues of this turn are said after that, so a
+    // result explained at the moment its step completes still shows.
+    for (const step of update.progress.done) {
+      if (!isDone(progress, step)) subtitles.dropStep(step);
+    }
+    for (const cue of update.cues) subtitles.say(cueLines(cue));
   },
   skip(step) {
     const { scope, progress } = get();

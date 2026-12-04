@@ -578,6 +578,116 @@ button.dp-line__main:focus-visible {
   color: var(--dp-haze);
 }
 
+.dp-line__media {
+  display: inline-flex;
+  flex: none;
+  /* The picture fills the row's height: a little less padding above and below. */
+  margin-block: calc(var(--dp-space-1) * -1);
+}
+
+/* Thumb: a rendered picture of a game thing, fixed size, on a quiet studio tile. */
+.dp-thumb {
+  --dp-thumb-height: 40px;
+
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--dp-thumb-height);
+  height: var(--dp-thumb-height);
+  overflow: hidden;
+  border-radius: var(--dp-radius);
+  background:
+    radial-gradient(circle at 50% 38%, rgb(233 228 210 / 9%), transparent 72%), var(--dp-silt);
+  color: var(--dp-haze);
+}
+
+.dp-thumb--md {
+  --dp-thumb-height: 48px;
+}
+
+.dp-thumb--lg {
+  --dp-thumb-height: 96px;
+}
+
+.dp-thumb--wide {
+  width: calc(var(--dp-thumb-height) * 4 / 3);
+}
+
+.dp-thumb__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--dp-motion-in) var(--dp-ease-out);
+}
+
+.dp-thumb--wide .dp-thumb__img {
+  object-fit: cover;
+}
+
+.dp-thumb[data-state='ready'] .dp-thumb__img {
+  opacity: 1;
+}
+
+.dp-thumb[data-state='loading']::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(233 228 210 / 10%) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: dp-thumb-shimmer 1.2s linear infinite;
+  content: '';
+}
+
+@keyframes dp-thumb-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.dp-thumb__fallback {
+  display: inline-flex;
+}
+
+.dp-thumb__fallback .dp-icon {
+  width: 50%;
+  height: 50%;
+  margin: auto;
+}
+
+.dp-thumb__fallback:has(.dp-icon) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.dp-thumb--dimmed .dp-thumb__img,
+.dp-thumb--dimmed .dp-thumb__fallback {
+  filter: grayscale(0.7) brightness(0.6);
+}
+
+.dp-thumb__badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+}
+
+.dp-thumb__badge .dp-icon {
+  width: 12px;
+  height: 12px;
+}
+
 .dp-line__text {
   display: flex;
   flex: 1;
@@ -1080,7 +1190,8 @@ button.dp-line__main:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .dp-sheet,
   .dp-sheet[data-state='closing'],
-  .dp-tag[data-swing] {
+  .dp-tag[data-swing],
+  .dp-thumb[data-state='loading']::before {
     animation: none;
   }
 
@@ -1094,6 +1205,7 @@ button.dp-line__main:focus-visible {
   .dp-meter__fill,
   .dp-gauge__fill,
   .dp-line__chevron,
+  .dp-thumb__img,
   .dp-tip__bubble {
     transition-duration: 0s;
   }

@@ -21,6 +21,7 @@ import {
   TOW_TRUCK,
   VEHICLE_SPECS,
   hullMass,
+  restingSuspensionLength,
   type VehicleSpec,
 } from '../../systems/driving/vehicle-specs.ts';
 import {
@@ -28,7 +29,10 @@ import {
   type FilterFlags,
   type VehicleMachine,
 } from '../../systems/driving/vehicle-step.ts';
-import { VehicleModel, poseWheels, type WheelSet } from './VehicleModel.tsx';
+import { useCrashReaction } from './crash-reaction.ts';
+import { DriverFigure } from './DriverFigure.tsx';
+import type { VehicleParts } from './vehicle-parts.ts';
+import { VehicleModel } from './VehicleModel.tsx';
 
 /** Slows a spin or a roll of the chassis: a vehicle leans in a bend but settles at once. */
 const ANGULAR_DAMPING = 1.2;
@@ -47,13 +51,13 @@ function startPose(spec: VehicleSpec): GroundPose {
   return placement.kind === 'place' ? placement.pose : onGround(parkingPose(0));
 }
 
-/** The mass properties of the hull collider, with the center of mass at axle height. */
+/** The mass properties of the hull collider, with the center of mass at axle height, over the axles. */
 function massPropertiesOf(spec: VehicleSpec) {
-  const { mass, centerOfMassHeight, inertia } = hullMass(spec);
+  const { mass, centerOfMassHeight, centerOfMassZ, inertia } = hullMass(spec);
   const hullCenter = spec.clearance + spec.hullHeight / 2;
   return {
     mass,
-    centerOfMass: { x: 0, y: centerOfMassHeight - hullCenter, z: 0 },
+    centerOfMass: { x: 0, y: centerOfMassHeight - hullCenter, z: centerOfMassZ },
     principalAngularInertia: { x: inertia[0], y: inertia[1], z: inertia[2] },
     angularInertiaLocalFrame: { x: 0, y: 0, z: 0, w: 1 },
   };
@@ -86,7 +90,7 @@ export function DrivenVehicle({
   const { world, rapier, alive } = usePhysics();
   const body = useRef<RapierRigidBody | null>(null);
   const controller = useRef<VehicleController | undefined>(undefined);
-  const wheels = useRef<WheelSet | null>(null);
+  const parts = useRef<VehicleParts | null>(null);
   // The first pose only: the physics step moves the body from then on.
   const [start] = useState(() => {
     const pose = machine.pose ?? startPose(spec);
@@ -143,15 +147,18 @@ export function DrivenVehicle({
       chainNow: worldChainTime(),
     });
   });
+  // Crashes into trees, walls, and posts: the jolt, the camera shake, the sound, the scrape.
+  useCrashReaction(body, machine);
 
+  const resting = restingSuspensionLength(spec);
   useFrame((_, delta) => {
-    const set = wheels.current;
-    if (!animateWheels || set === null) return;
+    const drawn = parts.current;
+    if (!animateWheels || drawn === null) return;
     const driven = machine.bodyMode === 'drive' ? controller.current : undefined;
     if (driven === undefined) {
       machine.spin += (vehicleTelemetry.speed * delta) / spec.wheelRadius;
     }
-    poseWheels(set, spec, spec.suspension.restLength, driven, machine.spin);
+    drawn.wheels.pose(spec, resting, driven, machine.spin);
   });
 
   return (
@@ -171,7 +178,8 @@ export function DrivenVehicle({
         friction={HULL_FRICTION}
       />
       <Group ref={anchor} name="vehicle-anchor" />
-      <VehicleModel kind={vehicleClass} wheels={wheels} />
+      <VehicleModel kind={vehicleClass} parts={parts} />
+      <DriverFigure vehicleClass={vehicleClass} machine={machine} parts={parts} />
     </RigidBody>
   );
 }

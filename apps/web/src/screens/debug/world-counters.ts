@@ -12,6 +12,13 @@ export interface WorldCounters {
   triangles: number;
   /** Terrain chunks loaded now. Task 1 writes it. */
   loadedChunks: number;
+  /** Canvas pixels per CSS pixel of the last frame: the render scale of the adaptation. */
+  pixelRatio: number;
+  /** The screen's own pixel ratio (`window.devicePixelRatio`) in the last frame. */
+  screenRatio: number;
+  /** The size of the drawing buffer in the last frame, in pixels. */
+  canvasWidth: number;
+  canvasHeight: number;
 }
 
 /** The one set of counters of the world. */
@@ -20,6 +27,10 @@ export const worldCounters: WorldCounters = {
   drawCalls: 0,
   triangles: 0,
   loadedChunks: 0,
+  pixelRatio: 0,
+  screenRatio: 0,
+  canvasWidth: 0,
+  canvasHeight: 0,
 };
 
 /** The budgets of PRD 19 per frame. */

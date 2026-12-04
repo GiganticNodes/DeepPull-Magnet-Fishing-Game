@@ -1101,9 +1101,9 @@ No positions are synced and no confidential value is ever shown for another play
 
 ### 13.7 Input and devices
 
-- Desktop: WASD or arrows to drive, mouse to aim casts, E to interact, Tab for inventory, M for the map.
+- Desktop: WASD or arrows to drive and to walk on foot, Shift held while walking to run, mouse to aim casts, E to interact, Tab for inventory, M for the map. Every key can be remapped in Settings.
 - Mobile: virtual joystick, tap to aim, large touch targets.
-- Gamepad: supported for driving and casting.
+- Gamepad: supported for driving and casting; on foot the left stick walks and pressing it in while walking runs.
 
 ---
 

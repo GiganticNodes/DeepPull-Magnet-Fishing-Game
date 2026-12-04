@@ -1,5 +1,6 @@
 import type { LayoutIssue } from '@deeppull/game-data';
 
+import type { ImpostorEntry } from './impostor/impostors.ts';
 import type { TextureMode } from './options.ts';
 import type { FileTextureMode } from './process-model.ts';
 import type { TextureRecord } from './textures.ts';
@@ -103,6 +104,11 @@ export interface PipelineReport {
     /** Location slugs without a complete folder yet. */
     readonly locationsNotBuilt: readonly string[];
   };
+  /**
+   * The far pictures of the slots the game draws as impostors (`impostor/impostors.ts`); absent
+   * in reports written before the step existed.
+   */
+  readonly impostors?: readonly ImpostorEntry[];
   readonly removed: readonly string[];
   /**
    * Outputs of the previous run kept because their job failed in this one (a failed export or
@@ -151,6 +157,7 @@ export function summaryLines(
     '',
     `Models: ${payload.files} (${kinds('slot')} slots, ${kinds('location-part')} location parts, ${kinds('location-ground')} location grounds); written ${counts.written}, unchanged ${counts.unchanged}, removed ${report.removed.length}, kept from the previous run after a failure ${report.kept.length}.`,
     `Locations written: ${report.locations.filter((location) => location.output !== null).length} of ${report.locations.length} found; not built yet: ${report.unmapped.locationsNotBuilt.join(', ') || 'none'}.`,
+    `Impostors: ${(report.impostors ?? []).map((entry) => entry.slot).join(', ') || 'none'}.`,
     `Textures: ${report.textures.used === 'ktx2' ? `KTX2 with ${report.textures.toktx ?? 'toktx'}` : 'PNG kept as baked'}${report.textures.note === null ? '' : ` (${report.textures.note})`}.`,
     `Payload: ${megabytes(payload.bytes)} of models (from ${megabytes(sourceBytes)} of sources) against the PRD 19 initial payload budget of ${megabytes(payload.budgetBytes)}: ${payload.withinBudget ? 'within' : `over by ${megabytes(payload.bytes - payload.budgetBytes)}`}. The budget covers what loads before play; lake and region assets stream on demand.`,
     `  By group: ${Object.entries(payload.byGroup)

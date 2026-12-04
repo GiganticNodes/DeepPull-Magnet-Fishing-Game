@@ -4,6 +4,7 @@ import { usePurchases } from '../../chain/PurchaseProvider.tsx';
 import { isBusy } from '../../chain/transaction-machine.ts';
 import { formatCoins } from '../../lib/format.ts';
 import type { Offer } from '../../systems/shop-offers.ts';
+import { ShopItemThumb } from '../thumbs.tsx';
 
 export interface OfferListProps {
   readonly offers: readonly Offer[];
@@ -35,7 +36,13 @@ function OfferRow({
 
   return (
     <Row
-      icon={locked ? <LockIcon /> : undefined}
+      media={
+        <ShopItemThumb
+          item={offer.item}
+          dimmed={locked}
+          badge={locked ? <LockIcon /> : undefined}
+        />
+      }
       label={offer.item.label}
       meta={
         locked

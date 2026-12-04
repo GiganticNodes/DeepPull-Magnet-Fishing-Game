@@ -13,5 +13,6 @@ export * from './Sheet.tsx';
 export * from './Spinner.tsx';
 export * from './Stat.tsx';
 export * from './Tag.tsx';
+export * from './Thumb.tsx';
 export type { TooltipSide } from './tip.ts';
 export * from './tones.ts';

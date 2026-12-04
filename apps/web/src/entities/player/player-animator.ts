@@ -147,6 +147,20 @@ export class PlayerAnimator {
     action.clip.speed = scale;
   }
 
+  /**
+   * Holds a clip at `seconds` from its start: the caller poses it every frame by its own clock,
+   * as the getting in and out of a vehicle follow the sequence that moves the figure and the
+   * door. The clip plays at its own pace again the next time it starts. The gait follows
+   * `setGait`.
+   */
+  seek(clip: PlayerClip, seconds: number): void {
+    if (GAIT.has(clip)) return;
+    const action = this.actions.get(clip);
+    if (action === undefined || !Number.isFinite(seconds)) return;
+    action.clip.speed = 0;
+    action.clip.time = Math.min(action.clip.track.duration, Math.max(0, seconds));
+  }
+
   /** The ground speed of the figure this frame, in meters per second: it drives the gait. */
   setGait(groundSpeed: number): void {
     this.groundSpeed = Number.isFinite(groundSpeed) && groundSpeed > 0 ? groundSpeed : 0;

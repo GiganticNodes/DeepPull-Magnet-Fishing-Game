@@ -11,9 +11,12 @@ import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-c
 import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapier.ts';
 import { RigidBody } from '../../engine/physics/RigidBody.tsx';
 import { Group } from '../../engine/scene/Group.tsx';
+import { pushThroughAnimals } from '../animals/animal-bodies.ts';
+import { noteClosedEdge } from '../../state/edge-hint-store.ts';
 import { mountedLocationOf, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
-import { readMove, type MoveAxes } from '../../systems/input/input.ts';
+import { trackDrag } from '../../systems/input/drag.ts';
+import { isHeld, readMove, type MoveAxes } from '../../systems/input/input.ts';
 import { LEAVE_TALK_METERS, useConversationStore } from '../../systems/interaction/conversation.ts';
 import {
   pickInteractable,
@@ -28,6 +31,12 @@ import {
   nearestDryPoint,
   slideStep,
 } from '../../systems/locations/location-data.ts';
+import { CAMERA_RAY_GROUPS, WALK_GROUPS } from '../../systems/collision/collision-groups.ts';
+import { onLocationGround, walkStep } from '../../systems/player/walk-bounds.ts';
+import { spawnHeight, walkFloor } from '../../systems/player/walk-ground.ts';
+import { exitCameraHandoff, takeCameraHandoff } from '../../systems/driving/boarding.ts';
+import { ON_FOOT_CAMERA } from '../../systems/driving/exit-camera.ts';
+import { foliageWalkFactor } from '../../systems/foliage/foliage-slow.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { forwardOf, headingOf, terrainHeight, type Place } from '../../systems/world-layout.ts';
 import {
@@ -36,24 +45,34 @@ import {
   CAPSULE_RADIUS,
   GRAVITY,
   TURN_SPEED,
+  WALK_SPEED,
   approachVelocity,
-  confine,
-  confineToArea,
   rightOf,
   spawnPose,
   turnToward,
   walkVelocity,
   wrapAngle,
 } from './on-foot.ts';
+import { nextPace, RUN_SPEED } from './pace.ts';
 import { PlayerFigure } from './PlayerFigure.tsx';
 import { PlayerModel } from './PlayerModel.tsx';
-import { playerState, takeSpawnRequest } from './player-state.ts';
+import { playerState, takeSpawnRequest, type SpawnPose } from './player-state.ts';
+import { channelGround } from '../../systems/locations/water-surface.ts';
+import { isSwimming, playerWater, waterTopSpeed } from '../../systems/player/water-state.ts';
+import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
+import { useLocationStore } from '../../state/location-store.ts';
+import { onAction } from '../../systems/input/input.ts';
+import { SwimEffects } from './SwimEffects.tsx';
+import { SwimStep } from './swim-step.ts';
 
-/** The third person camera: meters behind the player, its pitch, and its height of aim. */
-const CAMERA_DISTANCE = 5.2;
-const CAMERA_PITCH = 0.34;
+/**
+ * The third person camera: meters behind the player, its pitch, and its height of aim (shared
+ * with the chase camera, which turns into this view while the player gets out).
+ */
+const CAMERA_DISTANCE = ON_FOOT_CAMERA.distance;
+const CAMERA_PITCH = ON_FOOT_CAMERA.pitch;
 const CAMERA_PITCH_RANGE = [0.08, 0.95] as const;
-const AIM_HEIGHT = 1.45;
+const AIM_HEIGHT = ON_FOOT_CAMERA.aimHeight;
 /** Over the shoulder at a counter: closer, beside the player, aimed past the character. */
 const COUNTER_DISTANCE = 3.4;
 const COUNTER_SIDE = 1.1;
@@ -61,6 +80,15 @@ const COUNTER_SIDE = 1.1;
 const CAMERA_DAMPING = 6;
 /** How fast the camera swings behind a player walking forward, in radians per second. */
 const FOLLOW_RATE = 1.6;
+/**
+ * The camera over a swimmer: aimed this far above the water (at the head, without the bob),
+ * pitched no steeper than this, this share of the distance away, and never lower than this
+ * over the surface.
+ */
+const SWIM_AIM_ABOVE = 0.1;
+const SWIM_PITCH = 0.24;
+const SWIM_DISTANCE_SHARE = 0.85;
+const SWIM_CAMERA_ABOVE = 0.45;
 /** After a drag, the camera leaves the view alone this long, in milliseconds. */
 const DRAG_HOLD_MS = 2_500;
 /** Radians per pixel of a drag on the world. */
@@ -68,6 +96,8 @@ const DRAG_YAW = 0.006;
 const DRAG_PITCH = 0.004;
 /** The camera keeps this far in front of whatever the ray from the player hits. */
 const CAMERA_CLEARANCE = 0.3;
+/** The narrowest tread the walk steps onto, in meters. */
+const AUTOSTEP_MIN_WIDTH = 0.15;
 /** Falls never get faster than this, in meters per second. */
 const TERMINAL_SPEED = 30;
 /** At a location the floor of last resort lies this far below its water. */
@@ -84,6 +114,9 @@ const RESCUE_REACH = 20;
 
 const STILL: MoveAxes = { x: 0, y: 0 };
 
+/** The locations in the scene now, for the water and the channels. */
+const loadedNow = () => useLocationStore.getState().loaded;
+
 // Scratch values of the frame loop and the physics step: one player exists, so one set of each.
 const DESIRED = { x: 0, y: 0, z: 0 };
 const NEXT = { x: 0, y: 0, z: 0 };
@@ -92,6 +125,8 @@ const AIM = new Vec3();
 const GOAL = new Vec3();
 const LOOK = new Vec3();
 const VIEW = new Vec3();
+const HANDED = new Vec3();
+const HANDED_LOOK = new Vec3();
 
 /** The rotation about the up axis by `heading` radians (three's `setFromAxisAngle` on +Y). */
 function turnTo(heading: number): typeof TURN {
@@ -102,6 +137,18 @@ function turnTo(heading: number): typeof TURN {
   return TURN;
 }
 
+/**
+ * Where the figure's feet are drawn this frame: the world position of its group under the body's
+ * entity, which the physics world places between the last two steps before the scene's frame
+ * callbacks run. The stepped pose until the group exists.
+ */
+function drawnFeet(
+  group: Entity | null,
+  stepped: { readonly x: number; readonly y: number; readonly z: number },
+): { readonly x: number; readonly y: number; readonly z: number } {
+  return group === null ? stepped : group.getPosition();
+}
+
 /** What the rig remembers between steps and frames, on a ref: never React state. */
 interface Motion {
   heading: number;
@@ -110,6 +157,8 @@ interface Motion {
   fallSpeed: number;
   /** The ground velocity now, which speeds up and slows down toward the input's. */
   velocity: Place;
+  /** The top ground speed now, from the walk to the run (`pace.ts`). */
+  pace: number;
   draggedAt: number;
   cameraPlaced: boolean;
   /** True until the player is placed at the spawn of the area it just stood up in. */
@@ -121,9 +170,16 @@ interface Motion {
 /**
  * Puts the player on its feet at the spot the driving system asked for, or at the area's spawn.
  */
-function standUp(rigid: RapierRigidBody, area: LocationId, state: Motion): void {
-  const pose = takeSpawnRequest() ?? spawnPose(area);
-  const feet = { x: pose.x, y: terrainHeight(pose.x, pose.z), z: pose.z };
+function standUp(
+  rigid: RapierRigidBody,
+  area: LocationId,
+  state: Motion,
+  ground: (x: number, z: number) => number,
+): void {
+  const pose: SpawnPose = takeSpawnRequest() ?? spawnPose(area);
+  // On the surface the asker found, else the highest ground there (a raised road, a bridge
+  // deck stands over the terrain), else the terrain.
+  const feet = { x: pose.x, y: pose.y ?? ground(pose.x, pose.z), z: pose.z };
   rigid.setEnabled(true);
   rigid.setTranslation(feet, true);
   rigid.setNextKinematicTranslation(feet);
@@ -132,6 +188,7 @@ function standUp(rigid: RapierRigidBody, area: LocationId, state: Motion): void 
   state.yaw = pose.heading;
   state.fallSpeed = 0;
   state.velocity = { x: 0, z: 0 };
+  state.pace = WALK_SPEED;
   state.cameraPlaced = false;
   state.spawnPending = false;
   state.holding = undefined;
@@ -152,17 +209,22 @@ export function PlayerRig() {
   const ownsCamera = onFoot && focus !== 'fishing';
 
   const { world, rapier } = usePhysics();
+  /** Where a player put down without a height stands (`walk-ground.ts`). */
+  const groundAt = (x: number, z: number) => spawnHeight(rapier, world, x, z, terrainHeight(x, z));
   const { canvas } = useEngine();
   const reducedMotion = useReducedMotion();
   const body = useRef<RapierRigidBody>(null);
   const collider = useRef<RapierCollider>(null);
   const camera = useRef<Entity>(null);
+  /** The figure's group: it sits where the physics world draws the body this frame. */
+  const figure = useRef<Entity>(null);
   const motion = useRef<Motion>({
     heading: 0,
     yaw: 0,
     pitch: CAMERA_PITCH,
     fallSpeed: 0,
     velocity: { x: 0, z: 0 },
+    pace: WALK_SPEED,
     draggedAt: -Infinity,
     cameraPlaced: false,
     spawnPending: true,
@@ -178,11 +240,16 @@ export function PlayerRig() {
    * heightfields give way to the location's own ground and structures.
    */
   const filter = useMemo(() => {
-    const state = { location: undefined as MountedLocation | undefined };
+    // Over a channel (the creek, the City River beyond its area) the flat heightfield is not the
+    // ground either: the channel's bed and banks are (`channelGround`).
+    const state = { location: undefined as MountedLocation | undefined, channel: false };
     const keep = (candidate: RapierCollider): boolean =>
-      state.location === undefined || candidate.shapeType() !== rapier.ShapeType.HeightField;
+      (state.location === undefined && !state.channel) ||
+      candidate.shapeType() !== rapier.ShapeType.HeightField;
     return { state, keep };
   }, [rapier]);
+  /** The player in the water: wading depths, swimming, and climbing out (`swim-step.ts`). */
+  const swim = useMemo(() => new SwimStep(world, rapier), [world, rapier]);
 
   /** Height of the location's surface under a point, from `top` down; undefined over nothing. */
   const surfaceUnder = (
@@ -216,7 +283,9 @@ export function PlayerRig() {
   );
   useEffect(() => {
     const created = world.createCharacterController(0.02);
-    created.enableAutostep(0.35, 0.2, false);
+    // Steps up a stair, a slab, or a kerb as high as `STEP_METERS` onto a tread as narrow as
+    // AUTOSTEP_MIN_WIDTH (the town's terraces measure treads to a tenth of a meter).
+    created.enableAutostep(STEP_METERS, AUTOSTEP_MIN_WIDTH, false);
     created.enableSnapToGround(0.4);
     created.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     created.setSlideEnabled(true);
@@ -241,49 +310,41 @@ export function PlayerRig() {
     playerState.onFoot = onFoot;
     useConversationStore.getState().endTalk();
     motion.current.spawnPending = onFoot;
+    swim.reset();
     if (!onFoot) {
       useInteractionStore.getState().setFocused(undefined);
       playerState.speed = 0;
       body.current?.setEnabled(false);
     }
-  }, [onFoot, area]);
+  }, [onFoot, area, swim]);
 
-  // Dragging on the world turns the view around the player.
+  // Using what the player faces needs dry land: a swimmer who tries gets a short hint.
+  useEffect(
+    () =>
+      onAction('interact', () => {
+        if (playerState.onFoot && isSwimming() && !swim.canClimb && canWalkUp()) {
+          noteSwimBlocked('interact');
+        }
+      }),
+    [swim],
+  );
+
+  // Dragging on the world turns the view around the player. The drag ends on any lost release
+  // (`trackDrag`), so the camera never keeps turning by itself.
   useEffect(() => {
     if (!ownsCamera) return;
-    let last: { x: number; y: number; id: number } | undefined;
-    const down = (event: PointerEvent): void => {
-      if (event.button !== 0) return;
-      last = { x: event.clientX, y: event.clientY, id: event.pointerId };
-      canvas.setPointerCapture(event.pointerId);
-    };
-    const move = (event: PointerEvent): void => {
-      if (last?.id !== event.pointerId) return;
-      const state = motion.current;
-      state.yaw = wrapAngle(state.yaw - (event.clientX - last.x) * DRAG_YAW);
-      state.pitch = clamp(
-        state.pitch + (event.clientY - last.y) * DRAG_PITCH,
-        CAMERA_PITCH_RANGE[0],
-        CAMERA_PITCH_RANGE[1],
-      );
-      state.draggedAt = performance.now();
-      last = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    };
-    const up = (event: PointerEvent): void => {
-      if (last?.id !== event.pointerId) return;
-      last = undefined;
-      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-    };
-    canvas.addEventListener('pointerdown', down);
-    canvas.addEventListener('pointermove', move);
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
-    return () => {
-      canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', up);
-      canvas.removeEventListener('pointercancel', up);
-    };
+    return trackDrag(canvas, {
+      move: (dx, dy) => {
+        const state = motion.current;
+        state.yaw = wrapAngle(state.yaw - dx * DRAG_YAW);
+        state.pitch = clamp(
+          state.pitch + dy * DRAG_PITCH,
+          CAMERA_PITCH_RANGE[0],
+          CAMERA_PITCH_RANGE[1],
+        );
+        state.draggedAt = performance.now();
+      },
+    });
   }, [canvas, ownsCamera]);
 
   // Walking, at the fixed rate of the physics world.
@@ -297,20 +358,23 @@ export function PlayerRig() {
     const dt = physics.timestep;
     const state = motion.current;
     if (state.spawnPending) {
-      standUp(rigid, nowArea, state);
+      standUp(rigid, nowArea, state, groundAt);
       return;
     }
-    const location = mountedLocationOf(nowArea);
+    const mounted = mountedLocationOf(nowArea);
     const from = rigid.translation();
+    // The location's ground holds the walk inside its lake area; past it the region's terrain
+    // does, as in Town and on the roads between the places (`walk-bounds.ts`).
+    const location = mounted !== undefined && onLocationGround(nowArea, from) ? mounted : undefined;
 
     // Fishing: the angler stands at the stance of the location, on its deck or ground, facing
     // the grid; afterwards a player who was lifted onto a high deck steps back down.
-    const stance = location?.stance;
-    if (useWorldStore.getState().focus === 'fishing' && location !== undefined && stance) {
+    const stance = mounted?.stance;
+    if (useWorldStore.getState().focus === 'fishing' && mounted !== undefined && stance) {
       state.holding ??= { from: { x: from.x, y: from.y, z: from.z } };
       NEXT.x = stance.x;
       NEXT.z = stance.z;
-      NEXT.y = surfaceUnder(location, stance.x, stance.y + FOOTING_RISE, stance.z) ?? stance.y;
+      NEXT.y = surfaceUnder(mounted, stance.x, stance.y + FOOTING_RISE, stance.z) ?? stance.y;
       rigid.setNextKinematicTranslation(NEXT);
       state.heading = stance.heading;
       rigid.setNextKinematicRotation(turnTo(state.heading));
@@ -328,15 +392,29 @@ export function PlayerRig() {
       }
     }
 
-    const wanted = walkVelocity(canWalkUp() ? readMove() : STILL, state.yaw);
+    const axes = canWalkUp() ? readMove() : STILL;
+    state.pace = nextPace(state.pace, axes, isHeld('run'), dt);
+    filter.state.location = location;
+    filter.state.channel =
+      location === undefined && channelGround(loadedNow(), from.x, from.z) !== undefined;
+    // Swimming and climbing out move the body themselves; wading walks slower, by the depth.
+    const swimBody = { rigid, capsule, controller: kcc, keep: filter.keep };
+    if (swim.step(swimBody, state, axes, isHeld('run'), dt)) return;
+    // A bush, reeds, or tall grass hold the walk back a little (`foliage-slow.ts`).
+    const topSpeed =
+      waterTopSpeed(playerWater.mode, state.pace, WALK_SPEED, RUN_SPEED) *
+      foliageWalkFactor(from.x, from.y, from.z);
+    const wanted = walkVelocity(axes, state.yaw, topSpeed);
     const velocity = approachVelocity(state.velocity, wanted, dt);
     state.velocity = velocity;
     state.fallSpeed = Math.min(state.fallSpeed + GRAVITY * dt, TERMINAL_SPEED);
     DESIRED.x = velocity.x * dt;
     DESIRED.y = -state.fallSpeed * dt;
     DESIRED.z = velocity.z * dt;
-    filter.state.location = location;
-    kcc.computeColliderMovement(capsule, DESIRED, undefined, undefined, filter.keep);
+    // Animals in the way are shoved aside, slow the walk, or stop it, by their mass.
+    pushThroughAnimals(from.x, from.z, DESIRED, CAPSULE_RADIUS);
+    // The vehicle's ramps onto a raised forecourt are not for the walk (`WALK_GROUPS`).
+    kcc.computeColliderMovement(capsule, DESIRED, undefined, WALK_GROUPS, filter.keep);
     const moved = kcc.computedMovement();
     if (kcc.computedGrounded()) state.fallSpeed = 0;
 
@@ -344,15 +422,31 @@ export function PlayerRig() {
     let confined: Place;
     let floor: number;
     if (location === undefined) {
-      confined = confine(nowArea, target);
-      floor = terrainHeight(confined.x, confined.z);
+      // Into the water of a lake too: the player wades and swims there (`swim-step.ts`).
+      const step = walkStep(nowArea, from, target, false);
+      // At the closed edge of a place the player has not traveled to, a hint says why.
+      if (step.closed !== undefined) noteClosedEdge(step.closed, performance.now());
+      confined = step;
+      // The ground of the region: the terrain, a road, a raised road or a deck over it.
+      floor = walkFloor(
+        rapier,
+        world,
+        confined.x,
+        confined.z,
+        from.y + moved.y,
+        channelGround(loadedNow(), confined.x, confined.z) ?? terrainHeight(confined.x, confined.z),
+        filter.keep,
+      );
     } else {
-      // On the location's own ground: never onto the water, but onto a jetty or a dock.
+      // On the location's own ground, a jetty, a dock, or its lakebed under the water (the player
+      // wades and swims there), but never off its ground.
       const top = from.y + FOOTING_RISE;
       const level = location.data.water.level;
-      if (!isDryFooting(surfaceUnder(location, from.x, top, from.z), level)) {
-        // The location's ground appeared under a player who stood on the region's placeholder
-        // shore, which is its water here, and every step would be wet: out to dry land.
+      const ground = (x: number, z: number) =>
+        surfaceUnder(location, x, top, z, RESCUE_REACH) !== undefined;
+      if (!ground(from.x, from.z)) {
+        // No ground of the location under the player (it stood where the region's placeholder
+        // was and the location's ground has none): out to dry land.
         const out = nearestDryPoint(
           from,
           (x, z) =>
@@ -368,8 +462,10 @@ export function PlayerRig() {
         playerState.speed = 0;
         return;
       }
-      confined = slideStep({ x: from.x, z: from.z }, confineToArea(nowArea, target), (x, z) =>
-        isDryFooting(surfaceUnder(location, x, top, z), level),
+      confined = slideStep(
+        { x: from.x, z: from.z },
+        walkStep(nowArea, from, target, false),
+        ground,
       );
       floor = level - LOCATION_FLOOR_DEPTH;
     }
@@ -398,7 +494,7 @@ export function PlayerRig() {
     const state = motion.current;
     const { area: nowArea } = useWorldStore.getState();
     // Placed here too, so a paused physics world still shows the player where it stands up.
-    if (state.spawnPending && nowArea !== 'road') standUp(rigid, nowArea, state);
+    if (state.spawnPending && nowArea !== 'road') standUp(rigid, nowArea, state, groundAt);
     const feet = rigid.translation();
     playerState.x = feet.x;
     playerState.y = feet.y;
@@ -407,9 +503,14 @@ export function PlayerRig() {
 
     // What the player faces now, for the prompt; and leaving a character ends the talk.
     const interaction = useInteractionStore.getState();
-    interaction.setFocused(
-      canWalkUp() ? pickInteractable(registeredInteractables(), playerState) : undefined,
-    );
+    // A swimmer can only climb out: the vehicle, the spots, and the characters need dry land.
+    const swimming = isSwimming();
+    const offered = swimming
+      ? swim.canClimb
+        ? swim.climbPrompt
+        : undefined
+      : pickInteractable(registeredInteractables(), playerState);
+    interaction.setFocused(canWalkUp() ? offered : undefined);
     const conversation = useConversationStore.getState();
     const partner = conversation.partner;
     if (
@@ -421,10 +522,28 @@ export function PlayerRig() {
 
     const view = camera.current;
     if (view === null) return;
+    // Out of the vehicle: on from the chase camera's view, the orbit turned the way it looked.
+    const handed =
+      !state.cameraPlaced &&
+      !reducedMotion &&
+      takeCameraHandoff(performance.now() / 1_000, HANDED, HANDED_LOOK, exitCameraHandoff);
+    if (handed) state.yaw = headingOf(HANDED_LOOK.x - HANDED.x, HANDED_LOOK.z - HANDED.z);
     const { focus: nowFocus } = useWorldStore.getState();
     const counter = nowFocus === 'counter' && partner !== undefined;
-    AIM.set(feet.x, feet.y + AIM_HEIGHT, feet.z);
-    let distance = CAMERA_DISTANCE;
+    // The camera follows the figure as it is drawn, interpolated between physics steps, not the
+    // body's last stepped pose: the stepped pose moves in jumps of a whole step (none in some
+    // frames, two in others), and a camera aimed at it shook the picture against the figure,
+    // which read as a blur while turning and running.
+    const drawn = drawnFeet(figure.current, feet);
+    AIM.set(drawn.x, drawn.y + AIM_HEIGHT, drawn.z);
+    // In the water the camera sits lower and closer and leaves out the bob of the float; while
+    // climbing out it follows the body as the clip lifts it, not the figure's moving origin.
+    const climbing = swim.climbBody();
+    if (climbing !== undefined) AIM.set(climbing.x, climbing.y + AIM_HEIGHT, climbing.z);
+    else if (playerWater.mode === 'swim') AIM.y = playerWater.level + SWIM_AIM_ABOVE;
+    const inWater = swimming && Number.isFinite(playerWater.level);
+    const pitch = inWater ? Math.min(state.pitch, SWIM_PITCH) : state.pitch;
+    let distance = inWater ? CAMERA_DISTANCE * SWIM_DISTANCE_SHARE : CAMERA_DISTANCE;
     let side = 0;
     if (counter) {
       // Over the shoulder, looking past the player at the character.
@@ -432,8 +551,8 @@ export function PlayerRig() {
       state.yaw = wrapAngle(state.yaw + wrapAngle(toward - state.yaw) * Math.min(1, delta * 3));
       distance = COUNTER_DISTANCE;
       side = COUNTER_SIDE;
-      AIM.x = (feet.x + partner.position.x) / 2;
-      AIM.z = (feet.z + partner.position.z) / 2;
+      AIM.x = (drawn.x + partner.position.x) / 2;
+      AIM.z = (drawn.z + partner.position.z) / 2;
     } else if (performance.now() - state.draggedAt > DRAG_HOLD_MS && playerState.speed > 0.5) {
       // Swing behind a player who walks, unless the player walks toward the camera.
       const gap = wrapAngle(state.heading - state.yaw);
@@ -443,10 +562,10 @@ export function PlayerRig() {
     }
     const forward = forwardOf(state.yaw);
     const right = rightOf(state.yaw);
-    const back = Math.cos(state.pitch) * distance;
+    const back = Math.cos(pitch) * distance;
     GOAL.set(
       AIM.x - forward.x * back + right.x * side,
-      AIM.y + Math.sin(state.pitch) * distance,
+      AIM.y + Math.sin(pitch) * distance,
       AIM.z - forward.z * back + right.z * side,
     );
 
@@ -461,14 +580,21 @@ export function PlayerRig() {
       ray.dir.x = LOOK.x;
       ray.dir.y = LOOK.y;
       ray.dir.z = LOOK.z;
-      const hit = world.castRay(ray, reach, true, undefined, undefined, undefined, rigid);
+      // Walls, buildings, and rocks pull the camera in; trunks, posts, and people do not.
+      const hit = world.castRay(ray, reach, true, undefined, CAMERA_RAY_GROUPS, undefined, rigid);
       if (hit !== null) {
         GOAL.copy(AIM).addScaled(LOOK, Math.max(0.5, hit.timeOfImpact - CAMERA_CLEARANCE));
       }
     }
     GOAL.y = Math.max(GOAL.y, terrainHeight(GOAL.x, GOAL.z) + 0.4);
+    // Never under the water the player is in.
+    if (inWater) GOAL.y = Math.max(GOAL.y, playerWater.level + SWIM_CAMERA_ABOVE);
 
-    if (reducedMotion || !state.cameraPlaced) {
+    if (handed) {
+      // From the chase camera's last view; it glides to its own place from there.
+      VIEW.copy(HANDED);
+      state.cameraPlaced = true;
+    } else if (reducedMotion || !state.cameraPlaced) {
       VIEW.copy(GOAL);
       state.cameraPlaced = true;
     } else {
@@ -489,13 +615,14 @@ export function PlayerRig() {
           args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]}
           position={[0, CAPSULE_CENTER, 0]}
         />
-        <Group name="player" visible={onFoot}>
+        <Group ref={figure} name="player" visible={onFoot}>
           <PlayerModel fallback={<PlayerFigure />} />
         </Group>
       </RigidBody>
       {ownsCamera ? (
         <PerspectiveCamera ref={camera} makeDefault fov={55} near={0.2} far={1_200} />
       ) : null}
+      <SwimEffects />
     </>
   );
 }

@@ -31,7 +31,10 @@ import {
   type ModelLevel,
 } from '../../assets/model-levels.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
+import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
 import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
+import { foliageField, plantsOf, type FoliagePlant } from '../../systems/foliage/foliage-field.ts';
+import { LOCATION_FOLIAGE, type FoliageKind } from '../../systems/foliage/foliage-kinds.ts';
 import { buildGroundSkirt, type SkirtAttribute } from '../../systems/locations/ground-skirt.ts';
 import {
   fishingApproach,
@@ -46,6 +49,7 @@ import {
   type ModelFootprint,
 } from '../../systems/locations/location-data.ts';
 import type { Place } from '../../systems/world-layout.ts';
+import { foliageMaterial, plantShapeOf } from '../world/foliage-bend.ts';
 import { LevelInstances, destroyLevels, poseMatrix, type InstancePose } from './level-instances.ts';
 import { openContour, triangulatePolygon, type PolygonPoint } from './polygon-fill.ts';
 
@@ -121,6 +125,48 @@ function hasSkin(root: Entity): boolean {
         (instance) => instance.skinInstance !== null || (instance.mesh?.skin ?? null) !== null,
       ),
     );
+}
+
+/**
+ * The levels of a soft plant drawn with bending copies of their materials. The meshes stay those
+ * of `levels` (owned and freed with them); the copies live as long as the model's materials.
+ */
+function foliageLevels(
+  device: GraphicsDevice,
+  levels: readonly ModelLevel[],
+  kind: FoliageKind,
+): ModelLevel[] {
+  return levels.map((level) => ({
+    ...level,
+    parts: level.parts.map((part) => ({
+      ...part,
+      material: foliageMaterial(device, part.material, kind, plantShapeOf(part.mesh.aabb)),
+    })),
+  }));
+}
+
+/** The copies of a soft plant, for the foliage field: their size from the finest level. */
+function locationPlants(
+  levels: readonly ModelLevel[],
+  poses: readonly InstancePose[],
+  kind: FoliageKind,
+): FoliagePlant[] {
+  const box = new BoundingBox();
+  const parts = levels[0]?.parts ?? [];
+  for (const [index, { mesh }] of parts.entries()) {
+    if (index === 0) box.copy(mesh.aabb);
+    else box.add(mesh.aabb);
+  }
+  const radius = Math.max(box.halfExtents.x, box.halfExtents.z);
+  const height = box.halfExtents.y * 2;
+  return poses.map((pose) => ({
+    x: pose.x,
+    y: pose.y,
+    z: pose.z,
+    radius: radius * pose.scale,
+    height: height * pose.scale,
+    kind,
+  }));
 }
 
 /** The world matrix of a placement. */
@@ -344,6 +390,8 @@ export function buildLocation(
       groundRoot.addChild(entity);
     }
   }
+  // After the levels are baked and the skirts added, so both draw blended parts in passes.
+  splitBlendPasses(groundRoot);
   const groundSwitch = new LevelSwitch(groundRoot);
   const colliders: ColliderMesh[] = [];
   const groundCollider = colliderLevel(groundLevels, true);
@@ -364,6 +412,7 @@ export function buildLocation(
     byModel.set(placement.model, list);
   }
   const batches: LevelInstances[] = [];
+  const plants: FoliagePlant[] = [];
   const animated: AnimatedPlacement[] = [];
   const structures: { placement: LocationPlacement; footprint: ModelFootprint }[] = [];
   for (const [url, placements] of byModel) {
@@ -408,7 +457,11 @@ export function buildLocation(
       const at = frameToWorld(frame, placement.across, placement.toward);
       return { matrix, x: at.x, y: placement.up, z: at.z, scale: placement.scale };
     });
-    const batch = new LevelInstances(app, first.slug, levels, poses, radius);
+    // Bushes, reeds, and tufts bend away from what pushes through them (`foliage-bend.ts`).
+    const plant = LOCATION_FOLIAGE.get(first.asset);
+    const drawn = plant === undefined ? levels : foliageLevels(device, levels, plant);
+    if (plant !== undefined) plants.push(...locationPlants(levels, poses, plant));
+    const batch = new LevelInstances(app, first.slug, drawn, poses, radius);
     batches.push(batch);
     root.addChild(batch.group);
     if (STRUCTURE_ASSETS.has(first.asset)) {
@@ -437,6 +490,9 @@ export function buildLocation(
       ? undefined
       : frameToWorld(frame, approachPoint[0], approachPoint[1]);
 
+  // The walk, the vehicle, and the leaf bursts find the soft plants in the foliage field.
+  const releasePlants = foliageField.set(`location:${data.location}`, plantsOf(plants));
+
   return {
     data,
     frame,
@@ -449,6 +505,7 @@ export function buildLocation(
     approach,
     colliders,
     dispose() {
+      releasePlants();
       for (const batch of batches) batch.dispose();
       // The ground, its skirts, and the water go with the root; the meshes of their instances
       // with them.

@@ -27,6 +27,20 @@ describe('key capture', () => {
     expect(captureOutcome(press(''))).toEqual({ kind: 'ignore' });
   });
 
+  it('lets run take a Shift key, and no other action', () => {
+    expect(captureOutcome(press('ShiftLeft'), 'run')).toEqual({ kind: 'bind', code: 'ShiftLeft' });
+    expect(captureOutcome(press('ShiftRight'), 'run')).toEqual({
+      kind: 'bind',
+      code: 'ShiftRight',
+    });
+    expect(captureOutcome(press('ShiftLeft'), 'interact')).toEqual({ kind: 'ignore' });
+    expect(captureOutcome(press('ControlLeft', { ctrlKey: true }), 'run')).toEqual({
+      kind: 'ignore',
+    });
+    expect(captureOutcome(press('KeyC'), 'run')).toEqual({ kind: 'bind', code: 'KeyC' });
+    expect(captureOutcome(press('Escape'), 'run')).toEqual({ kind: 'cancel' });
+  });
+
   it('replaces the first key of an action and keeps the others', () => {
     expect(withPrimaryKey(['KeyW', 'ArrowUp'], 'KeyI')).toEqual(['KeyI', 'ArrowUp']);
     expect(withPrimaryKey(['KeyW', 'ArrowUp'], 'ArrowUp')).toEqual(['ArrowUp']);
@@ -50,6 +64,8 @@ describe('key labels', () => {
     expect(keyLabel('F3')).toBe('F3');
     expect(keysLabel(DEFAULT_BINDINGS.forward)).toBe('W, Up');
     expect(keysLabel([])).toBe('');
+    expect(keysLabel(DEFAULT_BINDINGS.run)).toBe('Left Shift, Right Shift');
+    expect(ACTION_LABELS.run).toBe('Run');
   });
 
   it('name every action', () => {

@@ -21,6 +21,7 @@ import {
   type TravelOption,
 } from '../../systems/travel.ts';
 import type { SheetPanelProps } from '../panels.ts';
+import { WorldMap } from './WorldMap.tsx';
 
 /** Why a trip cannot start, in a few words that follow the facts of the destination. */
 function blockerText(option: TravelOption, vehicleName: string): string | undefined {
@@ -49,8 +50,9 @@ function destinationMeta(option: TravelOption, vehicleName: string, tankUnits: n
 }
 
 /**
- * The map: every place the player can set off for, with the distance, the minimum travel
- * time, and the fuel of the chosen vehicle. Setting off is one transaction of the session key.
+ * The map: the region with the waypoint and its route (`WorldMap`), and every place the player
+ * can set off for, with the distance, the minimum travel time, and the fuel of the chosen
+ * vehicle. Setting off is one transaction of the session key; the waypoint never is.
  */
 export function MapScreen({ open, onClose }: SheetPanelProps) {
   const { client } = useGame();
@@ -101,7 +103,8 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Map"
-      help="A trip takes at least the time shown."
+      help="Tap the map to set a waypoint. A trip takes at least the time shown."
+      className="dp-sheet--map"
       footer={
         stranded ? (
           <Button busy={busy} onClick={() => void callTow()}>
@@ -110,6 +113,7 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
         ) : undefined
       }
     >
+      <WorldMap />
       {state.failure === undefined ? null : (
         <Notice tone="error">
           {state.failure.message} {state.failure.hint}

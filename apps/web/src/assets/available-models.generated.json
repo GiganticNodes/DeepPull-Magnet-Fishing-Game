@@ -152,6 +152,7 @@
     "market-stall",
     "mechanic",
     "merchant",
+    "merchant-counter",
     "monitor-lizard",
     "mouse-deer",
     "mud-patch",
@@ -183,5 +184,6 @@
     "waterfall",
     "workshop-garage"
   ],
-  "locations": ["bridge-creek", "city-river", "forest-lake", "quarry-lake", "village-pond"]
+  "locations": ["bridge-creek", "city-river", "forest-lake", "quarry-lake", "village-pond"],
+  "impostors": ["tree-broadleaf", "tree-conifer", "tree-palm"]
 }

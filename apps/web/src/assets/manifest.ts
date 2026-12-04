@@ -80,6 +80,8 @@ const NAMED_MODELS = {
     'house-4',
     // The merchant's counter scale, on the counter of the scrap shop.
     'counter-scale',
+    // The merchant's counter, in front of the scrap shop (`scenes/town/MerchantCounter.tsx`).
+    'merchant-counter',
   ],
   // The hall is assembled from its modules (`systems/museum/hall-layout.ts`).
   museum: [
@@ -219,6 +221,44 @@ export function modelSlotOf(id: ModelSlotId): ModelSlot {
   return slot;
 }
 
+// Impostors.
+
+/**
+ * The trees the region draws far away as impostors (`scenes/world/impostor/`): pictures of the
+ * model from a ring of views, baked by the asset pipeline from the same Blender export as the
+ * model (`tools/asset-pipeline/src/impostor/`, which reads this list). The pipeline writes
+ * `/assets/impostors/<slot>.json` with the view layout and the names of its two KTX2 atlases,
+ * and lists the slots it baked in `available-models.generated.json`.
+ */
+const IMPOSTOR_MODELS = [
+  'tree-broadleaf',
+  'tree-conifer',
+  'tree-palm',
+] as const satisfies readonly NamedModelId[];
+
+export type ImpostorModelId = (typeof IMPOSTOR_MODELS)[number];
+
+export interface ImpostorSlot {
+  readonly id: ImpostorModelId;
+  /** Path of the impostor's JSON from the site root; its atlases lie next to it. */
+  readonly path: string;
+  /** False until the pipeline has baked it: the far band then draws nothing. */
+  readonly available: boolean;
+}
+
+const AVAILABLE_IMPOSTORS: ReadonlySet<string> = new Set(generated.impostors);
+
+export const IMPOSTOR_SLOTS: readonly ImpostorSlot[] = IMPOSTOR_MODELS.map((id) => ({
+  id,
+  path: `/assets/impostors/${id}.json`,
+  available: AVAILABLE_IMPOSTORS.has(id),
+}));
+
+/** The impostor of a model slot, or undefined for a slot the region never draws as one. */
+export function impostorSlotOf(id: ModelSlotId): ImpostorSlot | undefined {
+  return IMPOSTOR_SLOTS.find((slot) => slot.id === id);
+}
+
 // Locations.
 
 /**
@@ -268,6 +308,8 @@ const NAMED_SOUNDS = {
   'engine-crane-truck': { channel: 'sfx', loop: true },
   horn: { channel: 'sfx' },
   brakes: { channel: 'sfx' },
+  // A vehicle hits a tree, a wall, a post, or a rock (`systems/driving/crash.ts`).
+  'vehicle-impact': { channel: 'sfx', variations: 3 },
   'tires-gravel': { channel: 'sfx', loop: true },
   'tires-mud': { channel: 'sfx', loop: true },
   refuel: { channel: 'sfx' },
@@ -344,6 +386,15 @@ const NAMED_SOUNDS = {
   'bird-calls': { channel: 'sfx', variations: 3 },
   'wing-flaps': { channel: 'sfx' },
   'twig-snap': { channel: 'sfx' },
+  // The player in the water (`entities/player/swim-step.ts`): going in, wading, the strokes, and
+  // climbing out onto a dock.
+  'water-entry': { channel: 'sfx', variations: 3 },
+  'water-wade': { channel: 'sfx', loop: true },
+  'swim-stroke': { channel: 'sfx', variations: 3 },
+  'water-climb-out': { channel: 'sfx' },
+  // Leaves when the player runs or the vehicle drives through a bush or reeds
+  // (`scenes/world/FoliageRig.tsx`).
+  'foliage-rustle': { channel: 'sfx', variations: 3 },
   // Ambience per area (PRD 16.3).
   'ambience-town': { channel: 'ambience', loop: true },
   'ambience-village-pond': { channel: 'ambience', loop: true },

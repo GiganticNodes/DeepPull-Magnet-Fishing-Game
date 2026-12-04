@@ -2,13 +2,17 @@ import './dialogue.css';
 
 import { useInteractAction } from '../../systems/interaction/use-interaction.ts';
 import { useTalkRequests, useTownReactions } from '../../systems/interaction/use-talk.ts';
+import { EdgeHint } from '../hud/EdgeHint.tsx';
+import { SwimHint } from '../hud/SwimHint.tsx';
 import { TutorialGuide } from '../tutorial/TutorialGuide.tsx';
 import { ActionPrompt } from './ActionPrompt.tsx';
 import { Subtitles } from './Subtitles.tsx';
 
 /**
  * The people of the world on screen: the action prompt at what the player faces, the subtitles
- * of everything said, the characters' answers and reactions, and the tutorial. Mount it once on
+ * of everything said, the characters' answers and reactions, the tutorial, and the hint at the
+ * closed edge of a place the player has not traveled to, and the hint for a swimmer who tries
+ * something that needs dry land. Mount it once on
  * the game board, below the purchase and exhibit providers.
  */
 export function DialogueLayer() {
@@ -22,6 +26,8 @@ export function DialogueLayer() {
         <Subtitles />
         <ActionPrompt />
       </div>
+      <EdgeHint />
+      <SwimHint />
     </>
   );
 }

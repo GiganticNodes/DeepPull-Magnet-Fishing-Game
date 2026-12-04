@@ -108,11 +108,40 @@
   }
 }
 
-/* An open side sheet keeps the right edge: center over what is left of the world. */
+/*
+ * An open side sheet keeps the right edge: center over what is left of the world, and wrap the
+ * line to that width (never narrower than a short line, and never past the left edge).
+ */
 @media (width > 640px) {
   .dp-app:has(.dp-sheet) .dp-subtitles,
   .dp-app:has(.dp-sheet) .dp-prompt {
-    left: calc((100vw - min(var(--dp-sheet-width), 100vw)) / 2);
+    left: max(
+      calc(var(--dp-space-4) + 120px),
+      calc((100vw - min(var(--dp-sheet-width), 100vw)) / 2)
+    );
+  }
+
+  .dp-app:has(.dp-sheet) .dp-subtitles {
+    max-width: max(240px, calc(100vw - min(var(--dp-sheet-width), 100vw) - 2 * var(--dp-space-4)));
+  }
+}
+
+/*
+ * A board panel takes more of the right side: center over what is left, and wrap the line to
+ * that width (never narrower than a short line), so a held tutorial line does not cover the grid
+ * it talks about.
+ */
+@media (width > 640px) {
+  .dp-app:has(.dp-board > .dp-panel) .dp-subtitles,
+  .dp-app:has(.dp-board > .dp-panel) .dp-prompt {
+    left: max(
+      calc(var(--dp-space-4) + 120px),
+      calc((100vw - min(var(--dp-panel-width), 100vw)) / 2)
+    );
+  }
+
+  .dp-app:has(.dp-board > .dp-panel) .dp-subtitles {
+    max-width: max(240px, calc(100vw - min(var(--dp-panel-width), 100vw) - 2 * var(--dp-space-4)));
   }
 }
 

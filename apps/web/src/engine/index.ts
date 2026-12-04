@@ -102,6 +102,13 @@ export {
 export { aimLight, useClearColor, useFog, type LinearFog } from './scene/scene-look.ts';
 export { createEnvironmentAtlas, releaseEnvironment, useEnvironment } from './scene/environment.ts';
 export {
+  DEFAULT_TEXEL_BUDGET,
+  EnvironmentBaker,
+  LIGHTING_SOURCE_MAX,
+  nextFillCursor,
+  type Prefilter,
+} from './scene/environment-baker.ts';
+export {
   EnvironmentRadiance,
   cubeTexelDirection,
   type EnvironmentSpec,

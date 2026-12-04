@@ -2,8 +2,9 @@ import { quatFromEuler, type QuatLike } from '../../engine/math/euler.ts';
 import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 
 import { useWorldStore } from '../../state/world-store.ts';
-import { readMove } from '../input/input.ts';
+import { readMove, type MoveAxes } from '../input/input.ts';
 import { forwardOf, tripLength } from '../world-layout.ts';
+import { isBoarding } from './boarding.ts';
 import { useDriveStore, type DriveState } from './drive-store.ts';
 import { driveCommand, hasInput, steerToward } from './handling.ts';
 import {
@@ -17,6 +18,11 @@ import {
   type GroundPose,
 } from './route.ts';
 import { vehicleTelemetry } from './telemetry.ts';
+import { useLocationStore } from '../../state/location-store.ts';
+import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
+import { waterSurfaceAt } from '../locations/water-surface.ts';
+import { inWater, waterDrive } from './water-drag.ts';
+import { foliageVehicleDrive } from '../foliage/foliage-slow.ts';
 import {
   bodyModeOf,
   drivePhase,
@@ -46,6 +52,9 @@ import {
  * them only at a transition (the arrival, "Drive for me" handing back the wheel), never per step.
  */
 
+/** No keys held: the input while the player gets in or out. */
+const STILL_INPUT: MoveAxes = { x: 0, y: 0 };
+
 /** What the vehicle remembers between steps. One exists per world; it outlives a remount. */
 export interface VehicleMachine {
   phase: DrivePhase | undefined;
@@ -64,6 +73,8 @@ export interface VehicleMachine {
   steering: number;
   /** How far the wheels have rolled while the body is kinematic, radians. */
   spin: number;
+  /** True while the engine is drowned in deep water (`water-drag.ts`). */
+  stalled: boolean;
 }
 
 export function createVehicleMachine(rescues: number): VehicleMachine {
@@ -78,6 +89,7 @@ export function createVehicleMachine(rescues: number): VehicleMachine {
     settle: 0,
     steering: 0,
     spin: 0,
+    stalled: false,
   };
 }
 
@@ -212,7 +224,21 @@ function steer(context: VehicleStep): number {
   const { controller, spec, machine, step } = context;
   if (controller === undefined) return 0;
   const speed = controller.currentVehicleSpeed();
-  const command = driveCommand(spec, readMove(), speed, step);
+  // While the player gets in or out, the vehicle stands: the keys move nothing.
+  const input = isBoarding() ? STILL_INPUT : readMove();
+  // In water the engine loses force and the water holds the vehicle; at the doors it drowns.
+  const at = context.chassis.translation();
+  const water = waterSurfaceAt(useLocationStore.getState().loaded, at.x, at.z);
+  const drive = waterDrive(
+    spec,
+    water === undefined ? undefined : water.level - at.y,
+    machine.stalled,
+  );
+  if (drive.stalled && !machine.stalled) noteSwimBlocked('stalled');
+  machine.stalled = drive.stalled;
+  // Bushes and reeds hold it back a little more (`foliage-slow.ts`).
+  const held = foliageVehicleDrive(drive, at.x, at.y, at.z, spec.width, spec.length);
+  const command = inWater(driveCommand(spec, input, speed, step), spec, held, step);
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags);

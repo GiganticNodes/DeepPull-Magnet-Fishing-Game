@@ -1,3 +1,4 @@
+import { dprOf } from '../../systems/quality.ts';
 import { FRAME_BUDGET, type WorldCounters } from './world-counters.ts';
 
 /**
@@ -29,6 +30,25 @@ export function compactCount(value: number): string {
   if (value < 100_000) return `${oneDecimal(value / 1_000)}k`;
   if (value < 1_000_000) return `${Math.round(value / 1_000)}k`;
   return `${oneDecimal(value / 1_000_000)}M`;
+}
+
+/**
+ * The render resolution: the share of the screen's pixels the canvas draws and the size of its
+ * drawing buffer, `100% 1920x1080`. Empty before the first measured frame.
+ */
+export function resolutionText(counters: Readonly<WorldCounters>): string {
+  if (counters.pixelRatio <= 0 || counters.screenRatio <= 0) return '-';
+  const share = Math.round((counters.pixelRatio / counters.screenRatio) * 100);
+  return `${share}% ${counters.canvasWidth}x${counters.canvasHeight}`;
+}
+
+/**
+ * True when the canvas draws fewer pixels than the sharpest ratio the world uses on this screen
+ * (`DPR_STEPS`): the runtime adaptation lowered the resolution.
+ */
+export function resolutionLowered(counters: Readonly<WorldCounters>): boolean {
+  if (counters.pixelRatio <= 0 || counters.screenRatio <= 0) return false;
+  return counters.pixelRatio < dprOf(0, counters.screenRatio) - 0.02;
 }
 
 /**
@@ -66,6 +86,13 @@ export function overlayRows(counters: Readonly<WorldCounters>, fpsFloor: number)
       value: compactCount(counters.loadedChunks),
       budget: undefined,
       over: false,
+    },
+    {
+      key: 'pixelRatio',
+      label: 'Res',
+      value: resolutionText(counters),
+      budget: undefined,
+      over: resolutionLowered(counters),
     },
   ];
 }

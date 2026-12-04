@@ -31,6 +31,8 @@ export interface RowProps {
   readonly unit?: string | undefined;
   /** One icon of the set before the label. It is decorative. */
   readonly icon?: ReactNode;
+  /** A picture of the thing before the label: a `Thumb`. */
+  readonly media?: ReactNode;
   /** A short second line under the label, quieter: a tier mark, a place. */
   readonly meta?: ReactNode;
   /** One control at the end of the row, outside the part that expands: a quiet Button. */
@@ -53,6 +55,7 @@ export function Row({
   value,
   unit,
   icon,
+  media,
   meta,
   action,
   details,
@@ -66,6 +69,7 @@ export function Row({
 
   const content = (
     <>
+      {isShown(media) ? <span className="dp-line__media">{media}</span> : null}
       {isShown(icon) ? (
         <span className="dp-line__icon" aria-hidden="true">
           {icon}

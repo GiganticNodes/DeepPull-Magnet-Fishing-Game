@@ -4,6 +4,7 @@ import {
   CULLFACE_FRONT,
   CULLFACE_NONE,
   MeshInstance,
+  StandardMaterial,
   type Entity,
   type Material,
   type Vec3,
@@ -76,8 +77,46 @@ function passMaterials(material: Material): PassMaterials {
   return passes;
 }
 
+/**
+ * True when some texel of a blended material can reach `SOLID_ALPHA`: it has an opacity map or
+ * vertex opacity (the pipeline's glass baked into the albedo), or its uniform opacity is solid.
+ * A material of one uniform, lower opacity (a plain glass pane) has nothing for a solid pass.
+ */
+export function hasSolidTexels(material: Material): boolean {
+  if (!(material instanceof StandardMaterial)) return true;
+  return (
+    material.opacityMap !== null || material.opacityVertexColor || material.opacity >= SOLID_ALPHA
+  );
+}
+
+/** One draw of a mesh: the material of a pass, and whether it is a back face pass. */
+export interface BlendPass {
+  readonly material: Material;
+  /** Sorts just behind the front face pass of the same mesh (`backPassDistance`). */
+  readonly back: boolean;
+}
+
+/**
+ * The passes that draw a mesh with `material`, in drawing order: the material itself when it is
+ * not blended; otherwise a solid cutout pass (when it has solid texels), then a back and a front
+ * face pass for a two sided material, or the material itself for a one sided one. The single
+ * rule of every path that draws pipeline models: `splitBlendPasses` for placed entity trees,
+ * `InstanceBatch` for instanced copies.
+ */
+export function blendPasses(material: Material): readonly BlendPass[] {
+  if (!isBlended(material)) return [{ material, back: false }];
+  const { solid, back, front } = passMaterials(material);
+  const passes: BlendPass[] = hasSolidTexels(material) ? [{ material: solid, back: false }] : [];
+  if (!needsTwoPasses(material)) {
+    passes.push({ material, back: false });
+    return passes;
+  }
+  passes.push({ material: back, back: true }, { material: front, back: false });
+  return passes;
+}
+
 /** The default sort distance of PlayCanvas (the bounds' center along the view), pushed back. */
-function backPassDistance(instance: MeshInstance, position: Vec3, forward: Vec3): number {
+export function backPassDistance(instance: MeshInstance, position: Vec3, forward: Vec3): number {
   const center = instance.aabb.center;
   return (
     (center.x - position.x) * forward.x +
@@ -105,19 +144,11 @@ export function splitBlendPasses(root: Entity): void {
     for (const instance of instances) {
       const { mesh, material, node } = instance;
       if (mesh === null || material === null) continue;
-      if (!isBlended(material)) {
-        next.push(new MeshInstance(mesh, material, node));
-        continue;
+      for (const pass of blendPasses(material)) {
+        const drawn = new MeshInstance(mesh, pass.material, node);
+        if (pass.back) drawn.calculateSortDistance = backPassDistance;
+        next.push(drawn);
       }
-      const { solid, back, front } = passMaterials(material);
-      next.push(new MeshInstance(mesh, solid, node));
-      if (!needsTwoPasses(material)) {
-        next.push(new MeshInstance(mesh, material, node));
-        continue;
-      }
-      const backPass = new MeshInstance(mesh, back, node);
-      backPass.calculateSortDistance = backPassDistance;
-      next.push(backPass, new MeshInstance(mesh, front, node));
     }
     // The new instances hold the meshes before the component destroys the old instances; the
     // component gives them its own shadow settings.

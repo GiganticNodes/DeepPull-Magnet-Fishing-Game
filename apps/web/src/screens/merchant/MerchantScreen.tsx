@@ -5,10 +5,11 @@ import {
   vehicleByClass,
   type ToolClass,
 } from '@deeppull/game-data';
-import { Button, Notice, Row, RowList, Sheet, Spinner, Tag } from '@deeppull/ui';
+import { Button, CargoIcon, Notice, Row, RowList, Sheet, Spinner, Tag } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
+import { vehicleThumbnail } from '../../assets/icons.ts';
 import { usePlay } from '../../app/PlayContext.tsx';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
@@ -19,11 +20,13 @@ import { useCargo, useCoins } from '../../chain/use-secrets.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { inventoryOf, saleWarnings, type SaleWarning } from '../../knowledge/inventory.ts';
 import { formatCoins, formatDuration, formatWeight } from '../../lib/format.ts';
+import { useMerchantStore } from '../../state/merchant-store.ts';
 import { offersOf } from '../../systems/shop-offers.ts';
 import { ownedVehicles, vehicleOf } from '../../systems/travel.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { OfferList } from '../shop/OfferList.tsx';
 import { PurchaseStatus } from '../shop/PurchaseStatus.tsx';
+import { ThingThumb } from '../thumbs.tsx';
 
 type LastDay = Extract<SaleWarning, { readonly kind: 'lastDay' }>;
 
@@ -71,6 +74,13 @@ function HoldRow({
 
   return (
     <Row
+      media={
+        <ThingThumb
+          picture={vehicleThumbnail(vehicleClass)}
+          alt={vehicle.name}
+          fallback={<CargoIcon />}
+        />
+      }
       label={vehicle.name}
       meta={meta}
       value={held === undefined ? undefined : formatCoins(held.value)}
@@ -130,6 +140,8 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const busy = isBusy(state);
 
   const sell = async (vehicleClass: ToolClass, value: bigint): Promise<void> => {
+    // The merchant weighs the load at his counter while the sale goes through (decoration).
+    useMerchantStore.getState().startWeigh();
     const outcome = await runTransaction(machine, {
       action: 'sell',
       submit: () => client.write(account, 'sellCargo', [vehicleClass]),

@@ -1,7 +1,13 @@
 import {
   AppBase,
   AppOptions,
+  BLEND_NONE,
+  BLEND_NORMAL,
   BoxGeometry,
+  CULLFACE_BACK,
+  CULLFACE_FRONT,
+  CULLFACE_NONE,
+  Texture,
   Mat4,
   Mesh,
   NullGraphicsDevice,
@@ -12,6 +18,7 @@ import {
 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
+import { SOLID_ALPHA, backPassDistance } from './blend-passes.ts';
 import { InstanceBatch } from './instance-batch.ts';
 
 const device = new NullGraphicsDevice({ width: 1, height: 1 });
@@ -98,6 +105,57 @@ describe('instance batches', () => {
       expect(instance.aabb.halfExtents.y).toBeCloseTo(0.5);
     }
     expect(Array.from(batch.matrices.subarray(0, 16))).toEqual(Array.from(matrix.data));
+    batch.dispose();
+  });
+
+  it('draw a blended two sided part (a parked car) solid first, then back and front faces', () => {
+    // The pipeline's hero material as the glTF parser makes it: glass alpha in the albedo.
+    const hero = new StandardMaterial();
+    hero.blendType = BLEND_NORMAL;
+    hero.depthWrite = false;
+    hero.cull = CULLFACE_NONE;
+    hero.opacityMap = new Texture(device, { width: 1, height: 1 });
+    hero.update();
+    const batch = InstanceBatch.of(app, unitBox(), hero, { cast: true, receive: true, cull: true });
+    batch.begin();
+    batch.push(3, 0, 0, 0, 1, 1, 1);
+    batch.end();
+    const instances = batch.entity.render?.meshInstances ?? [];
+    expect(instances).toHaveLength(3);
+    const [solid, back, front] = instances;
+    if (solid === undefined || back === undefined || front === undefined) {
+      throw new Error('Missing passes.');
+    }
+    expect(solid.material?.blendType).toBe(BLEND_NONE);
+    expect(solid.material?.depthWrite).toBe(true);
+    expect(solid.material?.alphaTest).toBe(SOLID_ALPHA);
+    expect(back.material?.cull).toBe(CULLFACE_FRONT);
+    expect(back.calculateSortDistance).toBe(backPassDistance);
+    expect(front.material?.cull).toBe(CULLFACE_BACK);
+    expect(front.calculateSortDistance).toBeNull();
+    for (const instance of instances) {
+      expect(instance.instancingCount).toBe(1);
+      expect(instance.aabb.center.x).toBeCloseTo(3);
+    }
+    batch.dispose();
+  });
+
+  it('keep an opaque part and a plain glass pane of one opacity in one pass', () => {
+    const pane = new StandardMaterial();
+    pane.blendType = BLEND_NORMAL;
+    pane.opacity = 0.4;
+    pane.update();
+    const batch = new InstanceBatch(
+      app,
+      [
+        { mesh: unitBox(), material: new StandardMaterial() },
+        { mesh: unitBox(), material: pane },
+      ],
+      { cast: false, receive: false },
+    );
+    const materials = batch.entity.render?.meshInstances.map((instance) => instance.material);
+    expect(materials).toHaveLength(2);
+    expect(materials?.[1]).toBe(pane);
     batch.dispose();
   });
 });

@@ -6,6 +6,7 @@ import { modelTracks, useSlotModel } from '../../assets/loaders.ts';
 import { modelSlotOf } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { useFrame } from '../../engine/host/engine-context.ts';
+import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
 import { Group } from '../../engine/scene/Group.tsx';
 import { ModelAnimator } from '../../entities/characters/model-animator.ts';
 import { CHARACTER_POSES } from '../../entities/characters/roster.ts';
@@ -41,6 +42,7 @@ function LoadedCounterScale() {
     if (model === undefined) return undefined;
     // Every mesh casts a shadow, as three's traverse set it; none receives one.
     const root = model.instantiateRenderEntity({ castShadows: true, receiveShadows: false });
+    splitBlendPasses(root);
     parent.addChild(root);
     const animator = new ModelAnimator(root, modelTracks(model));
     const idle = animator.play('idle', { loop: true });

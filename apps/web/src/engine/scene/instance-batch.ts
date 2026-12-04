@@ -12,6 +12,8 @@ import {
   type Mesh,
 } from 'playcanvas';
 
+import { backPassDistance, blendPasses } from './blend-passes.ts';
+
 /**
  * Copies of one model drawn in one call per part (three's `InstancedMesh`, ADR 0003, ADR 0010):
  * `MeshInstance.setInstancing` with one 4x4 matrix per copy, filled between `begin` and `end`
@@ -24,6 +26,9 @@ import {
  * sun's shadow pass lost instanced casters that way. With `cull`, the camera culls the batch by
  * that box too; without it, the batch is drawn wherever the camera looks (props spread around
  * the camera would meet the view anyway).
+ *
+ * A blended part (the pipeline's glass in a hero material) is drawn in the passes of
+ * `blendPasses`: its solid texels as an opaque cutout first, then its blend.
  *
  * The batch owns its entity and its instance buffer, not the meshes or the materials.
  */
@@ -77,12 +82,17 @@ export class InstanceBatch {
     this.data = new Float32Array(capacity * FLOATS_PER_INSTANCE);
     this.buffer = this.createBuffer(this.data);
     const cull = options.cull ?? false;
-    this.instances = parts.map(({ mesh, material }) => {
-      const instance = new MeshInstance(mesh, material);
-      instance.setInstancing(this.buffer, cull);
-      instance.instancingCount = 0;
-      return instance;
-    });
+    // A blended part draws its solid texels first and then its blend (`blendPasses`), as a
+    // placed model does: without it a parked car was an open, see-through cage.
+    this.instances = parts.flatMap(({ mesh, material }) =>
+      blendPasses(material).map((pass) => {
+        const instance = new MeshInstance(mesh, pass.material);
+        if (pass.back) instance.calculateSortDistance = backPassDistance;
+        instance.setInstancing(this.buffer, cull);
+        instance.instancingCount = 0;
+        return instance;
+      }),
+    );
     for (const [index, { mesh }] of parts.entries()) {
       if (index === 0) this.partBounds.copy(mesh.aabb);
       else this.partBounds.add(mesh.aabb);

@@ -1,4 +1,3 @@
-import { CREEK_TOWARD_METERS } from '@deeppull/game-data';
 import { BLEND_NORMAL, Color, StandardMaterial } from 'playcanvas';
 import { useEffect, useMemo } from 'react';
 
@@ -14,10 +13,15 @@ import {
   type ChannelStrip,
   type StripMesh,
 } from '../../systems/locations/channel-mesh.ts';
+import {
+  CHANNEL_TAPER_METERS,
+  PLACEHOLDER_CREEK,
+  PLACEHOLDER_CREEK_WATER_LEVEL,
+  RIVER_WATER_LEVEL,
+} from '../../systems/locations/channel-water.ts';
 import type { LocationFrame, SectionPoint } from '../../systems/locations/location-data.ts';
 import {
   LAKE_AREA_RADIUS_METERS,
-  WATER_LEVEL,
   channelCorridors,
   type ChannelCorridor,
 } from '../../systems/world-layout.ts';
@@ -35,20 +39,7 @@ import { openGroundHole } from './ground-holes.ts';
  * in the scene.
  */
 
-/** The placeholder creek under the placeholder bridge: a plain bed in the creek's corridor. */
-const PLACEHOLDER_CREEK: readonly SectionPoint[] = [
-  [CREEK_TOWARD_METERS[0], 0],
-  [-3, -0.15],
-  [-1.8, -0.9],
-  [1.8, -0.9],
-  [3, -0.15],
-  [CREEK_TOWARD_METERS[1], 0],
-];
-const PLACEHOLDER_CREEK_WATER_LEVEL = -0.6;
-const RIVER_WATER_LEVEL = WATER_LEVEL;
-
 const STRIP_STEP_METERS = 6;
-const TAPER_METERS = 40;
 
 type Linear = readonly [number, number, number];
 
@@ -140,7 +131,7 @@ function buildMeshes(
       innerRadius,
       length: corridor.halfLength,
       step: STRIP_STEP_METERS,
-      taper: TAPER_METERS,
+      taper: CHANNEL_TAPER_METERS,
     };
     const ground = geometryOf(buildChannelGround(strip), (segment) =>
       segmentColor(section[segment] ?? [0, 0], section[segment + 1] ?? [0, 0], waterLevel, urban),

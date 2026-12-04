@@ -120,10 +120,18 @@ export function readDeviceHints(): DeviceHints {
 }
 
 // Runtime adaptation: the engine's PerformanceMonitor reports a decline or an incline of the
-// frame rate, and the world answers with one step of this policy.
+// frame rate, and the world answers with one step of this policy (`adaptive-quality.ts` decides
+// when a step is taken).
 
 /** Device pixel ratios the canvas may render at, from sharpest to cheapest. */
 export const DPR_STEPS = [1.75, 1.5, 1.25, 1] as const;
+
+/**
+ * The adaptation never renders below this share of the sharpest pixel ratio of the screen: a
+ * canvas stretched further than that reads as a blurred picture. On a screen of ratio 2 it may
+ * step from 1.75 to 1.5; on screens of ratio 1.5 and less it keeps the screen's own ratio.
+ */
+export const MIN_RENDER_SCALE = 0.85;
 
 /** How the world renders now: a step of `DPR_STEPS` and a quality preset. */
 export interface RenderBudget {
@@ -137,6 +145,11 @@ export function dprOf(step: number, deviceDpr: number): number {
   return Math.min(wanted, Math.max(1, deviceDpr));
 }
 
+/** The lowest pixel ratio the adaptation may use on a screen of the given ratio. */
+export function dprFloor(deviceDpr: number): number {
+  return Math.max(1, dprOf(0, deviceDpr) * MIN_RENDER_SCALE);
+}
+
 function rankOf(quality: Quality): number {
   return QUALITIES.indexOf(quality);
 }
@@ -147,34 +160,50 @@ export function lowerOf(a: Quality, b: Quality): Quality {
 }
 
 /**
- * One step down after a frame rate decline: a lower pixel ratio first, then a lower preset.
- * Steps that would not change the pixel ratio on this screen are skipped.
+ * One step down after a frame rate decline: a lower preset first (shadows, scattered props,
+ * level of detail, load radius), and only at the lowest preset a lower pixel ratio, never below
+ * `dprFloor`. Steps that would not change the pixel ratio on this screen are skipped.
  */
 export function declineBudget(budget: RenderBudget, deviceDpr: number): RenderBudget {
-  const current = dprOf(budget.dprStep, deviceDpr);
-  for (let step = budget.dprStep + 1; step < DPR_STEPS.length; step += 1) {
-    if (dprOf(step, deviceDpr) < current) return { ...budget, dprStep: step };
-  }
   const rank = rankOf(budget.quality);
   const lower = QUALITIES[rank - 1];
-  return lower === undefined ? budget : { ...budget, quality: lower };
+  if (lower !== undefined) return { ...budget, quality: lower };
+  const current = dprOf(budget.dprStep, deviceDpr);
+  const floor = dprFloor(deviceDpr);
+  for (let step = budget.dprStep + 1; step < DPR_STEPS.length; step += 1) {
+    const ratio = dprOf(step, deviceDpr);
+    if (ratio < floor - 1e-9) break;
+    if (ratio < current) return { ...budget, dprStep: step };
+  }
+  return budget;
 }
 
 /**
- * One step up after the frame rate recovered, in the reverse order of a decline: the preset
- * first, up to `ceiling` (the player's setting), then the pixel ratio.
+ * One step up after the frame rate recovered, in the reverse order of a decline: the pixel
+ * ratio first, back to the sharpest of the screen, then the preset, up to `ceiling` (the
+ * player's setting).
  */
 export function inclineBudget(
   budget: RenderBudget,
   ceiling: Quality,
   deviceDpr: number,
 ): RenderBudget {
-  const rank = rankOf(budget.quality);
-  const higher = QUALITIES[rank + 1];
-  if (higher !== undefined && rank < rankOf(ceiling)) return { ...budget, quality: higher };
   const current = dprOf(budget.dprStep, deviceDpr);
   for (let step = budget.dprStep - 1; step >= 0; step -= 1) {
     if (dprOf(step, deviceDpr) > current) return { ...budget, dprStep: step };
   }
+  const rank = rankOf(budget.quality);
+  const higher = QUALITIES[rank + 1];
+  if (higher !== undefined && rank < rankOf(ceiling)) return { ...budget, quality: higher };
   return budget;
+}
+
+/**
+ * A budget whose pixel ratio is back at the sharpest of the screen when it sits below the floor
+ * (a screen that changed its ratio, or a step from an older policy); the preset is kept.
+ */
+export function withinFloor(budget: RenderBudget, deviceDpr: number): RenderBudget {
+  return dprOf(budget.dprStep, deviceDpr) < dprFloor(deviceDpr) - 1e-9
+    ? { ...budget, dprStep: 0 }
+    : budget;
 }

@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --filter @deeppull/game-data build && node src/cli.ts",
+    "impostors": "pnpm --filter @deeppull/game-data build && node src/impostor-cli.ts",
+    "icons": "pnpm --filter @deeppull/game-data build && node src/icons/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."

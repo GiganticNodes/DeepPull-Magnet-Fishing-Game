@@ -1,0 +1,2767 @@
+{
+  "icons": [
+    {
+      "id": "bomb-kit",
+      "group": "tools",
+      "kind": "model",
+      "key": "2664ea0260c2bc654ef8176b547a2d208e332978e2aef9a2ce1157935f12668c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/tools/bomb-kit-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5930
+        },
+        {
+          "file": "apps/web/public/assets/icons/tools/bomb-kit-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2970
+        }
+      ]
+    },
+    {
+      "id": "cable-crane",
+      "group": "magnets",
+      "kind": "model",
+      "key": "4874abeb0276141c48cfeea142528602ca8380825587ad841985711cb9a21246",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/cable-crane-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5808
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/cable-crane-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3084
+        }
+      ]
+    },
+    {
+      "id": "cable-winch",
+      "group": "magnets",
+      "kind": "model",
+      "key": "d79131f46aa2c7aed0e5fe82e9958564e3735b0d2705421efe432e8e4534b4e0",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/cable-winch-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4900
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/cable-winch-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2532
+        }
+      ]
+    },
+    {
+      "id": "cat",
+      "group": "animals",
+      "kind": "model",
+      "key": "d78fe0ca5d958e1958432b970e17ffb3acd31de97b541c9e6e8e42f8a0d2f672",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/cat-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7104
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/cat-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3904
+        }
+      ]
+    },
+    {
+      "id": "chicken",
+      "group": "animals",
+      "kind": "model",
+      "key": "7a405ca4c7f326af1cad7a9364028e0880b8ed66b681ac5f95ec0a049ec669d5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/chicken-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7092
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/chicken-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3774
+        }
+      ]
+    },
+    {
+      "id": "container-049",
+      "group": "containers",
+      "kind": "model",
+      "key": "380c4634fc41039e9ace41e703d98cfc15b7a5b89944e4e5dabfeb19deade341",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-049-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7768
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-049-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3662
+        }
+      ]
+    },
+    {
+      "id": "container-050",
+      "group": "containers",
+      "kind": "model",
+      "key": "3569aa5369710b5799c4c6bfc3ef50cc22597ffe616d52a19fe7cd15e241df69",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-050-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7536
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-050-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3466
+        }
+      ]
+    },
+    {
+      "id": "container-051",
+      "group": "containers",
+      "kind": "model",
+      "key": "3125d29c59e2637c26e1daeaa900a7401f04cd1a7d02f7bd2868737b045b5be3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-051-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7284
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-051-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3400
+        }
+      ]
+    },
+    {
+      "id": "container-052",
+      "group": "containers",
+      "kind": "model",
+      "key": "b46716b59b91dda0f7edccb9b276cd12f81c076ef267562ef23dbc7e5e36caf9",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-052-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6580
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-052-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3230
+        }
+      ]
+    },
+    {
+      "id": "container-053",
+      "group": "containers",
+      "kind": "model",
+      "key": "f17ffb786ef4ee6e6324b67db41c822f336b852c0d1e3d0335394c3b0a9a139b",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-053-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8552
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-053-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4040
+        }
+      ]
+    },
+    {
+      "id": "container-054",
+      "group": "containers",
+      "kind": "model",
+      "key": "c44e0a7a7b5ac7a96011a73000e5da314fd3ff867405d03a23dc5cc5a0f3a3f3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-054-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7190
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-054-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3462
+        }
+      ]
+    },
+    {
+      "id": "container-055",
+      "group": "containers",
+      "kind": "model",
+      "key": "21773b0c9b68d9476e99de3cc32f2ac19732ff0c91196d17f6ed2f270baeb605",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-055-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7690
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-055-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3694
+        }
+      ]
+    },
+    {
+      "id": "container-056",
+      "group": "containers",
+      "kind": "model",
+      "key": "05fb9022a63cadfea9e1e29161cd2fc35fc4dadbce7f22eabb5e62d4bbe688f1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-056-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8370
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-056-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3856
+        }
+      ]
+    },
+    {
+      "id": "container-057",
+      "group": "containers",
+      "kind": "model",
+      "key": "8504805979c852085737920b567af0b12557eb937a883cb368197a1180408644",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/containers/container-057-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8566
+        },
+        {
+          "file": "apps/web/public/assets/icons/containers/container-057-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3958
+        }
+      ]
+    },
+    {
+      "id": "content-101",
+      "group": "contents",
+      "kind": "model",
+      "key": "6f3d0897ac5e2ffe50747d4006fd19f1003d7a17089839f3a3dcd0a45d6467d6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-101-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6286
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-101-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3272
+        }
+      ]
+    },
+    {
+      "id": "content-102",
+      "group": "contents",
+      "kind": "model",
+      "key": "f3112a8e0cadc11f6ac9df8f67c0c455fc7024ef03aa1c43cca0ae56756470d1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-102-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9518
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-102-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3600
+        }
+      ]
+    },
+    {
+      "id": "content-103",
+      "group": "contents",
+      "kind": "model",
+      "key": "3c2c8be5c041951817d924cc25cfc833a0aa964c074f36ede2944961079b9f12",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-103-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5294
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-103-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3048
+        }
+      ]
+    },
+    {
+      "id": "content-104",
+      "group": "contents",
+      "kind": "model",
+      "key": "7cd6bd2a0e3c9d89544afc6bac51fe08e175d2ad4d7f7ab2d8becbf3f02c551d",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-104-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3828
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-104-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2116
+        }
+      ]
+    },
+    {
+      "id": "content-105",
+      "group": "contents",
+      "kind": "model",
+      "key": "527f6b1817b7b5634e7413aba912f87c840d056cf9aefa0f12a2008d70d8808e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-105-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6650
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-105-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3332
+        }
+      ]
+    },
+    {
+      "id": "content-106",
+      "group": "contents",
+      "kind": "model",
+      "key": "554e22f8cc3cd6801b5a548f1c3ff06aa24f3020bca329248b362d678e357407",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-106-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4730
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-106-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2520
+        }
+      ]
+    },
+    {
+      "id": "content-107",
+      "group": "contents",
+      "kind": "model",
+      "key": "9c45a00e4784122cbdec14463509e47eae16c703604dbd9ad003f5b27cf7ef43",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-107-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6838
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-107-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3784
+        }
+      ]
+    },
+    {
+      "id": "content-108",
+      "group": "contents",
+      "kind": "model",
+      "key": "c7fc07315737d5b1c2eac61a0a4f768968d6094fb07f8edad9c43b94852660e7",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-108-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 11084
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-108-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4830
+        }
+      ]
+    },
+    {
+      "id": "content-109",
+      "group": "contents",
+      "kind": "model",
+      "key": "da3cb79e8e45ffd0e8ad2dc5d0370ae27b41fdf268c2b75d49503677d054de68",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-109-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5268
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-109-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2914
+        }
+      ]
+    },
+    {
+      "id": "content-110",
+      "group": "contents",
+      "kind": "model",
+      "key": "6c4fba0d49c075f4952ca2d33cc3956972d1ccaadc90774944d10a2dbc8a53b4",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-110-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8512
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-110-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4060
+        }
+      ]
+    },
+    {
+      "id": "content-111",
+      "group": "contents",
+      "kind": "model",
+      "key": "baf60a96e410eb6cb40a421a6ad9cd5b51bda4dea5b1e844b68a79a26ac304f3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-111-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4532
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-111-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2510
+        }
+      ]
+    },
+    {
+      "id": "content-112",
+      "group": "contents",
+      "kind": "model",
+      "key": "f220ce2cac5b3652448ffc8b3d46b8ddae24f76ea319b3386e1517fee75acefe",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-112-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8118
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-112-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3864
+        }
+      ]
+    },
+    {
+      "id": "content-113",
+      "group": "contents",
+      "kind": "model",
+      "key": "20a4ce80b287d208d85414c7ffd79212ba1cdb7bbe138ecd6f44e8db69fc432f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-113-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8662
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-113-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4306
+        }
+      ]
+    },
+    {
+      "id": "content-114",
+      "group": "contents",
+      "kind": "model",
+      "key": "dfb61131405605a3914e10443a6a191831ab1a3b61d1a588f064adc80b8ca0ea",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-114-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4656
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-114-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2658
+        }
+      ]
+    },
+    {
+      "id": "content-115",
+      "group": "contents",
+      "kind": "model",
+      "key": "9a4560e038d8596dc381f7be993f6ebd0b72b4d010a14f46856ecf16370552b7",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-115-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6358
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-115-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3448
+        }
+      ]
+    },
+    {
+      "id": "content-116",
+      "group": "contents",
+      "kind": "model",
+      "key": "ab7dd53c71b325b5e2e3e0f8ce83ca74c12b8212aefef6dda8e7b54bb1f736ba",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-116-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8916
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-116-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4464
+        }
+      ]
+    },
+    {
+      "id": "content-117",
+      "group": "contents",
+      "kind": "model",
+      "key": "6e5f3bb5dd7abca5c5966f9af0fb1ff2f5fea32eb18dd51b3df8ced47db2a152",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-117-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7956
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-117-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3930
+        }
+      ]
+    },
+    {
+      "id": "content-118",
+      "group": "contents",
+      "kind": "model",
+      "key": "7afe99e67326b9f4ffccee0a4ac8505c3169f66f0d35d7002a59f7dc776f8134",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-118-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7816
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-118-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4098
+        }
+      ]
+    },
+    {
+      "id": "content-119",
+      "group": "contents",
+      "kind": "model",
+      "key": "9a205aa09f497f1f29623499da303f43194d15e9387feeb1d7b49fa89866fbb2",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-119-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4104
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-119-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2496
+        }
+      ]
+    },
+    {
+      "id": "content-120",
+      "group": "contents",
+      "kind": "model",
+      "key": "d40e1d9d443dcd85c10e6cff8dbc4d956c92a0580f1f77cd2f12dc3a832eaac8",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-120-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8778
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-120-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4218
+        }
+      ]
+    },
+    {
+      "id": "content-121",
+      "group": "contents",
+      "kind": "model",
+      "key": "f51a8a79458f206ad1c584a20880d226b86311ce5b704939d501334614075afe",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-121-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8246
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-121-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3928
+        }
+      ]
+    },
+    {
+      "id": "content-122",
+      "group": "contents",
+      "kind": "model",
+      "key": "7941414683ca7f496cce9858e027df0251c1631df339c9bc14129c7ec7ce8c78",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-122-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3898
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-122-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2418
+        }
+      ]
+    },
+    {
+      "id": "content-123",
+      "group": "contents",
+      "kind": "model",
+      "key": "3de1c6dfd7eb68fc8cd8ad6808545e182ce76de7f7636be5c6ad582931923b25",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-123-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7584
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-123-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3678
+        }
+      ]
+    },
+    {
+      "id": "content-124",
+      "group": "contents",
+      "kind": "model",
+      "key": "19c1703727097d75c93b769f1613292b9f025e92020310d283ebde417de609ab",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/contents/content-124-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7490
+        },
+        {
+          "file": "apps/web/public/assets/icons/contents/content-124-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3718
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-001",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "da6a9a26d0f69864644c46c9bc38120356ebbfcf5665df7264e895532aa0abf5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-001-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6060
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-001-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3172
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-002",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "1a47f25869fd8d3b89e29eca72be3ed47df002db866cc1174962288b5fa3386a",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-002-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6258
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-002-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3446
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-003",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "8d8cb6c500e4c2d9a7a6bcff0330429d83a934481991ec22bcf1afe06fe594c3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-003-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6740
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-003-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3512
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-004",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "11067c8cbb58b281c46eb7687a89e2b0e243b712105faf08fe308f46e6a62641",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-004-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6430
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-004-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3376
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-005",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "20989784754ffbf0d0e410149365ef562c0d35c845421fd5120d802e988d2b68",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-005-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5976
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-005-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3346
+        }
+      ]
+    },
+    {
+      "id": "cosmetic-006",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "dfd2d8ac030049b861e81c17189ed017134678414708559cbd4c93e6804d6346",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-006-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6988
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/cosmetic-006-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3572
+        }
+      ]
+    },
+    {
+      "id": "crane-truck",
+      "group": "vehicles",
+      "kind": "model",
+      "key": "c69cae5458a1cd53130ab0dc31b085a6e1a98cfc827c409dc65d5c7e427aef65",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/vehicles/crane-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9014
+        },
+        {
+          "file": "apps/web/public/assets/icons/vehicles/crane-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4266
+        }
+      ]
+    },
+    {
+      "id": "deer",
+      "group": "animals",
+      "kind": "model",
+      "key": "a05604c92d2167eee74babc7608dcffb52d8ce765d149bba16e12d8f4425da99",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/deer-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7466
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/deer-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3848
+        }
+      ]
+    },
+    {
+      "id": "detector-level-1",
+      "group": "tools",
+      "kind": "model",
+      "key": "6a4673de53a2291550992950c08867e5f1d6dbe5e139ef32449f01d0d432a78c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-1-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5098
+        },
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-1-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2530
+        }
+      ]
+    },
+    {
+      "id": "detector-level-2",
+      "group": "tools",
+      "kind": "model",
+      "key": "dbd34b727dbf6f9269ead41d6c85a79587256389228efe469344143e5cff86fd",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-2-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5484
+        },
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-2-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2848
+        }
+      ]
+    },
+    {
+      "id": "detector-level-3",
+      "group": "tools",
+      "kind": "model",
+      "key": "4ac1d8427b7e87bd23b681987125b0908f5f026491580782640b5a38ed7930d7",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-3-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6846
+        },
+        {
+          "file": "apps/web/public/assets/icons/tools/detector-level-3-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3354
+        }
+      ]
+    },
+    {
+      "id": "dog",
+      "group": "animals",
+      "kind": "model",
+      "key": "d79d270b62026a8790f3e0f2f2eebcf6679c6dabfa92f0fe5512ec2ffc825a3e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/dog-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7036
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/dog-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3858
+        }
+      ]
+    },
+    {
+      "id": "duck",
+      "group": "animals",
+      "kind": "model",
+      "key": "7995440c12abb4afdb5c31b5cd81cf23dfeef9775789922c7b18f69de46f3e68",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/duck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6646
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/duck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3398
+        }
+      ]
+    },
+    {
+      "id": "eagle",
+      "group": "animals",
+      "kind": "model",
+      "key": "c53fad3c84dafb83a77b375ed895fe2fc6e5cbb3487ad9c1eb742110a88498cf",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/eagle-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6796
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/eagle-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3524
+        }
+      ]
+    },
+    {
+      "id": "hazard-058",
+      "group": "hazards",
+      "kind": "model",
+      "key": "b41e9f4c6cb78d9bcbf14d0ce983f5bdeaafd51414f292c0cfaeef1acb3048a1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-058-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5448
+        },
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-058-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2788
+        }
+      ]
+    },
+    {
+      "id": "hazard-059",
+      "group": "hazards",
+      "kind": "model",
+      "key": "06fae3dee0ae21d83c898202b2ce89d7e5dace91aa136228a1b58b49089fb602",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-059-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3974
+        },
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-059-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2196
+        }
+      ]
+    },
+    {
+      "id": "hazard-060",
+      "group": "hazards",
+      "kind": "model",
+      "key": "2befec1541b9f42038acb8767c3ab9d5a3881a417a0cef1be3b1dfb0d34502fb",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-060-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5406
+        },
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-060-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2594
+        }
+      ]
+    },
+    {
+      "id": "hazard-061",
+      "group": "hazards",
+      "kind": "model",
+      "key": "ee345a5348b4227a5b6a877f18cdf3f78163bb0ba0151381673c59494aafaefb",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-061-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4598
+        },
+        {
+          "file": "apps/web/public/assets/icons/hazards/hazard-061-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2420
+        }
+      ]
+    },
+    {
+      "id": "heavy-truck",
+      "group": "vehicles",
+      "kind": "model",
+      "key": "7fccc3e9b5c7ada7fd241df01e0522dffb3b6d3cabb0eccb426598da3e05dbd3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/vehicles/heavy-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9988
+        },
+        {
+          "file": "apps/web/public/assets/icons/vehicles/heavy-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4550
+        }
+      ]
+    },
+    {
+      "id": "item-001",
+      "group": "items",
+      "kind": "model",
+      "key": "0bcba99ae83e687ba54ca8fd54966fd917b28c87d8872f315fae25478445381a",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-001-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9934
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-001-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4700
+        }
+      ]
+    },
+    {
+      "id": "item-002",
+      "group": "items",
+      "kind": "model",
+      "key": "e9a11ff1ea608ec70c8b025e163068f4ad98d94fc4bf9b0fa7f6c3ab6ddf92e7",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-002-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7004
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-002-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3434
+        }
+      ]
+    },
+    {
+      "id": "item-003",
+      "group": "items",
+      "kind": "model",
+      "key": "ee13c73ce164a5687b1c86e3548a7605c123ec3739456d12a2f94acfbc91abfe",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-003-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7020
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-003-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3358
+        }
+      ]
+    },
+    {
+      "id": "item-004",
+      "group": "items",
+      "kind": "model",
+      "key": "9a42e41ebe91457a67d56a661e99b29c51fcc797cba2d283a77f6682049c2bdf",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-004-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9596
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-004-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4508
+        }
+      ]
+    },
+    {
+      "id": "item-005",
+      "group": "items",
+      "kind": "model",
+      "key": "f872a90a8da91cbf0d7a80536417d50dc24d3854a75790d506b1bef547ba5586",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-005-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8346
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-005-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4048
+        }
+      ]
+    },
+    {
+      "id": "item-006",
+      "group": "items",
+      "kind": "model",
+      "key": "2100a38b274b7427991d842a70ee32681c4b3cc987077b434452ea9341338dd3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-006-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 13028
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-006-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 5964
+        }
+      ]
+    },
+    {
+      "id": "item-007",
+      "group": "items",
+      "kind": "model",
+      "key": "f2e0913dc2672ad160a2e2fd01c2ec3014887a959f7351d3a730f496d0bc8e53",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-007-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8272
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-007-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4160
+        }
+      ]
+    },
+    {
+      "id": "item-008",
+      "group": "items",
+      "kind": "model",
+      "key": "8e43e2e6d355553ac9e6854e595448abac7698750a5a9be34d3dad0f71a1aa79",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-008-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 19506
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-008-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 7636
+        }
+      ]
+    },
+    {
+      "id": "item-009",
+      "group": "items",
+      "kind": "model",
+      "key": "caca0c4749c488c3477399bc6c2cc2e4b04d8e86ad3ec7e7fed1de6961d2c3a3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-009-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6292
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-009-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3146
+        }
+      ]
+    },
+    {
+      "id": "item-010",
+      "group": "items",
+      "kind": "model",
+      "key": "3707f6934b6e7c4daa05446d95dc013bb129155f27f3a048988a2ff000953611",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-010-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6278
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-010-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3274
+        }
+      ]
+    },
+    {
+      "id": "item-011",
+      "group": "items",
+      "kind": "model",
+      "key": "826700997b38db56d040f01311a5fe01dad5c533efbc2be945c301dfb281c1c9",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-011-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7588
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-011-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3780
+        }
+      ]
+    },
+    {
+      "id": "item-012",
+      "group": "items",
+      "kind": "model",
+      "key": "d8727b0400d5da73917014b8cb79e3f7fdfff15ecce7d125b5bdc1108ff82f0e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-012-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4948
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-012-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2578
+        }
+      ]
+    },
+    {
+      "id": "item-013",
+      "group": "items",
+      "kind": "model",
+      "key": "1782e1b759aa9a56dfdcc48336a5108ab93d0c7d6ec255c5e5ba8a46532832c1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-013-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6700
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-013-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3368
+        }
+      ]
+    },
+    {
+      "id": "item-014",
+      "group": "items",
+      "kind": "model",
+      "key": "1638afad80c04ac3c694e82e8f211e1c3d9174f1f5a253d9a3447005709c544f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-014-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6504
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-014-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3112
+        }
+      ]
+    },
+    {
+      "id": "item-015",
+      "group": "items",
+      "kind": "model",
+      "key": "fc74d9daf326e7b2690be046f779ea4d29002b0c98cdd733e729bc730bdd38cd",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-015-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6702
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-015-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3322
+        }
+      ]
+    },
+    {
+      "id": "item-016",
+      "group": "items",
+      "kind": "model",
+      "key": "387ac29e2d3f6a42c6a093cf2c5a10ccf6ef85c048a6c4e17abd8adeb7dd330f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-016-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5190
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-016-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2580
+        }
+      ]
+    },
+    {
+      "id": "item-017",
+      "group": "items",
+      "kind": "model",
+      "key": "a1a11b4960caf90b83f217ff211c362fe619f8e561c33f65672fc7d57a16db5d",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-017-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6848
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-017-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3344
+        }
+      ]
+    },
+    {
+      "id": "item-018",
+      "group": "items",
+      "kind": "model",
+      "key": "9ae85ce701e52ab102d5fb8ac15f84666b0120da1ec0067d16264727abfdd4fb",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-018-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6314
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-018-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3200
+        }
+      ]
+    },
+    {
+      "id": "item-019",
+      "group": "items",
+      "kind": "model",
+      "key": "5ae4232083292d261907e93c427b7baec8861b4d0c228cc824d92fc58368384f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-019-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6674
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-019-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3354
+        }
+      ]
+    },
+    {
+      "id": "item-020",
+      "group": "items",
+      "kind": "model",
+      "key": "588eda98da1c7c6d09bf9b51af4db10b5ecf1ae997554c037f64b54f1beeccfa",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-020-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 16452
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-020-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 6788
+        }
+      ]
+    },
+    {
+      "id": "item-021",
+      "group": "items",
+      "kind": "model",
+      "key": "81af026053d54c46a78218fb739adbcbc1b8c9341e12a4cd6759eb76fdd38395",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-021-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6114
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-021-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3066
+        }
+      ]
+    },
+    {
+      "id": "item-022",
+      "group": "items",
+      "kind": "model",
+      "key": "9dd5cb3431387a8c74410fb4d55accbaa4227dc76607aa0c961295eb320edba1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-022-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6916
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-022-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3492
+        }
+      ]
+    },
+    {
+      "id": "item-023",
+      "group": "items",
+      "kind": "model",
+      "key": "acaaffa872030c956853e4fb192df3dcbfdb75bbf3fef044b97a15aac97f7d7e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-023-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9034
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-023-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4058
+        }
+      ]
+    },
+    {
+      "id": "item-024",
+      "group": "items",
+      "kind": "model",
+      "key": "582af075da291e4de5bf27e0e1a2bc0182a2a4f92d93fff88fabfec48387cd28",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-024-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6878
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-024-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3324
+        }
+      ]
+    },
+    {
+      "id": "item-025",
+      "group": "items",
+      "kind": "model",
+      "key": "84f8ed3843a6422adf44fe3f3a68ae848f49fe6757e6686621f1ff0592777bd9",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-025-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7894
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-025-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3688
+        }
+      ]
+    },
+    {
+      "id": "item-026",
+      "group": "items",
+      "kind": "model",
+      "key": "ba551d8508990254913ffd1d0a85947b856aad48b6dd81b43ff7114df245d3f4",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-026-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6580
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-026-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3120
+        }
+      ]
+    },
+    {
+      "id": "item-027",
+      "group": "items",
+      "kind": "model",
+      "key": "61d99da71ab6071a6f0080f1fae15ce0978190890bc71abed6863ac2a89cfa4b",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-027-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8254
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-027-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3934
+        }
+      ]
+    },
+    {
+      "id": "item-028",
+      "group": "items",
+      "kind": "model",
+      "key": "abc8ee10755afc3856857dfcc23ff7bc7b6f2350151ae718e9e1f795650f4193",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-028-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7778
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-028-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3646
+        }
+      ]
+    },
+    {
+      "id": "item-029",
+      "group": "items",
+      "kind": "model",
+      "key": "b0d8a4d465b91ead568488f403893fd865d5ff6c8ae893598aac38a6742d6b1b",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-029-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10206
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-029-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4868
+        }
+      ]
+    },
+    {
+      "id": "item-030",
+      "group": "items",
+      "kind": "model",
+      "key": "fae324ab2a9aed1118f4304042e005dd9cd713f49127f6311784ab0d5f39ee08",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-030-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6858
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-030-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3182
+        }
+      ]
+    },
+    {
+      "id": "item-031",
+      "group": "items",
+      "kind": "model",
+      "key": "8979bf059bcb398ac64e7f14f34c1b2beb18ff9e43bf889cb44f820999af6fce",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-031-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8164
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-031-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4012
+        }
+      ]
+    },
+    {
+      "id": "item-032",
+      "group": "items",
+      "kind": "model",
+      "key": "a52dd2863216bb2017665b82a28bfb65970f08216468b0fa1d3a539e760cf6d3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-032-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7114
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-032-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3504
+        }
+      ]
+    },
+    {
+      "id": "item-033",
+      "group": "items",
+      "kind": "model",
+      "key": "f7513aa7a24b350f3c3ecd5590c3587cbd86233234bcd7217f0a91fcad8cefed",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-033-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8540
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-033-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4036
+        }
+      ]
+    },
+    {
+      "id": "item-034",
+      "group": "items",
+      "kind": "model",
+      "key": "bb4c0a4f0d6159ef07ff41fb76173296d4c6946196d1a5b38ef595ade78add8c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-034-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4404
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-034-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2300
+        }
+      ]
+    },
+    {
+      "id": "item-035",
+      "group": "items",
+      "kind": "model",
+      "key": "062f09f8dbcafbc37e629a7eabf32df4e622f532ef2fe404b22c454d9f4cac7c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-035-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7668
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-035-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3704
+        }
+      ]
+    },
+    {
+      "id": "item-036",
+      "group": "items",
+      "kind": "model",
+      "key": "51b2d1d1b126f347101e0e828e5f6c3680f7f8053dddd9308f2d72867c04c021",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-036-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7858
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-036-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4164
+        }
+      ]
+    },
+    {
+      "id": "item-037",
+      "group": "items",
+      "kind": "model",
+      "key": "ebe51d0fc0c2972b9ca2df9b6cc67d986d6fa67337478d3e03d07249f1786e4e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-037-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6806
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-037-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3350
+        }
+      ]
+    },
+    {
+      "id": "item-038",
+      "group": "items",
+      "kind": "model",
+      "key": "ace59a0707d5ce41763801c2a03e05841efc4285ceeb82f270375a3cf27a804e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-038-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8034
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-038-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3852
+        }
+      ]
+    },
+    {
+      "id": "item-039",
+      "group": "items",
+      "kind": "model",
+      "key": "488290463f020b8190f9783def36bcbbd18811dc63f68ef4edb951911f9b71b6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-039-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9334
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-039-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4210
+        }
+      ]
+    },
+    {
+      "id": "item-040",
+      "group": "items",
+      "kind": "model",
+      "key": "761d8fe47e7823afcf44bf3c5ad1b71edca44f00d7c16a477e87560bc461d8c1",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-040-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7114
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-040-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3538
+        }
+      ]
+    },
+    {
+      "id": "item-041",
+      "group": "items",
+      "kind": "model",
+      "key": "4006833954be04211d7243e9a0d8cbbcd709065e3027e67b17781f34af828cd8",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-041-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7028
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-041-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3224
+        }
+      ]
+    },
+    {
+      "id": "item-042",
+      "group": "items",
+      "kind": "model",
+      "key": "cd9c8fcde0d784b20fe5dda1d5c72b321f3b49e7d90c3af41494c1d150ca22e0",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-042-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9436
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-042-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4342
+        }
+      ]
+    },
+    {
+      "id": "item-043",
+      "group": "items",
+      "kind": "model",
+      "key": "7addc69febe649d9794a2f426bb8c292f32a48510367c313074e1f67d55f3c05",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-043-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7882
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-043-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3840
+        }
+      ]
+    },
+    {
+      "id": "item-044",
+      "group": "items",
+      "kind": "model",
+      "key": "1ce77d7e13753dcefcf971081c5a844d3fa48fca7e5391ff2bae82d627848f2a",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-044-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10842
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-044-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4588
+        }
+      ]
+    },
+    {
+      "id": "item-045",
+      "group": "items",
+      "kind": "model",
+      "key": "764d4c68063cbd9e8c32f7135fdb7808ca734b50f8b8d85af23b793c22fef3fd",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-045-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7680
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-045-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3904
+        }
+      ]
+    },
+    {
+      "id": "item-046",
+      "group": "items",
+      "kind": "model",
+      "key": "aa5598de1caf687b1895137bcebf86ca490a3fe174772f92cf3bc1c021801fb5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-046-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5792
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-046-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2916
+        }
+      ]
+    },
+    {
+      "id": "item-047",
+      "group": "items",
+      "kind": "model",
+      "key": "c7fc6ddec6aea29a5edd67b1b4b48a2c9683fc7bc2579c9060d12e0539b66b62",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-047-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6910
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-047-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3362
+        }
+      ]
+    },
+    {
+      "id": "item-048",
+      "group": "items",
+      "kind": "model",
+      "key": "8461683265a4b79a3acf50229e72a2b73736e4feab584d2aca18d4815b739afb",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-048-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10430
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-048-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4668
+        }
+      ]
+    },
+    {
+      "id": "kingfisher",
+      "group": "animals",
+      "kind": "model",
+      "key": "f80ff4bf44b494ea5fb8568005898e5d18a054b7017849c13113c0bb0a811b94",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/kingfisher-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5702
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/kingfisher-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3054
+        }
+      ]
+    },
+    {
+      "id": "lake-city-river",
+      "group": "lakes",
+      "kind": "lake",
+      "key": "bea958fbaa407e496508d6d3403b54ccfb947dd664ed76725e69d1468417e757",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-city-river-256.webp",
+          "width": 256,
+          "height": 192,
+          "bytes": 3560
+        },
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-city-river-128.webp",
+          "width": 128,
+          "height": 96,
+          "bytes": 1750
+        }
+      ]
+    },
+    {
+      "id": "lake-forest-lake",
+      "group": "lakes",
+      "kind": "lake",
+      "key": "12730b95cf303758806def730efb31e97e178afe3439cc6826f5c55cb54fd0e4",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-256.webp",
+          "width": 256,
+          "height": 192,
+          "bytes": 5550
+        },
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-128.webp",
+          "width": 128,
+          "height": 96,
+          "bytes": 2372
+        }
+      ]
+    },
+    {
+      "id": "lake-quarry-lake",
+      "group": "lakes",
+      "kind": "lake",
+      "key": "ce027cdfeabe025ec64272063e6a6bc94f56be97d7bb205d1b4d9f77eba38730",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-256.webp",
+          "width": 256,
+          "height": 192,
+          "bytes": 4358
+        },
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-128.webp",
+          "width": 128,
+          "height": 96,
+          "bytes": 1862
+        }
+      ]
+    },
+    {
+      "id": "lake-village-pond",
+      "group": "lakes",
+      "kind": "lake",
+      "key": "a251e63afd3ad34c4a7d32296cc653d0debac25701a9a70733253cd99552c403",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-village-pond-256.webp",
+          "width": 256,
+          "height": 192,
+          "bytes": 4848
+        },
+        {
+          "file": "apps/web/public/assets/icons/lakes/lake-village-pond-128.webp",
+          "width": 128,
+          "height": 96,
+          "bytes": 2060
+        }
+      ]
+    },
+    {
+      "id": "macaque",
+      "group": "animals",
+      "kind": "model",
+      "key": "4ec8b1a9cd57e3b646dc74130957cf2c27ed4f62d149e05fa4a054f4d03e4192",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/macaque-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7444
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/macaque-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3958
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-1-level-1",
+      "group": "magnets",
+      "kind": "model",
+      "key": "24fc26a1aa6750f89ba3d06142746fd31af9792f0d5849c7c86e5e0d7eaf3a16",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-1-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5638
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-1-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3104
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-1-level-2",
+      "group": "magnets",
+      "kind": "model",
+      "key": "3f064f381e4bc2150098eeaa79a7c7a06260a6ae8dbb49667f3c6bbb0c3e0523",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-2-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5572
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-2-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2968
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-1-level-3",
+      "group": "magnets",
+      "kind": "model",
+      "key": "5b77e49a0f3f1d9bf21e0a8b3ae1c7fae17cb87a3a267e669ea83b9b340c63ba",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-3-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6782
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-1-level-3-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3460
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-2-level-1",
+      "group": "magnets",
+      "kind": "model",
+      "key": "78f6fc1b549dfe18a7051f9d8eee10e3e4aa0b4c00a5a7cae8162a2f822c5ad6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-1-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5454
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-1-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2978
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-2-level-2",
+      "group": "magnets",
+      "kind": "model",
+      "key": "8d8969aeeb5ad4866109f6dc948875c87f31f9dc2e3ac0b92757cf775d35356b",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-2-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7866
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-2-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3928
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-2-level-3",
+      "group": "magnets",
+      "kind": "model",
+      "key": "d214783a7cd865eb2a97ddc75d3d20c337025337c0230c76274237784aba8118",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-3-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5314
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-2-level-3-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3000
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-3-level-1",
+      "group": "magnets",
+      "kind": "model",
+      "key": "e9d3729764b7f0b1e516703f937fe77ff03c85e37e88052ffac92664056b221a",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-1-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8470
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-1-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4244
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-3-level-2",
+      "group": "magnets",
+      "kind": "model",
+      "key": "57ba0d46a5d21d2cda15f7efd7fda0bd9ee25fbabc9cb695f78cf9615ba5181c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-2-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8342
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-2-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4082
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-3-level-3",
+      "group": "magnets",
+      "kind": "model",
+      "key": "579f0c3ee8876ea014186b4abcbcf360550f88564500a9d81eb907253fdcc59e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-3-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8252
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-3-level-3-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4050
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-4-level-1",
+      "group": "magnets",
+      "kind": "model",
+      "key": "e78dde3d51c17f0a7bd7e7cf75ec3a4700ed7de54fe9540e2056d5392bc14091",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-1-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10178
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-1-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4682
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-4-level-2",
+      "group": "magnets",
+      "kind": "model",
+      "key": "c3faa4f6c50b681458b72d08bda7d242db3af4b325488dda8742c17295960b42",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-2-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8770
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-2-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4334
+        }
+      ]
+    },
+    {
+      "id": "magnet-class-4-level-3",
+      "group": "magnets",
+      "kind": "model",
+      "key": "b77d664f0039647cdf05544a6dddbc89f1bbed1cd74b08e9f4ae253ff1d342c4",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-3-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8922
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/magnet-class-4-level-3-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4284
+        }
+      ]
+    },
+    {
+      "id": "map-case",
+      "group": "tools",
+      "kind": "model",
+      "key": "57db2d0f7599a1637c63437dd5fc705262af671eedb3f3ef73f64174b00f09f3",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/tools/map-case-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6598
+        },
+        {
+          "file": "apps/web/public/assets/icons/tools/map-case-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3434
+        }
+      ]
+    },
+    {
+      "id": "monitor-lizard",
+      "group": "animals",
+      "kind": "model",
+      "key": "4240e79b3a01017b9d076c7e09072380e3f0fb828c9e7738df3e42f03f8d4fbc",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/monitor-lizard-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4966
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/monitor-lizard-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2502
+        }
+      ]
+    },
+    {
+      "id": "mouse-deer",
+      "group": "animals",
+      "kind": "model",
+      "key": "1a41f48c89e1a667bf81d9ae4d5b18c53abd0af047901624b5cae6ebce57e642",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/mouse-deer-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7050
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/mouse-deer-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3718
+        }
+      ]
+    },
+    {
+      "id": "paint-metallic",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "212cb50558d1f2c8cc5474c2472827712f9048e55bfac1a10c93b94d727a1361",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9002
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3976
+        }
+      ]
+    },
+    {
+      "id": "paint-pattern",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "688044138378cbc3ea523bc226422e76d4413de88087677c13a2c3bbef4db45c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9716
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4332
+        }
+      ]
+    },
+    {
+      "id": "paint-solid-color",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "5456016a232696d868bafa60198fdf893c0dc38d71d38201be13eab81bf2af1d",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9312
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4120
+        }
+      ]
+    },
+    {
+      "id": "pickup",
+      "group": "vehicles",
+      "kind": "model",
+      "key": "b64f9847b62335d8355a0a046920a0e3bad079b69db86ec05a34a91f7f9034d6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/vehicles/pickup-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9114
+        },
+        {
+          "file": "apps/web/public/assets/icons/vehicles/pickup-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4024
+        }
+      ]
+    },
+    {
+      "id": "rope-hand",
+      "group": "magnets",
+      "kind": "model",
+      "key": "0a7c998b6aba7978c591a73a0d2d3d728eadce43ac8803961f981ec09af5cef6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/magnets/rope-hand-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9102
+        },
+        {
+          "file": "apps/web/public/assets/icons/magnets/rope-hand-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4190
+        }
+      ]
+    },
+    {
+      "id": "skin-diamond-plate",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "54fe71199ec37155b19b4cc48e2fa3c6782f956cc86b7726ff27078db5148fc2",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-diamond-plate-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5520
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-diamond-plate-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3136
+        }
+      ]
+    },
+    {
+      "id": "skin-golden-magnet",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "d342b6701e1088ba281dd6107541fb08f9d2220d8e06de60c9fdc1ee6ac505b5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-golden-magnet-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6376
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-golden-magnet-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3310
+        }
+      ]
+    },
+    {
+      "id": "skin-neon",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "7b3d1a1462815d816fd9b0f60d3acfa966382a4c9c37af48fa7bc8d7677d31ae",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-neon-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6860
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-neon-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3554
+        }
+      ]
+    },
+    {
+      "id": "skin-rusty-gold",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "90bb91c99dd9a3102a79ac2a1fced228e71f947df5c6fc5c8759430301994122",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-rusty-gold-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6954
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/skin-rusty-gold-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3622
+        }
+      ]
+    },
+    {
+      "id": "starter-car",
+      "group": "vehicles",
+      "kind": "model",
+      "key": "d020de554b59d0a1fa857bad93f217fb9d37ef849bc72f9fd50ab5a01c888dfa",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/vehicles/starter-car-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10962
+        },
+        {
+          "file": "apps/web/public/assets/icons/vehicles/starter-car-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4582
+        }
+      ]
+    },
+    {
+      "id": "tow-truck",
+      "group": "vehicles",
+      "kind": "model",
+      "key": "36e9e466575a813781a09feb98cc7814fcca7ce3723c5a656408a4efdbf0ad4f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/vehicles/tow-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9506
+        },
+        {
+          "file": "apps/web/public/assets/icons/vehicles/tow-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4230
+        }
+      ]
+    },
+    {
+      "id": "water-buffalo",
+      "group": "animals",
+      "kind": "model",
+      "key": "061abc2de28d07e8a71718e0a6a8246e259fb46cd8137a38e034e3c8243f54a5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/animals/water-buffalo-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5964
+        },
+        {
+          "file": "apps/web/public/assets/icons/animals/water-buffalo-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3202
+        }
+      ]
+    }
+  ],
+  "missing": [],
+  "totalBytes": 1507000,
+  "largestBytes": 1012512
+}

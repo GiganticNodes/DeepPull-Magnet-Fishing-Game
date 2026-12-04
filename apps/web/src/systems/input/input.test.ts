@@ -12,6 +12,7 @@ import {
   readMove,
   releaseAll,
   setAnalogMove,
+  setHeldFrom,
   triggerAction,
 } from './input.ts';
 
@@ -37,8 +38,41 @@ describe('input', () => {
     handleKeyDown(key('KeyD'), DEFAULT_BINDINGS);
     expect(isHeld('forward')).toBe(true);
     expect(readMove()).toEqual({ x: 1, y: 1 });
-    handleKeyUp(key('KeyW'), DEFAULT_BINDINGS);
+    handleKeyUp(key('KeyW'));
     expect(readMove()).toEqual({ x: 1, y: 0 });
+  });
+
+  it('holds run with Shift while walking, and fires nothing for it', () => {
+    const interact = vi.fn();
+    const stop = onAction('interact', interact);
+    handleKeyDown(key('KeyW'), DEFAULT_BINDINGS);
+    handleKeyDown(key('ShiftLeft', { shiftKey: true }), DEFAULT_BINDINGS);
+    expect(isHeld('run')).toBe(true);
+    expect(isHeld('forward')).toBe(true);
+    // W pressed with Shift already down still walks.
+    handleKeyDown(key('KeyA', { shiftKey: true }), DEFAULT_BINDINGS);
+    expect(readMove()).toEqual({ x: -1, y: 1 });
+    handleKeyUp(key('ShiftLeft'));
+    expect(isHeld('run')).toBe(false);
+    expect(isHeld('forward')).toBe(true);
+    handleKeyDown(key('ShiftRight', { shiftKey: true }), DEFAULT_BINDINGS);
+    expect(isHeld('run')).toBe(true);
+    expect(interact).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('holds run from a device apart from the keyboard', () => {
+    setHeldFrom('gamepad', 'run', true);
+    expect(isHeld('run')).toBe(true);
+    handleKeyDown(key('ShiftLeft', { shiftKey: true }), DEFAULT_BINDINGS);
+    setHeldFrom('gamepad', 'run', false);
+    // The Shift key still holds it.
+    expect(isHeld('run')).toBe(true);
+    handleKeyUp(key('ShiftLeft'));
+    expect(isHeld('run')).toBe(false);
+    setHeldFrom('gamepad', 'run', true);
+    releaseAll();
+    expect(isHeld('run')).toBe(false);
   });
 
   it('adds a stick to the keys and never goes past full speed', () => {

@@ -6,7 +6,7 @@ import {
   type ContainerContent,
   type TierIndex,
 } from '@deeppull/game-data';
-import { Badge, Button, ChestIcon, Row, RowList, Sheet, TIER_TONES, tierLabel } from '@deeppull/ui';
+import { Badge, Button, Row, RowList, Sheet, TIER_TONES, tierLabel } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -20,11 +20,14 @@ import { useRecordBook, useRecordRefresh } from '../../chain/use-record-book.ts'
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
+import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
+import { isSwimming } from '../../systems/player/water-state.ts';
 import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import { CatalogThumb } from '../thumbs.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
 
 /** The tier of a catch and its weight, under its name. */
@@ -53,6 +56,7 @@ function HeldRow({
   if (held.kind === 'item') {
     return (
       <Row
+        media={<CatalogThumb code={held.item.code} name={held.item.name} />}
         label={held.item.name}
         meta={<TierMeta tier={held.item.tier} detail={formatWeight(held.grams)} />}
         value={formatCoins(BigInt(held.value))}
@@ -64,6 +68,7 @@ function HeldRow({
   if (held.content !== undefined) {
     return (
       <Row
+        media={<CatalogThumb code={held.content.code} name={held.content.name} />}
         label={held.content.name}
         meta={<TierMeta tier={held.content.tier} detail={`from a ${held.container.name}`} />}
         value={formatCoins(BigInt(held.value))}
@@ -80,7 +85,7 @@ function HeldRow({
   }
   return (
     <Row
-      icon={<ChestIcon />}
+      media={<CatalogThumb code={held.container.code} name={held.container.name} />}
       label={held.container.name}
       meta={`Closed, ${formatWeight(held.grams)}`}
       action={
@@ -126,6 +131,11 @@ export function InventoryScreen({ open, onClose }: SheetPanelProps) {
   const [pending, setPending] = useState<PendingRegistration>();
 
   const openContainer = async (recordId: bigint, container: Container): Promise<void> => {
+    // A swimmer has no hands free for a container: the hint says to get out first.
+    if (isSwimming()) {
+      noteSwimBlocked('inventory');
+      return;
+    }
     const key = (opening?.key ?? 0) + 1;
     setOpening({ key, container, content: undefined });
     const outcome = await openAndReveal(machine, {

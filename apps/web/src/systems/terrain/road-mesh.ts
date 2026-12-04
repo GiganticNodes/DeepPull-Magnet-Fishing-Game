@@ -24,7 +24,7 @@ export const ROAD_LIFT = 0.04;
 export type RoadSurface = 'asphalt' | 'track' | 'deck';
 
 /** A cross section: edges from left to right as seen facing the lake, and a color per strip. */
-interface Profile {
+export interface Profile {
   /** Offset of each edge from the center line, to the right. */
   readonly offsets: readonly number[];
   /** Height of each edge above `ROAD_LIFT`. */
@@ -47,7 +47,8 @@ export function surfaceOf(lakeId: LakeId, point: RoadPoint): RoadSurface {
   return point.width > (WIDE_ROAD_METERS + NARROW_ROAD_METERS) / 2 ? 'asphalt' : 'track';
 }
 
-function profileOf(surface: RoadSurface, width: number): Profile {
+/** The cross section of a road surface of this width. */
+export function profileOf(surface: RoadSurface, width: number): Profile {
   const half = width / 2;
   switch (surface) {
     case 'asphalt':
@@ -132,6 +133,30 @@ export function inRoadGap(
   return gaps.some((gap) => gap.lakeId === lakeId && from >= gap.start && to <= gap.end);
 }
 
+/** An edge of a cross section in world coordinates. */
+export interface SectionEdge {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** Every edge of every cross section of a road, in world coordinates, one array per road point. */
+export function roadSections(lakeId: LakeId): readonly (readonly SectionEdge[])[] {
+  const road = roadOf(lakeId);
+  return road.map((point, index) => {
+    const tangent = tangentAt(road, index);
+    // Right of the way of travel: (-tangent.z, tangent.x).
+    const rightX = -tangent.z;
+    const rightZ = tangent.x;
+    const profile = profileOf(surfaceOf(lakeId, point), point.width);
+    return profile.offsets.map((offset, edge) => ({
+      x: point.x + rightX * offset,
+      y: ROAD_LIFT + (profile.heights[edge] ?? 0),
+      z: point.z + rightZ * offset,
+    }));
+  });
+}
+
 /** Builds the ribbons of every road, without the stretches of `gaps`. */
 export function buildRoadMesh(
   lakeIds: readonly LakeId[] = LAKE_IDS,
@@ -148,19 +173,7 @@ export function buildRoadMesh(
 
   for (const lakeId of lakeIds) {
     const road = roadOf(lakeId);
-    // Every edge of every cross section, in world coordinates: x, y, z per edge.
-    const sections = road.map((point, index) => {
-      const tangent = tangentAt(road, index);
-      // Right of the way of travel: (-tangent.z, tangent.x).
-      const rightX = -tangent.z;
-      const rightZ = tangent.x;
-      const profile = profileOf(surfaceOf(lakeId, point), point.width);
-      return profile.offsets.map((offset, edge) => ({
-        x: point.x + rightX * offset,
-        y: ROAD_LIFT + (profile.heights[edge] ?? 0),
-        z: point.z + rightZ * offset,
-      }));
-    });
+    const sections = roadSections(lakeId);
     for (let index = 0; index < road.length - 1; index += 1) {
       const point = road[index];
       const here = sections[index];

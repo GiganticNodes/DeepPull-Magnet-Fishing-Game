@@ -4,10 +4,11 @@ import {
   type Container,
   type ContainerContent,
 } from '@deeppull/game-data';
-import { ChestIcon, Notice, TIER_TONES, Tag } from '@deeppull/ui';
+import { Notice, TIER_TONES, Tag } from '@deeppull/ui';
 
 import { isBusy, type TransactionState } from '../../chain/transaction-machine.ts';
 import { formatCoins } from '../../lib/format.ts';
+import { CatalogThumb } from '../thumbs.tsx';
 
 export interface ContainerOpeningProps {
   readonly container: Container;
@@ -32,7 +33,9 @@ export function ContainerOpening({ container, state, content }: ContainerOpening
   if (isBusy(state) || content === undefined) {
     return (
       <p className="dp-opening" role="status">
-        <ChestIcon />
+        <span className="dp-opening__chest">
+          <CatalogThumb code={container.code} name={container.name} />
+        </span>
         <span>Opening the {container.name}</span>
       </p>
     );

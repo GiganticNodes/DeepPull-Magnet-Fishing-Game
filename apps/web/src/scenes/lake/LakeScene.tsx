@@ -10,6 +10,8 @@ import { useParent } from '@playcanvas/react/hooks';
 import { Color, Entity, Quat, Vec3, type Material } from 'playcanvas';
 import { useLayoutEffect } from 'react';
 
+import { loadImpostor } from '../../assets/impostors.ts';
+import type { ImpostorModelId } from '../../assets/manifest.ts';
 import { EngineCanvas } from '../../engine/host/EngineCanvas.tsx';
 import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
 import { useEngine } from '../../engine/host/engine-context.ts';
@@ -18,6 +20,8 @@ import { quatFromEuler } from '../../engine/math/euler.ts';
 import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
+import { ImpostorBatch } from '../world/impostor/impostor-batch.ts';
+import { createImpostorMaterial } from '../world/impostor/impostor-material.ts';
 import { MagnetLine, ROD_TIP } from './MagnetLine.tsx';
 import {
   boxMesh,
@@ -99,6 +103,21 @@ const SCENERY: readonly (readonly [number, number, number])[] = [
   [18, -5, 3.3],
 ];
 
+/**
+ * The tree whose baked picture stands on the far bank of a lake with woods behind it. The other
+ * lakes keep simple shapes there: roofs or rock.
+ */
+const FAR_BANK_TREES: Partial<Record<LakeId, ImpostorModelId>> = {
+  1: 'tree-broadleaf',
+  2: 'tree-conifer',
+};
+
+/** How tall a tree of the far bank stands per meter of its `SCENERY` height. */
+const FAR_BANK_TREE_SHARE = 1.6;
+
+/** Earlier than any distance: the far bank's trees are faded in from the start. */
+const ALWAYS_FADED_IN = -1e6;
+
 /** The materials a piece of the scene made, destroyed with it. */
 interface Owned {
   readonly entities: Entity[];
@@ -121,7 +140,14 @@ function release(owned: Owned): void {
  * The water in its three zones, the bank around it, the land behind, the grid of the cells, the
  * far bank (simple shapes in the colors of the lake), and the jetty with the rod.
  */
-function Scenery({ palette }: { readonly palette: LakePalette }) {
+function Scenery({
+  palette,
+  trees,
+}: {
+  readonly palette: LakePalette;
+  /** True when the far bank shows trees (`FarBankTrees`) instead of shapes. */
+  readonly trees: boolean;
+}) {
   const { app } = useEngine();
   const parent = useParent();
   useLayoutEffect(() => {
@@ -172,9 +198,9 @@ function Scenery({ palette }: { readonly palette: LakePalette }) {
       meshEntity(app, 'grid', gridMesh(device, LAKE_METERS, GRID_SIZE), gridMaterial),
     ).setLocalPosition(0, 0.04, 0);
 
-    // The far bank.
+    // The far bank, where it has no trees.
     const backdrop = lit(palette.backdrop, true);
-    for (const [x, z, height] of SCENERY) {
+    for (const [x, z, height] of trees ? [] : SCENERY) {
       adopt(
         owned,
         parent,
@@ -204,7 +230,52 @@ function Scenery({ palette }: { readonly palette: LakePalette }) {
     return () => {
       release(owned);
     };
-  }, [app, parent, palette]);
+  }, [app, parent, palette, trees]);
+  return null;
+}
+
+/**
+ * The trees of the far bank: the baked impostors of the open world (`scenes/world/impostor/`),
+ * one instanced quad each, lit by the view's sun. They appear once their atlases load; until
+ * then, or if they fail, the bank stays bare.
+ */
+function FarBankTrees({ tree }: { readonly tree: ImpostorModelId }) {
+  const { app } = useEngine();
+  const parent = useParent();
+  useLayoutEffect(() => {
+    let disposed = false;
+    let dispose: (() => void) | undefined;
+    void loadImpostor(app, tree).then((impostor) => {
+      if (disposed || impostor === undefined) return;
+      const material = createImpostorMaterial(app.graphicsDevice, impostor);
+      const batch = new ImpostorBatch(app, material, 'far-bank-trees', SCENERY.length);
+      const modelHeight = Math.max(1e-3, impostor.data.max[1] - impostor.data.min[1]);
+      batch.begin();
+      SCENERY.forEach(([x, z, height], index) => {
+        const scale = (height * FAR_BANK_TREE_SHARE) / modelHeight;
+        batch.push(
+          x,
+          -impostor.data.min[1] * scale,
+          z,
+          index * 2.4,
+          scale,
+          ALWAYS_FADED_IN,
+          1,
+          index * 97.3,
+        );
+      });
+      batch.end();
+      parent.addChild(batch.entity);
+      dispose = () => {
+        batch.dispose();
+        material.destroy();
+      };
+    });
+    return () => {
+      disposed = true;
+      dispose?.();
+    };
+  }, [app, parent, tree]);
   return null;
 }
 
@@ -310,6 +381,7 @@ function ViewCamera() {
  */
 export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeSceneProps) {
   const palette = forLake(LAKE_PALETTES, lakeId);
+  const trees = FAR_BANK_TREES[lakeId];
   const reducedMotion = useReducedMotion();
   const aim = target === undefined ? undefined : cellCenter(target.column, target.row);
 
@@ -318,7 +390,8 @@ export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeS
       <EngineCanvas toneMapping="none" dpr={[1, 2]} clearColor={palette.sky}>
         <ViewCamera />
         <Lights />
-        <Scenery palette={palette} />
+        <Scenery palette={palette} trees={trees !== undefined} />
+        {trees === undefined ? null : <FarBankTrees tree={trees} />}
         {aim === undefined ? null : <AimMark at={aim} />}
         {ripples.map((ripple) => (
           <ForeignCast

@@ -1,7 +1,12 @@
 import { Button, Row, RowList } from '@deeppull/ui';
 import { useId } from 'react';
 
-import { useSettingsStore, type ReducedMotionSetting } from '../../state/settings-store.ts';
+import {
+  RAIN_DETAILS,
+  useSettingsStore,
+  type RainDetail,
+  type ReducedMotionSetting,
+} from '../../state/settings-store.ts';
 import { QUALITIES, type Quality } from '../../systems/quality.ts';
 import './settings-sections.css';
 
@@ -17,6 +22,11 @@ const MOTION_LABELS: Readonly<Record<ReducedMotionSetting, string>> = {
   system: 'System',
   on: 'On',
   off: 'Off',
+};
+
+const RAIN_DETAIL_LABELS: Readonly<Record<RainDetail, string>> = {
+  full: 'Full',
+  reduced: 'Reduced',
 };
 
 /** A row of buttons of which one is chosen. */
@@ -46,8 +56,9 @@ function Choice<T extends string>(props: {
 }
 
 /**
- * The graphics quality (ADR 0003: low, medium, high) and reduced motion (PRD 19). The world may
- * render below the chosen quality while frames drop, never above it.
+ * The graphics quality (ADR 0003: low, medium, high), reduced motion (PRD 19), and the rain
+ * detail (fewer rain streaks and splashes on any quality). The world may render below the
+ * chosen quality while frames drop, never above it.
  */
 export function GraphicsSettings() {
   const titleId = useId();
@@ -55,6 +66,8 @@ export function GraphicsSettings() {
   const setQuality = useSettingsStore((state) => state.setQuality);
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const setReducedMotion = useSettingsStore((state) => state.setReducedMotion);
+  const rainDetail = useSettingsStore((state) => state.rainDetail);
+  const setRainDetail = useSettingsStore((state) => state.setRainDetail);
   return (
     <section className="dp-settings-section" aria-labelledby={titleId}>
       <h3 id={titleId} className="dp-section">
@@ -82,6 +95,18 @@ export function GraphicsSettings() {
               labels={MOTION_LABELS}
               chosen={reducedMotion}
               onChoose={setReducedMotion}
+            />
+          }
+        />
+        <Row
+          label="Rain detail"
+          action={
+            <Choice
+              label="Rain detail"
+              options={RAIN_DETAILS}
+              labels={RAIN_DETAIL_LABELS}
+              chosen={rainDetail}
+              onChoose={setRainDetail}
             />
           }
         />

@@ -1,5 +1,7 @@
-import type { CharacterId } from '@deeppull/game-data';
+import type { CharacterId, LakeId } from '@deeppull/game-data';
 
+import { modelSlotOf } from '../../assets/manifest.ts';
+import { roadsideLampPose } from '../../systems/terrain/furniture.ts';
 import { headingOf, placeOf, type Place, type Pose } from '../../systems/world-layout.ts';
 
 /**
@@ -130,25 +132,31 @@ export function footprintCorners(building: TownBuilding, margin = 0): Place[] {
   ];
 }
 
-/** Where a person of a counter stands, in the frame of its building, facing out of the front. */
-interface CounterSpot {
+/**
+ * Where a person of a counter stands, in the frame of its building, facing out of the front.
+ * Each one stands on flat footing, never on steps, and clear of its building's model; the
+ * people stand at the height of the surface under them (`town-footing.ts`), so the attendant
+ * stands on the station's raised slab. The placement checks (`placement-audit.test.ts`) hold
+ * every spot to that against the shipped models.
+ */
+export interface CounterSpot {
   readonly character: Exclude<CharacterId, 'angler'>;
   readonly building: TownBuildingId;
   readonly x: number;
   readonly z: number;
 }
 
-const COUNTER_SPOTS: readonly CounterSpot[] = [
+export const COUNTER_SPOTS: readonly CounterSpot[] = [
   // Between the shop door and the counter table under the awning.
   { character: 'merchant', building: 'scrap-shop', x: 0, z: 4.8 },
   // Beside the workbench, next to the garage door.
   { character: 'mechanic', building: 'workshop-garage', x: -3.6, z: 5.9 },
-  // Between the two pumps under the canopy.
+  // Between the two pump islands under the canopy, on the station's slab.
   { character: 'fuelAttendant', building: 'fuel-station', x: 0, z: 3 },
-  // At the foot of the museum steps.
-  { character: 'curator', building: 'museum', x: 0, z: 7.2 },
-  // Behind the stall's counter.
-  { character: 'streetVendor', building: 'market-stall', x: 0, z: -0.35 },
+  // On the paving in front of the museum steps, which end 7.5 m out of the middle.
+  { character: 'curator', building: 'museum', x: 0, z: 8.3 },
+  // Behind the stall's counter, clear of the boot rack on its right.
+  { character: 'streetVendor', building: 'market-stall', x: -0.2, z: -0.35 },
   // Beside the notice board.
   { character: 'kid', building: 'notice-board', x: 1.75, z: 0.7 },
 ];
@@ -165,6 +173,20 @@ export const TOWN_CHARACTER_POSES: Readonly<Record<CounterSpot['character'], Pos
     }),
   ) as Record<CounterSpot['character'], Pose>;
 
+/**
+ * The merchant's counter in his frame (meters, +X to his left, +Z the way he faces): its top
+ * at 0.900 m, where the asset lane measured his `weigh` clip and stood the counter scale
+ * (`systems/town/counter-scale.ts`, which spans 0.25 to 0.55 m in front of him and 0.21 to
+ * 0.45 m to his right); its back 2 cm clear of his apron.
+ */
+export const MERCHANT_COUNTER = {
+  x: -0.15,
+  back: 0.21,
+  front: 0.85,
+  width: 1.7,
+  top: 0.9,
+} as const;
+
 /** The fuel pumps, in the frame of the fuel station: left and right of the attendant. */
 export const FUEL_PUMP_SPOTS: readonly (readonly [number, number])[] = [
   [-2.6, 3],
@@ -178,6 +200,26 @@ export const FUEL_PUMP_POSES: readonly Pose[] = FUEL_PUMP_SPOTS.map(([x, z]) => 
 });
 
 /**
+ * True when the fuel station's model is shipped: it brings two pumps of its own on raised
+ * islands either side of the attendant, so the separate pumps at `FUEL_PUMP_POSES` stand only
+ * beside the placeholder station (`StationPumps`) and collide only then (`TownSolids`).
+ */
+export function stationModelHasPumps(): boolean {
+  return modelSlotOf('fuel-station').available;
+}
+
+/**
+ * A street lamp beside a road of Town, `meters` from the junction on `side` (1 is the right when
+ * driving toward the lake). The roads bend gently inside Town (up to about 4.7 m off the axes),
+ * so the lamp follows the road's center line, not the axis, and stands at the setback of every
+ * street lamp (`roadsideLampPose`), its arm over the edge line.
+ */
+function streetLamp(lakeId: LakeId, meters: number, side: 1 | -1): Pose {
+  const { x, z, heading } = roadsideLampPose(lakeId, meters, side);
+  return { x, z, heading };
+}
+
+/**
  * The street lamps: four on the corners of the square and two along each road, a step off the
  * road, their arms reaching over it.
  */
@@ -187,17 +229,17 @@ export const LAMP_POSES: readonly Pose[] = [
   facingSquare(-14.5, 14.5),
   facingSquare(-14.5, -14.5),
   // North road, toward Village Pond.
-  at(5.6, -34, -Math.PI / 2),
-  at(-5.6, -66, Math.PI / 2),
+  streetLamp(1, 34, 1),
+  streetLamp(1, 66, -1),
   // East road, toward Forest Lake.
-  at(34, 5.6, Math.PI),
-  at(66, -5.6, 0),
+  streetLamp(2, 34, 1),
+  streetLamp(2, 66, -1),
   // South road, toward City River.
-  at(-5.6, 38, Math.PI / 2),
-  at(5.6, 70, -Math.PI / 2),
+  streetLamp(3, 38, 1),
+  streetLamp(3, 70, -1),
   // West road, toward Quarry Lake.
-  at(-38, -5.6, 0),
-  at(-70, 5.6, Math.PI),
+  streetLamp(4, 38, 1),
+  streetLamp(4, 70, -1),
 ];
 
 /** Benches around the square, facing its middle. */

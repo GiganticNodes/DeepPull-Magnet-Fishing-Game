@@ -84,6 +84,26 @@ describe('player animator', () => {
     expect(x(hips)).toBeCloseTo((0 * 0.65 + 3 * 0.15 + 6 * 0.1) / 0.9, 5);
   });
 
+  it('holds a clip at the time the caller seeks, until it starts again', () => {
+    const { root, hips } = model();
+    const enter: PlayerClipSource = { track: track('enter_vehicle', 1, 0, 2), extras: {} };
+    const animator = new PlayerAnimator(root, [clip('idle', 0), enter]);
+    animator.play('enter_vehicle', 0);
+    animator.seek('enter_vehicle', 0.25);
+    animator.update(0.5);
+    expect(x(hips)).toBeCloseTo(0.5, 6);
+    animator.seek('enter_vehicle', 0.75);
+    animator.update(0.5);
+    expect(x(hips)).toBeCloseTo(1.5, 6);
+    animator.seek('enter_vehicle', 5);
+    animator.update(0.016);
+    expect(x(hips)).toBeCloseTo(2, 6);
+    animator.play('idle', 0);
+    animator.play('enter_vehicle', 0);
+    animator.update(0.5);
+    expect(x(hips)).toBeCloseTo(1, 6);
+  });
+
   it('blends the walk into the jog by the ground speed', () => {
     const { root, hips } = model();
     const animator = new PlayerAnimator(root, [

@@ -1,7 +1,6 @@
 import {
   Badge,
   CheckIcon,
-  LockIcon,
   MuseumIcon,
   Notice,
   Row,
@@ -15,13 +14,18 @@ import {
 import { useMemo } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
+import { speciesThumbnail } from '../../assets/icons.ts';
 import { useContractEvents } from '../../chain/event-log.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useRoster } from '../../chain/use-roster.ts';
 import { badgesOf, bombKitSince, type BadgeState } from '../../knowledge/badges.ts';
 import { journalOf, type JournalEntry, type JournalSubject } from '../../knowledge/journal.ts';
+import { wildlifeJournal, type WildlifeEntry } from '../../knowledge/wildlife.ts';
+import { useWildlifeStore } from '../../state/wildlife-store.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import { SparkIcon } from '../icons.tsx';
+import { CatalogThumb, ThingThumb } from '../thumbs.tsx';
 
 /** The journal in groups of one kind, each in code order. */
 const SECTIONS: readonly { readonly kind: JournalSubject['kind']; readonly title: string }[] = [
@@ -56,29 +60,60 @@ function EntryTile({ entry }: { readonly entry: JournalEntry }) {
   }
   const tier = tierOf(subject);
   return (
-    <li className="dp-entry">
-      <span className="dp-entry__name">{subject.name}</span>
-      <span className="dp-entry__meta">
-        {tier === undefined ? null : <Badge tone={tier}>{tierLabel(tier)}</Badge>} {entry.count}{' '}
-        found
-        {entry.registered ? <MuseumIcon title="Registered at the museum" /> : null}
+    <li className="dp-entry dp-entry--thumb">
+      <CatalogThumb code={subject.code} name={subject.name} />
+      <span className="dp-entry__text">
+        <span className="dp-entry__name">{subject.name}</span>
+        <span className="dp-entry__meta">
+          {tier === undefined ? null : <Badge tone={tier}>{tierLabel(tier)}</Badge>} {entry.count}{' '}
+          found
+          {entry.registered ? <MuseumIcon title="Registered at the museum" /> : null}
+        </span>
       </span>
     </li>
   );
 }
 
-/** One badge: earned, how far along, or locked. */
+/** One species of the wildlife journal: its name once seen, else a shape and where to look. */
+function SpeciesTile({ entry }: { readonly entry: WildlifeEntry }) {
+  if (!entry.seen) {
+    return (
+      <li className="dp-entry dp-entry--unknown">
+        <span className="dp-journal__silhouette dp-journal__silhouette--item" aria-hidden="true" />
+        <span className="dp-entry__meta">
+          {entry.hint}
+          <span className="dp-sr-only">, not seen yet</span>
+        </span>
+      </li>
+    );
+  }
+  return (
+    <li className="dp-entry dp-entry--thumb dp-entry--done">
+      <ThingThumb
+        picture={speciesThumbnail(entry.species)}
+        alt={entry.name}
+        fallback={<SparkIcon />}
+      />
+      <span className="dp-entry__text">
+        <span className="dp-entry__name">{entry.name}</span>
+        <span className="dp-entry__meta">
+          <CheckIcon title="Seen" />
+        </span>
+      </span>
+    </li>
+  );
+}
+
+/** One badge: earned, or how far along. */
 function BadgeRow({ badge }: { readonly badge: BadgeState }) {
   const value = badge.earned
     ? 'Earned'
-    : badge.locked
-      ? 'Locked'
-      : badge.progress === undefined
-        ? 'Not yet'
-        : `${badge.progress.current} / ${badge.progress.target}`;
+    : badge.progress === undefined
+      ? 'Not yet'
+      : `${badge.progress.current} / ${badge.progress.target}`;
   return (
     <Row
-      icon={badge.earned ? <CheckIcon /> : badge.locked ? <LockIcon /> : undefined}
+      icon={badge.earned ? <CheckIcon /> : undefined}
       label={badge.title}
       meta={badge.condition}
       value={value}
@@ -88,8 +123,9 @@ function BadgeRow({ badge }: { readonly badge: BadgeState }) {
 
 /**
  * The journal (PRD 8.16 and 14): every item, container, hazard, and content the player found,
- * with its museum registration, then the badges. It reads the player's own decrypted records
- * and public data only, and shows nothing about anybody else.
+ * with its museum registration, the species of the wildlife journal the player has seen, then
+ * the badges. It reads the player's own decrypted records, the sightings of this browser, and
+ * public data only, and shows nothing about anybody else.
  */
 export function JournalScreen({ open, onClose }: SheetPanelProps) {
   const { wallet, profile } = usePlay();
@@ -120,6 +156,8 @@ export function JournalScreen({ open, onClose }: SheetPanelProps) {
     kitOwned && !kitFailed && (requested.logs === undefined || finalized.logs === undefined);
 
   const journal = useMemo(() => journalOf(book.records, museum), [book.records, museum]);
+  const seen = useWildlifeStore((state) => state.seen);
+  const wildlife = useMemo(() => wildlifeJournal(seen), [seen]);
   const badges = useMemo(
     () =>
       badgesOf({
@@ -128,8 +166,9 @@ export function JournalScreen({ open, onClose }: SheetPanelProps) {
         magnetLevel: profile.magnetLevel,
         castsPerLake: profile.castsPerLake,
         bombKitSince: kitSince,
+        wildlifeSeen: seen.size,
       }),
-    [book.records, book.scans, profile.magnetLevel, profile.castsPerLake, kitSince],
+    [book.records, book.scans, profile.magnetLevel, profile.castsPerLake, kitSince, seen.size],
   );
 
   const found = journal.filter((entry) => entry.found).length;
@@ -172,7 +211,17 @@ export function JournalScreen({ open, onClose }: SheetPanelProps) {
                 />
               );
             })}
-            <Row icon={<LockIcon />} label="Wildlife" value="Locked" />
+            <Row
+              label="Wildlife"
+              value={`${wildlife.filter((entry) => entry.seen).length} / ${wildlife.length}`}
+              details={
+                <ul className="dp-entries" aria-label="Wildlife">
+                  {wildlife.map((entry) => (
+                    <SpeciesTile key={entry.species} entry={entry} />
+                  ))}
+                </ul>
+              }
+            />
           </RowList>
 
           <h3 className="dp-section">Badges</h3>

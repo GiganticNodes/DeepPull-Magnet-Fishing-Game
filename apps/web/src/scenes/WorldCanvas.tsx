@@ -1,82 +1,35 @@
 import { LAKE_IDS } from '@deeppull/game-data';
 import { Vec3, type Entity } from 'playcanvas';
-import { Suspense, useCallback, useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 
 import { EngineCanvas } from '../engine/host/EngineCanvas.tsx';
-import { PerformanceMonitor } from '../engine/host/PerformanceMonitor.tsx';
 import { PerspectiveCamera } from '../engine/host/PerspectiveCamera.tsx';
-import { useEngine, useFrame } from '../engine/host/engine-context.ts';
+import { useFrame } from '../engine/host/engine-context.ts';
 import { damp } from '../engine/math/scalar.ts';
 import { PHYSICS_STEP_SECONDS } from '../engine/physics/fixed-step.ts';
 import { Physics } from '../engine/physics/Physics.tsx';
 import { Animals } from '../entities/animals/Animals.tsx';
 import { PlayerRig } from '../entities/player/PlayerRig.tsx';
+import { AmbientTraffic } from '../entities/traffic/AmbientTraffic.tsx';
 import { VehicleRig } from '../entities/vehicles/VehicleRig.tsx';
 import { DebugProbe } from '../screens/debug/DebugProbe.tsx';
+import { MapProbe } from '../screens/map/MapProbe.tsx';
 import { useSettingsStore } from '../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../state/world-store.ts';
 import { AudioRig } from '../systems/audio/AudioRig.tsx';
-import {
-  DPR_STEPS,
-  declineBudget,
-  dprOf,
-  inclineBudget,
-  type RenderBudget,
-} from '../systems/quality.ts';
+import { DPR_STEPS } from '../systems/quality.ts';
 import { useReducedMotion } from '../systems/use-reduced-motion.ts';
 import { forwardOf, lakeSite, type Pose } from '../systems/world-layout.ts';
 import { tripPose } from '../systems/world-sync.ts';
 import { LakeArea } from './lake/LakeArea.tsx';
+import { AdaptiveBudget } from './AdaptiveBudget.tsx';
 import { WORLD_COLORS } from './shared/materials.ts';
+import { RainSplashes } from './sky/RainSplashes.tsx';
 import { SkyRig } from './sky/SkyRig.tsx';
 import { TownArea } from './town/TownArea.tsx';
+import { FoliageRig } from './world/FoliageRig.tsx';
 import { Region } from './world/Region.tsx';
-
-function deviceDpr(): number {
-  return typeof window === 'undefined' ? 1 : window.devicePixelRatio;
-}
-
-/**
- * Keeps the frame rate up (ADR 0003): when frames drop, the performance monitor reports a
- * decline, and the world lowers the pixel ratio first, then the quality preset; when frames
- * recover, it raises them back in the reverse order, never above the player's setting. After
- * too many swings it stays where it is.
- */
-function AdaptiveBudget() {
-  const engine = useEngine();
-  const step = useRef(0);
-  const settled = useRef(false);
-
-  const apply = useCallback(
-    (next: RenderBudget) => {
-      step.current = next.dprStep;
-      engine.setPixelRatio(dprOf(next.dprStep, deviceDpr()));
-      useWorldStore.getState().setQuality(next.quality);
-    },
-    [engine],
-  );
-  const current = (): RenderBudget => ({
-    dprStep: step.current,
-    quality: useWorldStore.getState().quality,
-  });
-
-  return (
-    <PerformanceMonitor
-      flipflops={3}
-      onDecline={() => {
-        if (!settled.current) apply(declineBudget(current(), deviceDpr()));
-      }}
-      onIncline={() => {
-        if (!settled.current) {
-          apply(inclineBudget(current(), useSettingsStore.getState().quality, deviceDpr()));
-        }
-      }}
-      onFallback={() => {
-        settled.current = true;
-      }}
-    />
-  );
-}
+import { WorldMounted, WorldReadiness } from './WorldReadiness.tsx';
 
 /** How the overview camera looks at a place: meters behind it and above it. */
 const VIEW_OFFSETS = {
@@ -165,6 +118,7 @@ export interface WorldCanvasProps {
  * | `Animals` | `entities/animals/Animals.tsx` |
  * | `AudioRig` | `systems/audio/AudioRig.tsx` |
  * | `DebugProbe` | `screens/debug/DebugProbe.tsx` |
+ * | `WorldReadiness`, `WorldMounted` | `scenes/WorldReadiness.tsx` (the loading screen's gate) |
  */
 export function WorldCanvas({ paused }: WorldCanvasProps) {
   // Antialiasing is fixed when the context is created: off on a device that starts at low.
@@ -177,6 +131,8 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       toneMapping="aces"
       clearColor={WORLD_COLORS.sky}
     >
+      {/* First: it starts the downloads of the start set before anything else mounts. */}
+      <WorldReadiness />
       <AdaptiveBudget />
       <OverviewCamera />
 
@@ -194,14 +150,29 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
           <VehicleRig />
 
           <PlayerRig />
+
+          {/* Inside the physics world: the animals find their ground with rays. */}
+          <Animals />
+
+          {/* Inside the physics world: each car is a kinematic box until it is rammed. */}
+          <AmbientTraffic />
+
+          {/* Inside the physics world: the rain's splashes find the ground with rays. */}
+          <RainSplashes />
+
+          {/* The plants bend away from the player, the vehicle, and the animals. */}
+          <FoliageRig />
+
+          {/* Last: mounts once nothing above it suspends, for the loading screen. */}
+          <WorldMounted />
         </Physics>
       </Suspense>
-
-      <Animals />
 
       <AudioRig />
 
       <DebugProbe />
+
+      <MapProbe />
     </EngineCanvas>
   );
 }

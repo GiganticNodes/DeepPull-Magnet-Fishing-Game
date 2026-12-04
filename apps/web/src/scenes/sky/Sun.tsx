@@ -6,14 +6,7 @@ import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
-
-export interface SunProps {
-  /** Unit vector from the ground toward the sun. */
-  readonly direction: readonly [number, number, number];
-  readonly color: string;
-  /** three's light intensity; `lightIntensity` turns it into PlayCanvas's (ADR 0010). */
-  readonly intensity: number;
-}
+import { SKY } from './sky-state.ts';
 
 /** How far from the camera the shadows are centered at most, in meters. */
 const SHADOW_FOCUS_METERS = 60;
@@ -33,6 +26,7 @@ const VIEW = new Vec3();
 const CAMERA = new Vec3();
 const FOCUS = new Vec3();
 const BOUNDS = new BoundingBox();
+const LIGHT_COLOR = new Color();
 
 /**
  * The half side of a cube around the focus whose shadow, seen from the sun, spans exactly
@@ -51,13 +45,14 @@ export function shadowCubeHalf(light: Entity, reach: number): number {
 }
 
 /**
- * The one sun of the world (ADR 0003): a directional light whose shadow map has the size of the
- * quality preset (2048 on high, 1024 on medium, none on low) and covers only the area the
- * camera looks at, `shadowReach` meters to each side of it (the light's `shadowBounds`). The
- * covered area follows that point in steps of one shadow texel, so shadows do not shimmer while
- * the camera moves.
+ * The one directional light of the world (ADR 0003): the sun by day and the moon by night, as
+ * the sky's look (`SKY`) says, moved every frame so its shadows follow it across the day. Its
+ * shadow map has the size of the quality preset (2048 on high, 1024 on medium, none on low) and
+ * covers only the area the camera looks at, `shadowReach` meters to each side of it (the
+ * light's `shadowBounds`). The covered area follows that point in steps of one shadow texel, so
+ * shadows do not shimmer while the camera moves.
  */
-export function Sun({ direction, color, intensity }: SunProps) {
+export function Sun() {
   const { app } = useEngine();
   const parent = useParent();
   const [light, setLight] = useState<LightComponent | undefined>(undefined);
@@ -83,14 +78,6 @@ export function Sun({ direction, color, intensity }: SunProps) {
 
   useLayoutEffect(() => {
     if (light === undefined) return;
-    light.color = new Color().fromString(color);
-    light.intensity = lightIntensity(intensity);
-    // The light travels from the sun toward the ground.
-    aimLight(light.entity, -direction[0], -direction[1], -direction[2]);
-  }, [light, color, intensity, direction]);
-
-  useLayoutEffect(() => {
-    if (light === undefined) return;
     light.castShadows = shadowMapSize > 0;
     if (shadowMapSize === 0) {
       light.shadowBounds = null;
@@ -101,7 +88,17 @@ export function Sun({ direction, color, intensity }: SunProps) {
   }, [light, shadowMapSize]);
 
   useFrame(({ camera }) => {
-    if (light === undefined || shadowMapSize === 0) return;
+    if (light === undefined) return;
+    // The light of the hour: its color, its strength, and where it comes from.
+    const [r, g, b] = SKY.lightColor;
+    LIGHT_COLOR.set(r, g, b, 1);
+    light.color = LIGHT_COLOR;
+    light.intensity = lightIntensity(SKY.lightIntensity);
+    // The light travels from the sun (or the moon) toward the ground.
+    const [x, y, z] = SKY.lightDirection;
+    aimLight(light.entity, -x, -y, -z);
+
+    if (shadowMapSize === 0) return;
     // The point on the ground the camera looks at, no farther than the shadow focus distance.
     VIEW.copy(camera.forward);
     CAMERA.copy(camera.getPosition());

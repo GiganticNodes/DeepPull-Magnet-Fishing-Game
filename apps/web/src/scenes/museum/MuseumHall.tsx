@@ -2,7 +2,7 @@ import { useParent } from '@playcanvas/react/hooks';
 import { Suspense, useLayoutEffect, useMemo, useState } from 'react';
 
 import { useSlotModel } from '../../assets/loaders.ts';
-import { modelSlotOf } from '../../assets/manifest.ts';
+import { modelSlotOf, type ModelSlotId } from '../../assets/manifest.ts';
 import { finestBounds, modelLevels } from '../../assets/model-levels.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -32,15 +32,34 @@ export interface MuseumHallProps {
   readonly shape?: HallShape;
 }
 
-/** Every copy of one module of the hall as instanced batches, one per level of detail. */
-function ModuleBatch({
-  module,
+/**
+ * Every copy of one model as instanced batches, one per level of detail (`LevelInstances`): the
+ * modules of the hall, and the cases, pedestals, and plaque frames of the interior. Suspends
+ * while the model loads; renders nothing for a slot without a file.
+ */
+export function InstancedModel({
+  slot,
   poses,
 }: {
-  readonly module: HallModule;
+  readonly slot: ModelSlotId;
   readonly poses: readonly InstancePose[];
 }) {
-  const model = useSlotModel(HALL_MODULE_SLOTS[module]);
+  if (!modelSlotOf(slot).available || poses.length === 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <LoadedBatch slot={slot} poses={poses} />
+    </Suspense>
+  );
+}
+
+function LoadedBatch({
+  slot,
+  poses,
+}: {
+  readonly slot: ModelSlotId;
+  readonly poses: readonly InstancePose[];
+}) {
+  const model = useSlotModel(slot);
   const { app } = useEngine();
   const parent = useParent();
   const [batch, setBatch] = useState<LevelInstances | undefined>(undefined);
@@ -51,7 +70,7 @@ function ModuleBatch({
     const levels = modelLevels(app.graphicsDevice, probe);
     const radius = finestBounds(probe).radius;
     probe.destroy();
-    const made = new LevelInstances(app, `museum-${module}`, levels, poses, radius);
+    const made = new LevelInstances(app, `instanced-${slot}`, levels, poses, radius);
     parent.addChild(made.group);
     setBatch(made);
     return () => {
@@ -59,7 +78,7 @@ function ModuleBatch({
       made.dispose();
       destroyLevels(levels);
     };
-  }, [app, parent, model, module, poses]);
+  }, [app, parent, model, slot, poses]);
   useFrame(({ camera }) => {
     if (batch === undefined) return;
     const preset = QUALITY_PRESETS[useWorldStore.getState().quality];
@@ -71,10 +90,9 @@ function ModuleBatch({
 
 /**
  * The museum hall assembled from its modules (`museumHallLayout`): the walls, the doorway, and
- * the columns, each module type one set of instanced batches. Mount it in the museum interior
- * scene; nothing mounts it yet, because the museum is a panel of the game board today. A module
- * whose model the asset pipeline has not shipped is left out. The batches draw at world
- * matrices, so mount it under an entity at the world origin.
+ * the columns, each module type one set of instanced batches, as the museum interior shows it
+ * (`MuseumInterior`). A module whose model the asset pipeline has not shipped is left out. The
+ * batches draw at world matrices, so mount it under an entity at the world origin.
  */
 export function MuseumHall({ origin, floorY = 0, shape = MUSEUM_HALL }: MuseumHallProps) {
   const poses = useMemo(() => {
@@ -92,13 +110,9 @@ export function MuseumHall({ origin, floorY = 0, shape = MUSEUM_HALL }: MuseumHa
 
   return (
     <>
-      {(Object.keys(poses) as HallModule[]).map((module) =>
-        modelSlotOf(HALL_MODULE_SLOTS[module]).available ? (
-          <Suspense key={module} fallback={null}>
-            <ModuleBatch module={module} poses={poses[module]} />
-          </Suspense>
-        ) : null,
-      )}
+      {(Object.keys(poses) as HallModule[]).map((module) => (
+        <InstancedModel key={module} slot={HALL_MODULE_SLOTS[module]} poses={poses[module]} />
+      ))}
     </>
   );
 }

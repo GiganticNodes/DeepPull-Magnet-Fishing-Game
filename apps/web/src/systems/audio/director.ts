@@ -4,6 +4,9 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import { useRecordBookStore } from '../../state/record-book.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import { playerState } from '../../entities/player/player-state.ts';
+import { vehicleTelemetry } from '../driving/telemetry.ts';
+import type { WorldArea } from '../world-sync.ts';
 import {
   castTool,
   openingCue,
@@ -14,6 +17,7 @@ import {
   type SoundCue,
 } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
+import { heardArea } from './heard-place.ts';
 import { onOutdoorConditions, onSoundRequest, outdoorConditions } from './sound-bus.ts';
 import { soundscapeOf } from './soundscape.ts';
 
@@ -21,8 +25,12 @@ import { soundscapeOf } from './soundscape.ts';
  * Connects the game to the audio engine: the settings volumes, the music and ambience of the
  * place, the sounds of chain actions and of the player's own decrypted results, the panels, the
  * clicks of the interface, and the sounds other code asks for. Everything is a store
- * subscription or a DOM listener: nothing runs per frame, and a quiet game does no work.
+ * subscription or a DOM listener, but for a look twice a second at where the player stands:
+ * nothing runs per frame.
  */
+
+/** How often the director looks where the player stands, in milliseconds. */
+const HEARD_PLACE_MS = 500;
 
 /** The interface elements whose press clicks. */
 const CLICKABLE = 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])';
@@ -53,13 +61,25 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
   );
   engine.setVolumes(useSettingsStore.getState().volume);
 
-  // The music and ambience of the place.
+  // The music and ambience of the place the player stands in (`heard-place.ts`), looked at a
+  // few times per second: the walk and the drive move between places without a store change.
   let scene: readonly SoundSlotId[] = [];
+  let heard: WorldArea | undefined;
+  const heardNow = (): WorldArea => {
+    const world = useWorldStore.getState();
+    return heardArea(
+      world.area,
+      world.mode,
+      { present: playerState.onFoot, x: playerState.x, z: playerState.z },
+      vehicleTelemetry,
+    );
+  };
   const updateScene = (): void => {
     const world = useWorldStore.getState();
+    heard = heardNow();
     const next = soundscapeOf({
-      area: world.area,
-      destination: world.trip?.to,
+      area: heard,
+      destination: world.trip?.to ?? (world.area === 'road' ? undefined : world.area),
       panel: usePlayerStore.getState().panel,
       conditions: outdoorConditions(),
     });
@@ -73,6 +93,12 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
     }),
     onOutdoorConditions(updateScene),
   );
+  const placeTimer = setInterval(() => {
+    if (heardNow() !== heard) updateScene();
+  }, HEARD_PLACE_MS);
+  stops.push(() => {
+    clearInterval(placeTimer);
+  });
   updateScene();
 
   // Chain actions, phase by phase (PRD 13.3). An action seen at the start plays its loop but

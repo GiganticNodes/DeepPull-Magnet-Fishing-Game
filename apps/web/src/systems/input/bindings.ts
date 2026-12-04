@@ -11,6 +11,7 @@ export const ACTION_LABELS: Readonly<Record<InputAction, string>> = {
   back: 'Back',
   left: 'Left',
   right: 'Right',
+  run: 'Run',
   interact: 'Interact',
   inventory: 'Inventory',
   map: 'Map',
@@ -19,7 +20,11 @@ export const ACTION_LABELS: Readonly<Record<InputAction, string>> = {
   debug: 'Debug overlay',
 };
 
-/** Keys that only modify another key: they cannot be bound alone. */
+/**
+ * Keys that only modify another key: they cannot be bound alone, except Shift to the held
+ * actions in `MODIFIER_FRIENDLY` (the game ignores keys pressed with Ctrl, Alt, or Meta, so
+ * those never could play; Shift can).
+ */
 const MODIFIER_CODES: ReadonlySet<string> = new Set([
   'ShiftLeft',
   'ShiftRight',
@@ -36,6 +41,12 @@ const MODIFIER_CODES: ReadonlySet<string> = new Set([
   'FnLock',
 ]);
 
+/** The Shift keys, which a held action such as run may take. */
+const SHIFT_CODES: ReadonlySet<string> = new Set(['ShiftLeft', 'ShiftRight']);
+
+/** Actions a Shift key may be bound to: run is held with a finger that also steers. */
+const MODIFIER_FRIENDLY: ReadonlySet<InputAction> = new Set<InputAction>(['run']);
+
 /** The key that cancels a capture. It can still be bound by resetting to the defaults. */
 export const CANCEL_CODE = 'Escape';
 
@@ -46,11 +57,26 @@ export type CaptureOutcome =
   /** A modifier on its own, or a key with Ctrl, Alt, or Meta: wait for another key. */
   | { readonly kind: 'ignore' };
 
-/** Reads a key press made while the settings wait for a key. */
+/**
+ * Reads a key press made while the settings wait for a key.
+ *
+ * @param action The action that waits for the key: run may take a Shift key, nothing else may.
+ */
 export function captureOutcome(
   event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'metaKey'>,
+  action?: InputAction,
 ): CaptureOutcome {
   if (event.code === CANCEL_CODE) return { kind: 'cancel' };
+  if (
+    action !== undefined &&
+    MODIFIER_FRIENDLY.has(action) &&
+    SHIFT_CODES.has(event.code) &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey
+  ) {
+    return { kind: 'bind', code: event.code };
+  }
   if (event.code === '' || MODIFIER_CODES.has(event.code)) return { kind: 'ignore' };
   // The game ignores keys with these modifiers, so a key bound with one would never play.
   if (event.ctrlKey || event.altKey || event.metaKey) return { kind: 'ignore' };
@@ -79,6 +105,8 @@ const NAMED_KEYS: Readonly<Record<string, string>> = {
   ArrowDown: 'Down',
   ArrowLeft: 'Left',
   ArrowRight: 'Right',
+  ShiftLeft: 'Left Shift',
+  ShiftRight: 'Right Shift',
   Escape: 'Esc',
   Space: 'Space',
   Enter: 'Enter',

@@ -23,8 +23,10 @@ import { formatCoins, formatPercent, formatWeight } from '../../lib/format.ts';
 import { detectorOf } from '../../systems/lake-tools.ts';
 import { tankShare } from '../../systems/shop-offers.ts';
 import { vehicleOf } from '../../systems/travel.ts';
+import { Minimap } from './Minimap.tsx';
 import { GasWarning } from './SessionGas.tsx';
 import { TransactionChip } from './TransactionChip.tsx';
+import { WorldClock } from './WorldClock.tsx';
 
 /** A value that is still being decrypted: a turning ring, named for screen readers. */
 function Decrypting() {
@@ -136,11 +138,20 @@ function TabMarks() {
 }
 
 /**
- * The HUD (ADR 0004): the player's values at the top left, the transaction chip and the time of
- * day at the top right, and between them whatever the game board puts there (the trip under
- * way, the season start). The gas warning shows only when the session key runs low.
+ * The HUD (ADR 0004): the player's values at the top left; at the top right the transaction
+ * chip and the time of day, with the minimap under them; and between them whatever the game
+ * board puts there (the trip under way, the season start). The gas warning shows only when the
+ * session key runs low.
+ *
+ * @param panelOpen True while a panel covers the world: the minimap stops drawing.
  */
-export function Hud({ children }: { readonly children?: ReactNode }) {
+export function Hud({
+  children,
+  panelOpen = false,
+}: {
+  readonly children?: ReactNode;
+  readonly panelOpen?: boolean;
+}) {
   return (
     <div className="dp-top">
       <section className="dp-hud" aria-label="Your angler">
@@ -151,9 +162,13 @@ export function Hud({ children }: { readonly children?: ReactNode }) {
         <GasWarning />
       </section>
       <div className="dp-top__center">{children}</div>
-      <div className="dp-status">
-        <TabMarks />
-        <TransactionChip />
+      <div className="dp-top__side">
+        <div className="dp-status">
+          <TabMarks />
+          <TransactionChip />
+          <WorldClock />
+        </div>
+        <Minimap hidden={panelOpen} />
       </div>
     </div>
   );

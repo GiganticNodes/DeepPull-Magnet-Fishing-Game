@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
+import { cosmeticThumbnail, vehicleThumbnail } from '../../assets/icons.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction, type TransactionState } from '../../chain/transaction-machine.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
@@ -15,6 +16,8 @@ import {
   slotOptions,
   wardrobeSlots,
 } from '../../knowledge/cosmetics.ts';
+import { StallIcon, StickerIcon } from '../icons.tsx';
+import { ThingThumb } from '../thumbs.tsx';
 
 /** The id that empties a slot. */
 const NOTHING = 0;
@@ -66,8 +69,23 @@ function SlotRow({
   const bare = choices.length === 1 && equippedId === NOTHING;
   const failure = change !== undefined && state.phase === 'failed' ? state.failure : undefined;
 
+  // What the slot shows now; an empty paint or sticker slot shows its vehicle, quieter.
+  const picture =
+    current !== undefined
+      ? cosmeticThumbnail(current)
+      : slot.vehicleClass === undefined
+        ? undefined
+        : vehicleThumbnail(slot.vehicleClass);
   return (
     <Row
+      media={
+        <ThingThumb
+          picture={picture}
+          alt={current === undefined ? label : current.name}
+          fallback={slot.category === 'sticker' ? <StickerIcon /> : <StallIcon />}
+          dimmed={current === undefined}
+        />
+      }
       label={label}
       value={current === undefined ? 'Nothing' : current.name}
       meta={bare ? whereSold(slot) : undefined}

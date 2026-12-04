@@ -12,14 +12,20 @@ import {
 
 import { formatWeight } from '../lib/format.ts';
 import type { OwnRecord, OwnScan } from '../state/record-book.ts';
+import { isNightAt } from '../systems/time-of-day/clock.ts';
+import { isRainingAt } from '../systems/weather/weather.ts';
 import { heldItem } from './inventory.ts';
 import { JOURNAL_SUBJECTS, findCounts } from './journal.ts';
 import { scanWindow } from './signals.ts';
+import { WILDLIFE_SPECIES } from './wildlife.ts';
 
 /**
  * The badges of PRD 8.16, computed in the client from the player's own decrypted history and
- * public data. They are private and never sent anywhere. The badges that need the open world
- * (time of day, weather, wildlife) are listed as locked until it arrives.
+ * public data. They are private and never sent anywhere. Night Owl and Rainmaker read the block
+ * time of the player's own casts through the in game clock and the weather schedule of the
+ * living world (`systems/time-of-day`, `systems/weather`), which are pure functions of the chain
+ * clock: the sky the player saw while casting is the sky the badge counts. Naturalist counts the
+ * species of the wildlife journal the player has seen (`knowledge/wildlife.ts`).
  */
 
 /** Every badge in the order of PRD 8.16. */
@@ -54,8 +60,6 @@ export interface BadgeState {
   /** What earns the badge, in words. */
   readonly condition: string;
   readonly earned: boolean;
-  /** True for a badge that needs the open world: it cannot be earned yet. */
-  readonly locked: boolean;
   /** For a badge that counts something. */
   readonly progress?: BadgeProgress;
 }
@@ -72,6 +76,8 @@ export interface BadgeInput {
   readonly castsPerLake: readonly number[];
   /** Block time the Bomb Disposal Kit was bought. Undefined while the player has none. */
   readonly bombKitSince: number | undefined;
+  /** How many species of the wildlife journal the player has seen. */
+  readonly wildlifeSeen: number;
 }
 
 /** Junk items to catch for Junk Collector. */
@@ -127,7 +133,10 @@ const TEXT: Readonly<Record<BadgeId, { readonly title: string; readonly conditio
     title: 'Archivist',
     condition: `Find all ${JOURNAL_SUBJECTS.length} entries of the item journal.`,
   },
-  naturalist: { title: 'Naturalist', condition: 'Complete the wildlife journal.' },
+  naturalist: {
+    title: 'Naturalist',
+    condition: `See all ${WILDLIFE_SPECIES.length} species of the wildlife journal.`,
+  },
 };
 
 /** A detector reading of one cell. */
@@ -175,6 +184,10 @@ interface Tally {
   readonly defused: number;
   readonly secondTry: boolean;
   readonly signalCatches: number;
+  /** A cast at night on the in game clock. */
+  readonly nightCast: boolean;
+  /** A cast while it rained. */
+  readonly rainCast: boolean;
 }
 
 function tallyOf(input: BadgeInput): Tally {
@@ -188,8 +201,13 @@ function tallyOf(input: BadgeInput): Tally {
   let defused = 0;
   let secondTry = false;
   let signalCatches = 0;
+  let nightCast = false;
+  let rainCast = false;
 
   for (const record of input.records) {
+    // Every cast counts for the sky badges, whatever it brought up.
+    if (!nightCast && isNightAt(record.timestamp)) nightCast = true;
+    if (!rainCast && isRainingAt(record.timestamp)) rainCast = true;
     const key = cellKey(record.lakeId, record.cell);
     const previous = lastCast.get(key);
     lastCast.set(key, record);
@@ -224,11 +242,22 @@ function tallyOf(input: BadgeInput): Tally {
     }
   }
 
-  return { caught, junk, safesOpened, heavyLift, legendary, defused, secondTry, signalCatches };
+  return {
+    caught,
+    junk,
+    safesOpened,
+    heavyLift,
+    legendary,
+    defused,
+    secondTry,
+    signalCatches,
+    nightCast,
+    rainCast,
+  };
 }
 
 function reached(id: BadgeId, earned: boolean): BadgeState {
-  return { id, ...TEXT[id], earned, locked: false };
+  return { id, ...TEXT[id], earned };
 }
 
 function counted(id: BadgeId, current: number, target: number): BadgeState {
@@ -236,13 +265,8 @@ function counted(id: BadgeId, current: number, target: number): BadgeState {
     id,
     ...TEXT[id],
     earned: current >= target,
-    locked: false,
     progress: { current: Math.min(current, target), target },
   };
-}
-
-function locked(id: BadgeId): BadgeState {
-  return { id, ...TEXT[id], earned: false, locked: true };
 }
 
 /** Every badge of PRD 8.16 in its order, with what the player earned so far. */
@@ -261,10 +285,10 @@ export function badgesOf(input: BadgeInput): BadgeState[] {
     reached('legendHunter', tally.legendary),
     reached('secondTry', tally.secondTry),
     counted('signalReader', tally.signalCatches, SIGNAL_READER_TARGET),
-    locked('nightOwl'),
-    locked('rainmaker'),
+    reached('nightOwl', tally.nightCast),
+    reached('rainmaker', tally.rainCast),
     counted('archivist', found, JOURNAL_SUBJECTS.length),
-    locked('naturalist'),
+    counted('naturalist', input.wildlifeSeen, WILDLIFE_SPECIES.length),
   ];
 }
 

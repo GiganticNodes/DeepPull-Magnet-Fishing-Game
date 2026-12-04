@@ -53,3 +53,18 @@ export const KeyIcon = createIcon(
     <path d="M11 12h9.5M17.5 12v3M20.5 12v2.5" />
   </>,
 );
+
+/** A sticker without a picture: a square label with a peeled corner. */
+export const StickerIcon = createIcon(
+  'sticker',
+  <>
+    <path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7l-6 6h-7a2 2 0 0 1-2-2z" />
+    <path d="M19.5 13.5h-4a2 2 0 0 0-2 2v4" />
+  </>,
+);
+
+/** Fireflies in the wildlife journal: a small glowing spark. */
+export const SparkIcon = createIcon(
+  'spark',
+  <path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />,
+);

@@ -1,14 +1,20 @@
 import { useParent } from '@playcanvas/react/hooks';
 import { Vec3, type Entity } from 'playcanvas';
-import { Suspense, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useFrame } from '../engine/host/engine-context.ts';
 import { splitBlendPasses } from '../engine/scene/blend-passes.ts';
 import { useWorldStore } from '../state/world-store.ts';
 import { QUALITY_PRESETS } from '../systems/quality.ts';
-import { useSlotModel } from './loaders.ts';
+import { useReducedMotion } from '../systems/use-reduced-motion.ts';
+import { noteStandIn } from './fallback-report.ts';
+import { modelTracks, useSlotModel } from './loaders.ts';
 import { modelSlotOf, type ModelSlotId } from './manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from './model-levels.ts';
+import { SlotClips } from './slot-clips.ts';
+
+/** Farther than this from the camera a model's clips hold their pose, in meters. */
+const CLIP_METERS = 60;
 
 export interface ModelSlotProps {
   readonly id: ModelSlotId;
@@ -19,7 +25,23 @@ export interface ModelSlotProps {
   readonly castShadows?: boolean;
   /** Whether the model receives shadows. Off by default, as three's meshes were. */
   readonly receiveShadows?: boolean;
-  /** The primitive placeholder, shown while the slot has no file or while the file loads. */
+  /**
+   * Called with the clips of the placed model once it is placed (undefined for a model without
+   * clips), and with undefined when the placement goes. A model with an `idle` clip idles on its
+   * own; the caller picks other clips through the handle. The slot advances the clips.
+   */
+  readonly onClips?: (clips: SlotClips | undefined) => void;
+  /**
+   * Called with the root entity of the placed model once it is placed, for callers that move
+   * named nodes of the model (a vehicle's wheels and door); the cleanup it returns runs before
+   * the placement goes.
+   */
+  readonly onPlace?: (root: Entity) => (() => void) | undefined;
+  /**
+   * The primitive placeholder, shown only while the asset pipeline has shipped no file for the
+   * slot (the stand-in check lists it, `fallback-report.ts`). Never shown while the file loads
+   * or after it failed: the slot then draws nothing.
+   */
   readonly children: ReactNode;
 }
 
@@ -28,6 +50,8 @@ interface Placement {
   readonly root: Entity;
   readonly levels: LevelSwitch;
   readonly radius: number;
+  /** The clips of a skinned model, undefined when the file has none. */
+  readonly clips: SlotClips | undefined;
 }
 
 // Scratch vectors of the level choice: frame callbacks run one at a time.
@@ -38,51 +62,96 @@ function LoadedModel({
   id,
   castShadows = false,
   receiveShadows = false,
-  children,
-}: ModelSlotProps) {
+  onClips,
+  onPlace,
+}: Omit<ModelSlotProps, 'children'>) {
   const model = useSlotModel(id);
   const parent = useParent();
+  const reducedMotion = useReducedMotion();
   const [placement, setPlacement] = useState<Placement | undefined>(undefined);
+  // The latest callback, so a new function each render never places the model again.
+  const onClipsRef = useRef(onClips);
+  useLayoutEffect(() => {
+    onClipsRef.current = onClips;
+  });
+  const onPlaceRef = useRef(onPlace);
+  useLayoutEffect(() => {
+    onPlaceRef.current = onPlace;
+  });
 
   // Each mount gets its own entity tree: one entity can only hang in one place of the scene. It
   // is made in an effect, not during render, so StrictMode's second mount builds a fresh one.
   useLayoutEffect(() => {
-    if (model === undefined) return undefined;
+    if (model === undefined) {
+      // The file failed to load: nothing is drawn, and the stand-in check lists the slot.
+      noteStandIn(id, 'failed');
+      return undefined;
+    }
     const root = model.instantiateRenderEntity({ castShadows, receiveShadows });
     // Blended two sided parts (vehicle glass) draw back faces, then front faces, as in three.
     splitBlendPasses(root);
     parent.addChild(root);
-    setPlacement({ root, levels: new LevelSwitch(root), radius: finestBounds(root).radius });
+    // Each placement idles from its own point of the loop, so copies never move as one.
+    const tracks = modelTracks(model);
+    const clips =
+      tracks.length > 0 ? new SlotClips(root, tracks, { phase: Math.random() }) : undefined;
+    setPlacement({ root, levels: new LevelSwitch(root), radius: finestBounds(root).radius, clips });
+    onClipsRef.current?.(clips);
+    const unplace = onPlaceRef.current?.(root);
     return () => {
+      unplace?.();
+      onClipsRef.current?.(undefined);
       setPlacement(undefined);
+      clips?.destroy();
       root.destroy();
     };
-  }, [model, parent, castShadows, receiveShadows]);
+  }, [id, model, parent, castShadows, receiveShadows]);
 
   // One level of detail at a time, by the distance from the camera (ADR 0008).
-  useFrame(({ camera }) => {
-    if (placement === undefined || placement.levels.count === 0) return;
+  // The clips run while the model is near enough to be seen moving; with less motion asked
+  // for, the figure holds still.
+  useFrame(({ camera }, delta) => {
+    if (placement === undefined) return;
+    if (placement.levels.count === 0 && placement.clips === undefined) return;
     MODEL.copy(placement.root.getPosition());
     CAMERA.copy(camera.getPosition());
-    const { lodDistances } = QUALITY_PRESETS[useWorldStore.getState().quality];
-    placement.levels.update(CAMERA.distance(MODEL), levelSwitches(placement.radius, lodDistances));
+    const distance = CAMERA.distance(MODEL);
+    if (placement.levels.count > 0) {
+      const { lodDistances } = QUALITY_PRESETS[useWorldStore.getState().quality];
+      placement.levels.update(distance, levelSwitches(placement.radius, lodDistances));
+    }
+    if (placement.clips !== undefined && distance < CLIP_METERS) {
+      placement.clips.paused = reducedMotion;
+      placement.clips.update(delta);
+    }
   });
 
-  return placement === undefined ? children : null;
+  return null;
+}
+
+/** The placeholder of a slot without a shipped file, noted for the stand-in check. */
+function Unshipped({ id, children }: { readonly id: ModelSlotId; readonly children: ReactNode }) {
+  useEffect(() => {
+    noteStandIn(id, 'unshipped');
+  }, [id]);
+  return children;
 }
 
 /**
- * A model of the manifest under the parent entity, or its placeholder (open world plan ruling
- * 6). Use it for single models; repeated props take the meshes of `modelLevels` into instancing.
- * A model with levels of detail shows one level, chosen by its distance from the camera.
+ * A model of the manifest under the parent entity (open world plan ruling 6). Use it for single
+ * models; repeated props take the meshes of `modelLevels` into instancing. While its file loads
+ * the slot draws nothing, never a primitive stand-in: the loading screen covers the start
+ * (`systems/world-readiness.ts`), and a model streamed in later simply appears. Only a slot whose
+ * file is not shipped draws its placeholder (`children`). A model with levels of detail shows
+ * one level, chosen by its distance from the camera. A skinned model with clips plays them
+ * (`SlotClips`): its `idle` from the moment it is placed, other clips as the caller asks through
+ * `onClips`.
  */
 export function ModelSlot({ id, children, ...shadows }: ModelSlotProps) {
-  if (!modelSlotOf(id).available) return children;
+  if (!modelSlotOf(id).available) return <Unshipped id={id}>{children}</Unshipped>;
   return (
-    <Suspense fallback={children}>
-      <LoadedModel id={id} {...shadows}>
-        {children}
-      </LoadedModel>
+    <Suspense fallback={null}>
+      <LoadedModel id={id} {...shadows} />
     </Suspense>
   );
 }

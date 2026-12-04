@@ -7,6 +7,7 @@ import {
   fuelPumpsInStation,
   lampHeadParts,
   lampPostParts,
+  merchantCounterParts,
 } from './buildings.ts';
 import {
   mergeParts,
@@ -19,8 +20,10 @@ import {
 import {
   BENCH_POSES,
   LAMP_POSES,
+  MERCHANT_COUNTER,
   SQUARE_RADIUS_METERS,
   TOWN_BUILDINGS,
+  TOWN_CHARACTER_POSES,
   localToWorld,
   townBuilding,
   type TownBuilding,
@@ -42,6 +45,24 @@ const PATH_WIDTH = 2.6;
 const PATHS_TO: readonly TownBuildingId[] = ['scrap-shop', 'workshop-garage', 'museum'];
 
 const TOWN = placeOf(0);
+/** The merchant at his counter, which stands in his frame. */
+const MERCHANT = TOWN_CHARACTER_POSES.merchant;
+
+/**
+ * Where the merchant's counter stands in the world: the centre of its base, turned as the
+ * merchant is. The counter's model (`merchant-counter`, C-207) has its origin there, its front
+ * toward the customer (+Z of the merchant's frame).
+ */
+export function merchantCounterPose(): { x: number; z: number; heading: number } {
+  const { x, back, front } = MERCHANT_COUNTER;
+  return { ...localToWorld(MERCHANT, x, (back + front) / 2), heading: MERCHANT.heading };
+}
+
+/** The counter's placeholder parts in the counter's own frame, its base centre at the origin. */
+export function merchantCounterFallback(): Part[] {
+  const { x, back, front } = MERCHANT_COUNTER;
+  return placeParts(merchantCounterParts(), [-x, 0, -(back + front) / 2]);
+}
 
 /** A flat strip from the edge of the square to the front of a building. */
 function pathTo(building: TownBuilding): Part {
@@ -61,7 +82,10 @@ function pathTo(building: TownBuilding): Part {
   };
 }
 
-/** The square, its paths, and its benches, in world coordinates: one static mesh. */
+/**
+ * The square and its paths, in world coordinates: one static mesh. The benches (`bench`) and
+ * the merchant's counter are drawn on their own, by their models (`TownArea`, `MerchantCounter`).
+ */
 export function squareParts(): Part[] {
   return [
     {
@@ -72,7 +96,6 @@ export function squareParts(): Part[] {
       color: TOWN_COLORS.paving,
     },
     ...PATHS_TO.map((id) => pathTo(townBuilding(id))),
-    ...BENCH_POSES.flatMap((pose) => placeParts(benchParts(), [pose.x, 0, pose.z], pose.heading)),
   ];
 }
 
@@ -82,6 +105,10 @@ export interface TownModels {
     readonly geometry: MergedParts;
   }[];
   readonly square: MergedParts;
+  /** The merchant's counter in its own frame, drawn until its model is shipped. */
+  readonly counter: MergedParts;
+  /** A bench in its own frame, drawn only while the `bench` model is not shipped. */
+  readonly bench: MergedParts;
   readonly pump: MergedParts;
   readonly lampPost: MergedParts;
   readonly lampHead: MergedParts;
@@ -94,6 +121,8 @@ export function buildTownModels(): TownModels {
       geometry: mergeParts(buildingParts(building)),
     })),
     square: mergeParts(squareParts()),
+    counter: mergeParts(merchantCounterFallback()),
+    bench: mergeParts(benchParts()),
     pump: mergeParts(fuelPumpParts()),
     lampPost: mergeParts(lampPostParts()),
     lampHead: mergeParts(lampHeadParts()),
@@ -112,19 +141,56 @@ function worldBox(box: SolidBox, pose: { x: number; z: number; heading: number }
   };
 }
 
-/** Every collider of Town: the solid parts of the buildings, the pumps, the benches, the lamps. */
-export function townColliders(): TownCollider[] {
+/**
+ * The colliders of one building's placeholder: its solid parts, and the pumps of the fuel
+ * station. A building whose model is in the scene collides with its model's walls instead
+ * (`TownSolids`).
+ */
+export function townBuildingColliders(building: TownBuilding): TownCollider[] {
+  return solidBoxes(
+    building.kind === 'fuelStation'
+      ? [...buildingParts(building), ...fuelPumpsInStation()]
+      : buildingParts(building),
+  ).map((box) => worldBox(box, building.pose));
+}
+
+/**
+ * The merchant's counter as one solid block, in his frame: its whole footprint from the ground to
+ * its top, as the model (C-207) and its placeholder stand. The model is a closed counter on the
+ * customer side and an open set of shelves on his side, which nobody walks into.
+ */
+export function merchantCounterCollider(): SolidBox {
+  const { x, back, front, width, top } = MERCHANT_COUNTER;
+  return {
+    center: [x, top / 2, (back + front) / 2],
+    half: [width / 2, top / 2, (front - back) / 2],
+    turn: 0,
+  };
+}
+
+/**
+ * The colliders of the street lamps and the merchant's counter of Town. The benches collide by
+ * their model (`TownSolids`), or by `benchPlaceholderColliders` while it is not shipped.
+ */
+export function townFurnitureColliders(): TownCollider[] {
   const lamp: SolidBox = { center: [0, 2.2, 0], half: [0.15, 2.2, 0.15], turn: 0 };
   return [
-    ...TOWN_BUILDINGS.flatMap((building) =>
-      solidBoxes(
-        building.kind === 'fuelStation'
-          ? [...buildingParts(building), ...fuelPumpsInStation()]
-          : buildingParts(building),
-      ).map((box) => worldBox(box, building.pose)),
-    ),
-    ...BENCH_POSES.flatMap((pose) => solidBoxes(benchParts()).map((box) => worldBox(box, pose))),
     ...LAMP_POSES.map((pose) => worldBox(lamp, pose)),
+    worldBox(merchantCounterCollider(), MERCHANT),
+  ];
+}
+
+/** The colliders of the benches' placeholder parts, for a world without the `bench` model. */
+export function benchPlaceholderColliders(): TownCollider[] {
+  return BENCH_POSES.flatMap((pose) => solidBoxes(benchParts()).map((box) => worldBox(box, pose)));
+}
+
+/** Every collider of Town: the solid parts of the buildings, the pumps, the benches, the lamps. */
+export function townColliders(): TownCollider[] {
+  return [
+    ...TOWN_BUILDINGS.flatMap(townBuildingColliders),
+    ...townFurnitureColliders(),
+    ...benchPlaceholderColliders(),
   ];
 }
 

@@ -10,6 +10,7 @@ import {
   type MountedLocation,
 } from '../../state/location-store.ts';
 import { frameOf, frameToWorld, parseLocation } from '../locations/location-data.ts';
+import { ROAD_LIFT } from '../terrain/road-mesh.ts';
 import { bridgeOf, pointAlong } from '../world-layout.ts';
 import { bridgeDeckHeight, groundHeight } from './route.ts';
 
@@ -66,9 +67,10 @@ describe('the bridge deck', () => {
     const bridge = bridgeOf(1);
     if (bridge === undefined) throw new Error('The Village Pond road has a bridge.');
     const middle = pointAlong(1, (bridge.start + bridge.end) / 2);
-    // Missing, loading, or failed: the placeholder bridge lies level with the road.
+    // Missing, loading, or failed: the placeholder bridge lies level with the road, and a wheel
+    // rolls on the crown of its planks.
     expect(bridgeCreekDeck()).toBeUndefined();
-    expect(groundHeight(middle.x, middle.z)).toBe(0);
+    expect(groundHeight(middle.x, middle.z)).toBeCloseTo(ROAD_LIFT + 0.05, 3);
     if (!locationAvailable(BRIDGE_CREEK)) return;
     const mounted = mountCreek();
     const deck = bridgeCreekDeck();
@@ -77,7 +79,7 @@ describe('the bridge deck', () => {
     expect(bridgeCreekDeck()).toBe(deck);
     expect(groundHeight(middle.x, middle.z)).toBeCloseTo(1.39, 2);
     useLocationStore.getState().unmount(BRIDGE_CREEK, mounted);
-    expect(groundHeight(middle.x, middle.z)).toBe(0);
+    expect(groundHeight(middle.x, middle.z)).toBeCloseTo(ROAD_LIFT + 0.05, 3);
   });
 
   it.skipIf(!locationAvailable(BRIDGE_CREEK))(
@@ -96,7 +98,8 @@ describe('the bridge deck', () => {
       const bridge = bridgeOf(1);
       if (bridge === undefined) throw new Error('The Village Pond road has a bridge.');
       const before = pointAlong(1, bridge.start - 5);
-      expect(groundHeight(before.x, before.z)).toBe(0);
+      // On the crown of the asphalt before the span.
+      expect(groundHeight(before.x, before.z)).toBeCloseTo(ROAD_LIFT + 0.06, 3);
       // The deck is level over the bridge and both ends meet the road.
       expect(bridgeDeckHeight(0, deck.profile)).toBeCloseTo(1.39, 2);
       expect(Math.abs(bridgeDeckHeight(-20, deck.profile))).toBeLessThan(0.02);

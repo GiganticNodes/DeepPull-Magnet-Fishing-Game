@@ -26,6 +26,7 @@ export type InputAction =
   | 'back'
   | 'left'
   | 'right'
+  | 'run'
   | 'interact'
   | 'inventory'
   | 'map'
@@ -38,6 +39,7 @@ export const INPUT_ACTIONS = [
   'back',
   'left',
   'right',
+  'run',
   'interact',
   'inventory',
   'map',
@@ -50,14 +52,15 @@ export const INPUT_ACTIONS = [
 export type Bindings = Readonly<Record<InputAction, readonly string[]>>;
 
 /**
- * PRD 13.7: WASD or arrows to drive, E to interact, Tab for the inventory, M for the map. F3
- * shows the debug overlay of ADR 0003.
+ * PRD 13.7: WASD or arrows to drive and walk, Shift held to run on foot, E to interact, Tab for
+ * the inventory, M for the map. F3 shows the debug overlay of ADR 0003.
  */
 export const DEFAULT_BINDINGS: Bindings = {
   forward: ['KeyW', 'ArrowUp'],
   back: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
+  run: ['ShiftLeft', 'ShiftRight'],
   interact: ['KeyE'],
   inventory: ['Tab'],
   map: ['KeyM'],
@@ -73,6 +76,10 @@ export const MAX_KEYS_PER_ACTION = 4;
 export type ReducedMotionSetting = 'system' | 'on' | 'off';
 const REDUCED_MOTION_SETTINGS: readonly ReducedMotionSetting[] = ['system', 'on', 'off'];
 
+/** How much rain the world draws: `reduced` keeps fewer streaks and splashes on any preset. */
+export type RainDetail = 'full' | 'reduced';
+export const RAIN_DETAILS = ['full', 'reduced'] as const satisfies readonly RainDetail[];
+
 export interface Settings {
   /** Volume per channel, 0 to 1. */
   readonly volume: Readonly<Record<VolumeChannel, number>>;
@@ -80,13 +87,20 @@ export interface Settings {
   readonly quality: Quality;
   readonly bindings: Bindings;
   readonly reducedMotion: ReducedMotionSetting;
+  readonly rainDetail: RainDetail;
 }
 
 export const DEFAULT_VOLUME: Settings['volume'] = { music: 0.6, sfx: 0.8, ambience: 0.7 };
 
 /** The settings of a first visit, with the quality guessed from the device. */
 export function defaultSettings(quality: Quality): Settings {
-  return { volume: DEFAULT_VOLUME, quality, bindings: DEFAULT_BINDINGS, reducedMotion: 'system' };
+  return {
+    volume: DEFAULT_VOLUME,
+    quality,
+    bindings: DEFAULT_BINDINGS,
+    reducedMotion: 'system',
+    rainDetail: 'full',
+  };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -116,6 +130,7 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
   const volume = isRecord(raw.volume) ? raw.volume : {};
   const bindings = isRecord(raw.bindings) ? raw.bindings : {};
   const reducedMotion = REDUCED_MOTION_SETTINGS.find((setting) => setting === raw.reducedMotion);
+  const rainDetail = RAIN_DETAILS.find((detail) => detail === raw.rainDetail);
   return {
     volume: {
       music: clampVolume(volume.music, fallback.volume.music),
@@ -130,6 +145,7 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
       ]),
     ) as Record<InputAction, readonly string[]>,
     reducedMotion: reducedMotion ?? fallback.reducedMotion,
+    rainDetail: rainDetail ?? fallback.rainDetail,
   };
 }
 
@@ -178,6 +194,7 @@ export interface SettingsState extends Settings {
   readonly bind: (action: InputAction, keys: readonly string[]) => void;
   readonly resetBindings: () => void;
   readonly setReducedMotion: (setting: ReducedMotionSetting) => void;
+  readonly setRainDetail: (detail: RainDetail) => void;
 }
 
 function settingsOf(state: SettingsState): Settings {
@@ -186,6 +203,7 @@ function settingsOf(state: SettingsState): Settings {
     quality: state.quality,
     bindings: state.bindings,
     reducedMotion: state.reducedMotion,
+    rainDetail: state.rainDetail,
   };
 }
 
@@ -220,6 +238,9 @@ export function createSettingsStore(storage: SettingsStorage | undefined, fallba
     },
     setReducedMotion(reducedMotion) {
       set({ reducedMotion });
+    },
+    setRainDetail(rainDetail) {
+      set({ rainDetail });
     },
   }));
   store.subscribe((state) => {

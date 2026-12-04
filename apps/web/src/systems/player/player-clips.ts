@@ -35,6 +35,24 @@ export const PLAYER_CLIPS = [
   'detector_sweep',
   'celebrate',
   'disappointed',
+  // The driver (`systems/driving/boarding.ts`): seated at the wheel, getting in and out of the
+  // starter car (`enter_vehicle`, `exit_vehicle`), the pickup, and the heavy truck (one pair per
+  // seat height), and sliding over to the passenger seat.
+  'drive',
+  'enter_vehicle',
+  'exit_vehicle',
+  'enter_pickup',
+  'exit_pickup',
+  'enter_truck',
+  'exit_truck',
+  'shuffle_seat',
+  // In the water (`water-state.ts`): wading, treading water, the breaststroke, the heads-up
+  // crawl, and pulling out onto a dock or a quay wall.
+  'wade',
+  'swim_idle',
+  'swim',
+  'swim_fast',
+  'climb_out',
 ] as const;
 
 export type PlayerClip = (typeof PLAYER_CLIPS)[number];
@@ -51,10 +69,11 @@ export function isPlayerClip(name: string): name is PlayerClip {
 export const WALK_CLIP_SPEED = 1.4;
 
 /**
- * The ground speed of the jog clip in meters per second when its extras lack one: the on foot
- * speed of the game (`WALK_SPEED`), which the jog is authored for.
+ * The ground speed of the jog clip in meters per second when its extras lack one
+ * (player-character report: 3.8 m/s, the run of 2026-12-04). The run on foot (`RUN_SPEED`) plays
+ * it at its authored speed; the gait phase follows the ground speed, so the soles stay planted.
  */
-export const JOG_CLIP_SPEED = 3.4;
+export const JOG_CLIP_SPEED = 3.8;
 
 /** Seconds of the cross-fade from one clip to the next. */
 export const CROSS_FADE_SECONDS = 0.25;
@@ -68,8 +87,9 @@ export const WALK_STOP_SPEED = 0.15;
 
 /**
  * Between these ground speeds the walk hands over to the jog: below the first only the walk
- * plays, above the second only the jog, and in between both, by a smooth step. A player who
- * sets off or stops passes through the walk; at full speed the figure jogs.
+ * plays, above the second only the jog, and in between both, by a smooth step. The walk on foot
+ * (1.5 m/s) is all walk and the run (3.8 m/s) all jog; a player who starts or stops running
+ * passes through the blend as the pace eases between them.
  */
 export const JOG_BLEND_FROM_SPEED = 1.9;
 export const JOG_BLEND_TO_SPEED = 2.9;
@@ -261,10 +281,24 @@ export function selectPlayerClip(facts: PlayerFacts): PlayerClip {
 /**
  * True for a clip that plays once and then holds its last frame. The throw is one motion per
  * cast; its last frame is the first (the clips are seamless loops), the line held at the hip.
- * Every other clip loops.
+ * Getting in and out of a vehicle are one motion each, from the door to the seat and back, and
+ * so are the slide to the passenger seat and climbing out of the water. Every other clip loops.
  */
+const ONCE_CLIPS: ReadonlySet<PlayerClip> = new Set<PlayerClip>([
+  'cast',
+  'enter_vehicle',
+  'exit_vehicle',
+  'enter_pickup',
+  'exit_pickup',
+  'enter_truck',
+  'exit_truck',
+  'shuffle_seat',
+  'climb_out',
+]);
+
+/** True for a clip that plays once and holds its last frame (`ONCE_CLIPS`). */
 export function playsOnce(clip: PlayerClip): boolean {
-  return clip === 'cast';
+  return ONCE_CLIPS.has(clip);
 }
 
 /** The newest action of a kind among the activities the activity store keeps. */

@@ -69,15 +69,24 @@ function rightAt(lakeId: LakeId, meters: number): { x: number; z: number } {
   return { x: -forward.z, z: forward.x };
 }
 
+/** The width of a road's surface at a distance along it, between its points as the ribbon is. */
+function widthAt(lakeId: LakeId, meters: number): number {
+  const road = roadOf(lakeId);
+  let previous = road[0];
+  for (const point of road) {
+    if (point.meters >= meters) {
+      if (previous === undefined || point.meters === previous.meters) return point.width;
+      const share = (meters - previous.meters) / (point.meters - previous.meters);
+      return previous.width + (point.width - previous.width) * share;
+    }
+    previous = point;
+  }
+  return previous?.width ?? 0;
+}
+
 /** The half width of a road at a distance along it. */
 function halfWidthAt(lakeId: LakeId, meters: number): number {
-  const road = roadOf(lakeId);
-  let nearest = road[0];
-  for (const point of road) {
-    if (point.meters > meters) break;
-    nearest = point;
-  }
-  return (nearest?.width ?? 0) / 2;
+  return widthAt(lakeId, meters) / 2;
 }
 
 /**
@@ -96,6 +105,32 @@ export function besideRoad(
   return { x: center.x + right.x * offset, z: center.z + right.z * offset };
 }
 
+/** Steps of the search for a lamp's setback where the road widens beside it. */
+const LAMP_STEP_METERS = 0.02;
+const LAMP_MAX_STEPS = 200;
+
+/**
+ * A street lamp beside a road (Town's, the roads', and the lots'): `meters` along the curved
+ * center line, on `side`, facing the road at a right angle, `LAMP_SETBACK_METERS` from the
+ * nearest edge of any road surface (where the deck of the bridge meets the wider asphalt, or
+ * near the junction, the nearest edge is not the one straight across), so its arm hangs the
+ * lantern just over the edge line on every bend.
+ */
+export function roadsideLampPose(lakeId: LakeId, meters: number, side: 1 | -1): PropPose {
+  const center = pointAlong(lakeId, meters);
+  const right = rightAt(lakeId, meters);
+  let offset = halfWidthAt(lakeId, meters) + LAMP_SETBACK_METERS;
+  let x = center.x + right.x * side * offset;
+  let z = center.z + right.z * side * offset;
+  for (let step = 0; step < LAMP_MAX_STEPS; step += 1) {
+    if (roadEdgeDistance(x, z) >= LAMP_SETBACK_METERS - LAMP_STEP_METERS / 2) break;
+    offset += LAMP_STEP_METERS;
+    x = center.x + right.x * side * offset;
+    z = center.z + right.z * side * offset;
+  }
+  return { x, z, y: groundHeight(x, z), heading: headingOf(-side * right.x, -side * right.z) };
+}
+
 function nearBridge(lakeId: LakeId, meters: number): boolean {
   const bridge = bridgeOf(lakeId);
   return (
@@ -112,13 +147,11 @@ function areaStart(lakeId: LakeId): number {
 
 function lampAt(lakeId: LakeId, meters: number, side: 1 | -1): PropPose | undefined {
   if (nearBridge(lakeId, meters)) return undefined;
-  const spot = besideRoad(lakeId, meters, side, LAMP_SETBACK_METERS);
-  if (areaAt(spot.x, spot.z) !== undefined) return undefined;
-  if (roadEdgeDistance(spot.x, spot.z) < LAMP_SETBACK_METERS * 0.5) return undefined;
-  const right = rightAt(lakeId, meters);
   // The lamp's arm (+Z) reaches over the road.
-  const heading = headingOf(-side * right.x, -side * right.z);
-  return { x: spot.x, z: spot.z, y: groundHeight(spot.x, spot.z), heading };
+  const lamp = roadsideLampPose(lakeId, meters, side);
+  if (areaAt(lamp.x, lamp.z) !== undefined) return undefined;
+  if (roadEdgeDistance(lamp.x, lamp.z) < LAMP_SETBACK_METERS * 0.5) return undefined;
+  return lamp;
 }
 
 let lamps: readonly PropPose[] | undefined;
@@ -151,14 +184,7 @@ export function lampPosts(): readonly PropPose[] {
       [bridge.start - 3, -1],
       [bridge.end + 3, 1],
     ] as const) {
-      const spot = besideRoad(1, meters, side, LAMP_SETBACK_METERS);
-      const right = rightAt(1, meters);
-      found.push({
-        x: spot.x,
-        z: spot.z,
-        y: groundHeight(spot.x, spot.z),
-        heading: headingOf(-side * right.x, -side * right.z),
-      });
+      found.push(roadsideLampPose(1, meters, side));
     }
   }
   lamps = found;

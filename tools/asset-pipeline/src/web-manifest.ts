@@ -14,6 +14,8 @@ export interface WebManifestData {
   readonly catalogGroups: ReadonlyMap<string, string>;
   /** Cosmetic categories that are models of their own (`WEARABLE_CATEGORIES`). */
   readonly wearableCategories: readonly string[];
+  /** Model slots the game draws far away as baked pictures (`IMPOSTOR_MODELS`); may be empty. */
+  readonly impostorModels: readonly string[];
 }
 
 /** One model slot with the path its file has under the public asset folder. */
@@ -69,6 +71,12 @@ function stringArray(node: ts.Expression, what: string): string[] {
 }
 
 function findConst(source: ts.SourceFile, name: string): ts.Expression {
+  const found = findOptionalConst(source, name);
+  if (found === undefined) throw new TypeError(`The web manifest has no constant ${name}.`);
+  return found;
+}
+
+function findOptionalConst(source: ts.SourceFile, name: string): ts.Expression | undefined {
   for (const statement of source.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const declaration of statement.declarationList.declarations) {
@@ -78,7 +86,7 @@ function findConst(source: ts.SourceFile, name: string): ts.Expression {
       }
     }
   }
-  throw new TypeError(`The web manifest has no constant ${name}.`);
+  return undefined;
 }
 
 /** Reads the slot data out of the manifest source text. Throws when its shape changed. */
@@ -140,7 +148,15 @@ export function parseWebManifest(text: string, fileName = 'manifest.ts'): WebMan
     throw new TypeError(`The web manifest no longer builds slot paths as ${MODEL_PATH_TEMPLATE}.`);
   }
 
-  return { namedModels, catalogGroups, wearableCategories };
+  const impostors = findOptionalConst(source, 'IMPOSTOR_MODELS');
+  const impostorModels = impostors === undefined ? [] : stringArray(impostors, 'IMPOSTOR_MODELS');
+  const namedIds = new Set([...namedModels.values()].flat());
+  for (const id of impostorModels) {
+    if (!namedIds.has(id))
+      throw new TypeError(`IMPOSTOR_MODELS names ${id}, which is no named slot.`);
+  }
+
+  return { namedModels, catalogGroups, wearableCategories, impostorModels };
 }
 
 export async function readWebManifest(file: string): Promise<WebManifestData> {

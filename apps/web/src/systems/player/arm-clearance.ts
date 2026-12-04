@@ -27,29 +27,46 @@ export const OUTWARD_X: Readonly<Record<ArmSide, 1 | -1>> = { left: 1, right: -1
 
 /**
  * Degrees each upper arm turns away from the torso per clip while a vest is worn: the larger
- * of the two vests' needs (`fishing-vest`, `hi-vis-vest`). Measured on 2026-12-04 after the
- * player's arms were lowered to hang naturally, on every second frame of every clip with the
- * turn applied the way `poseArmsClear` applies it: idle 14 and 8, disappointed 12 and 8,
- * celebrate 0 and 8, the strains 25 and 28, crane 25 and 25, winch 28 and 25, reel 32 and 36,
- * detector sweep 28 and 32, cast 32 and more than 40. In the walk and the jog no turn up to 40
- * degrees clears either vest: the armhole edge meets the upper arm next to the shoulder joint,
- * where the turn barely moves it, so those two keep a light turn until the vests' armholes are
- * refitted. The cast keeps the fishing vest's 32, short of the hi-vis vest's need.
+ * of the two vests' needs (`fishing-vest`, `hi-vis-vest`). Measured on 2026-12-04 after both
+ * vests' armholes were refitted to the swept, turned upper arm with a side opening under the
+ * armpit (`_pipeline/wearables_vest.py`), on every second frame of every clip with the turn
+ * applied the way `poseArmsClear` applies it, the smallest turn with no contact (fishing and
+ * hi-vis): idle 14 and 8, jog 16 and 12, cast 16 and 18, disappointed 14 and 10, celebrate 8
+ * and 8, the strains 25 and 28, crane 25 and 25, winch 28 and 25, reel 32 and 36, detector sweep
+ * 28 and 28. The walk clears neither vest up to 36 degrees (18 and 12 contacts there): its arm
+ * swing meets the front panel beside the armhole, which stays closed for the vest's front, so
+ * the walk keeps a light turn.
  */
 export const VEST_ARM_DEGREES: Readonly<Record<PlayerClip, number>> = {
   idle: 14,
   walk: 18,
-  jog: 18,
-  cast: 32,
+  jog: 16,
+  cast: 18,
   reel: 36,
   strain_almost: 28,
   strain_heavy: 28,
   strain_immovable: 28,
   winch: 28,
   crane: 25,
-  detector_sweep: 32,
+  detector_sweep: 28,
   celebrate: 8,
-  disappointed: 12,
+  disappointed: 14,
+  // The driver's hands on the wheel and the door handle: the reel's forward reach, not measured.
+  drive: 25,
+  enter_vehicle: 25,
+  exit_vehicle: 25,
+  enter_pickup: 25,
+  exit_pickup: 25,
+  enter_truck: 25,
+  exit_truck: 25,
+  shuffle_seat: 25,
+  // The water clips, not measured: the wade swings the arms like the walk, the strokes reach
+  // forward and out like the reel, and the climb presses on the deck like the strains.
+  wade: 18,
+  swim_idle: 25,
+  swim: 28,
+  swim_fast: 28,
+  climb_out: 28,
 };
 
 /** The vest angle of a clip in radians, 0 without a vest. */

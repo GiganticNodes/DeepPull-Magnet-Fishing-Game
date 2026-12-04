@@ -1,5 +1,5 @@
 import { placeParts, type Part } from './kit.ts';
-import { FUEL_PUMP_SPOTS, type TownBuilding } from './town-layout.ts';
+import { FUEL_PUMP_SPOTS, MERCHANT_COUNTER, type TownBuilding } from './town-layout.ts';
 
 /**
  * The placeholder models of Town (PRD 15.3 group 3) as parts of the low poly kit, each in the
@@ -54,7 +54,7 @@ function window(x: number, y: number, z: number, width = 1.3, height = 1.1): Par
   ];
 }
 
-/** The scrap and antiques shop: rusty walls, an awning, the counter, and a pile of scrap. */
+/** The scrap and antiques shop: rusty walls, an awning, and a pile of scrap. */
 function shop(): Part[] {
   const front = 3.5;
   const stripes: Part[] = [0, 1, 2, 3, 4].map((index) => ({
@@ -79,16 +79,7 @@ function shop(): Part[] {
     ...stripes,
     { shape: 'box', size: [4.4, 0.9, 0.14], at: [0, 3.35, front + 0.02], color: C.darkWood },
     { shape: 'box', size: [3.8, 0.5, 0.18], at: [0, 3.55, front + 0.02], color: C.brass },
-    // The counter table with the scale.
-    { shape: 'box', size: [2.8, 1, 0.7], at: [0, 0, front + 2.1], color: C.wood, solid: true },
-    { shape: 'box', size: [0.5, 0.06, 0.4], at: [0.8, 1, front + 2.1], color: C.metal },
-    {
-      shape: 'cylinder',
-      size: [0.08, 0.3, 0.08],
-      at: [0.8, 1.06, front + 2.1],
-      color: C.darkMetal,
-    },
-    { shape: 'box', size: [0.7, 0.04, 0.04], at: [0.8, 1.36, front + 2.1], color: C.darkMetal },
+    // The counter with the scale stands in front of the merchant (`merchantCounterParts`).
     // Scrap on the east side.
     { shape: 'cylinder', size: [0.62, 0.9, 0.62], at: [5.9, 0, 1.6], color: C.brick, solid: true },
     { shape: 'cylinder', size: [0.62, 0.9, 0.62], at: [6.0, 0, 0.7], color: C.steelBlue },
@@ -183,6 +174,49 @@ function fuelStation(): Part[] {
     },
     { shape: 'box', size: [1.4, 1.5, 0.16], at: [5.6, 2.6, 5.6], color: C.slate },
     { shape: 'box', size: [1.1, 0.3, 0.2], at: [5.6, 3.6, 5.6], color: C.brass },
+  ];
+}
+
+/**
+ * The merchant's counter, in his frame (his soles at the origin, +Z the way he faces): a wooden
+ * counter with its top at `MERCHANT_COUNTER_TOP` right in front of him, where his `weigh` clip
+ * rests his hand and where the counter scale stands (`systems/town/counter-scale.ts`), reaching
+ * from beside his left hand past the scale on his right. Drawn and solid in front of the shop
+ * whichever shop model stands there: the shop's model has no counter of its own.
+ */
+export function merchantCounterParts(): Part[] {
+  const { x, back, front, width, top } = MERCHANT_COUNTER;
+  const depth = front - back;
+  const middle = (front + back) / 2;
+  return [
+    { shape: 'box', size: [width - 0.1, 0.08, depth - 0.1], at: [x, 0, middle], color: C.darkWood },
+    {
+      shape: 'box',
+      size: [width - 0.06, top - 0.12, depth - 0.06],
+      at: [x, 0.08, middle],
+      color: C.wood,
+      solid: true,
+    },
+    // Two front boards with a seam between them, and a rail under the top.
+    {
+      shape: 'box',
+      size: [width / 2 - 0.05, top - 0.24, 0.02],
+      at: [x - width / 4, 0.12, front - 0.03],
+      color: C.darkWood,
+    },
+    {
+      shape: 'box',
+      size: [width / 2 - 0.05, top - 0.24, 0.02],
+      at: [x + width / 4, 0.12, front - 0.03],
+      color: C.darkWood,
+    },
+    {
+      shape: 'box',
+      size: [width - 0.04, 0.05, 0.03],
+      at: [x, top - 0.1, front - 0.03],
+      color: C.trim,
+    },
+    { shape: 'box', size: [width, 0.04, depth], at: [x, top - 0.04, middle], color: C.darkWood },
   ];
 }
 

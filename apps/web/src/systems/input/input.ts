@@ -13,7 +13,8 @@ import { startGamepadPolling } from './gamepad.ts';
  * same state, which the world reads inside its frame loop without React renders:
  *
  * - `readMove()` gives the movement axes for driving and walking, from -1 to 1.
- * - `isHeld(action)` tells whether an action is held down right now.
+ * - `isHeld(action)` tells whether a held action (a movement key, or run) is down right now,
+ *   from the keyboard or a device that holds it (`setHeldFrom`).
  * - `onAction(action, handler)` runs a handler once per press of a discrete action
  *   (interact, inventory, map, journal, close, debug).
  *
@@ -29,15 +30,39 @@ export interface MoveAxes {
   readonly y: number;
 }
 
+/** Actions that count while their key is down: the four directions, and run on foot. */
+export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'run';
+
 /** Actions that fire once per press. */
-export type DiscreteAction = Exclude<InputAction, 'forward' | 'back' | 'left' | 'right'>;
+export type DiscreteAction = Exclude<InputAction, HeldAction>;
+
+const HELD_ACTIONS: ReadonlySet<InputAction> = new Set<HeldAction>([
+  'forward',
+  'back',
+  'left',
+  'right',
+  'run',
+]);
 
 /** Devices that move with an analog value: a gamepad and the touch joystick. */
 export type AnalogSource = 'stick' | 'gamepad' | 'touch';
 
-const held = new Set<InputAction>();
+/** Keys down now, by key code, with the held action each one holds. */
+const heldKeys = new Map<string, HeldAction>();
+/** Held actions of the devices without keys, per device: a pad's run button. */
+const deviceHeld = new Map<AnalogSource, Set<HeldAction>>();
 const handlers = new Map<DiscreteAction, Set<() => void>>();
 const analog = new Map<AnalogSource, MoveAxes>();
+/** What else lets go when everything is released: a camera drag, a map pan, the pad poller. */
+const resetListeners = new Set<() => void>();
+
+/** The Shift keys: the only held keys whose state every later event reports (`shiftKey`). */
+const SHIFT_CODES: ReadonlySet<string> = new Set(['ShiftLeft', 'ShiftRight']);
+
+function keyHolds(action: HeldAction): boolean {
+  for (const held of heldKeys.values()) if (held === action) return true;
+  return false;
+}
 
 function clampAxis(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -49,8 +74,8 @@ function clampAxis(value: number): number {
  * clamped, so a key and a stick never give more than full speed.
  */
 export function readMove(): MoveAxes {
-  let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
-  let y = (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
+  let x = (keyHolds('right') ? 1 : 0) - (keyHolds('left') ? 1 : 0);
+  let y = (keyHolds('forward') ? 1 : 0) - (keyHolds('back') ? 1 : 0);
   for (const axes of analog.values()) {
     x += axes.x;
     y += axes.y;
@@ -58,9 +83,23 @@ export function readMove(): MoveAxes {
   return { x: clampAxis(x), y: clampAxis(y) };
 }
 
-/** True while the action is held down. */
-export function isHeld(action: InputAction): boolean {
-  return held.has(action);
+/** True while the action is held down, on the keyboard or on any device. */
+export function isHeld(action: HeldAction): boolean {
+  if (keyHolds(action)) return true;
+  for (const actions of deviceHeld.values()) if (actions.has(action)) return true;
+  return false;
+}
+
+/**
+ * Holds or releases a held action from one device, such as the run button of a gamepad. Each
+ * device keeps its own, so releasing the pad's button never releases the Shift key.
+ */
+export function setHeldFrom(source: AnalogSource, action: HeldAction, down: boolean): void {
+  const actions = deviceHeld.get(source) ?? new Set<HeldAction>();
+  if (down) actions.add(action);
+  else actions.delete(action);
+  if (actions.size === 0) deviceHeld.delete(source);
+  else deviceHeld.set(source, actions);
 }
 
 /**
@@ -95,10 +134,39 @@ export function triggerAction(action: DiscreteAction): void {
   for (const handler of [...(handlers.get(action) ?? [])]) handler();
 }
 
-/** Releases everything, for example when the window loses focus. */
+/**
+ * Releases everything: every key, stick, and device hold, and tells the `onInputReset`
+ * listeners, so a camera drag or a map pan ends too. Called whenever the game can no longer see
+ * releases (the window loses focus, the tab hides, a context menu opens, pointer lock ends).
+ */
 export function releaseAll(): void {
-  held.clear();
+  heldKeys.clear();
   analog.clear();
+  deviceHeld.clear();
+  for (const listener of [...resetListeners]) listener();
+}
+
+/**
+ * Runs `listener` each time all input is released (`releaseAll`): for state outside this
+ * module that waits for a release, such as a pointer drag.
+ *
+ * @returns A function that removes the listener.
+ */
+export function onInputReset(listener: () => void): () => void {
+  resetListeners.add(listener);
+  return () => {
+    resetListeners.delete(listener);
+  };
+}
+
+/**
+ * Lets go of a Shift key that the event says is up. Every keyboard and pointer event carries
+ * the real state of Shift, so a Shift release the page never saw (made over a context menu, or
+ * in another window) is caught by the next event.
+ */
+export function reconcileModifiers(event: Pick<MouseEvent | KeyboardEvent, 'shiftKey'>): void {
+  if (event.shiftKey) return;
+  for (const code of SHIFT_CODES) heldKeys.delete(code);
 }
 
 /** The action a key code is bound to, or undefined. */
@@ -128,11 +196,12 @@ export function movesFocus(event: Pick<KeyboardEvent, 'code' | 'shiftKey' | 'tar
 }
 
 function isDiscrete(action: InputAction): action is DiscreteAction {
-  return action !== 'forward' && action !== 'back' && action !== 'left' && action !== 'right';
+  return !HELD_ACTIONS.has(action);
 }
 
 /** Handles a key press. Exported for tests; the hook below wires it to the window. */
 export function handleKeyDown(event: KeyboardEvent, bindings: Bindings): void {
+  reconcileModifiers(event);
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (isTypingTarget(event.target) || movesFocus(event)) return;
   const action = actionOfKey(bindings, event.code);
@@ -143,13 +212,15 @@ export function handleKeyDown(event: KeyboardEvent, bindings: Bindings): void {
     if (!event.repeat) triggerAction(action);
     return;
   }
-  held.add(action);
+  heldKeys.set(event.code, action);
 }
 
 /** Handles a key release. Exported for tests. */
-export function handleKeyUp(event: KeyboardEvent, bindings: Bindings): void {
-  const action = actionOfKey(bindings, event.code);
-  if (action !== undefined) held.delete(action);
+export function handleKeyUp(event: KeyboardEvent): void {
+  reconcileModifiers(event);
+  // The key lets go of what it held when it went down, even after a rebinding in between.
+  // Another key of the same action (W and Up) keeps holding it.
+  heldKeys.delete(event.code);
 }
 
 /** The gamepad writes into the same state as the keyboard. */
@@ -158,26 +229,105 @@ const GAMEPAD_SINK = {
     setAnalogMove(axes, 'gamepad');
   },
   press: triggerAction,
+  hold: (action: HeldAction, down: boolean) => {
+    setHeldFrom('gamepad', action, down);
+  },
 };
+
+/** True for a drawn surface of the game (the world, the map): no browser menu opens over it. */
+function isGameSurface(target: EventTarget | null): boolean {
+  return typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement;
+}
+
+/**
+ * Handles a right-click (or the menu key). Over the game's canvases the browser menu stays
+ * closed, so the right button does nothing and every key release still reaches the game. Where
+ * a menu does open (the DOM panels, text fields), the key releases go to the menu and never to
+ * the page, so everything held is released first: no walking on by itself.
+ */
+export function handleContextMenu(event: MouseEvent): void {
+  reconcileModifiers(event);
+  if (!event.defaultPrevented && isGameSurface(event.target)) event.preventDefault();
+  if (!event.defaultPrevented) releaseAll();
+}
+
+/** The parts of `window` and `document` the capture listens to. */
+export interface InputHost {
+  readonly window: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+  readonly document: Pick<
+    Document,
+    'addEventListener' | 'removeEventListener' | 'visibilityState' | 'pointerLockElement'
+  >;
+}
+
+/**
+ * Wires the keyboard to the game, and releases all input whenever the page can no longer see a
+ * release: the window loses focus (alt-tab, a wallet popup, devtools), the tab hides or the
+ * page is left, a context menu opens, pointer lock ends, or the focus moves into a text field.
+ * Every pointer event also re-syncs Shift. Exported for tests; `useInputCapture` mounts it.
+ *
+ * @returns A function that removes every listener.
+ */
+export function listenForInput(
+  host: InputHost,
+  bindings: () => Bindings = () => useSettingsStore.getState().bindings,
+): () => void {
+  const { window: win, document: doc } = host;
+  const down = (event: KeyboardEvent): void => {
+    handleKeyDown(event, bindings());
+  };
+  const up = (event: KeyboardEvent): void => {
+    handleKeyUp(event);
+  };
+  const hidden = (): void => {
+    if (doc.visibilityState === 'hidden') releaseAll();
+  };
+  const lockLost = (): void => {
+    if (doc.pointerLockElement === null) releaseAll();
+  };
+  const pointer = (event: PointerEvent): void => {
+    reconcileModifiers(event);
+  };
+  const focusIn = (event: FocusEvent): void => {
+    // Keys no longer play while a text field has the focus.
+    if (isTypingTarget(event.target)) releaseAll();
+  };
+  const passive = { capture: true, passive: true } as const;
+  win.addEventListener('keydown', down);
+  win.addEventListener('keyup', up);
+  win.addEventListener('blur', releaseAll);
+  win.addEventListener('pagehide', releaseAll);
+  win.addEventListener('contextmenu', handleContextMenu);
+  win.addEventListener('pointerdown', pointer, passive);
+  win.addEventListener('pointermove', pointer, passive);
+  win.addEventListener('focusin', focusIn);
+  doc.addEventListener('visibilitychange', hidden);
+  doc.addEventListener('pointerlockchange', lockLost);
+  return () => {
+    win.removeEventListener('keydown', down);
+    win.removeEventListener('keyup', up);
+    win.removeEventListener('blur', releaseAll);
+    win.removeEventListener('pagehide', releaseAll);
+    win.removeEventListener('contextmenu', handleContextMenu);
+    win.removeEventListener('pointerdown', pointer, passive);
+    win.removeEventListener('pointermove', pointer, passive);
+    win.removeEventListener('focusin', focusIn);
+    doc.removeEventListener('visibilitychange', hidden);
+    doc.removeEventListener('pointerlockchange', lockLost);
+  };
+}
 
 /** Listens to the keyboard and the gamepads for the whole game. Mount it once. */
 export function useInputCapture(): void {
   useEffect(() => {
-    const down = (event: KeyboardEvent): void => {
-      handleKeyDown(event, useSettingsStore.getState().bindings);
-    };
-    const up = (event: KeyboardEvent): void => {
-      handleKeyUp(event, useSettingsStore.getState().bindings);
-    };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', releaseAll);
-    const stopPads = startGamepadPolling(GAMEPAD_SINK);
+    const stopListening = listenForInput({ window, document });
+    const pads = startGamepadPolling(GAMEPAD_SINK);
+    // A pad still pushed after a release is read again at its next poll.
+    const stopResync = onInputReset(pads.resync);
     return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', releaseAll);
-      stopPads();
+      stopListening();
+      stopResync();
+      pads.stop();
       releaseAll();
     };
   }, []);

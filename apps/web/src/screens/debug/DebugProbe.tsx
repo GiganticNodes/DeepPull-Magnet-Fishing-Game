@@ -40,6 +40,14 @@ function Probe() {
       calls: state.app.stats.drawCalls.total,
       triangles: triangles.current?.take() ?? 0,
     });
+    // The resolution the last frame was drawn at: the drawing buffer against the canvas's CSS
+    // size, so a lowered pixel ratio or a stretched canvas shows.
+    const device = state.app.graphicsDevice;
+    const cssWidth = device.clientRect.width;
+    worldCounters.canvasWidth = device.width;
+    worldCounters.canvasHeight = device.height;
+    worldCounters.pixelRatio = cssWidth > 0 ? device.width / cssWidth : 0;
+    worldCounters.screenRatio = window.devicePixelRatio;
   }, FIRST);
 
   return null;

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import { WALK_SPEED } from '../../entities/player/on-foot.ts';
+import { RUN_SPEED } from '../../entities/player/pace.ts';
 import { castView, type CastView } from '../fishing-flow.ts';
 import {
   JOG_BLEND_FROM_SPEED,
@@ -76,17 +77,29 @@ const RUNNING_PHASES: readonly Exclude<TransactionPhase, 'idle' | 'done' | 'fail
 ];
 
 describe('player clips', () => {
-  it('names the thirteen clips of the player model', () => {
-    expect(PLAYER_CLIPS).toHaveLength(13);
-    expect(new Set(PLAYER_CLIPS).size).toBe(13);
+  it('names the twenty-six clips of the player model', () => {
+    expect(PLAYER_CLIPS).toHaveLength(26);
+    expect(new Set(PLAYER_CLIPS).size).toBe(26);
+    expect(isPlayerClip('swim_fast')).toBe(true);
+    expect(isPlayerClip('drive')).toBe(true);
     expect(isPlayerClip('jog')).toBe(true);
     expect(isPlayerClip('strain_heavy')).toBe(true);
     expect(isPlayerClip('Walk')).toBe(false);
     expect(isPlayerClip('run')).toBe(false);
   });
 
-  it('plays only the throw once; every other clip loops', () => {
-    expect(PLAYER_CLIPS.filter(playsOnce)).toEqual(['cast']);
+  it('plays the throw, getting in and out, the seat slide, and climbing out once; every other clip loops', () => {
+    expect(PLAYER_CLIPS.filter(playsOnce)).toEqual([
+      'cast',
+      'enter_vehicle',
+      'exit_vehicle',
+      'enter_pickup',
+      'exit_pickup',
+      'enter_truck',
+      'exit_truck',
+      'shuffle_seat',
+      'climb_out',
+    ]);
   });
 });
 
@@ -100,16 +113,21 @@ describe('gait', () => {
     expect(WALK_CLIP_SPEED).toBe(1.4);
     for (const userData of [undefined, null, {}, { speed: '1.4' }, { speed: 0 }, { speed: -1 }]) {
       expect(clipSpeedOf(userData)).toBe(1.4);
-      expect(clipSpeedOf(userData, JOG_CLIP_SPEED)).toBe(3.4);
+      expect(clipSpeedOf(userData, JOG_CLIP_SPEED)).toBe(3.8);
     }
     expect(clipSpeedOf({ speed: Number.NaN })).toBe(1.4);
     expect(clipSpeedOf({ speed: Number.POSITIVE_INFINITY })).toBe(1.4);
   });
 
-  it('authors the jog for the designed on foot speed of the game', () => {
-    expect(WALK_SPEED).toBe(3.4);
-    expect(JOG_CLIP_SPEED).toBe(WALK_SPEED);
-    expect(JOG_BLEND_TO_SPEED).toBeLessThan(WALK_SPEED);
+  it('walks near the walk clip and runs near the jog clip, each clear of the blend', () => {
+    // Within 10 and 15 percent of the authored speeds: the cadence stays natural.
+    expect(WALK_SPEED / WALK_CLIP_SPEED).toBeGreaterThanOrEqual(1);
+    expect(WALK_SPEED / WALK_CLIP_SPEED).toBeLessThan(1.1);
+    expect(RUN_SPEED / JOG_CLIP_SPEED).toBeGreaterThanOrEqual(1);
+    expect(RUN_SPEED / JOG_CLIP_SPEED).toBeLessThan(1.15);
+    // The walk is all walk clip, the run all jog clip.
+    expect(JOG_BLEND_FROM_SPEED).toBeGreaterThan(WALK_SPEED);
+    expect(JOG_BLEND_TO_SPEED).toBeLessThan(RUN_SPEED);
     expect(JOG_BLEND_FROM_SPEED).toBeGreaterThan(WALK_CLIP_SPEED);
   });
 
@@ -118,7 +136,8 @@ describe('gait', () => {
     expect(jogShare(WALK_CLIP_SPEED, true)).toBe(0);
     expect(jogShare(JOG_BLEND_FROM_SPEED, true)).toBe(0);
     expect(jogShare(JOG_BLEND_TO_SPEED, true)).toBe(1);
-    expect(jogShare(WALK_SPEED, true)).toBe(1);
+    expect(jogShare(WALK_SPEED, true)).toBe(0);
+    expect(jogShare(RUN_SPEED, true)).toBe(1);
     const middle = (JOG_BLEND_FROM_SPEED + JOG_BLEND_TO_SPEED) / 2;
     expect(jogShare(middle, true)).toBeCloseTo(0.5, 10);
     let last = 0;
@@ -130,7 +149,7 @@ describe('gait', () => {
   });
 
   it('never jogs a model without a jog clip, nor at a speed that is not a number', () => {
-    expect(jogShare(WALK_SPEED, false)).toBe(0);
+    expect(jogShare(RUN_SPEED, false)).toBe(0);
     expect(jogShare(Number.NaN, true)).toBe(0);
   });
 

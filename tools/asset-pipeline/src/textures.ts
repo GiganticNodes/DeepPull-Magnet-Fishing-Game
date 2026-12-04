@@ -118,23 +118,25 @@ export function textureUse(texture: Texture): TextureUse {
  * level 1) for sRGB color, UASTC (level 2, zstd 18) for linear data, mipmaps for both.
  */
 export function toktxArguments(use: TextureUse, output: string, input: string): string[] {
-  const common = ['--t2', '--genmipmap'];
-  const encoding =
-    use === 'color'
-      ? ['--encode', 'etc1s', '--clevel', '1', '--qlevel', '128', '--assign_oetf', 'srgb']
-      : [
-          '--encode',
-          'uastc',
-          '--uastc_quality',
-          '2',
-          '--zcmp',
-          '18',
-          '--assign_oetf',
-          'linear',
-          '--assign_primaries',
-          'none',
-        ];
-  return [...common, ...encoding, output, input];
+  return ['--t2', '--genmipmap', ...encodingArguments(use), output, input];
+}
+
+/** The encoder settings of a texture use, shared with the impostor atlases (`impostor/`). */
+export function encodingArguments(use: TextureUse): string[] {
+  return use === 'color'
+    ? ['--encode', 'etc1s', '--clevel', '1', '--qlevel', '128', '--assign_oetf', 'srgb']
+    : [
+        '--encode',
+        'uastc',
+        '--uastc_quality',
+        '2',
+        '--zcmp',
+        '18',
+        '--assign_oetf',
+        'linear',
+        '--assign_primaries',
+        'none',
+      ];
 }
 
 export interface TextureRecord {

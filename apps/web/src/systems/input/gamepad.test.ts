@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   PAD_ACTIONS,
+  PAD_HOLDS,
   STICK_DEADZONE,
+  padHolds,
   padMove,
   padPresses,
   pollPads,
   pressedActions,
+  startGamepadPolling,
   stickAxes,
   type PadState,
 } from './gamepad.ts';
@@ -86,7 +89,7 @@ describe('gamepad buttons', () => {
 
 describe('pollPads', () => {
   it('adds the pads, reports new presses per pad, and a movement only when it changed', () => {
-    const sink = { move: vi.fn(), press: vi.fn() };
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
     const first = pollPads(
       [pad([0.5, 0]), null, pad([0, 0], { 7: 1, 2: 1 })],
       new Map(),
@@ -103,5 +106,106 @@ describe('pollPads', () => {
     pollPads([pad([0.5, 0]), null, pad([0, 0], { 7: 1, 2: 1 })], first.presses, first.move, sink);
     expect(sink.press).not.toHaveBeenCalled();
     expect(sink.move).not.toHaveBeenCalled();
+    expect(sink.hold).not.toHaveBeenCalled();
+  });
+
+  it('holds run while the left stick is pressed in on any pad, reported once per change', () => {
+    expect(PAD_HOLDS.get(10)).toBe('run');
+    expect([...padHolds(pad([0, 0], { 10: 1 }))]).toEqual(['run']);
+    expect(padHolds(pad()).size).toBe(0);
+
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
+    const down = pollPads([pad([0, -1], { 10: 1 })], new Map(), { x: 0, y: 0 }, sink);
+    expect(sink.hold).toHaveBeenCalledExactlyOnceWith('run', true);
+    expect(sink.press).not.toHaveBeenCalled();
+
+    sink.hold.mockClear();
+    const still = pollPads(
+      [pad([0, -1], { 10: 1 }), pad([0, 0], { 10: 1 })],
+      down.presses,
+      down.move,
+      sink,
+      down.holds,
+    );
+    expect(sink.hold).not.toHaveBeenCalled();
+
+    pollPads([pad([0, -1])], still.presses, still.move, sink, still.holds);
+    expect(sink.hold).toHaveBeenCalledExactlyOnceWith('run', false);
+  });
+});
+
+describe('gamepad polling', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Runs animation frames by hand, so each poll happens when the test says. */
+  function manualFrames(): { next: () => void } {
+    let queued: FrameRequestCallback | undefined;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queued = callback;
+      return 1;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+      queued = undefined;
+    });
+    return {
+      next: () => {
+        const callback = queued;
+        queued = undefined;
+        callback?.(0);
+      },
+    };
+  }
+
+  it('drops the stick and the holds of an unplugged pad at once', () => {
+    const frames = manualFrames();
+    let pads: (PadState | null)[] = [pad([0, -1], { 10: 1 })];
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
+    const polling = startGamepadPolling(sink, () => pads);
+    frames.next();
+    expect(sink.move).toHaveBeenLastCalledWith({ x: 0, y: 1 });
+    expect(sink.hold).toHaveBeenLastCalledWith('run', true);
+
+    // Unplugged: the event comes before the browser drops the pad from its list.
+    sink.move.mockClear();
+    sink.hold.mockClear();
+    const gone = new Event('gamepaddisconnected');
+    Object.defineProperty(gone, 'gamepad', { value: { index: 0 } });
+    pads = [{ ...pad([0, -1], { 10: 1 }), connected: false }];
+    window.dispatchEvent(gone);
+    expect(sink.move).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0 });
+    expect(sink.hold).toHaveBeenCalledExactlyOnceWith('run', false);
+
+    // A pad the browser still lists as disconnected moves nothing.
+    sink.move.mockClear();
+    frames.next();
+    expect(sink.move).not.toHaveBeenCalled();
+    polling.stop();
+  });
+
+  it('reports a pad that is still pushed again after a resync, without pressing again', () => {
+    const frames = manualFrames();
+    const pads = [pad([0.9, 0], { 0: 1 })];
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
+    const polling = startGamepadPolling(sink, () => pads);
+    frames.next();
+    expect(sink.press).toHaveBeenCalledExactlyOnceWith('interact');
+    sink.move.mockClear();
+    frames.next();
+    expect(sink.move).not.toHaveBeenCalled();
+    // The game released all input (the window lost focus): the next poll reports the stick.
+    polling.resync();
+    frames.next();
+    expect(sink.move).toHaveBeenCalledTimes(1);
+    expect(sink.press).toHaveBeenCalledTimes(1);
+    polling.stop();
+  });
+
+  it('keeps a resting or worn stick still inside the deadzone', () => {
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
+    pollPads([pad([0.12, -0.1, 0.9, 0.9])], new Map(), { x: 0, y: 0 }, sink);
+    expect(sink.move).not.toHaveBeenCalled();
+    expect(padMove(pad([STICK_DEADZONE * 0.7, STICK_DEADZONE * 0.7]))).toEqual({ x: 0, y: 0 });
   });
 });

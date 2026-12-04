@@ -14,8 +14,8 @@ describe('on foot speed changes', () => {
       seconds += 1 / 60;
     }
     expect(velocity).toEqual(target);
-    expect(seconds).toBeGreaterThan(0.2);
-    expect(seconds).toBeLessThan(0.35);
+    expect(seconds).toBeGreaterThan(0.08);
+    expect(seconds).toBeLessThan(0.2);
   });
 
   it('stops a little faster than it sets off', () => {

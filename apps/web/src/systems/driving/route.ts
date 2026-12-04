@@ -2,6 +2,7 @@ import type { LakeId, LocationId, SectionPoint } from '@deeppull/game-data';
 
 import { bridgeCreekDeck, type BridgeDeck } from '../../state/location-store.ts';
 import { worldToFrame } from '../locations/location-data.ts';
+import { creekGaps, roadSurfaceHeight } from '../terrain/road-surface.ts';
 import {
   BRIDGE_ROAD_METERS,
   bridgeOf,
@@ -122,25 +123,35 @@ function onSpan(span: Span, x: number, z: number): { distance: number; share: nu
   return { distance: Math.hypot(x - (span.ax + dx * share), z - (span.az + dz * share)), share };
 }
 
+/** No stretch of road is left out of the ribbon while the Bridge Creek location is away. */
+const NO_GAPS = [] as const;
+
 /**
- * Height of the surface a wheel rolls on: the ground, or the deck of the weight limited bridge
- * and the approaches of the Bridge Creek location, which span the creek. `deck` is the Bridge
- * Creek location while it is in the scene (by default the one the location store lists now),
- * or undefined for the placeholder bridge level with the road.
+ * Height of the surface a wheel rolls on: the drawn road ribbon a few centimeters above the
+ * ground (`road-surface.ts`, the surface the road collider gives the wheel rays), the ground,
+ * or the deck of the weight limited bridge and the approaches of the Bridge Creek location,
+ * which span the creek. `deck` is the Bridge Creek location while it is in the scene (by
+ * default the one the location store lists now), or undefined for the placeholder bridge level
+ * with the road; while the location is in the scene, its approaches and bridge replace the
+ * ribbon over the span.
  */
 export function groundHeight(
   x: number,
   z: number,
   deck: BridgeDeck | undefined = bridgeCreekDeck(),
 ): number {
+  const ground = Math.max(
+    terrainHeight(x, z),
+    roadSurfaceHeight(x, z, deck === undefined ? NO_GAPS : creekGaps()),
+  );
   for (const span of BRIDGES) {
     const { distance, share } = onSpan(span, x, z);
     if (distance > BRIDGE_HALF_WIDTH) continue;
     const toward =
       deck === undefined ? (share * 2 - 1) * span.half : worldToFrame(deck.frame, x, z).toward;
-    return Math.max(terrainHeight(x, z), bridgeDeckHeight(toward, deck?.profile));
+    return Math.max(ground, bridgeDeckHeight(toward, deck?.profile));
   }
-  return terrainHeight(x, z);
+  return ground;
 }
 
 /**

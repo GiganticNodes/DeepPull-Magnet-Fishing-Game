@@ -265,14 +265,139 @@ h4 {
   pointer-events: auto;
 }
 
-/* Sheets start below the status row of the HUD, so the chip and the clock stay in view. */
+/*
+ * Sheets start below the status row of the HUD, so the chip and the clock stay in view. A board
+ * panel (fishing, workshop) is wider than a sheet; the subtitles center beside it.
+ */
 .dp-board {
   --dp-sheet-top: 64px;
+  --dp-panel-width: 792px;
+}
+
+/* A lost connection to the node, in the middle under the top row while play waits. */
+.dp-connection {
+  position: fixed;
+  top: calc(max(var(--dp-space-3), env(safe-area-inset-top)) + 64px);
+  left: 50%;
+  z-index: 60;
+  translate: -50% 0;
+  max-width: calc(100vw - 2 * var(--dp-space-4));
+  pointer-events: auto;
 }
 
 /* A wider sheet for the boards of the museum and the season. */
 .dp-sheet--wide {
   --dp-sheet-width: 520px;
+}
+
+/* The map sheet: wide enough for the region, with the destinations under it. */
+.dp-sheet--map {
+  --dp-sheet-width: min(760px, 62vw);
+}
+
+.dp-worldmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+}
+
+.dp-worldmap__frame {
+  position: relative;
+  flex: none;
+  height: min(60vh, 560px);
+  border-radius: var(--dp-radius);
+  overflow: hidden;
+  background: var(--dp-shoal);
+}
+
+.dp-worldmap__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.dp-worldmap__canvas:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: -2px;
+}
+
+.dp-worldmap__tools {
+  position: absolute;
+  top: var(--dp-space-2);
+  right: var(--dp-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-1);
+}
+
+.dp-worldmap__pin {
+  position: absolute;
+  bottom: var(--dp-space-2);
+  left: var(--dp-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-2);
+  max-width: calc(100% - 2 * var(--dp-space-2));
+  padding: var(--dp-space-1) var(--dp-space-1) var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-worldmap__pin > .dp-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--dp-tier-legendary);
+}
+
+.dp-worldmap__pin-name {
+  overflow: hidden;
+  font-weight: var(--dp-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-worldmap__pin-distance {
+  color: var(--dp-haze);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dp-worldmap__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-1) var(--dp-space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+  list-style: none;
+}
+
+.dp-worldmap__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-1);
+}
+
+.dp-worldmap__legend .dp-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--dp-reed);
+}
+
+.dp-worldmap__legend li[data-lake='true'] .dp-icon {
+  color: #8fd0e8;
+}
+
+@media (width <= 640px) {
+  .dp-worldmap__frame {
+    height: 42vh;
+    height: 42dvh;
+  }
 }
 
 /*
@@ -364,6 +489,104 @@ h4 {
   min-width: 0;
   min-height: 40px;
   margin-left: auto;
+}
+
+/* The time of day and the weather: on the HUD's surface, readable over a bright sky. */
+.dp-clock {
+  display: inline-flex;
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+}
+
+/*
+ * The right of the top row: the status row, and the minimap under it. Only the controls take
+ * the pointer; the space around them belongs to the world.
+ */
+.dp-top__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--dp-space-2);
+  justify-self: end;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.dp-app:has(.dp-world) .dp-top > .dp-top__side {
+  pointer-events: none;
+}
+
+.dp-app:has(.dp-world) .dp-top__side > * {
+  pointer-events: auto;
+}
+
+/* The minimap: a round map on the HUD's surface, with the distance left to the waypoint. */
+.dp-minimap {
+  --dp-minimap-size: 168px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-1);
+  width: var(--dp-minimap-size);
+}
+
+.dp-minimap[hidden] {
+  display: none;
+}
+
+.dp-minimap__map {
+  display: block;
+  width: var(--dp-minimap-size);
+  height: var(--dp-minimap-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dp-surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+  cursor: pointer;
+}
+
+.dp-minimap__map:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-minimap__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.dp-minimap__distance {
+  display: none;
+  align-items: center;
+  gap: var(--dp-space-1);
+  padding: 2px var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-minimap__distance[data-shown] {
+  display: inline-flex;
+}
+
+.dp-minimap__distance .dp-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--dp-tier-legendary);
+}
+
+@media (width <= 640px) {
+  .dp-minimap {
+    --dp-minimap-size: 112px;
+  }
 }
 
 /* The slot of the transaction chip stays in the page as a live region; a long text shortens. */
@@ -510,12 +733,17 @@ h4 {
   color: var(--dp-haze);
 }
 
-.dp-opening .dp-icon {
-  width: 28px;
-  height: 28px;
-  color: var(--dp-reed);
+.dp-opening__chest {
+  display: inline-flex;
   transform-origin: 50% 100%;
   animation: dp-shake 400ms ease-in-out infinite;
+}
+
+/* A result card with the picture of the catch beside its words. */
+.dp-result {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
 }
 
 @keyframes dp-shake {
@@ -555,6 +783,21 @@ h4 {
 
 .dp-entry--done {
   color: var(--dp-reed);
+}
+
+/* A tile with a thumbnail: the picture on the left, the name and its line on the right. */
+.dp-entry--thumb {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--dp-space-2);
+  padding-left: var(--dp-space-1);
+}
+
+.dp-entry__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .dp-entry__name {
@@ -653,7 +896,7 @@ h4 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dp-opening .dp-icon {
+  .dp-opening__chest {
     animation: none;
   }
 
@@ -670,7 +913,8 @@ h4 {
   position: fixed;
   inset: var(--dp-sheet-top) 0 0 auto;
   z-index: 40;
-  width: min(760px, 100vw);
+  box-sizing: border-box;
+  width: min(var(--dp-panel-width), 100vw);
   overflow-y: auto;
   border: 0;
   border-radius: 0;

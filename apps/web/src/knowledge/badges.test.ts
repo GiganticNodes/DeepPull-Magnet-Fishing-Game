@@ -14,6 +14,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import type { OwnRecord, OwnScan } from '../state/record-book.ts';
+import { GAME_DAY_SECONDS } from '../systems/time-of-day/clock.ts';
+import {
+  WEATHER_BLEND_SECONDS,
+  WEATHER_SLOT_SECONDS,
+  weatherOfSlot,
+} from '../systems/weather/weather.ts';
 import {
   BADGE_IDS,
   badgesOf,
@@ -83,7 +89,21 @@ const BASE: BadgeInput = {
   magnetLevel: [1, 0, 0, 0],
   castsPerLake: [0, 0, 0, 0],
   bombKitSince: undefined,
+  wildlifeSeen: 0,
 };
+
+/** A chain time at noon on the in game clock: day. */
+const NOON = GAME_DAY_SECONDS * 1_250_000 + 12 * 60;
+/** A chain time at midnight on the in game clock: night. */
+const MIDNIGHT = GAME_DAY_SECONDS * 1_250_000;
+
+/** A chain time well inside a slot of the given weather. */
+function timeOf(kind: 'clear' | 'rain'): number {
+  for (let slot = 5_000_000; ; slot += 1) {
+    if (weatherOfSlot(slot) === kind)
+      return slot * WEATHER_SLOT_SECONDS + WEATHER_BLEND_SECONDS + 10;
+  }
+}
 
 function badge(id: BadgeId, input: Partial<BadgeInput>): BadgeState {
   const found = badgesOf({ ...BASE, ...input }).find((candidate) => candidate.id === id);
@@ -92,7 +112,7 @@ function badge(id: BadgeId, input: Partial<BadgeInput>): BadgeState {
 }
 
 describe('badgesOf', () => {
-  it('lists every badge of the journal in order, the open world ones locked', () => {
+  it('lists every badge of the journal in order', () => {
     const badges = badgesOf(BASE);
     expect(badges.map((candidate) => candidate.id)).toEqual(BADGE_IDS);
     expect(badges.map((candidate) => candidate.title)).toEqual([
@@ -111,21 +131,37 @@ describe('badgesOf', () => {
       'Archivist',
       'Naturalist',
     ]);
-    expect(badges.filter((candidate) => candidate.locked).map((candidate) => candidate.id)).toEqual(
-      ['nightOwl', 'rainmaker', 'naturalist'],
-    );
     expect(badges.some((candidate) => candidate.earned)).toBe(false);
     expect(badges.every((candidate) => candidate.condition.length > 0)).toBe(true);
   });
 
-  it('never earns a locked badge, whatever the record book holds', () => {
-    const badges = badgesOf({ ...BASE, records: catches(60, 1) });
-    for (const id of ['nightOwl', 'rainmaker', 'naturalist'] as const) {
-      expect(badges.find((candidate) => candidate.id === id)).toMatchObject({
+  describe('Night Owl', () => {
+    it('needs a cast at night on the in game clock, whatever it brought up', () => {
+      expect(badge('nightOwl', { records: [record(0, 16, { timestamp: NOON })] }).earned).toBe(
+        false,
+      );
+      const empty = record(1, 0, { timestamp: MIDNIGHT }, CAST_RESULT.empty);
+      expect(badge('nightOwl', { records: [empty] }).earned).toBe(true);
+    });
+  });
+
+  describe('Rainmaker', () => {
+    it('needs a cast while it rains on the weather schedule', () => {
+      const dry = record(0, 16, { timestamp: timeOf('clear') });
+      expect(badge('rainmaker', { records: [dry] }).earned).toBe(false);
+      const wet = record(1, 0, { timestamp: timeOf('rain') }, CAST_RESULT.empty);
+      expect(badge('rainmaker', { records: [dry, wet] }).earned).toBe(true);
+    });
+  });
+
+  describe('Naturalist', () => {
+    it('counts the species seen up to all twelve', () => {
+      expect(badge('naturalist', { wildlifeSeen: 5 })).toMatchObject({
         earned: false,
-        locked: true,
+        progress: { current: 5, target: 12 },
       });
-    }
+      expect(badge('naturalist', { wildlifeSeen: 12 }).earned).toBe(true);
+    });
   });
 
   describe('First Pull', () => {

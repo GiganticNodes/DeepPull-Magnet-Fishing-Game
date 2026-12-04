@@ -1,6 +1,9 @@
+import { clearOfDressing } from '../placement/dressing.ts';
+import { clearOfLots } from '../placement/roadside-lots.ts';
 import { areaAt, nearChannel, roadEdgeDistance } from '../world-layout.ts';
 import { BIOMES, biomeWeights, emptyWeights, type Biome } from './biomes.ts';
 import { CHUNK_METERS } from './chunks.ts';
+import { fencePanels, lampPosts, roadSigns } from './furniture.ts';
 import { patchNoise } from './noise.ts';
 import { createRandom, hashUnit, smoothstep, type Random } from './random.ts';
 
@@ -8,9 +11,14 @@ import { createRandom, hashUnit, smoothstep, type Random } from './random.ts';
  * Props scattered over the land (PRD 15.3 group 2): trees, bushes, and rocks, from a seed per
  * chunk, so every client sees the same forest. Candidates sit on a jittered grid; each one
  * becomes a prop or nothing by the odds of the biome under it. Props never stand on a road, in
- * Town, in a lake area, or in a channel (the creek and the City River). Each prop carries a
- * `rank`: the renderer draws it when the rank is below the prop density of the quality preset,
- * so a lower preset thins the same props instead of choosing other ones. Pure and deterministic.
+ * Town, in a lake area, or in a channel (the creek and the City River), never in the road
+ * furniture (fences, lamp posts, signs) or the yards of the roadside lots
+ * (`systems/placement/roadside-lots.ts`), and never in each other: of two props whose bodies
+ * (`BODY_RADIUS`) would meet, the larger stays, so no trunk grows out of a rock. That rule only
+ * reads the candidates, so a prop at the edge of a chunk is kept or dropped the same way
+ * whichever chunk is built first. Each prop carries a `rank`: the renderer draws it when the
+ * rank is below the prop density of the quality preset, so a lower preset thins the same props
+ * instead of choosing other ones. Pure and deterministic.
  */
 
 export const SCATTER_KINDS = [
@@ -116,6 +124,23 @@ const SINK: Readonly<Record<ScatterKind, number>> = {
   rockLarge: 0.3,
 };
 
+/**
+ * The room a prop takes on the ground per meter of its scale, measured on its asset: a tree's
+ * trunk with its root flare (canopies may mingle), a bush's spread, a rock's body.
+ */
+export const BODY_RADIUS: Readonly<Record<ScatterKind, number>> = {
+  broadleaf: 0.5,
+  conifer: 0.5,
+  palm: 0.4,
+  bush: 0.7,
+  rockSmall: 0.9,
+  rockLarge: 1.25,
+};
+
+/** The farthest two props can reach toward each other: two of the largest rocks. */
+const NEIGHBOR_METERS =
+  2 * Math.max(...SCATTER_KINDS.map((kind) => BODY_RADIUS[kind] * SCALE_RANGE[kind][1]));
+
 /** The kind a candidate becomes, from two draws and the biome weights there. */
 function pickKind(
   weights: ArrayLike<number>,
@@ -150,12 +175,205 @@ function pickKind(
   return undefined;
 }
 
+/** A pole or a fence rail of the road furniture: a segment and the room around it. */
+interface FurniturePiece {
+  readonly ax: number;
+  readonly az: number;
+  readonly bx: number;
+  readonly bz: number;
+  readonly radius: number;
+}
+
+/** Room around a lamp post's foot, a sign's posts, and a fence's posts and rails. */
+const LAMP_ROOM = 0.35;
+const SIGN_ROOM = 0.7;
+const FENCE_ROOM = 0.25;
+const FURNITURE_CELL_METERS = 16;
+
+let furnitureCells: Map<string, FurniturePiece[]> | undefined;
+
+function cellKey(column: number, row: number): string {
+  return `${column},${row}`;
+}
+
+/** The road furniture by cells of `FURNITURE_CELL_METERS`, built once. */
+function furnitureByCell(): Map<string, FurniturePiece[]> {
+  if (furnitureCells !== undefined) return furnitureCells;
+  const pieces: FurniturePiece[] = [
+    ...lampPosts().map((lamp) => ({
+      ax: lamp.x,
+      az: lamp.z,
+      bx: lamp.x,
+      bz: lamp.z,
+      radius: LAMP_ROOM,
+    })),
+    ...roadSigns().map(({ pose }) => ({
+      ax: pose.x,
+      az: pose.z,
+      bx: pose.x,
+      bz: pose.z,
+      radius: SIGN_ROOM,
+    })),
+    ...fencePanels().map((panel) => ({
+      ax: panel.x,
+      az: panel.z,
+      bx: panel.x + Math.sin(panel.heading) * panel.length,
+      bz: panel.z + Math.cos(panel.heading) * panel.length,
+      radius: FENCE_ROOM,
+    })),
+  ];
+  const cells = new Map<string, FurniturePiece[]>();
+  for (const piece of pieces) {
+    const reach = piece.radius;
+    const minColumn = Math.floor((Math.min(piece.ax, piece.bx) - reach) / FURNITURE_CELL_METERS);
+    const maxColumn = Math.floor((Math.max(piece.ax, piece.bx) + reach) / FURNITURE_CELL_METERS);
+    const minRow = Math.floor((Math.min(piece.az, piece.bz) - reach) / FURNITURE_CELL_METERS);
+    const maxRow = Math.floor((Math.max(piece.az, piece.bz) + reach) / FURNITURE_CELL_METERS);
+    for (let column = minColumn; column <= maxColumn; column += 1) {
+      for (let row = minRow; row <= maxRow; row += 1) {
+        const key = cellKey(column, row);
+        const list = cells.get(key) ?? [];
+        list.push(piece);
+        cells.set(key, list);
+      }
+    }
+  }
+  furnitureCells = cells;
+  return cells;
+}
+
+/** Distance from a point to a segment on the ground. */
+function segmentDistance(piece: FurniturePiece, x: number, z: number): number {
+  const dx = piece.bx - piece.ax;
+  const dz = piece.bz - piece.az;
+  const length = dx * dx + dz * dz;
+  const t =
+    length === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((x - piece.ax) * dx + (z - piece.az) * dz) / length));
+  return Math.hypot(piece.ax + dx * t - x, piece.az + dz * t - z);
+}
+
+/** True when a body of `radius` at a point keeps clear of every piece of road furniture. */
+export function clearOfFurniture(x: number, z: number, radius: number): boolean {
+  const cells = furnitureByCell();
+  const minColumn = Math.floor((x - radius) / FURNITURE_CELL_METERS);
+  const maxColumn = Math.floor((x + radius) / FURNITURE_CELL_METERS);
+  const minRow = Math.floor((z - radius) / FURNITURE_CELL_METERS);
+  const maxRow = Math.floor((z + radius) / FURNITURE_CELL_METERS);
+  for (let column = minColumn; column <= maxColumn; column += 1) {
+    for (let row = minRow; row <= maxRow; row += 1) {
+      for (const piece of cells.get(cellKey(column, row)) ?? []) {
+        if (segmentDistance(piece, x, z) < radius + piece.radius) return false;
+      }
+    }
+  }
+  return true;
+}
+
 /** True where a prop of a kind may stand: never in a channel, nor as close to it as to a road. */
 export function canStand(kind: ScatterKind, x: number, z: number, ground: number): boolean {
   if (ground < WET_GROUND) return false;
   if (areaAt(x, z) !== undefined) return false;
   if (nearChannel(x, z, ROAD_CLEARANCE[kind])) return false;
   return roadEdgeDistance(x, z) >= ROAD_CLEARANCE[kind];
+}
+
+/** A candidate that became a prop by the odds of its biome, before the ground is asked. */
+export interface ScatterCandidate {
+  readonly kind: ScatterKind;
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly scale: number;
+  readonly rank: number;
+}
+
+/** The radius of a candidate's body on the ground. */
+export function bodyOf(candidate: ScatterCandidate): number {
+  return BODY_RADIUS[candidate.kind] * candidate.scale;
+}
+
+/**
+ * True when `a` keeps its place over `b` where their bodies meet: the larger body stays, and of
+ * two alike the one with the lower rank (drawn on more presets).
+ */
+export function outranks(a: ScatterCandidate, b: ScatterCandidate): boolean {
+  const difference = bodyOf(a) - bodyOf(b);
+  if (difference !== 0) return difference > 0;
+  if (a.rank !== b.rank) return a.rank < b.rank;
+  return a.x < b.x || (a.x === b.x && a.z < b.z);
+}
+
+/**
+ * The candidates of a chunk that became props by the odds of their biome, before the ground,
+ * the roads, and the other props are asked; with `within`, only those at points it accepts.
+ */
+export function chunkCandidates(
+  column: number,
+  row: number,
+  within?: (x: number, z: number) => boolean,
+): ScatterCandidate[] {
+  const found: ScatterCandidate[] = [];
+  const random: Random = createRandom(Math.floor(hashUnit(column, row, 0, SCATTER_SEED) * 2 ** 32));
+  const weights = emptyWeights();
+  const originX = column * CHUNK_METERS;
+  const originZ = row * CHUNK_METERS;
+  const steps = CHUNK_METERS / CANDIDATE_METERS;
+  for (let i = 0; i < steps; i += 1) {
+    for (let j = 0; j < steps; j += 1) {
+      // Every candidate draws the same numbers, kept or not, so one candidate never shifts another.
+      const x = originX + (i + random()) * CANDIDATE_METERS;
+      const z = originZ + (j + random()) * CANDIDATE_METERS;
+      const roll = random();
+      const share = random();
+      const heading = random() * Math.PI * 2;
+      const size = random();
+      const rank = random();
+      if (within !== undefined && !within(x, z)) continue;
+      biomeWeights(x, z, weights);
+      const grove = smoothstep(0.56, 0.74, patchNoise(x, z, 240, GROVE_SEED));
+      const kind = pickKind(weights, grove, roll, share);
+      if (kind === undefined) continue;
+      const [low, high] = SCALE_RANGE[kind];
+      found.push({ kind, x, z, heading, scale: low + (high - low) * size, rank });
+    }
+  }
+  return found;
+}
+
+/**
+ * The candidates of a chunk and of the edges of its eight neighbors that could meet one of the
+ * chunk's own candidates.
+ */
+function neighborCandidates(column: number, row: number): ScatterCandidate[] {
+  const minX = column * CHUNK_METERS - NEIGHBOR_METERS;
+  const maxX = (column + 1) * CHUNK_METERS + NEIGHBOR_METERS;
+  const minZ = row * CHUNK_METERS - NEIGHBOR_METERS;
+  const maxZ = (row + 1) * CHUNK_METERS + NEIGHBOR_METERS;
+  const near = (x: number, z: number) => x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+  const found: ScatterCandidate[] = [];
+  for (let dc = -1; dc <= 1; dc += 1) {
+    for (let dr = -1; dr <= 1; dr += 1) {
+      if (dc === 0 && dr === 0) continue;
+      found.push(...chunkCandidates(column + dc, row + dr, near));
+    }
+  }
+  return found;
+}
+
+/** True when a candidate yields its place to another one whose body meets its own. */
+function crowded(candidate: ScatterCandidate, others: readonly ScatterCandidate[]): boolean {
+  const body = bodyOf(candidate);
+  for (const other of others) {
+    if (other === candidate) continue;
+    const reach = body + bodyOf(other);
+    const dx = other.x - candidate.x;
+    const dz = other.z - candidate.z;
+    if (Math.abs(dx) >= reach || Math.abs(dz) >= reach) continue;
+    if (dx * dx + dz * dz < reach * reach && outranks(other, candidate)) return true;
+  }
+  return false;
 }
 
 /**
@@ -176,31 +394,17 @@ export function scatterChunk(
     rockSmall: [],
     rockLarge: [],
   };
-  const random: Random = createRandom(Math.floor(hashUnit(column, row, 0, SCATTER_SEED) * 2 ** 32));
-  const weights = emptyWeights();
-  const originX = column * CHUNK_METERS;
-  const originZ = row * CHUNK_METERS;
-  const steps = CHUNK_METERS / CANDIDATE_METERS;
-  for (let i = 0; i < steps; i += 1) {
-    for (let j = 0; j < steps; j += 1) {
-      // Every candidate draws the same numbers, kept or not, so one candidate never shifts another.
-      const x = originX + (i + random()) * CANDIDATE_METERS;
-      const z = originZ + (j + random()) * CANDIDATE_METERS;
-      const roll = random();
-      const share = random();
-      const heading = random() * Math.PI * 2;
-      const size = random();
-      const rank = random();
-      biomeWeights(x, z, weights);
-      const grove = smoothstep(0.56, 0.74, patchNoise(x, z, 240, GROVE_SEED));
-      const kind = pickKind(weights, grove, roll, share);
-      if (kind === undefined) continue;
-      const ground = surface(x, z);
-      if (!canStand(kind, x, z, ground)) continue;
-      const [low, high] = SCALE_RANGE[kind];
-      const scale = low + (high - low) * size;
-      found[kind].push(x, ground - SINK[kind] * scale, z, heading, scale, rank);
-    }
+  const own = chunkCandidates(column, row);
+  const others = [...own, ...neighborCandidates(column, row)];
+  for (const candidate of own) {
+    const { kind, x, z, scale } = candidate;
+    if (crowded(candidate, others)) continue;
+    if (!clearOfFurniture(x, z, bodyOf(candidate))) continue;
+    if (!clearOfLots(x, z, bodyOf(candidate))) continue;
+    if (!clearOfDressing(x, z, bodyOf(candidate))) continue;
+    const ground = surface(x, z);
+    if (!canStand(kind, x, z, ground)) continue;
+    found[kind].push(x, ground - SINK[kind] * scale, z, candidate.heading, scale, candidate.rank);
   }
   return {
     broadleaf: Float32Array.from(found.broadleaf),
