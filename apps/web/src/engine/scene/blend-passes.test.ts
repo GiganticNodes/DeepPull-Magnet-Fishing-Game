@@ -17,7 +17,13 @@ import {
 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
-import { BACK_PASS_SORT_OFFSET, needsTwoPasses, splitTwoSidedBlend } from './blend-passes.ts';
+import {
+  BACK_PASS_SORT_OFFSET,
+  SOLID_ALPHA,
+  isBlended,
+  needsTwoPasses,
+  splitBlendPasses,
+} from './blend-passes.ts';
 
 const device = new NullGraphicsDevice({ width: 1, height: 1 });
 const app = new AppBase(document.createElement('canvas'));
@@ -43,7 +49,7 @@ function renderEntity(...materials: StandardMaterial[]): Entity {
   return entity;
 }
 
-describe('splitTwoSidedBlend', () => {
+describe('splitBlendPasses', () => {
   it('needs two passes only for blended two sided materials', () => {
     expect(needsTwoPasses(material(true, CULLFACE_NONE))).toBe(true);
     expect(needsTwoPasses(material(true, CULLFACE_BACK))).toBe(false);
@@ -51,19 +57,24 @@ describe('splitTwoSidedBlend', () => {
     expect(needsTwoPasses(null)).toBe(false);
   });
 
-  it('draws back faces first, then front faces, and keeps other parts as they were', () => {
+  it('draws the solid texels first, then back faces, then front faces', () => {
     const glass = material(true, CULLFACE_NONE);
     const paint = material(false, CULLFACE_BACK);
     const root = renderEntity(paint, glass);
-    splitTwoSidedBlend(root);
+    splitBlendPasses(root);
     const instances = root.render?.meshInstances ?? [];
     expect(instances.map((instance) => instance.material?.cull)).toEqual([
       CULLFACE_BACK,
+      CULLFACE_NONE,
       CULLFACE_FRONT,
       CULLFACE_BACK,
     ]);
     expect(instances[0]?.material).toBe(paint);
-    const [, back, front] = instances;
+    const [, solid, back, front] = instances;
+    if (solid?.material == null) throw new Error('No solid pass.');
+    expect(solid.material.blendType).toBe(BLEND_NONE);
+    expect(solid.material.depthWrite).toBe(true);
+    expect(solid.material.alphaTest).toBe(SOLID_ALPHA);
     if (back === undefined || front === undefined) throw new Error('No passes.');
     expect(back.material?.blendType).toBe(BLEND_NORMAL);
     expect(front.material?.blendType).toBe(BLEND_NORMAL);
@@ -82,11 +93,28 @@ describe('splitTwoSidedBlend', () => {
     const glass = material(true, CULLFACE_NONE);
     const first = renderEntity(glass);
     const second = renderEntity(glass);
-    splitTwoSidedBlend(first);
-    splitTwoSidedBlend(second);
+    splitBlendPasses(first);
+    splitBlendPasses(second);
     const a = first.render?.meshInstances.map((instance) => instance.material) ?? [];
     const b = second.render?.meshInstances.map((instance) => instance.material) ?? [];
-    expect(a).toHaveLength(2);
+    expect(a).toHaveLength(3);
     expect(a).toEqual(b);
+  });
+
+  it('gives a one sided blended material a solid pass and keeps its blend', () => {
+    const glass = material(true, CULLFACE_BACK);
+    const root = renderEntity(glass);
+    splitBlendPasses(root);
+    const instances = root.render?.meshInstances ?? [];
+    expect(instances).toHaveLength(2);
+    expect(instances[0]?.material?.blendType).toBe(BLEND_NONE);
+    expect(instances[0]?.material?.depthWrite).toBe(true);
+    expect(instances[1]?.material).toBe(glass);
+  });
+
+  it('counts only blended materials as blended', () => {
+    expect(isBlended(material(true, CULLFACE_BACK))).toBe(true);
+    expect(isBlended(material(false, CULLFACE_NONE))).toBe(false);
+    expect(isBlended(null)).toBe(false);
   });
 });
