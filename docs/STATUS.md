@@ -1,20 +1,20 @@
 # Project status
 
-Read this first in every new session, then read only the files your task needs. Update it when a task changes what is written here (in the same commit). Keep it under two pages: state, not history. Last updated: 2026-12-04.
+Read this first in every new session, then read only the files your task needs. Update it when a task changes what is written here (in the same commit). Keep it under two pages: state, not history. Last updated: 2026-12-05.
 
 ## Where the work happens
 
-- **Active branch:** `feat/playcanvas-engine`, checked out as a git worktree at `E:\Personal Project\1. Zama Protocol Project\11. Magnet Fishing Zama - playcanvas`. All game code changes go here. It is not merged into `main` yet.
-- **Main tree** `E:\Personal Project\1. Zama Protocol Project\11. Magnet Fishing Zama` (branch `feat/open-world`, last three.js state at 99bad95f): use it only for asset work. `assets-src/asset for game/` (Blender scripts, `.blend`, source GLBs, reports, `_pipeline/`) is untracked and exists only there.
-- `apps/web/public` in the worktree is a junction to the main tree's public folder. Never `git add` it. The asset pipeline writes shipped models there for both trees.
+- **One tree:** `E:\Personal Project\1. Zama Protocol Project\11. Magnet Fishing Zama`, branch `feat/open-world`. The PlayCanvas branch `feat/playcanvas-engine` was merged here (fast-forward, 2026-12-05) and its worktree removed. Code and asset work both happen here. Not merged into `main` yet.
+- `assets-src/asset for game/` (Blender scripts, `.blend`, source GLBs, reports, `_pipeline/`) and `apps/web/public` (pipeline output) are untracked on purpose. Never `git add` them.
+- **Asset pipeline needs toktx.** Set `TOKTX_PATH=C:/Program Files/KTX-Software/bin/toktx.exe` before `pnpm build` or `pnpm --filter @deeppull/asset-pipeline build`. Without it the root build rewrites every model with PNG textures (about 272 MB instead of 167 MB of KTX2).
 
 ## How to run the game locally
 
-1. Local chain (cleartext FHEVM, season `dev`): `pnpm dev:local` from the main tree (Hardhat node on 127.0.0.1:8545). The worktree needs `packages/contracts/deployments/localhost/dev.json` (gitignored, copied from the main tree) and a built `@deeppull/fhe-client`.
-2. Client: from the worktree, `pnpm --filter @deeppull/web exec vite --port 5173 --strictPort`.
+1. Local chain (cleartext FHEVM, season `dev`): `pnpm dev:local` (Hardhat node on 127.0.0.1:8545). It needs `packages/contracts/deployments/localhost/dev.json` (gitignored) and a built `@deeppull/fhe-client`.
+2. Client: `pnpm --filter @deeppull/web exec vite --port 5173 --strictPort`.
 3. In a fresh browser: "Use the local test wallet", "Renew the session", "Sign the permit", then play or "Skip" the tutorial. All tools share this one test wallet; when a session drops, click "Renew the session".
 4. Keys: WASD or arrows walk, Shift runs, E interacts (the "Drive" prompt gets in and out of the vehicle), M or the Map button opens the map, F3 shows the debug overlay.
-5. Headless check: a Chrome DevTools driver (`cdp.mjs`, steps JSON: goto, wait, eval, clickText, key, down/up, shot) with `--headless=new --enable-unsafe-swiftshader --use-angle=swiftshader`. SwiftShader renders on the CPU: one browser at a time.
+5. Headless check: a Chrome DevTools driver (`cdp.mjs`, steps JSON: goto, wait, eval, clickText, key, down/up, shot) with `--headless=new --use-angle=d3d11` (GPU, about 175 fps; SwiftShader runs at about 1 fps). One browser at a time.
 
 ## Stack (since ADR 0010)
 
@@ -69,7 +69,7 @@ Register, session key, permit, tutorial, town with animated NPCs, walking and ru
 - Lake animals, fireflies, detector scans, treasure maps, fuel, and the other lakes were verified by tests only, not on screen.
 - Audio: no sound files shipped yet (`AVAILABLE_SOUNDS` is empty). Payload: 167.4 MB shipped; the start set (about 65 files) is far over the 12 MB initial payload budget and needs streaming by area (final audit A exception). JS bundle 16.25 MB raw, 8.07 MB gzip (encrypt worker 2.83 MB, TFHE wasm 1.31 MB twice, Rapier 0.83 MB).
 - Environment assets: 12 Tripo turnaround prompts in `assets-src/asset for game/Prompt generate new asset/` wait for the developer's GLBs; terrain and road texturing (ADR 0007 points 3 and 8) not done.
-- Merge `feat/playcanvas-engine` into `main` (developer decides).
+- Merge `feat/open-world` into `main` (developer decides).
 - Sepolia deploy: prepared and rehearsed; waits for the developer's keystore secrets, funded wallets, and an explicit "deploy".
 
 ## Working agreements with the developer
