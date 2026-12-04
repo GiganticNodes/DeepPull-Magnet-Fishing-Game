@@ -383,6 +383,7 @@ A task is done only when all of these are true:
 
 ## 17. How agents work in this repository
 
+- Start every session by reading `docs/STATUS.md` (current state, how to run, open items), then read only the files the task needs. When a task changes what it says, update it in the same commit.
 - The PRD is the source of truth for scope and numbers; this file is the source of truth for how to build. If they conflict, or if either conflicts with what the Zama skills or current docs say about the protocol, stop and ask the developer.
 - Never weaken a rule in section 7 to make a test pass or a transaction fit. Report the measurement and propose a split instead.
 - Never invent protocol facts (limits, prices, API names, addresses). Read them from the installed packages, the Zama skills, or the official docs, and cite where they came from in the ADR or PR.
