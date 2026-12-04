@@ -27,6 +27,7 @@ export {
 export { PerformanceMonitor, type PerformanceMonitorProps } from './host/PerformanceMonitor.tsx';
 export { PerspectiveCamera, type PerspectiveCameraProps } from './host/PerspectiveCamera.tsx';
 export { assignRef, sameElements, useStableArray } from './host/refs.ts';
+export { Retainer, useRetained } from './host/retained.ts';
 export { WebglUnavailableError, webgl2Available } from './host/webgl-support.ts';
 
 // Physics: Rapier, stepped at a fixed rate with interpolated poses.
@@ -85,6 +86,13 @@ export { drawBody, rememberPose, syncedBody, type SyncedBody } from './physics/b
 // Scene: entities with three style transforms, shared meshes, and the look of the scene.
 export { Group, MeshEntity, type GroupProps, type MeshEntityProps } from './scene/Group.tsx';
 export { SharedMesh, resolveMesh, type MeshSource } from './scene/shared-mesh.ts';
+export { meshFromArrays, type MeshArrays, type StreamData } from './scene/mesh-data.ts';
+export { SharedMaterial, resolveMaterial, type MaterialSource } from './scene/shared-material.ts';
+export {
+  InstanceBatch,
+  type InstanceBatchOptions,
+  type InstancedPart,
+} from './scene/instance-batch.ts';
 export {
   applyPosition,
   applyRotation,
@@ -92,7 +100,7 @@ export {
   type TransformProps,
 } from './scene/transform.ts';
 export { aimLight, useClearColor, useFog, type LinearFog } from './scene/scene-look.ts';
-export { createEnvironmentAtlas, useEnvironment } from './scene/environment.ts';
+export { createEnvironmentAtlas, releaseEnvironment, useEnvironment } from './scene/environment.ts';
 export {
   EnvironmentRadiance,
   cubeTexelDirection,
@@ -102,7 +110,7 @@ export {
 } from './scene/environment-radiance.ts';
 
 // Math helpers that keep three's conventions.
-export { linearColor, parseHexColor, srgbToLinear } from './math/color.ts';
+export { linearColor, linearToSrgb, parseHexColor, srgbToLinear } from './math/color.ts';
 export { quatFromEuler, type EulerOrder, type QuatLike } from './math/euler.ts';
 export { DEG_TO_RAD, RAD_TO_DEG, clamp, damp, lerp } from './math/scalar.ts';
 

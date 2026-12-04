@@ -1,6 +1,7 @@
 import { use, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useEngine } from '../host/engine-context.ts';
+import { useRetained } from '../host/retained.ts';
 import { drawBody, rememberPose, type SyncedBody } from './body-sync.ts';
 import { FixedStepAccumulator, PHYSICS_STEP_SECONDS } from './fixed-step.ts';
 import { PhysicsContext, type PhysicsApi, type StepCallback } from './physics-context.ts';
@@ -28,6 +29,10 @@ export interface PhysicsProps {
  * always used, stepped at a fixed rate from the engine's frame loop. Each step runs the callbacks
  * of `useBeforePhysicsStep`, steps, then runs those of `useAfterPhysicsStep`; after the steps of
  * a frame, the entities of `RigidBody` components are drawn, interpolated.
+ *
+ * The world is held with `useRetained`: a Suspense hide inside the host keeps it (and stops the
+ * stepping until the content shows again), and it is freed after unmount, once the bodies and
+ * colliders under it have let go.
  */
 export function Physics({
   timeStep = PHYSICS_STEP_SECONDS,
@@ -39,23 +44,32 @@ export function Physics({
   const { frames } = useEngine();
   const [api, setApi] = useState<PhysicsApi | null>(null);
 
-  useLayoutEffect(() => {
-    const world = createWorld(rapier);
-    let alive = true;
-    setApi({
-      world,
-      rapier,
-      alive: () => alive,
-      beforeStep: new Set<{ current: StepCallback }>(),
-      afterStep: new Set<{ current: StepCallback }>(),
-      synced: new Set<SyncedBody>(),
-    });
-    return () => {
-      setApi(null);
-      alive = false;
-      world.free();
-    };
-  }, [rapier]);
+  // The world lives as long as this component is mounted, through Suspense hides: a descendant
+  // that suspends without its own boundary hides this subtree, and freeing the world then would
+  // drop every body and rebuild them in a loop (`useRetained`, ADR 0010).
+  useRetained(
+    () => {
+      const world = createWorld(rapier);
+      const state = { alive: true };
+      const value: PhysicsApi = {
+        world,
+        rapier,
+        alive: () => state.alive,
+        beforeStep: new Set<{ current: StepCallback }>(),
+        afterStep: new Set<{ current: StepCallback }>(),
+        synced: new Set<SyncedBody>(),
+      };
+      return { value, state };
+    },
+    ({ value, state }) => {
+      state.alive = false;
+      value.world.free();
+    },
+    [rapier],
+    ({ value }) => {
+      setApi(value);
+    },
+  );
 
   const accumulator = useMemo(() => new FixedStepAccumulator(timeStep), [timeStep]);
   const settings = useRef({ paused, interpolate });

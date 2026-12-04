@@ -1,4 +1,4 @@
-import type { AppBase, ContainerResource } from 'playcanvas';
+import { AnimTrack, type AppBase, type ContainerResource } from 'playcanvas';
 import { use } from 'react';
 
 import { useEngine } from '../engine/host/engine-context.ts';
@@ -25,6 +25,45 @@ import {
  * materials, and animation tracks from `renders`, `materials`, and `animations`.
  */
 export type LoadedModel = ContainerResource;
+
+/** One animation of a loaded model: its track and the extras of its glTF animation. */
+export interface ModelAnimation {
+  readonly track: AnimTrack;
+  /**
+   * The `extras` of the glTF animation (three's `clip.userData`), as the file has them: the
+   * player's gait clips carry their ground `speed` there. Undefined when the file has none.
+   */
+  readonly extras?: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The animations of a loaded model, in the order of the file, with the glTF extras of each.
+ * PlayCanvas's GLB parser keeps an animation's extras only in the raw glTF of the container
+ * (`data.gltf`, which is not part of its typed surface), so they are read from there with every
+ * step checked. Assets without a track are skipped.
+ */
+export function modelAnimations(model: Pick<LoadedModel, 'animations'>): ModelAnimation[] {
+  const data: unknown = (model as { readonly data?: unknown }).data;
+  const gltf = isRecord(data) ? data.gltf : undefined;
+  const animations = isRecord(gltf) && Array.isArray(gltf.animations) ? gltf.animations : [];
+  const found: ModelAnimation[] = [];
+  for (const [index, asset] of model.animations.entries()) {
+    const track = asset.resource;
+    if (!(track instanceof AnimTrack)) continue;
+    const animation: unknown = animations[index];
+    found.push({ track, extras: isRecord(animation) ? animation.extras : undefined });
+  }
+  return found;
+}
+
+/** The animation tracks of a loaded model, in the order of the file. */
+export function modelTracks(model: Pick<LoadedModel, 'animations'>): AnimTrack[] {
+  return modelAnimations(model).map((animation) => animation.track);
+}
 
 /**
  * One promise per URL and application: a model's meshes and textures live on the graphics device

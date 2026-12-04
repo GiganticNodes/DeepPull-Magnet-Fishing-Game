@@ -13,6 +13,8 @@ packages/contracts/SEPOLIA.md
 .turbo
 .superpowers
 pnpm-lock.yaml
+# Third party builds kept byte for byte as they were published (ADR 0010)
+apps/web/vendor
 
 # Hand formatted source documents. They predate the Prettier setup and are kept
 # byte for byte until the developer decides to reformat them.

@@ -3,10 +3,9 @@ import { useMemo, useRef } from 'react';
 
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { RAD_TO_DEG, damp } from '../../engine/math/scalar.ts';
-import { Group } from '../../engine/scene/Group.tsx';
+import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { mergeParts } from '../../scenes/town/kit.ts';
-import { PartsMesh } from '../../scenes/town/PartsMesh.tsx';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { JOINTS, figureParts } from '../characters/figure.ts';
 import { PLAYER_LOOK } from '../characters/roster.ts';
@@ -75,18 +74,18 @@ export function PlayerFigure() {
   const material = VERTEX_COLOR_MATERIAL;
   return (
     <Group ref={root} name="player-figure">
-      <PartsMesh parts={parts.body} material={material} castShadows />
+      <MeshEntity mesh={parts.body} material={material} castShadows />
       <Group ref={legLeft} position={[...JOINTS.hipLeft]}>
-        <PartsMesh parts={parts.legLeft} material={material} castShadows />
+        <MeshEntity mesh={parts.legLeft} material={material} castShadows />
       </Group>
       <Group ref={legRight} position={[...JOINTS.hipRight]}>
-        <PartsMesh parts={parts.legRight} material={material} castShadows />
+        <MeshEntity mesh={parts.legRight} material={material} castShadows />
       </Group>
       <Group ref={armLeft} position={[...JOINTS.shoulderLeft]}>
-        <PartsMesh parts={parts.armLeft} material={material} castShadows />
+        <MeshEntity mesh={parts.armLeft} material={material} castShadows />
       </Group>
       <Group ref={armRight} position={[...JOINTS.shoulderRight]}>
-        <PartsMesh parts={parts.armRight} material={material} castShadows />
+        <MeshEntity mesh={parts.armRight} material={material} castShadows />
       </Group>
     </Group>
   );

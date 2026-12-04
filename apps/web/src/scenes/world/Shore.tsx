@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
+import { MeshEntity } from '../../engine/scene/Group.tsx';
 import { lakeLocation } from '../../assets/manifest.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -11,7 +12,6 @@ import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { quayBlocks, shoreProps } from '../../systems/terrain/shores.ts';
 import { lakeSite } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
-import { BuiltMesh } from './BuiltMesh.tsx';
 import { mergeParts, transformParts, type PartsGeometry } from './low-poly.ts';
 import { buildQuayGeometry, buildShoreGeometries } from './prop-geometries.ts';
 
@@ -94,10 +94,10 @@ export function Shore({ lakeId }: ShoreProps) {
 
   if (geometry === undefined || replaced) return null;
   return (
-    <BuiltMesh
+    <MeshEntity
       ref={mesh}
       name={`shore-${lakeId}`}
-      data={geometry}
+      mesh={geometry}
       material={VERTEX_COLOR_MATERIAL}
       castShadows
       receiveShadows

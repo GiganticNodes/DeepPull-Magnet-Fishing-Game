@@ -3,13 +3,13 @@ import { Vec3, type AppBase, type Entity } from 'playcanvas';
 import { Suspense, use, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { ErrorBoundary } from '../../app/ErrorBoundary.tsx';
-import { loadLocation, loadModel, type LoadedModel } from '../../assets/loaders.ts';
+import { loadLocation, loadModel, modelTracks, type LoadedModel } from '../../assets/loaders.ts';
 import { assetUrl, locationAvailable, type LocationSlug } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { RAD_TO_DEG } from '../../engine/math/scalar.ts';
 import { usePhysics } from '../../engine/physics/physics-context.ts';
-import { ModelAnimator, modelTracks } from '../../entities/characters/model-animator.ts';
+import { ModelAnimator } from '../../entities/characters/model-animator.ts';
 import { useLocationStore, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import {

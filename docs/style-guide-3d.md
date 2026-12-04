@@ -22,8 +22,8 @@ Grounded realism: the lakes, the trucks, and the scrap look like a real place on
 
 Triangles, counted after every modifier is applied. LOD1 and LOD2 are separate meshes in the same file, named `<slot>_LOD0`, `<slot>_LOD1`, `<slot>_LOD2`.
 
-| Asset                                 | LOD0   | LOD1  | LOD2                           |
-| ------------------------------------- | ------ | ----- | ------------------------------ |
+| Asset                                                          | LOD0   | LOD1  | LOD2                           |
+| -------------------------------------------------------------- | ------ | ----- | ------------------------------ |
 | Small item, container content, hazard, tool, wearable cosmetic | 2,500  | 800   | none                           |
 | Container                                                      | 4,000  | 1,200 | none                           |
 | Magnet with its line fittings                                  | 3,000  | 1,000 | none                           |

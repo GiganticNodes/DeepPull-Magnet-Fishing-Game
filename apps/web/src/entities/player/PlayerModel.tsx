@@ -2,7 +2,7 @@ import { useParent } from '@playcanvas/react/hooks';
 import { Quat, Vec3, type Entity, type GraphNode } from 'playcanvas';
 import { Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { useSlotModel } from '../../assets/loaders.ts';
+import { modelAnimations, useSlotModel } from '../../assets/loaders.ts';
 import { modelSlotOf } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
@@ -43,7 +43,7 @@ import {
 } from '../../systems/player/wearables.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
-import { PlayerAnimator, clipSources } from './player-animator.ts';
+import { PlayerAnimator } from './player-animator.ts';
 import { playerState } from './player-state.ts';
 
 /** How fast the measured ground speed is smoothed for the gait (walk and jog). */
@@ -192,7 +192,7 @@ function LoadedPlayerModel({ fallback }: { readonly fallback: ReactNode }) {
     const skins = tuckableSkins(root);
     const state: PlayerModelState = {
       root,
-      animator: new PlayerAnimator(root, clipSources(loaded)),
+      animator: new PlayerAnimator(root, modelAnimations(loaded)),
       bones,
       arms: armBonesOf(bones),
       levels: new LevelSwitch(root),

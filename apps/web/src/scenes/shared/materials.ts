@@ -9,14 +9,16 @@ import {
   StandardMaterial,
 } from 'playcanvas';
 
+import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 
 /**
  * Meshes and materials shared by every placeholder of the world (ADR 0003, ADR 0010): created
  * once per visit, never per placement. Scale an entity to size it; never change these meshes.
  * Each one has its origin at the base center (PRD 15.1), so a mesh at height 0 stands on the
- * ground. The meshes are `SharedMesh`es, built on the graphics device that first draws them
- * (`MeshEntity mesh={UNIT_BOX}` resolves them).
+ * ground. The meshes are `SharedMesh`es and the materials `SharedMaterial`s, made once per
+ * graphics device that draws them (`MeshEntity mesh={UNIT_BOX} material={VERTEX_COLOR_MATERIAL}`
+ * resolves both; elsewhere call `.get(app.graphicsDevice)`).
  */
 
 /** Colors of the placeholder world, close to the shared palette of the assets (PRD 15.1). */
@@ -52,18 +54,21 @@ function placeholderMaterial(name: string): StandardMaterial {
   return material;
 }
 
-const materials = new Map<string, StandardMaterial>();
+const materials = new Map<string, SharedMaterial<StandardMaterial>>();
 
 /**
  * The flat shaded material of a color (`#rrggbb`, sRGB like three colors), shared by every mesh
  * of that color.
  */
-export function flatMaterial(color: string): StandardMaterial {
+export function flatMaterial(color: string): SharedMaterial<StandardMaterial> {
   let material = materials.get(color);
   if (material === undefined) {
-    material = placeholderMaterial(`flat-${color}`);
-    material.diffuse = new Color().fromString(color);
-    material.update();
+    material = new SharedMaterial(`flat-${color}`, () => {
+      const made = placeholderMaterial(`flat-${color}`);
+      made.diffuse = new Color().fromString(color);
+      made.update();
+      return made;
+    });
     materials.set(color, material);
   }
   return material;
@@ -74,12 +79,12 @@ export function flatMaterial(color: string): StandardMaterial {
  * vertex colors are linear, as three's were: convert sRGB colors with `srgbToLinear`
  * (`engine/math/color.ts`) before writing them into a `COLOR` stream.
  */
-export const VERTEX_COLOR_MATERIAL = (() => {
+export const VERTEX_COLOR_MATERIAL = new SharedMaterial('vertex-color', () => {
   const material = placeholderMaterial('vertex-color');
   material.diffuseVertexColor = true;
   material.update();
   return material;
-})();
+});
 
 /** Moves every vertex of a geometry up by `offset` meters. */
 function lifted<T extends Geometry>(geometry: T, offset: number): T {

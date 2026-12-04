@@ -1,9 +1,10 @@
 import { ParentContext, useParent } from '@playcanvas/react/hooks';
-import { Entity, MeshInstance, type Material } from 'playcanvas';
+import { Entity, MeshInstance } from 'playcanvas';
 import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useEngine } from '../host/engine-context.ts';
 import { assignRef, useStableArray } from '../host/refs.ts';
+import { resolveMaterial, type MaterialSource } from './shared-material.ts';
 import { resolveMesh, type MeshSource } from './shared-mesh.ts';
 import { applyPosition, applyRotation, applyScale, type TransformProps } from './transform.ts';
 
@@ -80,8 +81,13 @@ export const Group = forwardRef<Entity | null, GroupProps>(function Group(
 });
 
 export interface MeshEntityProps extends TransformProps {
+  /**
+   * A mesh, a `SharedMesh`, or plain arrays (`MeshArrays`) that become a mesh of this entity's
+   * own, destroyed with it: keep such arrays memoized, since new arrays build a new mesh.
+   */
   readonly mesh: MeshSource;
-  readonly material: Material;
+  /** A material or a `SharedMaterial`, resolved on the device of the host. */
+  readonly material: MaterialSource;
   readonly name?: string;
   readonly visible?: boolean;
   /** three's `castShadow`. Off by default, as in three. */
@@ -92,8 +98,11 @@ export interface MeshEntityProps extends TransformProps {
 
 /**
  * three's `<mesh geometry material>`: an entity with a render component that draws one mesh with
- * one material, under the parent entity. Shadows are off unless asked for, as in three (a
- * PlayCanvas render component casts and receives by default). The ref is the entity.
+ * one material, under the parent entity. The mesh may be geometry the scene built itself as
+ * arrays (roads, channels, shores, kit parts): it is built with the entity, in a layout effect,
+ * and destroyed with it, so StrictMode's second mount builds both again from the same arrays.
+ * Shadows are off unless asked for, as in three (a PlayCanvas render component casts and
+ * receives by default). The ref is the entity.
  */
 export const MeshEntity = forwardRef<Entity | null, MeshEntityProps>(function MeshEntity(
   {
@@ -117,7 +126,8 @@ export const MeshEntity = forwardRef<Entity | null, MeshEntityProps>(function Me
 
   useLayoutEffect(() => {
     const created = new Entity(name, app);
-    const instance = new MeshInstance(resolveMesh(mesh, app.graphicsDevice), material);
+    const device = app.graphicsDevice;
+    const instance = new MeshInstance(resolveMesh(mesh, device), resolveMaterial(material, device));
     created.addComponent('render', {
       meshInstances: [instance],
       castShadows,

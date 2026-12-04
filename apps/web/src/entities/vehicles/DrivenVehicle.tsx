@@ -1,8 +1,9 @@
 import type { ToolClass } from '@deeppull/game-data';
 import type { Entity } from 'playcanvas';
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 
 import { useFrame } from '../../engine/host/engine-context.ts';
+import { useRetained } from '../../engine/host/retained.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { CuboidCollider } from '../../engine/physics/colliders.tsx';
 import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
@@ -82,7 +83,7 @@ export function DrivenVehicle({
   animateWheels,
 }: DrivenVehicleProps) {
   const spec = VEHICLE_SPECS[vehicleClass];
-  const { world, rapier } = usePhysics();
+  const { world, rapier, alive } = usePhysics();
   const body = useRef<RapierRigidBody | null>(null);
   const controller = useRef<VehicleController | undefined>(undefined);
   const wheels = useRef<WheelSet | null>(null);
@@ -106,23 +107,26 @@ export function DrivenVehicle({
   const filterFlags = (rapier.QueryFilterFlags.EXCLUDE_DYNAMIC |
     rapier.QueryFilterFlags.EXCLUDE_SENSORS) as FilterFlags;
 
-  useLayoutEffect(() => {
-    const chassis = body.current;
-    if (chassis === null) return;
-    // A new body starts kinematic: the next step sets the type its mode needs.
-    machine.bodyMode = undefined;
-    const created = world.createVehicleController(chassis);
-    setUpWheels(created, spec);
-    controller.current = created;
-    return () => {
-      controller.current = undefined;
-      try {
-        world.removeVehicleController(created);
-      } catch {
-        // The physics world was torn down first, and the controller with it.
-      }
-    };
-  }, [world, spec, machine]);
+  // Kept through Suspense hides like the body it drives (`useRetained`, ADR 0010), removed on
+  // unmount while the world still exists.
+  useRetained(
+    () => {
+      const chassis = body.current;
+      if (chassis === null) return undefined;
+      // A new body starts kinematic: the next step sets the type its mode needs.
+      machine.bodyMode = undefined;
+      const created = world.createVehicleController(chassis);
+      setUpWheels(created, spec);
+      controller.current = created;
+      return created;
+    },
+    (created) => {
+      if (created === undefined) return;
+      if (controller.current === created) controller.current = undefined;
+      if (alive()) world.removeVehicleController(created);
+    },
+    [world, spec, machine],
+  );
 
   useBeforePhysicsStep((stepWorld) => {
     const chassis = body.current;

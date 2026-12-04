@@ -1,34 +1,26 @@
 import { useParent } from '@playcanvas/react/hooks';
-import {
-  BUFFER_STATIC,
-  BoundingBox,
-  Color,
-  Entity,
-  Mat4,
-  MeshInstance,
-  Quat,
-  StandardMaterial,
-  Vec3,
-  VertexBuffer,
-  VertexFormat,
-  type Material,
-} from 'playcanvas';
+import { Color, StandardMaterial, type Entity } from 'playcanvas';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
-import { quatFromEuler } from '../../engine/math/euler.ts';
 import { CuboidCollider } from '../../engine/physics/colliders.tsx';
 import { RigidBody } from '../../engine/physics/RigidBody.tsx';
-import { Group } from '../../engine/scene/Group.tsx';
+import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
+import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
+import {
+  SharedMaterial,
+  resolveMaterial,
+  type MaterialSource,
+} from '../../engine/scene/shared-material.ts';
 import { Characters } from '../../entities/characters/Characters.tsx';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { placeOf } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
 import { CounterScale } from './CounterScale.tsx';
-import { PartsMesh } from './PartsMesh.tsx';
-import { meshOfParts, type MergedParts } from './kit.ts';
+import type { MergedParts } from './kit.ts';
 import { FUEL_PUMP_POSES, LAMP_POSES } from './town-layout.ts';
 import { buildTownModels, townColliders, townOutOfSight } from './town-models.ts';
 
@@ -38,7 +30,7 @@ const TOWN = placeOf(0);
  * The glass of the street lamps: lit from within at night, plain glass by day (ADR 0003). three's
  * `roughness: 0.4` is a gloss of 0.6.
  */
-const LAMP_GLASS = (() => {
+const LAMP_GLASS = new SharedMaterial('lamp-glass', () => {
   const material = new StandardMaterial();
   material.name = 'lamp-glass';
   material.diffuse = new Color().fromString('#efe8d6');
@@ -50,7 +42,7 @@ const LAMP_GLASS = (() => {
   material.gloss = 0.6;
   material.update();
   return material;
-})();
+});
 
 /** How bright a lamp glows at full night. */
 const LAMP_GLOW_INTENSITY = 2.4;
@@ -63,15 +55,8 @@ export interface TownAreaProps {
   readonly lampGlow?: number;
 }
 
-// Scratch values of the lamp matrices.
-const LAMP_TURN = new Quat();
-const LAMP_AT = new Vec3();
-const ONE = new Vec3(1, 1, 1);
-const LAMP_MATRIX = new Mat4();
-const LAMP_BOX = new BoundingBox();
-
 /**
- * Every street lamp's part (its post or its head) as one instanced mesh: one draw call for all
+ * Every street lamp's part (its post or its head) as one instanced batch: one draw call for all
  * lamps, culled by the box around all of them (three's `InstancedMesh` with its bounding sphere).
  */
 function LampBatch({
@@ -80,46 +65,29 @@ function LampBatch({
   castShadows,
 }: {
   readonly parts: MergedParts;
-  readonly material: Material;
+  readonly material: MaterialSource;
   readonly castShadows: boolean;
 }) {
   const { app } = useEngine();
   const parent = useParent();
   useLayoutEffect(() => {
     const device = app.graphicsDevice;
-    const mesh = meshOfParts(device, parts);
-    const matrices = new Float32Array(LAMP_POSES.length * 16);
-    const bounds = new BoundingBox();
-    for (const [index, pose] of LAMP_POSES.entries()) {
-      LAMP_AT.set(pose.x, 0, pose.z);
-      LAMP_MATRIX.setTRS(LAMP_AT, quatFromEuler(LAMP_TURN, 0, pose.heading, 0), ONE);
-      matrices.set(LAMP_MATRIX.data, index * 16);
-      LAMP_BOX.setFromTransformedAabb(mesh.aabb, LAMP_MATRIX);
-      if (index === 0) bounds.copy(LAMP_BOX);
-      else bounds.add(LAMP_BOX);
-    }
-    const buffer = new VertexBuffer(
-      device,
-      VertexFormat.getDefaultInstancingFormat(device),
-      LAMP_POSES.length,
-      { usage: BUFFER_STATIC, data: matrices },
-    );
-    const instance = new MeshInstance(mesh, material);
-    instance.setInstancing(buffer, true);
-    instance.instancingCount = LAMP_POSES.length;
-    const entity = new Entity('lamps', app);
-    entity.addComponent('render', {
-      meshInstances: [instance],
-      castShadows,
-      receiveShadows: false,
+    // The instance holds the only reference: disposing the batch destroys the mesh.
+    const mesh = meshFromArrays(device, parts);
+    const batch = InstanceBatch.of(app, mesh, resolveMaterial(material, device), {
+      name: 'lamps',
+      cast: castShadows,
+      receive: false,
+      cull: true,
+      capacity: LAMP_POSES.length,
     });
-    // The instance matrices are in world space and the entity stays at the origin, so the box
-    // around the lamps is the one to cull with.
-    if (entity.render !== undefined) entity.render.customAabb = bounds;
-    parent.addChild(entity);
+    // The instance matrices are in world space and the entity stays at the origin.
+    batch.begin();
+    for (const pose of LAMP_POSES) batch.push(pose.x, 0, pose.z, pose.heading, 1, 1, 1);
+    batch.end();
+    parent.addChild(batch.entity);
     return () => {
-      entity.destroy();
-      buffer.destroy();
+      batch.dispose();
     };
   }, [app, parent, parts, material, castShadows]);
   return null;
@@ -133,13 +101,15 @@ function LampBatch({
  * one fixed body (ADR 0003). Out of sight, Town is hidden, not unmounted.
  */
 export function TownArea({ lampGlow = 0 }: TownAreaProps) {
+  const { app } = useEngine();
   const models = useMemo(buildTownModels, []);
   const colliders = useMemo(townColliders, []);
 
   useLayoutEffect(() => {
-    LAMP_GLASS.emissiveIntensity = Math.min(1, Math.max(0, lampGlow)) * LAMP_GLOW_INTENSITY;
-    LAMP_GLASS.update();
-  }, [lampGlow]);
+    const glass = LAMP_GLASS.get(app.graphicsDevice);
+    glass.emissiveIntensity = Math.min(1, Math.max(0, lampGlow)) * LAMP_GLOW_INTENSITY;
+    glass.update();
+  }, [app, lampGlow]);
 
   // Hidden beyond the load radius of the quality preset, where the fog hides it anyway.
   const town = useRef<Entity | null>(null);
@@ -155,9 +125,9 @@ export function TownArea({ lampGlow = 0 }: TownAreaProps) {
   return (
     <>
       <Group ref={town} name="town">
-        <PartsMesh
+        <MeshEntity
           name="town-square"
-          parts={models.square}
+          mesh={models.square}
           material={VERTEX_COLOR_MATERIAL}
           receiveShadows
         />
@@ -169,8 +139,8 @@ export function TownArea({ lampGlow = 0 }: TownAreaProps) {
             rotation={[0, building.pose.heading, 0]}
           >
             <ModelSlot id={building.id}>
-              <PartsMesh
-                parts={geometry}
+              <MeshEntity
+                mesh={geometry}
                 material={VERTEX_COLOR_MATERIAL}
                 castShadows
                 receiveShadows
@@ -186,7 +156,7 @@ export function TownArea({ lampGlow = 0 }: TownAreaProps) {
             rotation={[0, pose.heading, 0]}
           >
             <ModelSlot id="fuel-pump">
-              <PartsMesh parts={models.pump} material={VERTEX_COLOR_MATERIAL} castShadows />
+              <MeshEntity mesh={models.pump} material={VERTEX_COLOR_MATERIAL} castShadows />
             </ModelSlot>
           </Group>
         ))}

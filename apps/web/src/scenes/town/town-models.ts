@@ -31,7 +31,7 @@ import {
  * Town assembled from its layout and its placeholder parts: the merged triangles the scene
  * draws and the colliders of everything solid, in world coordinates (the layout already places
  * Town around `placeOf(0)`). Built once when Town mounts; pure and testable without a graphics
- * device (the scene turns the parts into meshes, `PartsMesh`).
+ * device (the scene turns the parts into meshes, `MeshEntity`).
  */
 
 /** The town square's paving and its paths lie just above the ground and under the roads. */

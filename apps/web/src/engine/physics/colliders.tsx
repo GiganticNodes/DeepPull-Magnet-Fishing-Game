@@ -1,6 +1,7 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, type ForwardedRef } from 'react';
 
 import { assignRef, useStableArray } from '../host/refs.ts';
+import { useRetained } from '../host/retained.ts';
 import { quatFromEuler } from '../math/euler.ts';
 import { usePhysics } from './physics-context.ts';
 import type { Rapier, RapierCollider, RapierColliderDesc, RapierVector } from './rapier.ts';
@@ -137,33 +138,38 @@ function useCollider(
     latestShape.current = shape;
   });
 
-  useLayoutEffect(() => {
-    const target = forwarded.current;
-    const record: ColliderRecord = {
-      create: (rapier) => {
-        const description = latestShape.current(rapier);
-        return description === null ? null : describeCollider(description, stable);
-      },
-      attached: (collider) => {
-        assignRef(target, collider);
-      },
-      collider: null,
-    };
-    if (slot !== null) {
-      slot.add(record);
-      return () => {
-        slot.remove(record);
+  // Kept through Suspense hides, freed on unmount or when the shape or options change
+  // (`useRetained`, ADR 0010).
+  useRetained(
+    () => {
+      const target = forwarded.current;
+      const record: ColliderRecord = {
+        create: (rapier) => {
+          const description = latestShape.current(rapier);
+          return description === null ? null : describeCollider(description, stable);
+        },
+        attached: (collider) => {
+          assignRef(target, collider);
+        },
+        collider: null,
       };
-    }
-    const description = record.create(physics.rapier);
-    if (description !== null) {
-      record.collider = physics.world.createCollider(description);
-      record.attached(record.collider);
-    }
-    return () => {
-      detachCollider(physics, record);
-    };
-  }, [physics, slot, key, stable]);
+      if (slot !== null) {
+        slot.add(record);
+        return record;
+      }
+      const description = record.create(physics.rapier);
+      if (description !== null) {
+        record.collider = physics.world.createCollider(description);
+        record.attached(record.collider);
+      }
+      return record;
+    },
+    (record) => {
+      if (slot !== null) slot.remove(record);
+      else detachCollider(physics, record);
+    },
+    [physics, slot, key, stable],
+  );
 }
 
 type ColliderProps<Args> = ColliderOptions & { readonly args: Args };

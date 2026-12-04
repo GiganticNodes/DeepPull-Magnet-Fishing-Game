@@ -31,6 +31,7 @@ import {
   type ModelLevel,
 } from '../../assets/model-levels.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { buildGroundSkirt, type SkirtAttribute } from '../../systems/locations/ground-skirt.ts';
 import {
   fishingApproach,
@@ -157,12 +158,11 @@ export function waterMesh(device: GraphicsDevice, outline: readonly PolygonPoint
     positions.push(u, 0, -v);
     normals.push(0, 1, 0);
   }
-  const mesh = new Mesh(device);
-  mesh.setPositions(positions);
-  mesh.setNormals(normals);
-  mesh.setIndices(Uint32Array.from(triangulatePolygon(shape)));
-  mesh.update(PRIMITIVE_TRIANGLES);
-  return mesh;
+  return meshFromArrays(device, {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from(triangulatePolygon(shape)),
+  });
 }
 
 /** The water material of a location: clear, smooth, a little see through. */

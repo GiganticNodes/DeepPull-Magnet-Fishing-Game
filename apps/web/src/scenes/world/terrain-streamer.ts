@@ -17,7 +17,7 @@ import {
   type TerrainChunk,
 } from '../../systems/terrain/terrain-chunk.ts';
 import type { TerrainReply, TerrainRequest } from '../../systems/terrain/terrain.worker.ts';
-import { meshFromData } from './mesh-data.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 
 /**
  * Streams the terrain around the camera (ADR 0003): asks a worker to build the chunks within
@@ -188,7 +188,7 @@ export class TerrainStreamer {
     if (held === undefined || held.chunk !== undefined) return;
     held.chunk = chunk;
     // Positions relative to the chunk's corner, normals as signed bytes, colors as bytes.
-    const mesh = meshFromData(this.app.graphicsDevice, chunk);
+    const mesh = meshFromArrays(this.app.graphicsDevice, chunk);
     const entity = new Entity(`terrain-${key}`, this.app);
     entity.addComponent('render', {
       meshInstances: [new MeshInstance(mesh, this.material)],

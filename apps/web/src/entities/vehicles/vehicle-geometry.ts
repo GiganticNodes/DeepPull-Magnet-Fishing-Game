@@ -1,7 +1,7 @@
 import type { ToolClass } from '@deeppull/game-data';
-import { Mesh, type GraphicsDevice } from 'playcanvas';
 
 import { linearColor } from '../../engine/math/color.ts';
+import { meshFromArrays, type MeshArrays } from '../../engine/scene/mesh-data.ts';
 import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 import { WORLD_COLORS } from '../../scenes/shared/materials.ts';
 import {
@@ -65,9 +65,10 @@ function pair(part: Part): readonly Part[] {
 
 /**
  * Vertex data of a placeholder mesh: positions, normals, and linear RGBA colors per vertex, and
- * three indices per triangle, counter clockwise seen from the front (the face that shows).
+ * three indices per triangle, counter clockwise seen from the front (the face that shows). It is
+ * the engine's `MeshArrays` with every stream present (`meshFromArrays` builds the mesh).
  */
-export interface MeshData {
+export interface MeshData extends MeshArrays {
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly colors: Float32Array;
@@ -418,17 +419,6 @@ export function wheelData(): MeshData {
   return finish(target);
 }
 
-/** A PlayCanvas mesh of vertex data on a graphics device. */
-export function meshOf(device: GraphicsDevice, data: MeshData): Mesh {
-  const mesh = new Mesh(device);
-  mesh.setPositions(data.positions);
-  mesh.setNormals(data.normals);
-  mesh.setColors(data.colors, 4);
-  mesh.setIndices(data.indices);
-  mesh.update();
-  return mesh;
-}
-
 const bodies = new Map<ToolClass | 'tow', SharedMesh>();
 
 /** The body of a vehicle class (or of the tow truck): one merged mesh, built once per device. */
@@ -436,7 +426,7 @@ export function vehicleBodyMesh(kind: ToolClass | 'tow'): SharedMesh {
   let mesh = bodies.get(kind);
   if (mesh === undefined) {
     const data = vehicleBodyData(kind);
-    mesh = new SharedMesh(`vehicle-body-${String(kind)}`, (device) => meshOf(device, data));
+    mesh = new SharedMesh(`vehicle-body-${String(kind)}`, (device) => meshFromArrays(device, data));
     bodies.set(kind, mesh);
   }
   return mesh;
@@ -446,7 +436,7 @@ let wheel: SharedMesh | undefined;
 
 /** One wheel (see `wheelData`), built once per device and shared by every vehicle. */
 export function wheelMesh(): SharedMesh {
-  wheel ??= new SharedMesh('vehicle-wheel', (device) => meshOf(device, wheelData()));
+  wheel ??= SharedMesh.fromArrays('vehicle-wheel', wheelData);
   return wheel;
 }
 

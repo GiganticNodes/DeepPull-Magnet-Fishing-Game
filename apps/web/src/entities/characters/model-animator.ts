@@ -84,15 +84,3 @@ export function advancedTime(
   if (clip.loop) return ((time % duration) + duration) % duration;
   return Math.min(Math.max(time, 0), duration);
 }
-
-/** The animation tracks of a loaded model (a container's `animations`). */
-export function modelTracks(model: {
-  readonly animations: readonly { readonly resource: AnimTrack | null | undefined }[];
-}): AnimTrack[] {
-  const tracks: AnimTrack[] = [];
-  for (const asset of model.animations) {
-    const resource = asset.resource;
-    if (resource !== null && resource !== undefined) tracks.push(resource);
-  }
-  return tracks;
-}

@@ -1,4 +1,4 @@
-import { Mat4, Mesh, PRIMITIVE_TRIANGLES, Quat, Vec3, type GraphicsDevice } from 'playcanvas';
+import { Mat4, Quat, Vec3 } from 'playcanvas';
 
 import { linearColor } from '../../engine/math/color.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
@@ -12,8 +12,8 @@ import { quatFromEuler } from '../../engine/math/euler.ts';
  *
  * Every part stands on its base: `at` is the center of its base in the model's frame, where +Z
  * is the front and Y is up (PRD 15.1). Pure geometry: `mergeParts` runs without a graphics
- * device, and `meshOfParts` turns its result into a PlayCanvas mesh. The shapes are the ones
- * three.js built for this kit (same vertices, same sides, same first side), so the placeholders
+ * device, and `meshFromArrays` (`engine/scene/mesh-data.ts`) turns its result into a mesh. The
+ * shapes are the ones three.js built for this kit (same vertices, same sides, same first side), so the placeholders
  * look as they did before the engine moved (ADR 0010).
  */
 
@@ -407,16 +407,6 @@ export function faceNormals(positions: Float32Array, normals: Float32Array): voi
     }
     for (let corner = 0; corner < 3; corner += 1) normals.set([nx, ny, nz], at + corner * 3);
   }
-}
-
-/** A PlayCanvas mesh of merged parts, on one graphics device. The caller owns it. */
-export function meshOfParts(device: GraphicsDevice, merged: MergedParts): Mesh {
-  const mesh = new Mesh(device);
-  mesh.setPositions(merged.positions);
-  mesh.setNormals(merged.normals);
-  mesh.setColors(merged.colors, 4);
-  mesh.update(PRIMITIVE_TRIANGLES);
-  return mesh;
 }
 
 /** Triangles of merged parts. */

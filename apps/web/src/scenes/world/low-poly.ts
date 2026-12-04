@@ -12,10 +12,11 @@ import { hashUnit } from '../../systems/terrain/random.ts';
  * of the game (PRD 15.1). Parts can carry a limb tag that the animal shader animates.
  *
  * Pure: geometry is plain arrays (`PartsGeometry`), turned into a PlayCanvas mesh by
- * `mesh-data.ts`. The unit shapes reproduce three's primitives of the same parameters vertex for
- * vertex (`BoxGeometry(1, 1, 1)`, `CylinderGeometry(0.5, 0.5, 1, n)`, `ConeGeometry(0.5, 1, n)`,
- * and the icosahedron, dodecahedron, and octahedron of radius 0.5 and detail 0), so the jitter
- * moves the same corners as before.
+ * `meshFromArrays` (`engine/scene/mesh-data.ts`). The unit shapes reproduce three's primitives
+ * of the same parameters vertex for vertex (`BoxGeometry(1, 1, 1)`,
+ * `CylinderGeometry(0.5, 0.5, 1, n)`, `ConeGeometry(0.5, 1, n)`, and the icosahedron,
+ * dodecahedron, and octahedron of radius 0.5 and detail 0), so the jitter moves the same corners
+ * as before.
  */
 
 /** A non-indexed triangle list: three vertices per triangle, three floats per vertex. */

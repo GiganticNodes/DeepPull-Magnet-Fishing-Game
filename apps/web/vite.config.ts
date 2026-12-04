@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -69,20 +69,25 @@ const BASIS_PATH = '/basis/';
 const BASIS_FILES: Readonly<Record<string, string>> = {
   'basis_transcoder.js': 'text/javascript',
   'basis_transcoder.wasm': 'application/wasm',
+  // Apache 2.0 asks for the license with every copy that is passed on.
+  'LICENSE.txt': 'text/plain; charset=utf-8',
 };
 
 /**
- * Serves the Basis transcoder that ships with the installed `three` package at `/basis/`: from
- * the package in the dev server, and as files of the build (so `vite preview` and the host
- * serve them like anything in `public`). Nothing is copied into the repository. PlayCanvas ships
- * no transcoder of its own; three's build exposes the same `BASIS` module and `KTX2File` API
- * that PlayCanvas's Basis worker calls (ADR 0010). When three leaves the dependencies, the
- * transcoder must come from another installed package (see the ADR).
+ * The vendored Basis Universal transcoder (Binomial's WebAssembly build, Apache 2.0; source and
+ * hashes in `assets-src/licenses/basis-universal-transcoder.md`, ADR 0010). PlayCanvas ships no
+ * transcoder of its own; its Basis worker calls the `BASIS` module and `KTX2File` API of this
+ * build. It lives in `vendor/`, not in `public/`, because the models in `public/` come from the
+ * asset pipeline.
+ */
+const BASIS_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor', 'basis');
+
+/**
+ * Serves the transcoder at `/basis/`: from `vendor/basis` in the dev server, and as files of the
+ * build (so `vite preview` and the host serve them like anything in `public`).
  */
 function basisTranscoder(): Plugin {
-  const directory = path.dirname(
-    createRequire(import.meta.url).resolve('three/examples/jsm/libs/basis/basis_transcoder.js'),
-  );
+  const directory = BASIS_DIRECTORY;
   const read = (name: string): Buffer => readFileSync(path.join(directory, name));
   return {
     name: 'deeppull:basis-transcoder',

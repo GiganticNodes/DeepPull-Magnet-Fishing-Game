@@ -8,7 +8,6 @@ import { bridgePose, roadSigns } from '../../systems/terrain/furniture.ts';
 import { ROAD_LIFT } from '../../systems/terrain/road-mesh.ts';
 import { BRIDGE_ROAD_METERS } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
-import { BuiltMesh } from './BuiltMesh.tsx';
 import { NARROW_SIGN_MESH, WEIGHT_SIGN_MESH, buildBridgeGeometry } from './prop-geometries.ts';
 
 /**
@@ -43,9 +42,9 @@ export function Landmarks() {
           position={[bridge.x, ROAD_LIFT, bridge.z]}
           rotation={[0, bridge.heading, 0]}
         >
-          <BuiltMesh
+          <MeshEntity
             name="bridge-placeholder"
-            data={bridgeGeometry}
+            mesh={bridgeGeometry}
             material={VERTEX_COLOR_MATERIAL}
             castShadows
             receiveShadows

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-/** Loading three, drei, and Rapier takes a few seconds while the whole pipeline runs. */
+/** Loading PlayCanvas and Rapier takes a few seconds while the whole pipeline runs. */
 const IMPORT_TIMEOUT_MS = 30_000;
 
 /**

@@ -1,5 +1,7 @@
 import { Mesh, type Geometry, type GraphicsDevice } from 'playcanvas';
 
+import { meshFromArrays, type MeshArrays } from './mesh-data.ts';
+
 /**
  * A mesh shared by every placement that draws it (ADR 0003: geometries are created once and
  * shared). three's `BufferGeometry` needed no renderer, so the game kept them in module
@@ -22,6 +24,15 @@ export class SharedMesh {
     return new SharedMesh(name, (device) => Mesh.fromGeometry(device, geometry()));
   }
 
+  /** A shared mesh from plain arrays built on first use (`meshFromArrays`). */
+  static fromArrays(name: string, build: () => MeshArrays): SharedMesh {
+    let data: MeshArrays | undefined;
+    return new SharedMesh(name, (device) => {
+      data ??= build();
+      return meshFromArrays(device, data);
+    });
+  }
+
   /** The mesh on `device`, built the first time. */
   get(device: GraphicsDevice): Mesh {
     let mesh = this.meshes.get(device);
@@ -35,9 +46,15 @@ export class SharedMesh {
   }
 }
 
-/** A mesh, or a shared mesh to resolve on the device that draws it. */
-export type MeshSource = Mesh | SharedMesh;
+/**
+ * What an entity draws: a mesh, a shared mesh resolved on the device that draws it, or plain
+ * arrays built into a mesh of the entity's own (destroyed with the entity).
+ */
+export type MeshSource = Mesh | SharedMesh | MeshArrays;
 
+/** The mesh of a source on `device`. Arrays make a new mesh, owned by its first instance. */
 export function resolveMesh(source: MeshSource, device: GraphicsDevice): Mesh {
-  return source instanceof SharedMesh ? source.get(device) : source;
+  if (source instanceof SharedMesh) return source.get(device);
+  if (source instanceof Mesh) return source;
+  return meshFromArrays(device, source);
 }

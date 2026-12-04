@@ -1,5 +1,6 @@
 import {
   Mesh,
+  PRIMITIVE_TRIANGLES,
   SEMANTIC_COLOR,
   SEMANTIC_NORMAL,
   SEMANTIC_POSITION,
@@ -9,26 +10,26 @@ import {
   type GraphicsDevice,
 } from 'playcanvas';
 
-import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
-
 /**
- * Geometry of the region as plain arrays, and its PlayCanvas mesh (ADR 0010). The pure builders
- * of the world (placeholders, roads, channels, terrain chunks) produce non-indexed triangle
- * lists; this turns them into a `Mesh` on a graphics device. Byte arrays stay bytes on the GPU,
- * normalized as three's normalized attributes were: signed for normals, unsigned for colors,
- * and padded to four bytes per vertex.
+ * Geometry built by the game itself as plain arrays, and its PlayCanvas mesh (ADR 0010): the
+ * placeholders, roads, channels, terrain chunks, kit parts, and vehicles. The pure builders run
+ * without a graphics device; `meshFromArrays` turns their output into a `Mesh` on one. Byte
+ * arrays stay bytes on the GPU, normalized as three's normalized attributes were: signed for
+ * normals, unsigned for colors, and padded to four bytes per vertex.
  */
 
 /** Values of a vertex stream: floats, or normalized signed or unsigned bytes. */
 export type StreamData = Float32Array | Int8Array | Uint8Array;
 
-export interface MeshData {
+export interface MeshArrays {
   /** Three floats per vertex. */
   readonly positions: Float32Array;
   /** Three values per vertex. */
   readonly normals?: StreamData;
-  /** Three linear channels per vertex. */
+  /** Three or four linear channels per vertex (RGB, or RGBA). */
   readonly colors?: StreamData;
+  /** Three indices per triangle; without them, every three vertices make a triangle. */
+  readonly indices?: Uint16Array | Uint32Array;
 }
 
 function typeOf(data: StreamData): number {
@@ -60,33 +61,24 @@ function setStream(
   vertices: number,
   fill: number,
 ): void {
+  const components = vertices === 0 ? 3 : data.length / vertices;
   const type = typeOf(data);
   if (data instanceof Float32Array) {
-    mesh.setVertexStream(semantic, data, 3, vertices, type, false);
+    mesh.setVertexStream(semantic, data, components, vertices, type, false);
     return;
   }
-  mesh.setVertexStream(semantic, padded(data, vertices, fill), 4, vertices, type, true);
+  const four = components === 4 ? data : padded(data, vertices, fill);
+  mesh.setVertexStream(semantic, four, 4, vertices, type, true);
 }
 
 /** The mesh of some geometry on `device`. The caller owns it. */
-export function meshFromData(device: GraphicsDevice, data: MeshData): Mesh {
+export function meshFromArrays(device: GraphicsDevice, data: MeshArrays): Mesh {
   const mesh = new Mesh(device);
   const vertices = data.positions.length / 3;
   mesh.setVertexStream(SEMANTIC_POSITION, data.positions, 3, vertices, TYPE_FLOAT32, false);
   if (data.normals !== undefined) setStream(mesh, SEMANTIC_NORMAL, data.normals, vertices, 0);
   if (data.colors !== undefined) setStream(mesh, SEMANTIC_COLOR, data.colors, vertices, 255);
-  mesh.update();
+  if (data.indices !== undefined) mesh.setIndices(data.indices);
+  mesh.update(PRIMITIVE_TRIANGLES);
   return mesh;
-}
-
-/**
- * A mesh built once per graphics device from geometry built on first use and shared by every
- * placement (`SharedMesh`): the placeholders of the region, which every visit draws the same.
- */
-export function sharedMeshOf(name: string, build: () => MeshData): SharedMesh {
-  let data: MeshData | undefined;
-  return new SharedMesh(name, (device) => {
-    data ??= build();
-    return meshFromData(device, data);
-  });
 }

@@ -1,6 +1,6 @@
-import { AnimClip, AnimEvaluator, AnimTrack, DefaultAnimBinder, type GraphNode } from 'playcanvas';
+import { AnimClip, AnimEvaluator, DefaultAnimBinder, type GraphNode } from 'playcanvas';
 
-import type { LoadedModel } from '../../assets/loaders.ts';
+import type { ModelAnimation } from '../../assets/loaders.ts';
 import {
   JOG_CLIP_SPEED,
   WALK_CLIP_SPEED,
@@ -20,36 +20,11 @@ function groupOf(clip: PlayerClip): PlayerClip {
   return GAIT.has(clip) ? 'walk' : clip;
 }
 
-/** One animation of the model: its track and the glTF extras of its animation. */
-export interface PlayerClipSource {
-  readonly track: AnimTrack;
-  /** The animation's glTF extras (three's `clip.userData`): the gait clips carry `speed`. */
-  readonly extras?: unknown;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
- * The animations of a loaded model with the glTF extras of each. PlayCanvas's GLB parser keeps
- * the extras of an animation only in the raw glTF of the container (`data.gltf`, not part of
- * its typed surface), so they are read from there with every step checked; without them the
- * gait falls back to the documented clip speeds (`WALK_CLIP_SPEED`, `JOG_CLIP_SPEED`).
+ * One animation of the model: its track and the glTF extras of its animation (the gait clips
+ * carry `speed`). `modelAnimations` of `assets/loaders.ts` reads them from a loaded model.
  */
-export function clipSources(model: LoadedModel): readonly PlayerClipSource[] {
-  const data: unknown = (model as unknown as { readonly data?: unknown }).data;
-  const gltf = isRecord(data) ? data.gltf : undefined;
-  const animations = isRecord(gltf) && Array.isArray(gltf.animations) ? gltf.animations : [];
-  const sources: PlayerClipSource[] = [];
-  for (const [index, asset] of model.animations.entries()) {
-    const track = asset.resource;
-    if (!(track instanceof AnimTrack)) continue;
-    const animation: unknown = animations[index];
-    sources.push({ track, extras: isRecord(animation) ? animation.extras : undefined });
-  }
-  return sources;
-}
+export type PlayerClipSource = ModelAnimation;
 
 /** A clip of the model with the state three's `AnimationAction` kept. */
 interface Action {

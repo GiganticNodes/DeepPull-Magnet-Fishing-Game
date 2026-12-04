@@ -1,22 +1,13 @@
 import type { ToolClass } from '@deeppull/game-data';
 import { useParent } from '@playcanvas/react/hooks';
-import {
-  BUFFER_DYNAMIC,
-  Entity,
-  Mat4,
-  MeshInstance,
-  Quat,
-  Vec3,
-  VertexBuffer,
-  VertexFormat,
-  type GraphicsDevice,
-} from 'playcanvas';
+import { Mat4, Quat, Vec3, type AppBase } from 'playcanvas';
 import { useLayoutEffect, type RefObject } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { useEngine } from '../../engine/host/engine-context.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
+import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { wheelPlacements, type VehicleShape } from '../../systems/driving/vehicle-specs.ts';
 import { shapeOf, vehicleBodyMesh, wheelMesh } from './vehicle-geometry.ts';
@@ -27,9 +18,6 @@ const POSITION = new Vec3();
 const ROTATION = new Quat();
 const SCALE = new Vec3();
 
-/** Floats of one wheel's matrix in the instance buffer. */
-const MATRIX_FLOATS = 16;
-
 /** What the vehicle controller knows about its wheels (Rapier's controller has this shape). */
 export interface WheelSource {
   wheelSuspensionLength(index: number): number | null;
@@ -38,22 +26,24 @@ export interface WheelSource {
 }
 
 /**
- * The wheels of one vehicle, drawn as one instanced mesh (three's `InstancedMesh`, ADR 0010):
- * one 4x4 matrix per wheel in the vehicle's own space, uploaded after every change.
+ * The wheels of one vehicle, drawn as one instanced batch (three's `InstancedMesh`, ADR 0010):
+ * one 4x4 matrix per wheel in the vehicle's own space, uploaded after every change, bounded by
+ * the box around every wheel so the sun's shadow pass keeps them.
  */
-export interface WheelSet {
-  readonly matrices: Float32Array;
-  readonly buffer: VertexBuffer;
-}
+export type WheelSet = InstanceBatch;
 
-/** A wheel set of `count` wheels on a graphics device, every matrix zero until posed. */
-export function createWheelSet(device: GraphicsDevice, count: number): WheelSet {
-  const matrices = new Float32Array(count * MATRIX_FLOATS);
-  const buffer = new VertexBuffer(device, VertexFormat.getDefaultInstancingFormat(device), count, {
-    usage: BUFFER_DYNAMIC,
-    data: matrices,
+/**
+ * The wheel set of `count` wheels on an application: never frustum culled and casting shadows,
+ * as the three version was. Hang its `entity` under the vehicle; `dispose` frees it.
+ */
+export function createWheelSet(app: AppBase, count: number): WheelSet {
+  const device = app.graphicsDevice;
+  return InstanceBatch.of(app, wheelMesh().get(device), VERTEX_COLOR_MATERIAL.get(device), {
+    name: 'vehicle-wheels',
+    cast: true,
+    receive: false,
+    capacity: count,
   });
-  return { matrices, buffer };
 }
 
 /**
@@ -73,6 +63,7 @@ export function poseWheels(
   SCALE.set(shape.wheelWidth, shape.wheelRadius, shape.wheelRadius);
   const mount = shape.wheelRadius + restLength;
   const placements = wheelPlacements(shape);
+  wheels.begin();
   for (let index = 0; index < placements.length; index += 1) {
     const wheel = placements[index];
     if (wheel === undefined) continue;
@@ -82,9 +73,9 @@ export function poseWheels(
     const roll = source?.wheelRotation(index) ?? spin;
     quatFromEuler(ROTATION, roll, steering, 0, 'YXZ');
     MATRIX.setTRS(POSITION, ROTATION, SCALE);
-    wheels.matrices.set(MATRIX.data, index * MATRIX_FLOATS);
+    wheels.pushMatrix(MATRIX);
   }
-  wheels.buffer.setData(wheels.matrices);
+  wheels.end();
 }
 
 interface WheelsProps {
@@ -101,26 +92,13 @@ function Wheels({ shape, wheels }: WheelsProps) {
   const parent = useParent();
 
   useLayoutEffect(() => {
-    const device = app.graphicsDevice;
-    const count = shape.axles.length * 2;
-    const set = createWheelSet(device, count);
-    const instance = new MeshInstance(wheelMesh().get(device), VERTEX_COLOR_MATERIAL);
-    instance.setInstancing(set.buffer, false);
-    instance.instancingCount = count;
-    const entity = new Entity('vehicle-wheels', app);
-    entity.addComponent('render', {
-      meshInstances: [instance],
-      castShadows: true,
-      receiveShadows: false,
-    });
-    parent.addChild(entity);
+    const set = createWheelSet(app, shape.axles.length * 2);
+    parent.addChild(set.entity);
     poseWheels(set, shape, 0, undefined, 0);
     wheels.current = set;
     return () => {
       if (wheels.current === set) wheels.current = null;
-      parent.removeChild(entity);
-      entity.destroy();
-      set.buffer.destroy();
+      set.dispose();
     };
   }, [app, parent, shape, wheels]);
 

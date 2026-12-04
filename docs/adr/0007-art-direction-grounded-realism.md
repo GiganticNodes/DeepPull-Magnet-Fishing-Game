@@ -17,13 +17,13 @@ Flat shading never made the game lighter (a flat shaded mesh needs more vertices
 3. **PBR materials** (metalness and roughness). Every model carries its own baked texture set: albedo, normal, and a packed occlusion, roughness, metalness map, compressed to KTX2; 1024 by 1024 for vehicles, the player, the characters of Town, buildings, landmarks, and museum modules, 512 by 512 for everything else. Amended on 2026-11-12 after the crane truck test, which matched its reference sheet only because its texture was baked for it; the first version of this point gave own sets to hero assets only and used a shared library elsewhere. A small shared library of tiling sets (grass, soil, rock, sand, asphalt, concrete) remains for surfaces drawn in code: the terrain splat, generated roads, water edges. Detail finer than the polygon budget allows (scales, skin folds, rivets, wood grain, dents) is modeled on a high resolution copy or in detail shaders and baked into the normal and albedo maps; neither is exported. Vertex colors still carry baked ambient occlusion and subtle tint variation.
 4. **Polygon budgets** (triangles):
 
-   | Asset                               | LOD0   | LOD1  | LOD2     |
-   | ----------------------------------- | ------ | ----- | -------- |
+   | Asset                                                | LOD0   | LOD1  | LOD2     |
+   | ---------------------------------------------------- | ------ | ----- | -------- |
    | Small item, content, hazard, tool, wearable cosmetic | 2,500  | 800   | none     |
    | Container                                            | 4,000  | 1,200 | none     |
    | Magnet with its line fittings                        | 3,000  | 1,000 | none     |
    | Vehicle                                              | 25,000 | 8,000 | 2,500    |
-   | Player character, Town character                    | 15,000 | 5,000 | 1,500    |
+   | Player character, Town character                     | 15,000 | 5,000 | 1,500    |
    | Animal                                               | 8,000  | 2,500 | 800      |
    | Building, landmark, museum module                    | 20,000 | 6,000 | 1,500    |
    | Tree (leaf cards or leaf clusters)                   | 3,000  | 800   | impostor |

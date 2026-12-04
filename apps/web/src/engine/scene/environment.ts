@@ -1,5 +1,6 @@
 import {
   EnvLighting,
+  type AppBase,
   FloatPacking,
   PIXELFORMAT_RGBA16F,
   Texture,
@@ -67,6 +68,18 @@ export function createEnvironmentAtlas(device: GraphicsDevice, spec: Environment
 }
 
 /**
+ * Takes an atlas off the scene and destroys it. Safe after the application is destroyed: then
+ * the scene and the device are gone (`app.scene` is null) and the atlas went with the device.
+ */
+export function releaseEnvironment(app: AppBase, atlas: Texture): void {
+  // `AppBase.destroy` sets the scene to null, whatever the type says.
+  const scene = app.scene as AppBase['scene'] | null;
+  if (scene === null) return;
+  if (scene.envAtlas === atlas) scene.envAtlas = null;
+  atlas.destroy();
+}
+
+/**
  * Lights the scene with an environment while mounted; undefined lights it with nothing. A new
  * atlas is built only when the spec changes by value.
  */
@@ -83,8 +96,7 @@ export function useEnvironment(spec: EnvironmentSpec | undefined): void {
     const atlas = createEnvironmentAtlas(app.graphicsDevice, stable);
     app.scene.envAtlas = atlas;
     return () => {
-      if (app.scene.envAtlas === atlas) app.scene.envAtlas = null;
-      atlas.destroy();
+      releaseEnvironment(app, atlas);
     };
   }, [app, stable]);
 }

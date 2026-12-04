@@ -11,3 +11,4 @@
 *.wav binary
 *.ogg binary
 *.woff2 binary
+*.wasm binary

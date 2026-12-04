@@ -1,13 +1,21 @@
-import { NullGraphicsDevice } from 'playcanvas';
+import { AppBase, AppOptions, NullGraphicsDevice, RenderComponentSystem } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import { linearColor } from '../../engine/math/color.ts';
 import { WORLD_COLORS } from '../../scenes/shared/materials.ts';
 import { TOW_TRUCK, VEHICLE_SPECS, wheelPlacements } from '../../systems/driving/vehicle-specs.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { createWheelSet, poseWheels } from './VehicleModel.tsx';
-import { meshOf, vehicleBodyData, wheelData, type MeshData } from './vehicle-geometry.ts';
+import { vehicleBodyData, wheelData, type MeshData } from './vehicle-geometry.ts';
 
 const device = new NullGraphicsDevice({ width: 1, height: 1 });
+
+// Wheel sets are entities: an application with the render component system; nothing is drawn.
+const app = new AppBase(document.createElement('canvas'));
+const options = new AppOptions();
+options.graphicsDevice = device;
+options.componentSystems = [RenderComponentSystem];
+app.init(options);
 
 function vertex(values: Float32Array, index: number): readonly [number, number, number] {
   return [values[index * 3] ?? 0, values[index * 3 + 1] ?? 0, values[index * 3 + 2] ?? 0];
@@ -70,7 +78,7 @@ describe('placeholder vehicle meshes', () => {
   });
 
   it('turn into PlayCanvas meshes with bounds around the vehicle', () => {
-    const mesh = meshOf(device, vehicleBodyData(1));
+    const mesh = meshFromArrays(device, vehicleBodyData(1));
     const { center, halfExtents } = mesh.aabb;
     expect(Math.abs(center.x)).toBeLessThan(1e-6);
     expect(halfExtents.z * 2).toBeGreaterThan(VEHICLE_SPECS[1].length * 0.9);
@@ -82,7 +90,7 @@ describe('wheel poses', () => {
   it('stand every wheel at its place, scaled to the wheel, the springs at rest', () => {
     const shape = VEHICLE_SPECS[2];
     const wheels = wheelPlacements(shape);
-    const set = createWheelSet(device, wheels.length);
+    const set = createWheelSet(app, wheels.length);
     poseWheels(set, shape, shape.suspension.restLength, undefined, 0);
     wheels.forEach((wheel, index) => {
       const m = set.matrices.subarray(index * 16, index * 16 + 16);
@@ -98,7 +106,7 @@ describe('wheel poses', () => {
 
   it('take the spring length, the steering, and the roll from the controller', () => {
     const shape = TOW_TRUCK;
-    const set = createWheelSet(device, wheelPlacements(shape).length);
+    const set = createWheelSet(app, wheelPlacements(shape).length);
     const source = {
       wheelSuspensionLength: () => 0.1,
       wheelSteering: () => Math.PI / 2,

@@ -13,6 +13,7 @@ import { useLayoutEffect } from 'react';
 import { EngineCanvas } from '../../engine/host/EngineCanvas.tsx';
 import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
 import { useEngine } from '../../engine/host/engine-context.ts';
+import { linearToSrgb } from '../../engine/math/color.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { aimLight } from '../../engine/scene/scene-look.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
@@ -25,7 +26,6 @@ import {
   flatPlaneMesh,
   flatRingMesh,
   gridMesh,
-  linearToSrgb,
   litMaterial,
   meshEntity,
   unlitMaterial,

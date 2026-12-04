@@ -154,21 +154,17 @@ export interface WorldCanvasProps {
  * folder; this file only composes them. Loaded lazily through `WorldLayer`, so PlayCanvas and
  * Rapier stay out of the landing bundle.
  *
- * The marked slots below are empty while the engine migration (ADR 0010) ports them; each
- * porter mounts its components again at its own marked place, and nowhere else in this file.
- * `Animals` draws nothing yet and needs no engine, so it stays mounted.
- *
- * | Slot | File | Porter |
- * | --- | --- | --- |
- * | `SkyRig` | `scenes/sky/SkyRig.tsx` | P1 |
- * | `Region` | `scenes/world/Region.tsx` | P1 |
- * | `TownArea` | `scenes/town/TownArea.tsx` | P2 |
- * | `LakeArea` (one per lake, `LAKE_IDS`) | `scenes/lake/LakeArea.tsx` | P2 |
- * | `PlayerRig` | `entities/player/PlayerRig.tsx` | P3 |
- * | `VehicleRig` | `entities/vehicles/VehicleRig.tsx` | P4 |
- * | `Animals` | `entities/animals/Animals.tsx` | P5 |
- * | `AudioRig` | `systems/audio/AudioRig.tsx` | P5 |
- * | `DebugProbe` | `screens/debug/DebugProbe.tsx` | P5 |
+ * | Slot | File |
+ * | --- | --- |
+ * | `SkyRig` | `scenes/sky/SkyRig.tsx` |
+ * | `Region` | `scenes/world/Region.tsx` |
+ * | `TownArea` | `scenes/town/TownArea.tsx` |
+ * | `LakeArea` (one per lake, `LAKE_IDS`) | `scenes/lake/LakeArea.tsx` |
+ * | `VehicleRig` | `entities/vehicles/VehicleRig.tsx` |
+ * | `PlayerRig` | `entities/player/PlayerRig.tsx` |
+ * | `Animals` | `entities/animals/Animals.tsx` |
+ * | `AudioRig` | `systems/audio/AudioRig.tsx` |
+ * | `DebugProbe` | `screens/debug/DebugProbe.tsx` |
  */
 export function WorldCanvas({ paused }: WorldCanvasProps) {
   // Antialiasing is fixed when the context is created: off on a device that starts at low.
@@ -184,34 +180,27 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       <AdaptiveBudget />
       <OverviewCamera />
 
-      {/* P1: SkyRig */}
       <SkyRig />
 
       <Suspense fallback={null}>
         <Physics timeStep={PHYSICS_STEP_SECONDS} paused={paused}>
-          {/* P1: Region */}
           <Region />
 
-          {/* P2: TownArea, then LakeArea per lake */}
           <TownArea />
           {LAKE_IDS.map((lakeId) => (
             <LakeArea key={lakeId} lakeId={lakeId} />
           ))}
 
-          {/* P4: VehicleRig */}
           <VehicleRig />
 
-          {/* P3: PlayerRig */}
           <PlayerRig />
         </Physics>
       </Suspense>
 
       <Animals />
 
-      {/* P5: AudioRig */}
       <AudioRig />
 
-      {/* P5: DebugProbe */}
       <DebugProbe />
     </EngineCanvas>
   );

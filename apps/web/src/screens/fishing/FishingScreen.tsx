@@ -38,7 +38,7 @@ import { CellGrid } from './CellGrid.tsx';
 import { ToolsPanel } from './ToolsPanel.tsx';
 import { ResultCard } from './ResultCard.tsx';
 
-/** The lake view loads with three in its own chunk, out of the landing bundle (ADR 0003). */
+/** The lake view loads with PlayCanvas in its own chunk, out of the landing bundle (ADR 0003). */
 const LakeScene = lazy(() =>
   import('../../scenes/lake/LakeScene.tsx').then((module) => ({ default: module.LakeScene })),
 );

@@ -1,8 +1,8 @@
 import { AnimCurve, AnimData, AnimTrack, GraphNode, INTERPOLATION_LINEAR } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
-import type { LoadedModel } from '../../assets/loaders.ts';
-import { PlayerAnimator, clipSources, type PlayerClipSource } from './player-animator.ts';
+import { modelAnimations, type LoadedModel } from '../../assets/loaders.ts';
+import { PlayerAnimator, type PlayerClipSource } from './player-animator.ts';
 
 /** A track that moves the test bone along X from `from` to `to` over `length` seconds. */
 function track(name: string, length: number, from: number, to: number): AnimTrack {
@@ -198,11 +198,11 @@ describe('player animator', () => {
       animations: [{ resource: idle }, { resource: walk }, { resource: undefined }],
       data: { gltf: { animations: [{ name: 'idle' }, { name: 'walk', extras: { speed: 1.6 } }] } },
     } as unknown as LoadedModel;
-    const sources = clipSources(container);
+    const sources = modelAnimations(container);
     expect(sources.map((source) => source.track)).toEqual([idle, walk]);
     expect(new PlayerAnimator(new GraphNode(), sources).walkClipSpeed).toBe(1.6);
     // Without the raw glTF the gait keeps its documented speed.
     const bare = { animations: [{ resource: walk }] } as unknown as LoadedModel;
-    expect(new PlayerAnimator(new GraphNode(), clipSources(bare)).walkClipSpeed).toBe(1.4);
+    expect(new PlayerAnimator(new GraphNode(), modelAnimations(bare)).walkClipSpeed).toBe(1.4);
   });
 });

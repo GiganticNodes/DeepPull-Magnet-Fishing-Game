@@ -5,9 +5,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
-import { Group } from '../../engine/scene/Group.tsx';
+import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
-import { PartsMesh } from '../../scenes/town/PartsMesh.tsx';
 import { mergeParts, type MergedParts } from '../../scenes/town/kit.ts';
 import { useConversationStore } from '../../systems/interaction/conversation.ts';
 import { registerCharacters } from '../../systems/interaction/spots.ts';
@@ -138,14 +137,14 @@ export function Characters() {
               scale={scale}
             >
               <ModelSlot id={CHARACTER_SLOTS[mesh.id]}>
-                <PartsMesh parts={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadows />
+                <MeshEntity mesh={mesh.body} material={VERTEX_COLOR_MATERIAL} castShadows />
                 <Group
                   ref={(group) => {
                     arms.current[index] = group;
                   }}
                   position={[...JOINTS.shoulderRight]}
                 >
-                  <PartsMesh parts={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadows />
+                  <MeshEntity mesh={mesh.arm} material={VERTEX_COLOR_MATERIAL} castShadows />
                 </Group>
               </ModelSlot>
             </Group>

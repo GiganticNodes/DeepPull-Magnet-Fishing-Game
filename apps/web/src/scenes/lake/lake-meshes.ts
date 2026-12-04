@@ -6,7 +6,6 @@ import {
   Mesh,
   MeshInstance,
   PRIMITIVE_LINES,
-  PRIMITIVE_TRIANGLES,
   PlaneGeometry,
   StandardMaterial,
   Vec2,
@@ -16,6 +15,7 @@ import {
   type Material,
 } from 'playcanvas';
 
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { cylinderTriangles, faceNormals, icosahedronTriangles } from '../town/kit.ts';
 
 /**
@@ -63,11 +63,7 @@ export function unlitMaterial(color: string, opacity?: number): StandardMaterial
 export function trianglesMesh(device: GraphicsDevice, positions: Float32Array): Mesh {
   const normals = new Float32Array(positions.length);
   faceNormals(positions, normals);
-  const mesh = new Mesh(device);
-  mesh.setPositions(positions);
-  mesh.setNormals(normals);
-  mesh.update(PRIMITIVE_TRIANGLES);
-  return mesh;
+  return meshFromArrays(device, { positions, normals });
 }
 
 /** three's `CylinderGeometry(radiusTop, radiusBottom, height, sides)`, centered on the origin. */
@@ -202,9 +198,4 @@ export function meshEntity(app: AppBase, name: string, mesh: Mesh, material: Mat
     receiveShadows: false,
   });
   return entity;
-}
-
-/** sRGB of one linear channel (0 to 1), the inverse of `srgbToLinear`. */
-export function linearToSrgb(channel: number): number {
-  return channel <= 0.003_130_8 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055;
 }

@@ -1,5 +1,6 @@
 import { Entity, type AppBase, type Material, type Mesh } from 'playcanvas';
 
+import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
 import type { QualityPreset } from '../../systems/quality.ts';
 import { chunkDistance } from '../../systems/terrain/chunks.ts';
 import {
@@ -13,7 +14,7 @@ import {
 } from '../../systems/terrain/scatter-bands.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, type ScatterKind } from '../../systems/terrain/scatter.ts';
 import type { TerrainChunk } from '../../systems/terrain/terrain-chunk.ts';
-import { InstanceBatch, createBandMaterial } from './instancing.ts';
+import { createBandMaterial } from './instancing.ts';
 
 /**
  * The scattered props of the visible chunks as instanced batches (ADR 0003): one batch per
@@ -118,7 +119,7 @@ export class ScatterField {
           fill.drawFrom,
           fill.drawTo,
         );
-        const batch = new InstanceBatch(this.app, mesh, drawn, {
+        const batch = InstanceBatch.of(this.app, mesh, drawn, {
           cast: band.cast,
           receive: !TREES.has(kind) && band.model !== 'far',
         });

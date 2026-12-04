@@ -1,17 +1,19 @@
-import { ApplicationWithoutCanvas } from '@playcanvas/react';
-import { useApp } from '@playcanvas/react/hooks';
+import { AppContext, ParentContext } from '@playcanvas/react/hooks';
 import {
   AppBase,
+  Application,
   Color,
-  DEVICETYPE_WEBGL2,
   Entity,
   FILLMODE_NONE,
   GAMMA_SRGB,
   LAYERID_SKYBOX,
+  Mouse,
   PROJECTION_PERSPECTIVE,
   RESOLUTION_AUTO,
   TONEMAP_ACES2,
   TONEMAP_LINEAR,
+  TouchDevice,
+  WebglGraphicsDevice,
 } from 'playcanvas';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -20,6 +22,7 @@ import { MAX_FRAME_SECONDS } from '../physics/fixed-step.ts';
 import { CameraStack } from './camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from './engine-context.ts';
 import { FrameLoop } from './frame-loop.ts';
+import { useRetained } from './retained.ts';
 import { WebglUnavailableError, webgl2Available } from './webgl-support.ts';
 
 /**
@@ -174,46 +177,107 @@ function startEngine(
   };
 }
 
-interface EngineRuntimeProps {
+/**
+ * The WebGL context settings of every host: those `@playcanvas/react` 0.11.7 used, with the
+ * device of the game's choice.
+ */
+function deviceOptions(antialias: boolean) {
+  return {
+    alpha: true,
+    depth: true,
+    stencil: true,
+    antialias,
+    premultipliedAlpha: true,
+    preserveDrawingBuffer: false,
+    powerPreference: 'high-performance' as const,
+    failIfMajorPerformanceCaveat: false,
+    desynchronized: false,
+    xrCompatible: false,
+  };
+}
+
+/**
+ * Creates the PlayCanvas application of a host on a WebGL 2 device, as `@playcanvas/react`'s
+ * `ApplicationWithoutCanvas` did (mouse and touch input, the canvas sized by the page), and
+ * starts the engine services on it.
+ */
+function createHost(canvas: HTMLCanvasElement, antialias: boolean, options: EngineOptions) {
+  const device = new WebglGraphicsDevice(canvas, deviceOptions(antialias));
+  const app = new Application(canvas, {
+    mouse: new Mouse(canvas),
+    touch: new TouchDevice(canvas),
+    graphicsDevice: device,
+  });
+  app.setCanvasFillMode(FILLMODE_NONE);
+  app.setCanvasResolution(RESOLUTION_AUTO);
+  app.start();
+  return { app, running: startEngine(app, canvas, options) };
+}
+
+type Host = ReturnType<typeof createHost>;
+
+function destroyHost({ app, running }: Host): void {
+  running.dispose();
+  app.destroy();
+}
+
+interface EngineHostProps {
   readonly canvas: HTMLCanvasElement;
+  readonly antialias: boolean;
   readonly paused: boolean;
   readonly options: EngineOptions;
   readonly children?: ReactNode;
 }
 
-/** Runs inside the PlayCanvas application and provides the engine once it is ready. */
-function EngineRuntime({ canvas, paused, options, children }: EngineRuntimeProps) {
-  const app = useApp();
-  const [running, setRunning] = useState<RunningEngine | null>(null);
+/**
+ * Owns the application of a host and provides it, with the engine, to the scene. It replaces
+ * `@playcanvas/react`'s `ApplicationWithoutCanvas`, which destroys the application in a layout
+ * cleanup: React runs those when a Suspense boundary above hides the canvas (the application
+ * was destroyed and built again in a loop) and, on unmount, before the cleanups of the scene
+ * inside, which then found `app.scene` and `app.root` gone. Here the application survives a
+ * hide (its frames stop while hidden) and is destroyed after every cleanup of the scene has run
+ * (`useRetained`). `useApp` and `useParent` of `@playcanvas/react` keep working inside.
+ */
+function EngineHost({ canvas, antialias, paused, options, children }: EngineHostProps) {
+  const [host, setHost] = useState<Host | null>(null);
   // The options of the first render: a host is recreated rather than restyled.
   const initial = useRef(options);
+  useRetained(
+    () => createHost(canvas, antialias, initial.current),
+    destroyHost,
+    [canvas, antialias],
+    setHost,
+  );
 
+  // Hidden by a Suspense boundary above, or paused: no frames.
   useLayoutEffect(() => {
-    const started = startEngine(app, canvas, initial.current);
-    setRunning(started);
+    if (host === null) return undefined;
+    host.running.setPaused(paused);
     return () => {
-      setRunning(null);
-      started.dispose();
+      host.running.setPaused(true);
     };
-  }, [app, canvas]);
-
-  useLayoutEffect(() => {
-    running?.setPaused(paused);
-  }, [running, paused]);
+  }, [host, paused]);
 
   // The clear color may change while the host runs; the other options are fixed per host.
   useLayoutEffect(() => {
-    running?.engine.setClearColor(options.clearColor);
-  }, [running, options.clearColor]);
+    host?.running.engine.setClearColor(options.clearColor);
+  }, [host, options.clearColor]);
 
-  if (running === null) return null;
-  return <EngineContext.Provider value={running.engine}>{children}</EngineContext.Provider>;
+  if (host === null) return null;
+  return (
+    <AppContext.Provider value={host.app}>
+      <ParentContext.Provider value={host.app.root}>
+        <EngineContext.Provider value={host.running.engine}>{children}</EngineContext.Provider>
+      </ParentContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 /**
  * The 3D canvas of the game (ADR 0010): the replacement of React Three Fiber's `Canvas`. It
- * creates a PlayCanvas application on a WebGL 2 device through `@playcanvas/react`, so the
- * declarative `Entity` and component elements of that package work inside it, and adds the
+ * creates a PlayCanvas application on a WebGL 2 device (`EngineHost`) and provides the contexts
+ * of `@playcanvas/react`, so the declarative `Entity` and component elements of that package
+ * work inside it. The application survives Suspense hides and is destroyed on unmount. It adds the
  * engine layer: `useFrame` with priorities, `PerspectiveCamera makeDefault`, three's ACES tone
  * mapping and sRGB output, the device pixel ratio range, and pausing. Without WebGL 2 it throws
  * during render, so the error boundary around it shows its fallback, as before.
@@ -229,41 +293,19 @@ export function EngineCanvas({
 }: EngineCanvasProps) {
   if (!webgl2Available()) throw new WebglUnavailableError();
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [low, high] = dpr;
   const options = useMemo<EngineOptions>(
     () => ({ dpr: [low, high], toneMapping, clearColor }),
     [low, high, toneMapping, clearColor],
   );
-  // Fixed per host: a change of these recreates the device, as a new WebGL context needs.
-  const deviceOptions = useMemo(
-    () => ({ antialias, alpha: true, powerPreference: 'high-performance' as const }),
-    [antialias],
-  );
-  const deviceTypes = useMemo(() => [DEVICETYPE_WEBGL2], []);
 
   return (
     <>
-      <canvas
-        ref={(element) => {
-          canvasRef.current = element;
-          setCanvas(element);
-        }}
-        className={className}
-        style={CANVAS_STYLE}
-      />
+      <canvas ref={setCanvas} className={className} style={CANVAS_STYLE} />
       {canvas === null ? null : (
-        <ApplicationWithoutCanvas
-          canvasRef={canvasRef}
-          fillMode={FILLMODE_NONE}
-          resolutionMode={RESOLUTION_AUTO}
-          deviceTypes={deviceTypes}
-          graphicsDeviceOptions={deviceOptions}
-        >
-          <EngineRuntime canvas={canvas} paused={paused} options={options}>
-            {children}
-          </EngineRuntime>
-        </ApplicationWithoutCanvas>
+        <EngineHost canvas={canvas} antialias={antialias} paused={paused} options={options}>
+          {children}
+        </EngineHost>
       )}
     </>
   );

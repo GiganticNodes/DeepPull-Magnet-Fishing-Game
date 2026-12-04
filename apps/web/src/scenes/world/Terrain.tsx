@@ -3,6 +3,7 @@ import { Suspense, useLayoutEffect, useMemo, useRef, type RefObject } from 'reac
 
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { usePhysics } from '../../engine/physics/physics-context.ts';
+import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import type { ScatterKind } from '../../systems/terrain/scatter.ts';
@@ -17,9 +18,11 @@ import { TerrainStreamer } from './terrain-streamer.ts';
 
 /**
  * The material of the terrain chunks: vertex colors, and no ground where a location or a
- * channel draws its own (the ground holes).
+ * channel draws its own (the ground holes). One per graphics device (`SharedMaterial`).
  */
-const TERRAIN_MATERIAL = createHoledMaterial(VERTEX_COLOR_MATERIAL);
+const TERRAIN_MATERIAL = new SharedMaterial('terrain', (device) =>
+  createHoledMaterial(VERTEX_COLOR_MATERIAL.get(device)),
+);
 
 /** The models of the scattered kinds: the asset when its file exists, else the placeholder. */
 function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
@@ -39,7 +42,7 @@ function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
       material: asset?.material,
       placeholder: SCATTER_MESHES[kind].near.get(device),
       placeholderFar: SCATTER_MESHES[kind].far?.get(device),
-      placeholderMaterial: VERTEX_COLOR_MATERIAL,
+      placeholderMaterial: VERTEX_COLOR_MATERIAL.get(device),
     });
     return {
       broadleaf: pick('broadleaf', broadleaf),
@@ -80,8 +83,8 @@ function Scatter({ field }: { readonly field: RefObject<ScatterField | null> }) 
  * distances, and the prop density follow the quality preset the world renders at now; nothing
  * here sets React state per frame (ADR 0003).
  *
- * The scatter waits for its models behind a boundary of its own: a suspended terrain would hide
- * the physics world around it, which frees the world and builds it again.
+ * The scatter waits for its models behind a boundary of its own, so the ground stays drawn (and
+ * collides) while they load.
  */
 export function Terrain() {
   const { app } = useEngine();
@@ -89,7 +92,7 @@ export function Terrain() {
   // The streamer builds its entities lazily and drops them on dispose: StrictMode's second
   // mount, and any remount, starts it over at the next frame.
   const streamer = useMemo(
-    () => new TerrainStreamer(app, physics, TERRAIN_MATERIAL),
+    () => new TerrainStreamer(app, physics, TERRAIN_MATERIAL.get(app.graphicsDevice)),
     [app, physics],
   );
   useAttached(streamer);

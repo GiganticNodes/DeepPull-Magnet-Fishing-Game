@@ -3,6 +3,10 @@ import { BLEND_NORMAL, Color, StandardMaterial } from 'playcanvas';
 import { useEffect, useMemo } from 'react';
 
 import { BRIDGE_CREEK, lakeLocation } from '../../assets/manifest.ts';
+import { linearColor } from '../../engine/math/color.ts';
+import { MeshEntity } from '../../engine/scene/Group.tsx';
+import type { MeshArrays } from '../../engine/scene/mesh-data.ts';
+import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import {
   buildChannelGround,
@@ -17,11 +21,8 @@ import {
   channelCorridors,
   type ChannelCorridor,
 } from '../../systems/world-layout.ts';
-import { linearColor } from '../../engine/math/color.ts';
 import { createChannelMaterial } from '../lake/location-build.ts';
-import { BuiltMesh } from './BuiltMesh.tsx';
 import { openGroundHole } from './ground-holes.ts';
-import type { MeshData } from './mesh-data.ts';
 
 /**
  * The channels of the region (ADR 0008 seams): the creek under the weight limited bridge and
@@ -81,7 +82,7 @@ function segmentColor(
   return low < -0.3 ? MUD : BANK;
 }
 
-function geometryOf(mesh: StripMesh, color?: (segment: number) => Linear): MeshData {
+function geometryOf(mesh: StripMesh, color?: (segment: number) => Linear): MeshArrays {
   if (color === undefined) return { positions: mesh.positions, normals: mesh.normals };
   const colors = new Float32Array(mesh.segments.length * 3);
   for (const [index, segment] of mesh.segments.entries()) {
@@ -93,7 +94,7 @@ function geometryOf(mesh: StripMesh, color?: (segment: number) => Linear): MeshD
   return { positions: mesh.positions, normals: mesh.normals, colors };
 }
 
-const WATER_MATERIAL = (() => {
+const WATER_MATERIAL = new SharedMaterial('channel-water', () => {
   const material = new StandardMaterial();
   material.name = 'channel-water';
   material.diffuse = new Color().fromString('#466f6c');
@@ -105,15 +106,15 @@ const WATER_MATERIAL = (() => {
   material.opacity = 0.86;
   material.update();
   return material;
-})();
+});
 
 /** The ground of every channel: vertex colors, both faces drawn (`location-build.ts`). */
-const CHANNEL_MATERIAL = createChannelMaterial();
+const CHANNEL_MATERIAL = new SharedMaterial('channel-ground', createChannelMaterial);
 
 /** A mesh of a channel: its ground, with vertex colors, or its water. */
 interface ChannelMesh {
   readonly key: string;
-  readonly data: MeshData;
+  readonly data: MeshArrays;
   readonly water: boolean;
 }
 
@@ -229,10 +230,10 @@ export function Channels() {
   return (
     <>
       {[...creekMeshes, ...riverMeshes].map((mesh) => (
-        <BuiltMesh
+        <MeshEntity
           key={mesh.key}
           name={`channel-${mesh.key}`}
-          data={mesh.data}
+          mesh={mesh.data}
           material={mesh.water ? WATER_MATERIAL : CHANNEL_MATERIAL}
           receiveShadows={!mesh.water}
         />

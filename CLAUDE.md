@@ -142,7 +142,7 @@ Versions below were checked on npm on November 11, 2026. Pin exact versions in `
 - Secrets are Hardhat configuration variables (`SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`), set once with `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. They are stored encrypted outside the repository.
 
 ### 3.3 Client (`apps/web`, `packages/fhe-client`, `packages/ui`)
-- React 19, Vite (latest stable at scaffold time), PlayCanvas 2.24.3 with `@playcanvas/react` 0.11.7 (ADR 0010). React renders the DOM screens and composes the scene; everything between React and the engine lives in `apps/web/src/engine/`. three.js, React Three Fiber, and drei are being removed: do not add new code on them.
+- React 19, Vite (latest stable at scaffold time), PlayCanvas 2.24.3 with `@playcanvas/react` 0.11.7 (ADR 0010). React renders the DOM screens and composes the scene; everything between React and the engine lives in `apps/web/src/engine/`. three.js, React Three Fiber, and drei were removed: do not add them back.
 - Physics: Rapier through `@dimforge/rapier3d-compat` 0.19.2, stepped by `apps/web/src/engine/physics/` (fixed 1/60 s step, ADR 0010). Vehicle control: Rapier `DynamicRayCastVehicleController` (ADR 0006).
 - Wallet: wagmi 3 + viem 2. The session account is a viem local account (PRD section 13.4).
 - FHE: **`@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7.x**. `@zama-fhe/relayer-sdk` is deprecated and unsupported from November 6, 2026. Do not use it anywhere in the repository.

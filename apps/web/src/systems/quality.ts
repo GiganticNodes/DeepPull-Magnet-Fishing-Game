@@ -119,8 +119,8 @@ export function readDeviceHints(): DeviceHints {
   return { cores, memoryGb, coarsePointer };
 }
 
-// Runtime adaptation: drei's PerformanceMonitor reports a decline or an incline of the frame
-// rate, and the world answers with one step of this policy.
+// Runtime adaptation: the engine's PerformanceMonitor reports a decline or an incline of the
+// frame rate, and the world answers with one step of this policy.
 
 /** Device pixel ratios the canvas may render at, from sharpest to cheapest. */
 export const DPR_STEPS = [1.75, 1.5, 1.25, 1] as const;

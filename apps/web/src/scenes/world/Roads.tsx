@@ -3,17 +3,18 @@ import { StandardMaterial } from 'playcanvas';
 import { useMemo } from 'react';
 
 import { BRIDGE_CREEK } from '../../assets/manifest.ts';
+import { MeshEntity } from '../../engine/scene/Group.tsx';
+import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import { buildRoadMesh } from '../../systems/terrain/road-mesh.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
-import { BuiltMesh } from './BuiltMesh.tsx';
 
 /**
  * The road surfaces sit a few centimeters above the flat ground under them; a depth bias (three's
  * polygon offset) keeps them in front of it at any distance, so they never flicker into the
  * terrain.
  */
-const ROAD_MATERIAL = (() => {
+const ROAD_MATERIAL = new SharedMaterial('road', () => {
   const material = new StandardMaterial();
   material.name = 'road';
   material.diffuseVertexColor = true;
@@ -26,7 +27,7 @@ const ROAD_MATERIAL = (() => {
   material.slopeDepthBias = -2;
   material.update();
   return material;
-})();
+});
 
 /**
  * Every road of the region as one mesh and one draw call: the wide asphalt roads with their
@@ -43,5 +44,5 @@ export function Roads() {
       creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [],
     );
   }, [creekMounted]);
-  return <BuiltMesh name="roads" data={road} material={ROAD_MATERIAL} receiveShadows />;
+  return <MeshEntity name="roads" mesh={road} material={ROAD_MATERIAL} receiveShadows />;
 }

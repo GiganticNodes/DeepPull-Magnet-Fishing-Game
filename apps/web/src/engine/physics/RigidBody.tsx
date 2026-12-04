@@ -12,6 +12,7 @@ import {
 
 import { useEngine } from '../host/engine-context.ts';
 import { assignRef } from '../host/refs.ts';
+import { useRetained } from '../host/retained.ts';
 import { quatFromEuler } from '../math/euler.ts';
 import { syncedBody } from './body-sync.ts';
 import { removeBodySafely, usePhysics, type PhysicsApi } from './physics-context.ts';
@@ -144,7 +145,8 @@ const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
  * others); entities among the children hang under the body's entity, which sits under the scene
  * root and takes the body's world pose after every frame's steps. The ref is the Rapier body,
  * set in the same commit the component mounts in. The starting pose is read once; move the body
- * with its own methods afterwards.
+ * with its own methods afterwards. The body and its colliders survive a Suspense hide (the
+ * entity leaves the scene while hidden) and are removed on unmount.
  */
 export const RigidBody = forwardRef<RapierRigidBody | null, RigidBodyProps>(function RigidBody(
   {
@@ -194,44 +196,60 @@ export const RigidBody = forwardRef<RapierRigidBody | null, RigidBodyProps>(func
     };
   }, [app, entity]);
 
-  useLayoutEffect(() => {
-    const { rapier, world } = physics;
-    const description = bodyStatus(rapier, initial.type);
-    const [x, y, z] = initial.position ?? [0, 0, 0];
-    description.setTranslation(x, y, z);
-    if (initial.quaternion !== undefined) {
-      const { x: qx, y: qy, z: qz, w: qw } = initial.quaternion;
-      description.setRotation({ x: qx, y: qy, z: qz, w: qw });
-    } else if (initial.rotation !== undefined) {
-      const [ex, ey, ez] = initial.rotation;
-      description.setRotation(quatFromEuler({ ...ROTATION }, ex, ey, ez, 'XYZ'));
-    }
-    if (initial.canSleep !== undefined) description.setCanSleep(initial.canSleep);
-    if (initial.ccd !== undefined) description.setCcdEnabled(initial.ccd);
-    if (initial.linearDamping !== undefined) description.setLinearDamping(initial.linearDamping);
-    if (initial.angularDamping !== undefined) description.setAngularDamping(initial.angularDamping);
-    if (initial.gravityScale !== undefined) description.setGravityScale(initial.gravityScale);
-    if (initial.enabledRotations !== undefined) {
-      const [rx, ry, rz] = initial.enabledRotations;
-      description.enabledRotations(rx, ry, rz);
-    }
-    const body = world.createRigidBody(description);
-    const translation = body.translation();
-    const turn = body.rotation();
-    entity.setPosition(translation.x, translation.y, translation.z);
-    entity.setRotation(turn.x, turn.y, turn.z, turn.w);
-    const synced = syncedBody(body, entity);
-    physics.synced.add(synced);
-    slot.bodyCreated(body);
-    const target = forwarded.current;
-    assignRef(target, body);
-    return () => {
+  // The body survives Suspense hides and is removed on unmount (`useRetained`, ADR 0010): a hide
+  // must not reset a vehicle to where it started.
+  const held = useRetained(
+    () => {
+      const { rapier, world } = physics;
+      const description = bodyStatus(rapier, initial.type);
+      const [x, y, z] = initial.position ?? [0, 0, 0];
+      description.setTranslation(x, y, z);
+      if (initial.quaternion !== undefined) {
+        const { x: qx, y: qy, z: qz, w: qw } = initial.quaternion;
+        description.setRotation({ x: qx, y: qy, z: qz, w: qw });
+      } else if (initial.rotation !== undefined) {
+        const [ex, ey, ez] = initial.rotation;
+        description.setRotation(quatFromEuler({ ...ROTATION }, ex, ey, ez, 'XYZ'));
+      }
+      if (initial.canSleep !== undefined) description.setCanSleep(initial.canSleep);
+      if (initial.ccd !== undefined) description.setCcdEnabled(initial.ccd);
+      if (initial.linearDamping !== undefined) description.setLinearDamping(initial.linearDamping);
+      if (initial.angularDamping !== undefined) {
+        description.setAngularDamping(initial.angularDamping);
+      }
+      if (initial.gravityScale !== undefined) description.setGravityScale(initial.gravityScale);
+      if (initial.enabledRotations !== undefined) {
+        const [rx, ry, rz] = initial.enabledRotations;
+        description.enabledRotations(rx, ry, rz);
+      }
+      const body = world.createRigidBody(description);
+      const translation = body.translation();
+      const turn = body.rotation();
+      entity.setPosition(translation.x, translation.y, translation.z);
+      entity.setRotation(turn.x, turn.y, turn.z, turn.w);
+      const synced = syncedBody(body, entity);
+      physics.synced.add(synced);
+      slot.bodyCreated(body);
+      return { body, synced, target: forwarded.current };
+    },
+    ({ body, synced, target }) => {
       assignRef(target, null);
       physics.synced.delete(synced);
-      slot.bodyRemoved();
+      if (slot.body === body) slot.bodyRemoved();
       removeBodySafely(physics, body);
-    };
-  }, [physics, slot, entity, initial]);
+    },
+    [physics, slot, entity, initial],
+    ({ body, target }) => {
+      assignRef(target, body);
+    },
+  );
+
+  // A reveal after a Suspense hide runs every layout effect again, whatever its deps: the ref is
+  // set again in that commit, so the layout effects of the components around it see the body.
+  useLayoutEffect(() => {
+    const current = held.current;
+    if (current !== null) assignRef(current.target, current.body);
+  }, [held]);
 
   return (
     <BodySlotContext.Provider value={slot}>

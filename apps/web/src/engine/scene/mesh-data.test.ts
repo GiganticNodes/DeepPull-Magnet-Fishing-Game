@@ -9,17 +9,17 @@ import {
 } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
-import { meshFromData } from './mesh-data.ts';
+import { meshFromArrays } from './mesh-data.ts';
 
 const device = new NullGraphicsDevice({ width: 1, height: 1 });
 
-function elementOf(semantic: string, data: Parameters<typeof meshFromData>[1]) {
-  const mesh = meshFromData(device, data);
+function elementOf(semantic: string, data: Parameters<typeof meshFromArrays>[1]) {
+  const mesh = meshFromArrays(device, data);
   const elements = mesh.vertexBuffer.format.elements;
   return elements.find((element) => element.name === semantic);
 }
 
-describe('meshFromData', () => {
+describe('meshFromArrays', () => {
   const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   it('keeps float streams at three values per vertex', () => {
@@ -42,5 +42,23 @@ describe('meshFromData', () => {
     expect(color?.numComponents).toBe(4);
     expect(color?.dataType).toBe(TYPE_UINT8);
     expect(color?.size).toBe(4);
+  });
+
+  it('keeps RGBA float colors at four values and indexes triangles', () => {
+    const data = {
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]),
+      normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+      colors: new Float32Array(16).fill(0.5),
+      indices: new Uint16Array([0, 2, 1, 1, 2, 3]),
+    };
+    const mesh = meshFromArrays(device, data);
+    const color = mesh.vertexBuffer.format.elements.find(
+      (element) => element.name === SEMANTIC_COLOR,
+    );
+    expect(color?.numComponents).toBe(4);
+    expect(color?.dataType).toBe(TYPE_FLOAT32);
+    expect(mesh.vertexBuffer.numVertices).toBe(4);
+    expect(mesh.primitive[0]?.count).toBe(6);
+    expect(mesh.primitive[0]?.indexed).toBe(true);
   });
 });

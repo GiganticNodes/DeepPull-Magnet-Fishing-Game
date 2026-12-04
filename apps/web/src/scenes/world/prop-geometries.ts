@@ -1,8 +1,7 @@
-import type { SharedMesh } from '../../engine/scene/shared-mesh.ts';
+import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 import type { ScatterKind } from '../../systems/terrain/scatter.ts';
 import type { ShoreKind } from '../../systems/terrain/shores.ts';
 import { buildParts, standing, type Part, type PartsGeometry } from './low-poly.ts';
-import { sharedMeshOf } from './mesh-data.ts';
 
 /**
  * The placeholder props of the region (PRD 15.3 group 2), modeled from a few primitives with
@@ -415,8 +414,9 @@ export const SCATTER_MESHES: Readonly<
   const of = (kind: ScatterKind) => {
     const { near, far } = levels[kind];
     return {
-      near: sharedMeshOf(`placeholder-${kind}`, () => near),
-      far: far === undefined ? undefined : sharedMeshOf(`placeholder-${kind}-far`, () => far),
+      near: SharedMesh.fromArrays(`placeholder-${kind}`, () => near),
+      far:
+        far === undefined ? undefined : SharedMesh.fromArrays(`placeholder-${kind}-far`, () => far),
     };
   };
   return {
@@ -429,8 +429,17 @@ export const SCATTER_MESHES: Readonly<
   };
 })();
 
-export const FENCE_MESH = sharedMeshOf('placeholder-fence', buildFenceGeometry);
-export const LAMP_POST_MESH = sharedMeshOf('placeholder-lamp-post', buildLampPostGeometry);
-export const LAMP_GLASS_MESH = sharedMeshOf('placeholder-lamp-glass', buildLampGlassGeometry);
-export const WEIGHT_SIGN_MESH = sharedMeshOf('placeholder-weight-sign', buildWeightSignGeometry);
-export const NARROW_SIGN_MESH = sharedMeshOf('placeholder-narrow-sign', buildNarrowSignGeometry);
+export const FENCE_MESH = SharedMesh.fromArrays('placeholder-fence', buildFenceGeometry);
+export const LAMP_POST_MESH = SharedMesh.fromArrays('placeholder-lamp-post', buildLampPostGeometry);
+export const LAMP_GLASS_MESH = SharedMesh.fromArrays(
+  'placeholder-lamp-glass',
+  buildLampGlassGeometry,
+);
+export const WEIGHT_SIGN_MESH = SharedMesh.fromArrays(
+  'placeholder-weight-sign',
+  buildWeightSignGeometry,
+);
+export const NARROW_SIGN_MESH = SharedMesh.fromArrays(
+  'placeholder-narrow-sign',
+  buildNarrowSignGeometry,
+);

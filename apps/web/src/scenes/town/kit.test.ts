@@ -2,10 +2,10 @@ import { NullGraphicsDevice } from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import { srgbToLinear } from '../../engine/math/color.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import {
   cylinderTriangles,
   icosahedronTriangles,
-  meshOfParts,
   mergeParts,
   triangleCount,
   type Part,
@@ -113,7 +113,7 @@ describe('the placeholder kit', () => {
   it('turns merged parts into a mesh of the same vertices', () => {
     const device = new NullGraphicsDevice({ width: 1, height: 1 });
     const merged = mergeParts([part('box'), part('cone')]);
-    const mesh = meshOfParts(device, merged);
+    const mesh = meshFromArrays(device, merged);
     const positions: number[] = [];
     expect(mesh.getPositions(positions)).toBe(merged.vertexCount);
     expect(mesh.aabb.halfExtents.y).toBeCloseTo(0.5, 5);

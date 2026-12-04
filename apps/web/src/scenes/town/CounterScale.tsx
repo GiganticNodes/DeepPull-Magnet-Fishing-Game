@@ -2,12 +2,12 @@ import { useParent } from '@playcanvas/react/hooks';
 import { Vec3, type AnimClip, type Entity } from 'playcanvas';
 import { Suspense, useLayoutEffect, useMemo, useState } from 'react';
 
-import { useSlotModel } from '../../assets/loaders.ts';
+import { modelTracks, useSlotModel } from '../../assets/loaders.ts';
 import { modelSlotOf } from '../../assets/manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from '../../assets/model-levels.ts';
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { Group } from '../../engine/scene/Group.tsx';
-import { ModelAnimator, modelTracks } from '../../entities/characters/model-animator.ts';
+import { ModelAnimator } from '../../entities/characters/model-animator.ts';
 import { CHARACTER_POSES } from '../../entities/characters/roster.ts';
 import { playerState } from '../../entities/player/player-state.ts';
 import { merchantClock, useMerchantStore } from '../../state/merchant-store.ts';
