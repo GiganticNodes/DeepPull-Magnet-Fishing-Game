@@ -24,6 +24,7 @@ import { STRUCTURE_ASSETS } from '@deeppull/game-data';
 
 import type { LoadedModel } from '../../assets/loaders.ts';
 import { locationAvailable, locationPath, type LocationSlug } from '../../assets/manifest.ts';
+import { isHerdAnimal } from '../../entities/animals/habitats.ts';
 import { floatStream } from '../../assets/model-levels.ts';
 import {
   frameOf,
@@ -79,15 +80,18 @@ function fakeModel(name: string, levels: number, skinned = false): LoadedModel {
 }
 
 describe.skipIf(!locationAvailable('village-pond'))('buildLocation', () => {
-  it('instances every static asset type once and gives the animals their own copies', () => {
+  it('instances every static asset type once and leaves the animals to the herds', () => {
     const data = layout('village-pond');
     const urls = [...new Set(data.placements.map((placement) => placement.model))];
     const models = new Map(
       urls.map((url) => [url, fakeModel(path.basename(url, '.glb'), 2, url.includes('/animals/'))]),
     );
     const built = buildLocation(app, data, fakeModel('village-pond', 3), models);
+    // The layout's ducks idle no more in place: the herds of Village Pond live there.
     const animals = data.placements.filter((placement) => placement.model.includes('/animals/'));
-    expect(built.animated).toHaveLength(animals.length);
+    expect(animals.length).toBeGreaterThan(0);
+    expect(animals.every((placement) => isHerdAnimal(placement))).toBe(true);
+    expect(built.animated).toHaveLength(0);
     expect(built.batches).toHaveLength(urls.filter((url) => !url.includes('/animals/')).length);
     // The ground and each structure (the jetty) get a fixed collider.
     const structures = data.placements.filter((placement) => STRUCTURE_ASSETS.has(placement.asset));

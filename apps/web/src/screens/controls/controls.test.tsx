@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { onAction, readMove, releaseAll } from '../../systems/input/input.ts';
-import { JOYSTICK_DEADZONE, readJoystick } from './joystick.ts';
+import { isHeld, onAction, readMove, releaseAll } from '../../systems/input/input.ts';
+import { JOYSTICK_DEADZONE, JOYSTICK_RUN_REACH, readJoystick } from './joystick.ts';
 import { TouchControls } from './TouchControls.tsx';
 
 afterEach(() => {
@@ -48,6 +48,15 @@ describe('readJoystick', () => {
   });
 });
 
+describe('readJoystick run', () => {
+  it('walks inside the rim and runs out at it', () => {
+    expect(readJoystick(0, -50, 50).run).toBe(false);
+    expect(readJoystick(0, -50 * JOYSTICK_RUN_REACH, 50).run).toBe(true);
+    expect(readJoystick(300, 400, 50).run).toBe(true);
+    expect(readJoystick(0, 0, 50).run).toBe(false);
+  });
+});
+
 describe('TouchControls', () => {
   it('shows nothing with a mouse', () => {
     pointer(false);
@@ -86,5 +95,29 @@ describe('TouchControls', () => {
     expect(readMove().x).toBeCloseTo(0);
     fireEvent.pointerUp(pad, { pointerId: 7 });
     expect(readMove()).toEqual({ x: 0, y: 0 });
+  });
+
+  it('runs while the thumb is out at the rim, and stops when it comes in or lifts', () => {
+    pointer(true);
+    const { container } = render(<TouchControls />);
+    const pad = container.querySelector('.dp-stick');
+    if (!(pad instanceof HTMLElement)) throw new Error('No joystick.');
+    pad.setPointerCapture = () => undefined;
+    pad.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    const knob = pad.querySelector('.dp-stick__knob');
+    fireEvent.pointerDown(pad, { pointerId: 3, clientX: 50, clientY: 50 });
+    // Halfway out: walking.
+    fireEvent.pointerMove(pad, { pointerId: 3, clientX: 50, clientY: 30 });
+    expect(isHeld('run')).toBe(false);
+    // On the rim of the pad: running, the knob lit.
+    fireEvent.pointerMove(pad, { pointerId: 3, clientX: 50, clientY: 0 });
+    expect(isHeld('run')).toBe(true);
+    expect(knob?.classList.contains('dp-stick__knob--run')).toBe(true);
+    fireEvent.pointerMove(pad, { pointerId: 3, clientX: 50, clientY: 30 });
+    expect(isHeld('run')).toBe(false);
+    fireEvent.pointerMove(pad, { pointerId: 3, clientX: 50, clientY: 0 });
+    fireEvent.pointerUp(pad, { pointerId: 3 });
+    expect(isHeld('run')).toBe(false);
+    expect(knob?.classList.contains('dp-stick__knob--run')).toBe(false);
   });
 });

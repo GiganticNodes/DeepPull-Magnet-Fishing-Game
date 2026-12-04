@@ -9,28 +9,28 @@
   },
   "payload": {
     "files": 195,
-    "bytes": 166917376,
+    "bytes": 167407064,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
       "animals": { "files": 11, "bytes": 10912368 },
       "characters": { "files": 7, "bytes": 14522228 },
       "containers": { "files": 9, "bytes": 5537796 },
-      "contents": { "files": 24, "bytes": 9915152 },
+      "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 48, "bytes": 35000808 },
-      "landmarks": { "files": 6, "bytes": 9397688 },
+      "items": { "files": 48, "bytes": 35045764 },
+      "landmarks": { "files": 6, "bytes": 9404028 },
       "location-parts": { "files": 8, "bytes": 4812588 },
       "locations": { "files": 5, "bytes": 4537864 },
       "magnets": { "files": 15, "bytes": 7130104 },
-      "museum": { "files": 7, "bytes": 8823524 },
-      "player": { "files": 1, "bytes": 2681124 },
+      "museum": { "files": 7, "bytes": 8836548 },
+      "player": { "files": 1, "bytes": 3027960 },
       "props": { "files": 16, "bytes": 7626880 },
       "terrain": { "files": 2, "bytes": 1141516 },
       "tools": { "files": 5, "bytes": 3017140 },
       "town": { "files": 13, "bytes": 20706148 },
-      "vehicles": { "files": 8, "bytes": 16571384 }
+      "vehicles": { "files": 8, "bytes": 16640604 }
     }
   },
   "models": [
@@ -1359,10 +1359,10 @@
       "output": "apps/web/public/assets/models/contents/content-102.glb",
       "url": "/assets/models/contents/content-102.glb",
       "sourceBytes": 582720,
-      "outputBytes": 329140,
+      "outputBytes": 333624,
       "triangles": 2472,
       "trianglesPerLod": { "LOD0": 1712, "LOD1": 760 },
-      "vertices": 3191,
+      "vertices": 3194,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -1394,8 +1394,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.004,
       "sourceSha256": "1cccffa975f8d285ec25849fad60fd51496409c6346f2129c873519f8564a658",
-      "outputSha256": "44e9f21863a7eee42455848463ab56c9dd95276d001b8aefa38ebc581a7006af",
-      "cacheKey": "29b3c4ff1bcc198b26fb9240cabc596b2e6d3f7bce19b88767c6acf88f4a9fc9"
+      "outputSha256": "80b70fe5c162684c508861c6a72e613a4f42f889087e32196f847bf6ceb151bd",
+      "cacheKey": "42e9ea93a8724d767d102e12dbe8671dd1a7666835ec4b3ad24233bc066cc059"
     },
     {
       "kind": "slot",
@@ -1641,10 +1641,10 @@
       "output": "apps/web/public/assets/models/contents/content-108.glb",
       "url": "/assets/models/contents/content-108.glb",
       "sourceBytes": 899784,
-      "outputBytes": 488276,
+      "outputBytes": 493104,
       "triangles": 3142,
       "trianglesPerLod": { "LOD0": 2384, "LOD1": 758 },
-      "vertices": 4864,
+      "vertices": 4891,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -1676,8 +1676,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.002,
       "sourceSha256": "c607eb785dd46f41f171f7b31ac53c75db7a55585fd44d0a72866c66ad379bd3",
-      "outputSha256": "1cb2941a3b4e3e039b9546f8a5505db370d3e912573c4d347c6c2bcea8148ffd",
-      "cacheKey": "48878da61c680cef4f4255698ed94d4ac0ecb8a59b5a0faa3343dc74b4cdd2c7"
+      "outputSha256": "760246a0448710415d873929cd8a7474c8292bec51f48b3cd23dfcf3b9aa7455",
+      "cacheKey": "64533c76c616c68d5dd9f34211f547c4d89fcee23dd728cbab5de76a88c7e6ee"
     },
     {
       "kind": "slot",
@@ -4931,10 +4931,10 @@
       "output": "apps/web/public/assets/models/items/item-044.glb",
       "url": "/assets/models/items/item-044.glb",
       "sourceBytes": 6681748,
-      "outputBytes": 2857212,
+      "outputBytes": 2902168,
       "triangles": 34703,
       "trianglesPerLod": { "LOD0": 24866, "LOD1": 7571, "LOD2": 2266 },
-      "vertices": 50881,
+      "vertices": 51420,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -4966,8 +4966,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.123,
       "sourceSha256": "27f6700b9ac7d7d3f91e290fb4c67aac4792a9dd2a8f7ba0430a2d92a9fb36ea",
-      "outputSha256": "1ad886a4ffc83415f6120f13782f7986157322abaaa820a6dffbfd89f158ea54",
-      "cacheKey": "251e769342678275324c435e3287c9dfafae925c6a783fc0d8ac2dabda2e0404"
+      "outputSha256": "ad9bc20b5b89d3d30d800e46c1eda1fa074952930abbb1743a624073a96b843d",
+      "cacheKey": "e4753c3d1eeb60113620a81e69af483be49176dd277897d341aaee058cd5af5a"
     },
     {
       "kind": "slot",
@@ -5307,7 +5307,7 @@
       "output": "apps/web/public/assets/models/landmarks/lighthouse.glb",
       "url": "/assets/models/landmarks/lighthouse.glb",
       "sourceBytes": 4680784,
-      "outputBytes": 1732072,
+      "outputBytes": 1738412,
       "triangles": 25687,
       "trianglesPerLod": { "LOD0": 18736, "LOD1": 5698, "LOD2": 1253 },
       "vertices": 43116,
@@ -5342,8 +5342,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.311,
       "sourceSha256": "ad7d30ecc5fe95d6688be94797d96e8b0eee456bd344a243e8f1decaa64275a9",
-      "outputSha256": "bd8babd7c76241c5071c412d5316574383a73b0ec6394b5cabb84c075b648dc6",
-      "cacheKey": "d576aa0a7da7d0d4f2913473d9643f056c6d270f30ab87c88f35e99e3c7609c0"
+      "outputSha256": "2a6fff7b6790f360d3b388c8c93c6b615c37913cd1db54f220359b70295e07f4",
+      "cacheKey": "73dbab2c501515032ca9a99da40db236a4d64343bb776a78aba28a1450b6967e"
     },
     {
       "kind": "slot",
@@ -6764,7 +6764,7 @@
       "output": "apps/web/public/assets/models/museum/display-pedestal.glb",
       "url": "/assets/models/museum/display-pedestal.glb",
       "sourceBytes": 3385092,
-      "outputBytes": 1572316,
+      "outputBytes": 1578860,
       "triangles": 3282,
       "trianglesPerLod": { "LOD0": 1094, "LOD1": 1094, "LOD2": 1094 },
       "vertices": 5496,
@@ -6799,8 +6799,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.041,
       "sourceSha256": "01b72c060d788c290fa87ca7ae587029f2a16386e2199b0665691bde316277f6",
-      "outputSha256": "7dfea8e43a59017c83fa67619d7d585c360bad927f04232701e7d9fd149179e6",
-      "cacheKey": "032f3039f852907bf456fde03e4921a8978dd6a39ae381df2e2c36c1174579ae"
+      "outputSha256": "81495a15e7da29f1d01122a45ff7168c2ea5ee82555e726faecd0ba95bcaaaee",
+      "cacheKey": "a9357a1c4cf3345bea9bb54a8fd577dc75d36405a8c773eb1baefae116f28e6b"
     },
     {
       "kind": "slot",
@@ -7046,7 +7046,7 @@
       "output": "apps/web/public/assets/models/museum/wall-case.glb",
       "url": "/assets/models/museum/wall-case.glb",
       "sourceBytes": 3243448,
-      "outputBytes": 1484324,
+      "outputBytes": 1490804,
       "triangles": 7496,
       "trianglesPerLod": { "LOD0": 3036, "LOD1": 3036, "LOD2": 1424 },
       "vertices": 12762,
@@ -7081,8 +7081,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.051,
       "sourceSha256": "50527d9ee2c13fc0553fe7b2e4b15d4ece816686f68f483ed98b8277ac2bb695",
-      "outputSha256": "6f3e9e557513d236014a367fe20fbd91c1eac5aa3f74000eae62e8c9f2295b34",
-      "cacheKey": "901122ca554588852889f703e19f9888c0fa5bcee44012b5bf0a4599b6bbd97c"
+      "outputSha256": "92dc774086ad80ff2ed18d3e5a37ef8e35781aa14237c6dda0972d24fbe4cab3",
+      "cacheKey": "6299fba0889539097313bb2282e7c3ce6769a38bac5ee2d1a652815630e5afc2"
     },
     {
       "kind": "slot",
@@ -7092,8 +7092,8 @@
       "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/player-and-characters/player-character/player-character.glb",
       "output": "apps/web/public/assets/models/player/player.glb",
       "url": "/assets/models/player/player.glb",
-      "sourceBytes": 7215944,
-      "outputBytes": 2681124,
+      "sourceBytes": 7743248,
+      "outputBytes": 3027960,
       "triangles": 21004,
       "trianglesPerLod": { "LOD0": 14837, "LOD1": 4749, "LOD2": 1418 },
       "vertices": 41320,
@@ -7127,26 +7127,36 @@
       "animations": [
         "cast",
         "celebrate",
+        "climb_out",
         "crane",
         "detector_sweep",
         "disappointed",
         "drive",
+        "enter_pickup",
+        "enter_truck",
         "enter_vehicle",
+        "exit_pickup",
+        "exit_truck",
         "exit_vehicle",
         "idle",
         "jog",
         "reel",
+        "shuffle_seat",
         "strain_almost",
         "strain_heavy",
         "strain_immovable",
+        "swim",
+        "swim_fast",
+        "swim_idle",
+        "wade",
         "walk",
         "winch"
       ],
       "floatPositions": [],
       "maxPositionErrorMm": 0.047,
-      "sourceSha256": "37c4d6ee9eff1ff593599058c70fafbb48889312dee575dcb60a423f02d3fc7c",
-      "outputSha256": "f3318522da3ddbbb91faa7a3774c50c6621d05cab877e98f7345838880c7ebd3",
-      "cacheKey": "6eb56ce38508725bf8885fda1f91ff4bff12e10b052751d1a219a5ba11d49fc9"
+      "sourceSha256": "6addf7b4e02c2357a92cbc325540fa77b7ead6be63bab70d05c8f9f83a0751c3",
+      "outputSha256": "98226fe28973e7e6e17e0ce3a32981b637d906fb3dd03dfeb7a59af91f08469d",
+      "cacheKey": "66b72cd60d51d6cfea3f0dad74f7b93b7435bef0420b34fded2e1b2bb234c4d9"
     },
     {
       "kind": "slot",
@@ -8849,10 +8859,10 @@
       "output": "apps/web/public/assets/models/vehicles/ambient-car-1.glb",
       "url": "/assets/models/vehicles/ambient-car-1.glb",
       "sourceBytes": 3715688,
-      "outputBytes": 1479060,
+      "outputBytes": 1488736,
       "triangles": 28462,
       "trianglesPerLod": { "LOD0": 20578, "LOD1": 6227, "LOD2": 1657 },
-      "vertices": 34628,
+      "vertices": 34875,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -8884,8 +8894,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.12,
       "sourceSha256": "afc5bd5382f3dacf2007387362ef3699f502262a6d7e942ff0095a888c637042",
-      "outputSha256": "39b2a90001830e371ea76faa3765157d20486607494b3932c7dd60a6ef739c30",
-      "cacheKey": "92660d48bd6f1e88be6b82a2282fe12c7ce49a25e0c8cef03345d1616a1668b7"
+      "outputSha256": "58d566fa24c97dd3cdfd01c80c3e309b7187674598d97f916ae3f81f3a3502d9",
+      "cacheKey": "e6cda422ef09fead40d8bc08454d6a6574fc889a54ac12d63869facbc8d0d82f"
     },
     {
       "kind": "slot",
@@ -8896,10 +8906,10 @@
       "output": "apps/web/public/assets/models/vehicles/ambient-car-2.glb",
       "url": "/assets/models/vehicles/ambient-car-2.glb",
       "sourceBytes": 4176844,
-      "outputBytes": 1702336,
+      "outputBytes": 1709584,
       "triangles": 26709,
       "trianglesPerLod": { "LOD0": 18910, "LOD1": 6228, "LOD2": 1571 },
-      "vertices": 39745,
+      "vertices": 39856,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -8931,8 +8941,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.138,
       "sourceSha256": "d33dc0c522f78784df32b25481610477e17c38e92046b1407b88cc43c6678216",
-      "outputSha256": "9024a4418f038013bfd96ec1c3783287e7cccbb9f6ba28b0d55a95688413bc2a",
-      "cacheKey": "0afa683cb0f39d6aed15d87e28726132f0c162a506fdd6e69e55bd37c8c99030"
+      "outputSha256": "8a153914a9632f635eba320df8a6c1a705e1ee021326238302fd1d40d1b342f3",
+      "cacheKey": "c73f2455255457c2037537866ce8ed21d0671aa460ef831919ddc0ada763dde1"
     },
     {
       "kind": "slot",
@@ -8943,10 +8953,10 @@
       "output": "apps/web/public/assets/models/vehicles/ambient-car-3.glb",
       "url": "/assets/models/vehicles/ambient-car-3.glb",
       "sourceBytes": 4010972,
-      "outputBytes": 1576024,
+      "outputBytes": 1584128,
       "triangles": 30500,
       "trianglesPerLod": { "LOD0": 22590, "LOD1": 6225, "LOD2": 1685 },
-      "vertices": 39570,
+      "vertices": 39720,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -8978,8 +8988,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.087,
       "sourceSha256": "37809ebc4a8754e658c5022e93101b6a3a9d00792868be65632f5c561aa1c6ec",
-      "outputSha256": "a066035cdd2f4aaa7cd78e84f2d365a3616c3cc087c88dd3f1307a043afc6a6e",
-      "cacheKey": "c5f2c6d57a9a50712117bb8e3beec7e74bdfe400c49bfebcd54e7b9f12bf5919"
+      "outputSha256": "be927a78c80b85e3110653266aea42a508d352f15392a2dd445219f240e6921e",
+      "cacheKey": "be3856920d2f5d076daae3e64b8b36783f0da6adca5d3e6f41e03ce773e1a7fc"
     },
     {
       "kind": "slot",
@@ -9037,10 +9047,10 @@
       "output": "apps/web/public/assets/models/vehicles/heavy-truck.glb",
       "url": "/assets/models/vehicles/heavy-truck.glb",
       "sourceBytes": 5889564,
-      "outputBytes": 2354796,
+      "outputBytes": 2365728,
       "triangles": 31727,
       "trianglesPerLod": { "LOD0": 24070, "LOD1": 6162, "LOD2": 1495 },
-      "vertices": 51935,
+      "vertices": 51952,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9072,8 +9082,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.169,
       "sourceSha256": "97727ccb02f8a65ce6386c98f6df2ba81aa4b7fc8ef6afe22ded33c037dcbd57",
-      "outputSha256": "944521c3d9373a76eda95caa5d2f441228cb3e85a10ae56e868907687bf28719",
-      "cacheKey": "4271f34b3d77fb9a78fc16ebee21ad41f9632f4c27216063261feac32f132294"
+      "outputSha256": "54e0b6d5afc772fb3bc3e1020fbe6bc4d57bd48b7eac699612baee34acd856de",
+      "cacheKey": "df7424d179a6d6d6e10c4b57fd0069c44be47bf5042880dd08fd78d7725ced49"
     },
     {
       "kind": "slot",
@@ -9084,10 +9094,10 @@
       "output": "apps/web/public/assets/models/vehicles/pickup.glb",
       "url": "/assets/models/vehicles/pickup.glb",
       "sourceBytes": 5766428,
-      "outputBytes": 2281856,
+      "outputBytes": 2295088,
       "triangles": 30433,
       "trianglesPerLod": { "LOD0": 22976, "LOD1": 6111, "LOD2": 1346 },
-      "vertices": 51062,
+      "vertices": 51097,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9119,8 +9129,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.108,
       "sourceSha256": "ca9b5bfe53b247b9e55af550c5f8361269d880e077e389479967a905013bde89",
-      "outputSha256": "49aadc9f23c347ee76e9dc9177e6739d2280fb602d917b380451ae5d54fc42b4",
-      "cacheKey": "fd1abd54ace5cd89f408215dd7b541f7eaec48bdd0547a98b81bd070a2746df9"
+      "outputSha256": "c5b678dd96b8911a562d58ff357a017792be4f33f5b01b54fe02a827d57167be",
+      "cacheKey": "84de7d19c36db4404e9612d62e633cb91d36cf3f02277dc64bdb4932f4590337"
     },
     {
       "kind": "slot",
@@ -9131,10 +9141,10 @@
       "output": "apps/web/public/assets/models/vehicles/starter-car.glb",
       "url": "/assets/models/vehicles/starter-car.glb",
       "sourceBytes": 5354632,
-      "outputBytes": 2103024,
+      "outputBytes": 2116200,
       "triangles": 31423,
       "trianglesPerLod": { "LOD0": 23862, "LOD1": 6157, "LOD2": 1404 },
-      "vertices": 51878,
+      "vertices": 51900,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9166,8 +9176,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.081,
       "sourceSha256": "370bd0cba9e92ead8b16ec2d736f5a878a5d00a27e4069d186b896a003c2e1c9",
-      "outputSha256": "e14b8ab8dbff2c4ee6db332646e4217738085c694db8361f5b10607672780089",
-      "cacheKey": "40f33698d8ab8d43f080de13eee3974889a496854507daa2ba387d0944c3d000"
+      "outputSha256": "6ed9c56f4e09c3af0c1224d48ae00f4a8fd21fca1d90d821d5e14fb8547ed6c9",
+      "cacheKey": "eb75e01836a522bc04eef49a9db58fc6a9b92f4a7cc8edaf98cdde7a2ce2c254"
     },
     {
       "kind": "slot",
@@ -9178,10 +9188,10 @@
       "output": "apps/web/public/assets/models/vehicles/tow-truck.glb",
       "url": "/assets/models/vehicles/tow-truck.glb",
       "sourceBytes": 6122408,
-      "outputBytes": 2346068,
+      "outputBytes": 2352920,
       "triangles": 32964,
       "trianglesPerLod": { "LOD0": 24562, "LOD1": 6194, "LOD2": 2208 },
-      "vertices": 55546,
+      "vertices": 55598,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9213,8 +9223,8 @@
       "floatPositions": [],
       "maxPositionErrorMm": 0.179,
       "sourceSha256": "78c8d3b0cf629633b7679cd4bc0c3e8eb4ae8d53c0b93486ed102d9856e51c97",
-      "outputSha256": "73b2444a67373364a440e88d79abbea6770b76566d70f297dd1c29a0bcd13e84",
-      "cacheKey": "6524ecc285bb92b1f79482b0ca1fc0caaaaf6695bcd75e3e82208b766a3015fc"
+      "outputSha256": "d22465c00ac76550d024e8df0ac24a2b4156bc9651e02beefc92446706aa133e",
+      "cacheKey": "c13d90a596958a463c65bce47754d80e54510ea2f475066014a323e40688277d"
     }
   ],
   "locations": [
@@ -9273,6 +9283,65 @@
           "message": "is not part of the contract and is dropped."
         }
       ]
+    }
+  ],
+  "impostors": [
+    {
+      "slot": "tree-broadleaf",
+      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/broadleaf-tree/broadleaf-tree.glb",
+      "outputs": [
+        "apps/web/public/assets/impostors/tree-broadleaf.json",
+        "apps/web/public/assets/impostors/tree-broadleaf-albedo.ktx2",
+        "apps/web/public/assets/impostors/tree-broadleaf-normal.ktx2"
+      ],
+      "url": "/assets/impostors/tree-broadleaf.json",
+      "bytes": 2074663,
+      "atlas": "3072 x 768, 12 x 3 views of 256",
+      "sourceSha256": "a466e3865dd95aff17d9af830e465d28b0dcc52811508e9931fabde824f6a79c",
+      "outputSha256": [
+        "72dff4f8b65fecd0fbed1fda4d434d6f453c83b11bae54b185a56eeb9b1ae7d8",
+        "8e2cf864a96871bf49f572214bb2ee375d6389c4a4d4be45063f5e9d39b189ea",
+        "fdac1af1635269fbec602bc844e0ea1d6423d006c82fad82c480c02abe131599"
+      ],
+      "cacheKey": "de4bc8262a627a0bc255b7d265987ff4c3b27b5b375f97fb7ba1891f92d2ed0f"
+    },
+    {
+      "slot": "tree-conifer",
+      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/pine-tree/pine-tree.glb",
+      "outputs": [
+        "apps/web/public/assets/impostors/tree-conifer.json",
+        "apps/web/public/assets/impostors/tree-conifer-albedo.ktx2",
+        "apps/web/public/assets/impostors/tree-conifer-normal.ktx2"
+      ],
+      "url": "/assets/impostors/tree-conifer.json",
+      "bytes": 1343658,
+      "atlas": "3072 x 768, 12 x 3 views of 256",
+      "sourceSha256": "50bac7b9d129a34a7e485e53541c2c662fb1e6fb268400afa073be552fb86ae6",
+      "outputSha256": [
+        "d28ec7865c124f7e301dd345e5dcd6a3ef9d3ad8c25857ebb15b0d1069d00096",
+        "e0222f66921a9dee5d296759fd9a96c7003f8c8d3bb810be19f28eb12b3cda03",
+        "627a8be105ba5afe03bf445521925b854b6c131ec56182795546669549e2fb29"
+      ],
+      "cacheKey": "800f6f570a24d39786221627047f6854eac6fd6c00e9731c9876c19d62706c17"
+    },
+    {
+      "slot": "tree-palm",
+      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/palm-tree/palm-tree.glb",
+      "outputs": [
+        "apps/web/public/assets/impostors/tree-palm.json",
+        "apps/web/public/assets/impostors/tree-palm-albedo.ktx2",
+        "apps/web/public/assets/impostors/tree-palm-normal.ktx2"
+      ],
+      "url": "/assets/impostors/tree-palm.json",
+      "bytes": 1458299,
+      "atlas": "3072 x 768, 12 x 3 views of 256",
+      "sourceSha256": "18f39452ef601381078fe91b8315187d3bc01a26a48e886ff98894f187aefbc9",
+      "outputSha256": [
+        "bf4ccfc8abccc9c84aa8f0504dee8fc786291302785510c474693cc75f6d4217",
+        "a7cdd73d9e0dee4d957e68f7f8f730016cc61062944ac8d03fef83ece9f9b922",
+        "9eafd726fb6b77732579b37f3a058e94272047091dcd66cbc3233262229087d0"
+      ],
+      "cacheKey": "addb66c3a63486b33aa1b6aa208aa0a1ed450d8e87a4efc25f7eeb4c6cdf0ff2"
     }
   ],
   "unmapped": {
@@ -9436,64 +9505,5 @@
   "removed": [],
   "kept": [],
   "errors": [],
-  "warnings": ["bridge-creek: layout.json road is not part of the contract and is dropped."],
-  "impostors": [
-    {
-      "slot": "tree-broadleaf",
-      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/broadleaf-tree/broadleaf-tree.glb",
-      "outputs": [
-        "apps/web/public/assets/impostors/tree-broadleaf.json",
-        "apps/web/public/assets/impostors/tree-broadleaf-albedo.ktx2",
-        "apps/web/public/assets/impostors/tree-broadleaf-normal.ktx2"
-      ],
-      "url": "/assets/impostors/tree-broadleaf.json",
-      "bytes": 2074663,
-      "atlas": "3072 x 768, 12 x 3 views of 256",
-      "sourceSha256": "a466e3865dd95aff17d9af830e465d28b0dcc52811508e9931fabde824f6a79c",
-      "outputSha256": [
-        "72dff4f8b65fecd0fbed1fda4d434d6f453c83b11bae54b185a56eeb9b1ae7d8",
-        "8e2cf864a96871bf49f572214bb2ee375d6389c4a4d4be45063f5e9d39b189ea",
-        "fdac1af1635269fbec602bc844e0ea1d6423d006c82fad82c480c02abe131599"
-      ],
-      "cacheKey": "de4bc8262a627a0bc255b7d265987ff4c3b27b5b375f97fb7ba1891f92d2ed0f"
-    },
-    {
-      "slot": "tree-conifer",
-      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/pine-tree/pine-tree.glb",
-      "outputs": [
-        "apps/web/public/assets/impostors/tree-conifer.json",
-        "apps/web/public/assets/impostors/tree-conifer-albedo.ktx2",
-        "apps/web/public/assets/impostors/tree-conifer-normal.ktx2"
-      ],
-      "url": "/assets/impostors/tree-conifer.json",
-      "bytes": 1343658,
-      "atlas": "3072 x 768, 12 x 3 views of 256",
-      "sourceSha256": "50bac7b9d129a34a7e485e53541c2c662fb1e6fb268400afa073be552fb86ae6",
-      "outputSha256": [
-        "d28ec7865c124f7e301dd345e5dcd6a3ef9d3ad8c25857ebb15b0d1069d00096",
-        "e0222f66921a9dee5d296759fd9a96c7003f8c8d3bb810be19f28eb12b3cda03",
-        "627a8be105ba5afe03bf445521925b854b6c131ec56182795546669549e2fb29"
-      ],
-      "cacheKey": "800f6f570a24d39786221627047f6854eac6fd6c00e9731c9876c19d62706c17"
-    },
-    {
-      "slot": "tree-palm",
-      "source": "E:/Personal Project/1. Zama Protocol Project/11. Magnet Fishing Zama/assets-src/asset for game/vegetation-and-props/palm-tree/palm-tree.glb",
-      "outputs": [
-        "apps/web/public/assets/impostors/tree-palm.json",
-        "apps/web/public/assets/impostors/tree-palm-albedo.ktx2",
-        "apps/web/public/assets/impostors/tree-palm-normal.ktx2"
-      ],
-      "url": "/assets/impostors/tree-palm.json",
-      "bytes": 1458299,
-      "atlas": "3072 x 768, 12 x 3 views of 256",
-      "sourceSha256": "18f39452ef601381078fe91b8315187d3bc01a26a48e886ff98894f187aefbc9",
-      "outputSha256": [
-        "bf4ccfc8abccc9c84aa8f0504dee8fc786291302785510c474693cc75f6d4217",
-        "a7cdd73d9e0dee4d957e68f7f8f730016cc61062944ac8d03fef83ece9f9b922",
-        "9eafd726fb6b77732579b37f3a058e94272047091dcd66cbc3233262229087d0"
-      ],
-      "cacheKey": "addb66c3a63486b33aa1b6aa208aa0a1ed450d8e87a4efc25f7eeb4c6cdf0ff2"
-    }
-  ]
+  "warnings": ["bridge-creek: layout.json road is not part of the contract and is dropped."]
 }

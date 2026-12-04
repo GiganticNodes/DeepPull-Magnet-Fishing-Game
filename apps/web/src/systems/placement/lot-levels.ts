@@ -1,3 +1,4 @@
+import { shadowLevelFor } from '../../assets/shadow-proxy.ts';
 import type { QualityPreset } from '../quality.ts';
 import type { LotModelClass } from './roadside-lots.ts';
 
@@ -50,6 +51,26 @@ export function lotLevelAt(distance: number, bounds: readonly number[]): number 
 /** True when the copies of a level cast shadows: the finest level, and buildings' and trees' next. */
 export function lotLevelCasts(kind: LotModelClass, level: number): boolean {
   return level === 0 || (level === 1 && (kind === 'building' || kind === 'tree'));
+}
+
+/**
+ * The level whose mesh casts the shadow of a copy drawn at `level`, `distance` meters from the
+ * camera, for a model of `levels` levels, or -1 when it casts none: its level casts no shadows
+ * (`lotLevelCasts`), or it stands beyond `castDistance`, the reach of the sun's shadow map
+ * (`shadowCastDistance`). Like a placed model (`assets/shadow-proxy.ts`), a copy within
+ * `OWN_SHADOW_METERS` casts the shadow of the level it shows, and a farther one the next coarser
+ * level it has.
+ */
+export function lotShadowLevel(
+  kind: LotModelClass,
+  level: number,
+  levels: number,
+  distance: number,
+  castDistance: number,
+): number {
+  if (level < 0 || !lotLevelCasts(kind, level) || distance > castDistance) return -1;
+  const coarser = shadowLevelFor(level, levels, distance);
+  return coarser < 0 ? level : coarser;
 }
 
 /** The batches are refilled after the camera has moved this far. */

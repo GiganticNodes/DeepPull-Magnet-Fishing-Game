@@ -133,6 +133,74 @@ export function inRoadGap(
   return gaps.some((gap) => gap.lakeId === lakeId && from >= gap.start && to <= gap.end);
 }
 
+/**
+ * A part of a road segment that lies outside every gap, as shares of the segment (0 at its
+ * first point, 1 at the next). `keeps` names the point whose cross section the part takes: both
+ * for a whole segment (the ribbon blends from one section to the next, as at the bridge with no
+ * gap), `here` for a part cut short by a gap, `next` for a part that starts where a gap ends.
+ * A cut part keeps its own surface and width up to the gap, so the ribbon ends square at the
+ * gap's edge in the surface of the road outside it: no planks and no narrowing past the end of
+ * the span, where the Bridge Creek location's ramps take over.
+ */
+export interface SegmentPiece {
+  readonly from: number;
+  readonly to: number;
+  readonly keeps: 'both' | 'here' | 'next';
+}
+
+/** The parts of the segment from `fromMeters` to `toMeters` of a road outside every gap. */
+export function segmentPieces(
+  gaps: readonly RoadGap[],
+  lakeId: LakeId,
+  fromMeters: number,
+  toMeters: number,
+): SegmentPiece[] {
+  let parts: (readonly [number, number])[] = [[fromMeters, toMeters]];
+  for (const gap of gaps) {
+    if (gap.lakeId !== lakeId) continue;
+    parts = parts.flatMap(([start, end]): (readonly [number, number])[] => {
+      if (end <= gap.start || start >= gap.end) return [[start, end]];
+      const kept: (readonly [number, number])[] = [];
+      if (start < gap.start) kept.push([start, gap.start]);
+      if (end > gap.end) kept.push([gap.end, end]);
+      return kept;
+    });
+  }
+  const length = toMeters - fromMeters;
+  return parts.map(([start, end]) => ({
+    from: length > 0 ? (start - fromMeters) / length : 0,
+    to: length > 0 ? (end - fromMeters) / length : 1,
+    keeps:
+      start === fromMeters && end === toMeters ? 'both' : start === fromMeters ? 'here' : 'next',
+  }));
+}
+
+/**
+ * The cross section at `share` of the segment from `point` to `after`, in the surface and at the
+ * width of `source` (one of the two), facing along the segment.
+ */
+export function cutSection(
+  lakeId: LakeId,
+  point: RoadPoint,
+  after: RoadPoint,
+  share: number,
+  source: RoadPoint,
+): SectionEdge[] {
+  const dx = after.x - point.x;
+  const dz = after.z - point.z;
+  const length = Math.hypot(dx, dz) || 1;
+  const rightX = -dz / length;
+  const rightZ = dx / length;
+  const x = point.x + dx * share;
+  const z = point.z + dz * share;
+  const profile = profileOf(surfaceOf(lakeId, source), source.width);
+  return profile.offsets.map((offset, edge) => ({
+    x: x + rightX * offset,
+    y: ROAD_LIFT + (profile.heights[edge] ?? 0),
+    z: z + rightZ * offset,
+  }));
+}
+
 /** An edge of a cross section in world coordinates. */
 export interface SectionEdge {
   readonly x: number;
@@ -180,25 +248,34 @@ export function buildRoadMesh(
       const next = sections[index + 1];
       if (point === undefined || here === undefined || next === undefined) continue;
       const after = road[index + 1];
-      if (after !== undefined && inRoadGap(gaps, lakeId, point.meters, after.meters)) continue;
-      const surface = surfaceOf(lakeId, point);
-      const profile = profileOf(surface, point.width);
-      for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
-        const a = here[edge];
-        const a1 = here[edge + 1];
-        const b = next[edge];
-        const b1 = next[edge + 1];
-        const strip = profile.strips[edge];
-        if (a === undefined || a1 === undefined || b === undefined || b1 === undefined) continue;
-        if (strip === undefined) continue;
-        const color = stripColor(strip, surface, point.meters, index);
-        // Counter clockwise seen from above: (a, a1, b) and (a1, b1, b).
-        vertex(a.x, a.y, a.z, color);
-        vertex(a1.x, a1.y, a1.z, color);
-        vertex(b.x, b.y, b.z, color);
-        vertex(a1.x, a1.y, a1.z, color);
-        vertex(b1.x, b1.y, b1.z, color);
-        vertex(b.x, b.y, b.z, color);
+      if (after === undefined) continue;
+      for (const piece of segmentPieces(gaps, lakeId, point.meters, after.meters)) {
+        // The part takes the surface of the point it keeps; a whole segment, its first point's.
+        const source = piece.keeps === 'next' ? after : point;
+        const surface = surfaceOf(lakeId, source);
+        const profile = profileOf(surface, source.width);
+        const start =
+          piece.keeps === 'next' ? cutSection(lakeId, point, after, piece.from, after) : here;
+        const end =
+          piece.keeps === 'here' ? cutSection(lakeId, point, after, piece.to, point) : next;
+        const meters = point.meters + (after.meters - point.meters) * piece.from;
+        for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
+          const a = start[edge];
+          const a1 = start[edge + 1];
+          const b = end[edge];
+          const b1 = end[edge + 1];
+          const strip = profile.strips[edge];
+          if (a === undefined || a1 === undefined || b === undefined || b1 === undefined) continue;
+          if (strip === undefined) continue;
+          const color = stripColor(strip, surface, meters, index);
+          // Counter clockwise seen from above: (a, a1, b) and (a1, b1, b).
+          vertex(a.x, a.y, a.z, color);
+          vertex(a1.x, a1.y, a1.z, color);
+          vertex(b.x, b.y, b.z, color);
+          vertex(a1.x, a1.y, a1.z, color);
+          vertex(b1.x, b1.y, b1.z, color);
+          vertex(b.x, b.y, b.z, color);
+        }
       }
     }
   }

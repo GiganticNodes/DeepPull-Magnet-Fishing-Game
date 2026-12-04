@@ -1,5 +1,5 @@
 import { quatFromEuler, type QuatLike } from '../../engine/math/euler.ts';
-import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
+import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapier.ts';
 
 import { useWorldStore } from '../../state/world-store.ts';
 import { readMove, type MoveAxes } from '../input/input.ts';
@@ -104,6 +104,11 @@ export interface VehicleStep {
   readonly bodyTypes: { readonly dynamic: BodyType; readonly kinematic: BodyType };
   /** What the wheel rays ignore: the vehicle itself and sensors. */
   readonly filterFlags: FilterFlags;
+  /**
+   * The colliders the wheel rays may meet: never a disabled body (`liveColliders`), such as the
+   * player's walking capsule waiting at the driver's door while it drives.
+   */
+  readonly wheelFilter: (collider: RapierCollider) => boolean;
   readonly spec: VehicleSpec;
   readonly machine: VehicleMachine;
   /** Length of this physics step, seconds. */
@@ -241,7 +246,7 @@ function steer(context: VehicleStep): number {
   const command = inWater(driveCommand(spec, input, speed, step), spec, held, step);
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
-  controller.updateVehicle(step, context.filterFlags);
+  controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
   return speed;
 }
 

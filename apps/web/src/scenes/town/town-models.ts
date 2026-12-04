@@ -5,8 +5,6 @@ import {
   buildingParts,
   fuelPumpParts,
   fuelPumpsInStation,
-  lampHeadParts,
-  lampPostParts,
   merchantCounterParts,
 } from './buildings.ts';
 import {
@@ -110,8 +108,6 @@ export interface TownModels {
   /** A bench in its own frame, drawn only while the `bench` model is not shipped. */
   readonly bench: MergedParts;
   readonly pump: MergedParts;
-  readonly lampPost: MergedParts;
-  readonly lampHead: MergedParts;
 }
 
 export function buildTownModels(): TownModels {
@@ -124,8 +120,6 @@ export function buildTownModels(): TownModels {
     counter: mergeParts(merchantCounterFallback()),
     bench: mergeParts(benchParts()),
     pump: mergeParts(fuelPumpParts()),
-    lampPost: mergeParts(lampPostParts()),
-    lampHead: mergeParts(lampHeadParts()),
   };
 }
 

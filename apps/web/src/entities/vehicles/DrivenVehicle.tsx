@@ -6,6 +6,7 @@ import { useFrame } from '../../engine/host/engine-context.ts';
 import { useRetained } from '../../engine/host/retained.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { CuboidCollider } from '../../engine/physics/colliders.tsx';
+import { liveColliders } from '../../engine/physics/live-collider.ts';
 import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
 import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 import { RigidBody } from '../../engine/physics/RigidBody.tsx';
@@ -110,6 +111,8 @@ export function DrivenVehicle({
   // bitwise or of two flags is typed as a plain number, so the flag type is named.
   const filterFlags = (rapier.QueryFilterFlags.EXCLUDE_DYNAMIC |
     rapier.QueryFilterFlags.EXCLUDE_SENSORS) as FilterFlags;
+  // Nor a disabled body: the player's walking capsule waits at the driver's door.
+  const wheelFilter = useMemo(() => liveColliders(world), [world]);
 
   // Kept through Suspense hides like the body it drives (`useRetained`, ADR 0010), removed on
   // unmount while the world still exists.
@@ -140,6 +143,7 @@ export function DrivenVehicle({
       controller: controller.current,
       bodyTypes,
       filterFlags,
+      wheelFilter,
       spec,
       machine,
       step: stepWorld.timestep,

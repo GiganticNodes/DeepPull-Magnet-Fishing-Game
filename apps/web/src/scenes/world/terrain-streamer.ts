@@ -2,6 +2,10 @@ import { Entity, MeshInstance, type AppBase, type Material } from 'playcanvas';
 
 import type { PhysicsApi } from '../../engine/physics/physics-context.ts';
 import type { RapierCollider } from '../../engine/physics/rapier.ts';
+import {
+  forgetTerrainCollider,
+  noteTerrainCollider,
+} from '../../systems/collision/terrain-colliders.ts';
 
 import { worldCounters } from '../../screens/debug/world-counters.ts';
 import {
@@ -180,6 +184,7 @@ export class TerrainStreamer {
       z: CHUNK_METERS,
     }).setTranslation(held.column * CHUNK_METERS + half, 0, held.row * CHUNK_METERS + half);
     held.collider = world.createCollider(description);
+    noteTerrainCollider(world, held.collider);
   }
 
   private attach(key: number, chunk: TerrainChunk): void {
@@ -222,6 +227,7 @@ export class TerrainStreamer {
       try {
         // Rapier returns null for a handle it no longer knows, whatever its types say.
         const known = world.getCollider(collider.handle) as RapierCollider | null;
+        forgetTerrainCollider(world, collider);
         if (known !== null) world.removeCollider(collider, false);
       } catch {
         // The physics world is already gone, and its colliders with it.

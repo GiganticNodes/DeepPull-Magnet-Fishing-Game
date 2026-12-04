@@ -1,9 +1,18 @@
 import { useParent } from '@playcanvas/react/hooks';
-import { BoundingBox, Color, Entity, SHADOW_PCF3_32F, Vec3, type LightComponent } from 'playcanvas';
+import {
+  BoundingBox,
+  Color,
+  Entity,
+  LAYERID_WORLD,
+  SHADOW_PCF3_32F,
+  Vec3,
+  type LightComponent,
+} from 'playcanvas';
 import { useLayoutEffect, useState } from 'react';
 
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
+import { shadowOnlyLayer } from '../../engine/scene/shadow-layer.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { SKY } from './sky-state.ts';
@@ -67,6 +76,9 @@ export function Sun() {
       shadowType: SHADOW_PCF3_32F,
       shadowBias: SHADOW_BIAS,
       normalOffsetBias: NORMAL_OFFSET_BIAS,
+      // The shadow only layer casts the coarser shadows of placed models
+      // (`assets/shadow-proxy.ts`): the light reaches it, no camera draws it.
+      layers: [LAYERID_WORLD, shadowOnlyLayer(app).id],
     });
     parent.addChild(entity);
     setLight(component ?? undefined);

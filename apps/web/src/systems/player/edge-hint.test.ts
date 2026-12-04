@@ -11,7 +11,7 @@ describe('the hint at the closed edge of a place', () => {
   it('names the place and what traveling there is for', () => {
     expect(edgeHintText(2)).toBe('Travel to Forest Lake from the map to fish there.');
     expect(edgeHintText(0)).toBe('Travel to Town from the map to shop there.');
-    for (const place of [0, 1, 2, 3, 4] as const) expect(edgeHintText(place)).not.toMatch(/—/);
+    for (const place of [0, 1, 2, 3, 4] as const) expect(edgeHintText(place)).not.toMatch(/\u2014/);
   });
 
   it('shows once, then stays quiet for the same place while the player keeps pressing', () => {

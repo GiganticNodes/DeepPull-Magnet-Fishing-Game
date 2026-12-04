@@ -6,6 +6,7 @@ import {
   CAPSULE_RADIUS,
 } from '../../entities/player/on-foot.ts';
 import { lakeLocation } from '../../assets/manifest.ts';
+import { liveColliders } from '../../engine/physics/live-collider.ts';
 import { usePhysics } from '../../engine/physics/physics-context.ts';
 import type { Rapier, RapierCollider, RapierWorld } from '../../engine/physics/rapier.ts';
 import { useLocationStore, type MountedLocation } from '../../state/location-store.ts';
@@ -57,8 +58,8 @@ export function createGroundProbe(world: RapierWorld, rapier: Rapier): GroundPro
    * the player's own walking capsule, disabled where it got in while it drives, would stand at
    * the driver's door and close it (bug 19).
    */
-  const live = (collider: RapierCollider): boolean =>
-    !collider.isSensor() && collider.isEnabled() && collider.parent()?.isEnabled() !== false;
+  const enabled = liveColliders(world);
+  const live = (collider: RapierCollider): boolean => !collider.isSensor() && enabled(collider);
 
   const isBodyAt = (collider: RapierCollider, at: Point3 | undefined): boolean => {
     if (at === undefined) return false;

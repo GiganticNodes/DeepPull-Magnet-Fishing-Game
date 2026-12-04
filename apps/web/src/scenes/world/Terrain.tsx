@@ -1,7 +1,9 @@
-import { Vec3 } from 'playcanvas';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { Vec3, type AppBase } from 'playcanvas';
+import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 
-import { useImpostor, type LoadedImpostor } from '../../assets/impostors.ts';
+import { loadImpostor } from '../../assets/impostors.ts';
+import { loadModel } from '../../assets/loaders.ts';
+import { assetUrl, modelSlotOf, type ModelSlotId } from '../../assets/manifest.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { usePhysics } from '../../engine/physics/physics-context.ts';
 import { SharedMaterial } from '../../engine/scene/shared-material.ts';
@@ -17,7 +19,7 @@ import { setLodCamera } from './instancing.ts';
 import { SCATTER_MESHES } from './prop-geometries.ts';
 import { ScatterField, type KindModel } from './scatter-field.ts';
 import { ScatterSolids } from './scatter-solids.ts';
-import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
+import { bakedSlotMesh } from './slot-mesh.ts';
 import { TerrainStreamer } from './terrain-streamer.ts';
 
 /**
@@ -31,56 +33,65 @@ const TERRAIN_MATERIAL = new SharedMaterial('terrain', (device) => {
   return material;
 });
 
+/** The model slot of each scattered kind, and whether its far band is a baked impostor. */
+const SCATTER_SLOTS: Readonly<Record<ScatterKind, { slot: ModelSlotId; impostor: boolean }>> = {
+  broadleaf: { slot: 'tree-broadleaf', impostor: true },
+  conifer: { slot: 'tree-conifer', impostor: true },
+  palm: { slot: 'tree-palm', impostor: true },
+  bush: { slot: 'bush', impostor: false },
+  rockSmall: { slot: 'rock-small', impostor: false },
+  rockLarge: { slot: 'rock-large', impostor: false },
+};
+
+type ScatterModels = Readonly<Record<ScatterKind, KindModel>>;
+
+const scatterLoads = new WeakMap<AppBase, Promise<ScatterModels>>();
+
 /**
- * The models of the scattered kinds: the asset when its file exists, else the placeholder, and
- * the baked impostor of each tree for the far band.
+ * Loads the models of the scattered kinds once per application: the asset when its file exists,
+ * else the placeholder, and the baked impostor of each tree for the far band. The asset's levels
+ * stand near the camera; beyond them thousands of distant trees stand in view, too many for any
+ * level of an asset: each is a picture of its model (the impostor).
  */
-function useScatterModels(): Readonly<Record<ScatterKind, KindModel>> {
-  const { app } = useEngine();
-  const broadleaf = useSlotMesh('tree-broadleaf');
-  const conifer = useSlotMesh('tree-conifer');
-  const palm = useSlotMesh('tree-palm');
-  const bush = useSlotMesh('bush');
-  const rockSmall = useSlotMesh('rock-small');
-  const rockLarge = useSlotMesh('rock-large');
-  const broadleafFar = useImpostor('tree-broadleaf');
-  const coniferFar = useImpostor('tree-conifer');
-  const palmFar = useImpostor('tree-palm');
-  return useMemo(() => {
+function loadScatterModels(app: AppBase): Promise<ScatterModels> {
+  let pending = scatterLoads.get(app);
+  if (pending === undefined) {
     const device = app.graphicsDevice;
-    // The asset's levels near the camera; beyond them thousands of distant trees stand in view,
-    // too many for any level of an asset: each is a picture of its model (the impostor).
-    const pick = (
-      kind: ScatterKind,
-      asset: SlotMesh | undefined,
-      impostor?: LoadedImpostor,
-    ): KindModel => ({
-      levels: asset?.levels ?? [],
-      material: asset?.material,
-      placeholder: SCATTER_MESHES[kind].get(device),
-      placeholderMaterial: VERTEX_COLOR_MATERIAL.get(device),
-      impostor,
-    });
-    return {
-      broadleaf: pick('broadleaf', broadleaf, broadleafFar),
-      conifer: pick('conifer', conifer, coniferFar),
-      palm: pick('palm', palm, palmFar),
-      bush: pick('bush', bush),
-      rockSmall: pick('rockSmall', rockSmall),
-      rockLarge: pick('rockLarge', rockLarge),
-    };
-  }, [
-    app,
-    broadleaf,
-    conifer,
-    palm,
-    bush,
-    rockSmall,
-    rockLarge,
-    broadleafFar,
-    coniferFar,
-    palmFar,
-  ]);
+    const kinds = Object.keys(SCATTER_SLOTS) as ScatterKind[];
+    pending = Promise.all(
+      kinds.map(async (kind): Promise<[ScatterKind, KindModel]> => {
+        const { slot, impostor } = SCATTER_SLOTS[kind];
+        const file = modelSlotOf(slot);
+        const [model, far] = await Promise.all([
+          file.available ? loadModel(app, assetUrl(file.path)) : undefined,
+          impostor ? loadImpostor(app, slot) : undefined,
+        ]);
+        const asset = model === undefined ? undefined : bakedSlotMesh(device, model);
+        return [
+          kind,
+          {
+            levels: asset?.levels ?? [],
+            material: asset?.material,
+            placeholder: SCATTER_MESHES[kind].get(device),
+            placeholderMaterial: VERTEX_COLOR_MATERIAL.get(device),
+            impostor: far,
+          },
+        ];
+      }),
+    ).then((entries) => Object.fromEntries(entries) as Record<ScatterKind, KindModel>);
+    scatterLoads.set(app, pending);
+  }
+  return pending;
+}
+
+/**
+ * The models of the scattered kinds. One `use` of one promise after the only context read: a
+ * component that suspends on a `use` between other hooks is replayed by React with a different
+ * hook order (React's development warning about the order of Hooks in `Scatter`).
+ */
+function useScatterModels(): ScatterModels {
+  const { app } = useEngine();
+  return use(loadScatterModels(app));
 }
 
 // Scratch vector of the frame loop: one terrain exists.

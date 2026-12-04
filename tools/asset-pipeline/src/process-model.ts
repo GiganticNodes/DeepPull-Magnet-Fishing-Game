@@ -3,6 +3,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extension
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 import { dedupProperties } from './optimize/dedup.ts';
+import { splitGlass } from './optimize/glass.ts';
 import { pruneUnused } from './optimize/prune.ts';
 import { quantizeAll } from './optimize/quantize.ts';
 import { reorderAll } from './optimize/reorder.ts';
@@ -51,8 +52,8 @@ export interface OptimizedModel {
 }
 
 /**
- * Optimizes one GLB: prune, dedup, weld, reorder, quantize (KHR_mesh_quantization), textures,
- * and Meshopt compression (EXT_meshopt_compression) on write. Node names, levels of detail,
+ * Optimizes one GLB: prune, dedup, glass split (solid triangles of blended materials drawn
+ * opaque), weld, reorder, quantize (KHR_mesh_quantization), textures, and Meshopt compression (EXT_meshopt_compression) on write. Node names, levels of detail,
  * skins, animations, and their extras survive. The written bytes are read back and verified;
  * any difference throws, so a broken file is never written.
  */
@@ -64,6 +65,7 @@ export async function optimizeModel(
   const document = await io.readBinary(source);
   pruneUnused(document);
   dedupProperties(document);
+  splitGlass(document);
   weldAll(document);
   reorderAll(document, MeshoptEncoder);
 

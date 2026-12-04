@@ -24,7 +24,11 @@ export interface ThumbProps {
   readonly badge?: ReactNode;
 }
 
-type ThumbState = 'loading' | 'ready' | 'failed';
+/**
+ * `none`: the thing has no picture (the fallback is its picture, as for the fireflies, which are
+ * lights and not a model); `failed`: a picture exists but did not load.
+ */
+type ThumbState = 'loading' | 'ready' | 'none' | 'failed';
 
 /**
  * A small rendered picture of a game thing: fixed size so nothing moves when it arrives, loaded
@@ -45,7 +49,7 @@ export function Thumb({
   const image = useRef<HTMLImageElement>(null);
   const state: ThumbState =
     src === undefined
-      ? 'failed'
+      ? 'none'
       : settled?.src === src
         ? settled.ok
           ? 'ready'

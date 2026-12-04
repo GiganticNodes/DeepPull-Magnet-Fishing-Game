@@ -10,6 +10,7 @@ import {
   useBeforePhysicsStep,
   usePhysics,
 } from '../../engine/physics/physics-context.ts';
+import { forgetBody, setBodyEnabled } from '../../engine/physics/live-collider.ts';
 import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 import { Group } from '../../engine/scene/Group.tsx';
 import { SKY } from '../../scenes/sky/sky-state.ts';
@@ -237,14 +238,17 @@ export function AmbientTraffic() {
           world.createCollider(wheel, body);
         }
       }
-      body.setEnabled(false);
+      setBodyEnabled(world, body, false);
       runtime.body = body;
     }
     return () => {
       for (const runtime of sim.runtimes) {
         const body = runtime.body;
         runtime.body = undefined;
-        if (body !== undefined && alive()) world.removeRigidBody(body);
+        if (body !== undefined && alive()) {
+          forgetBody(world, body);
+          world.removeRigidBody(body);
+        }
         parkCar(runtime.car);
       }
     };
@@ -278,10 +282,10 @@ export function AmbientTraffic() {
         TRANSLATION.z = car.z;
         body.setTranslation(TRANSLATION, true);
         body.setRotation(runtime.rotation, true);
-        body.setEnabled(true);
+        setBodyEnabled(world, body, true);
       }
     },
-    [network, rapier],
+    [network, rapier, world],
   );
 
   /** Takes a car away, its body back below the world. */
@@ -297,11 +301,11 @@ export function AmbientTraffic() {
       TRANSLATION.y = PARKED_Y;
       TRANSLATION.z = 0;
       body.setTranslation(TRANSLATION, false);
-      body.setEnabled(false);
+      setBodyEnabled(world, body, false);
       const root = roots.current[runtime.car.index];
       if (root !== null && root !== undefined) root.enabled = false;
     },
-    [rapier],
+    [rapier, world],
   );
 
   // Development builds only: `window.deepPullTraffic` lists the cars and stages a car by hand
@@ -674,6 +678,7 @@ export function AmbientTraffic() {
           <ModelSlot
             id={runtime.car.spec.slot}
             castShadows
+            coarseShadows
             onPlace={(root) => {
               const wheels = new ModelWheels(root, runtime.car.spec);
               runtime.wheels = wheels;

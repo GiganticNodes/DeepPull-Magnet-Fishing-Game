@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import { lampPosts } from '../../systems/terrain/furniture.ts';
+import { ornateLamps } from './lantern-glow.ts';
 import { lampHeads, nearestLamps, steppedGlow } from './night-lights.ts';
 
 describe('the lamp heads', () => {
   it('lists every lamp of Town and the roads, up in the air', () => {
     const heads = lampHeads();
     expect(heads.length % 3).toBe(0);
+    expect(heads.length / 3).toBe(lampPosts().length + ornateLamps().length);
     expect(heads.length / 3).toBeGreaterThan(20);
+    // The ornate lamps' lanterns hang lower than the road lamps' glass.
     for (let index = 1; index < heads.length; index += 3) {
-      expect(heads[index]).toBeGreaterThan(3);
+      expect(heads[index]).toBeGreaterThan(2.5);
     }
   });
 });

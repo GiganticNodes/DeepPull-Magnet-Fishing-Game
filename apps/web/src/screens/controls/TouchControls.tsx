@@ -1,7 +1,7 @@
 import { BagIcon, IconButton, MapIcon, createIcon } from '@deeppull/ui';
 import { useEffect, useRef, type PointerEvent } from 'react';
 
-import { setAnalogMove, triggerAction } from '../../systems/input/input.ts';
+import { setAnalogMove, setHeldFrom, triggerAction } from '../../systems/input/input.ts';
 import { readJoystick } from './joystick.ts';
 import { useCoarsePointer } from './use-coarse-pointer.ts';
 import './touch-controls.css';
@@ -21,7 +21,8 @@ const HandIcon = createIcon(
 const KNOB_TRAVEL = 0.34;
 
 /**
- * The virtual joystick: a thumb anywhere on the pad steers and walks. The pad takes its own
+ * The virtual joystick: a thumb anywhere on the pad steers and walks, and out at the rim runs
+ * (the knob lights up). The pad takes its own
  * pointer, so the page never scrolls or zooms while steering, and a second finger stays free
  * for the buttons. The knob moves through its style, never through React state.
  */
@@ -35,21 +36,32 @@ function Joystick() {
     const reading = readJoystick(clientX - x, clientY - y, radius);
     if (knob.current !== null) {
       knob.current.style.transform = `translate(${reading.knobX}px, ${reading.knobY}px)`;
+      knob.current.classList.toggle('dp-stick__knob--run', reading.run);
     }
     setAnalogMove(reading.axes, 'touch');
+    setHeldFrom('touch', 'run', reading.run);
+  };
+
+  const letGo = (): void => {
+    if (knob.current !== null) {
+      knob.current.style.transform = '';
+      knob.current.classList.remove('dp-stick__knob--run');
+    }
+    setAnalogMove({ x: 0, y: 0 }, 'touch');
+    setHeldFrom('touch', 'run', false);
   };
 
   const release = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.pointerId !== pointer.current) return;
     pointer.current = undefined;
-    if (knob.current !== null) knob.current.style.transform = '';
-    setAnalogMove({ x: 0, y: 0 }, 'touch');
+    letGo();
   };
 
   // Leaving the board (a disconnect, the season page) lets go of the stick.
   useEffect(
     () => () => {
       setAnalogMove({ x: 0, y: 0 }, 'touch');
+      setHeldFrom('touch', 'run', false);
     },
     [],
   );

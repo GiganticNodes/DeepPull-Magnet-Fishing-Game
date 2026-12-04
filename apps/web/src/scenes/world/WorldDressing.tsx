@@ -14,6 +14,7 @@ import {
 import { useSlotModel } from '../../assets/loaders.ts';
 import { lakeLocation, modelSlotOf } from '../../assets/manifest.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { liveColliders } from '../../engine/physics/live-collider.ts';
 import { usePhysics } from '../../engine/physics/physics-context.ts';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
 import { useLocationStore, type MountedLocation } from '../../state/location-store.ts';
@@ -270,8 +271,8 @@ function useLakePieces(): readonly LakeDressingPiece[] {
       if (entry.tries < 2) continue;
       const poses = lakeDressingPoses(lakeId);
       const colliders = entry.location.colliders;
-      // Rapier's queries still hit disabled colliders and bodies: only this location's live
-      // colliders count.
+      // Rapier's queries still hit disabled bodies: only this location's live colliders count.
+      const live = liveColliders(physics.world);
       const pieces = standOnGround(poses, (x, z) =>
         groundUnder(
           physics.rapier,
@@ -280,10 +281,7 @@ function useLakePieces(): readonly LakeDressingPiece[] {
           z,
           RAY_TOP,
           RAY_REACH,
-          (collider) =>
-            colliders.has(collider.handle) &&
-            collider.isEnabled() &&
-            (collider.parent()?.isEnabled() ?? true),
+          (collider) => colliders.has(collider.handle) && live(collider),
         ),
       );
       if (pieces.length < poses.length && entry.tries < GROUND_TRIES) continue;

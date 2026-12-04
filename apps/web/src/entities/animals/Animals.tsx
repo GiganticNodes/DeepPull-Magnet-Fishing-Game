@@ -12,7 +12,11 @@ import { Group } from '../../engine/scene/Group.tsx';
 import { sightingMeters, type SpeciesId } from '../../knowledge/wildlife.ts';
 import { FIREFLY_LAKES } from '../../scenes/sky/weather-effects.ts';
 import { SKY } from '../../scenes/sky/sky-state.ts';
-import { mountedLocationOf, type MountedLocation } from '../../state/location-store.ts';
+import {
+  mountedLocationOf,
+  useLocationStore,
+  type MountedLocation,
+} from '../../state/location-store.ts';
 import { useWildlifeStore } from '../../state/wildlife-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { emitSound } from '../../systems/audio/sound-bus.ts';
@@ -54,7 +58,7 @@ import {
   type Threat,
 } from './animal-brain.ts';
 import { nearestFooting, townFooting } from './animal-footing.ts';
-import { animalSlots, homeOf, seededRandom, type AnimalSlot } from './habitats.ts';
+import { animalSlots, homeOf, seededRandom, type AnimalSlot, type Herd } from './habitats.ts';
 import {
   SPECIES_TRAITS,
   clipOf,
@@ -154,6 +158,16 @@ const CONTACT: Contact = { nx: 0, nz: 0, overlap: 0 };
 const PART: Point = { x: 0, z: 0 };
 /** The slots of the animals that have a body this frame, for the pairs that part. */
 const ACTIVE: number[] = [];
+
+/**
+ * The location whose ground a herd stands on: its site's (Bridge Creek), its lake's, or none in
+ * Town (the region's ground); null while that location is not in the scene.
+ */
+function groundLocationOf(herd: Herd): MountedLocation | undefined | null {
+  if (herd.site !== undefined) return useLocationStore.getState().loaded[herd.site] ?? null;
+  if (herd.area === 0) return undefined;
+  return mountedLocationOf(herd.area) ?? null;
+}
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -314,7 +328,7 @@ export function Animals() {
       const slot = SLOTS[index];
       const state = runtimes[index]?.state;
       if (slot === undefined || state === undefined) return false;
-      probe.context.location = slot.herd.area === 0 ? undefined : mountedLocationOf(slot.herd.area);
+      probe.context.location = groundLocationOf(slot.herd) ?? undefined;
       probe.context.species = slot.herd.species;
       probe.context.fromY = Number.NaN;
       const y = probe.ground(x, z);
@@ -340,8 +354,8 @@ export function Animals() {
 
   /** Sets the probe up for an animal; false while its area is not loaded. */
   const aim = (slot: AnimalSlot, fromY: number): boolean => {
-    const location = slot.herd.area === 0 ? undefined : mountedLocationOf(slot.herd.area);
-    if (slot.herd.area !== 0 && location === undefined) return false;
+    const location = groundLocationOf(slot.herd);
+    if (location === null) return false;
     probe.context.location = location;
     probe.context.species = slot.herd.species;
     probe.context.fromY = fromY;

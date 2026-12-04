@@ -7,8 +7,9 @@ import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
 import { clamp, damp } from '../../engine/math/scalar.ts';
 import { CapsuleCollider } from '../../engine/physics/colliders.tsx';
+import { setBodyEnabled } from '../../engine/physics/live-collider.ts';
 import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
-import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapier.ts';
+import type { RapierCollider, RapierRigidBody, RapierWorld } from '../../engine/physics/rapier.ts';
 import { RigidBody } from '../../engine/physics/RigidBody.tsx';
 import { Group } from '../../engine/scene/Group.tsx';
 import { pushThroughAnimals } from '../animals/animal-bodies.ts';
@@ -32,8 +33,14 @@ import {
   slideStep,
 } from '../../systems/locations/location-data.ts';
 import { CAMERA_RAY_GROUPS, WALK_GROUPS } from '../../systems/collision/collision-groups.ts';
+import { walkFilter } from '../../systems/collision/terrain-colliders.ts';
 import { onLocationGround, walkStep } from '../../systems/player/walk-bounds.ts';
-import { spawnHeight, walkFloor } from '../../systems/player/walk-ground.ts';
+import {
+  groundThroughBody,
+  groundUnder,
+  spawnHeight,
+  walkFloor,
+} from '../../systems/player/walk-ground.ts';
 import { exitCameraHandoff, takeCameraHandoff } from '../../systems/driving/boarding.ts';
 import { ON_FOOT_CAMERA } from '../../systems/driving/exit-camera.ts';
 import { foliageWalkFactor } from '../../systems/foliage/foliage-slow.ts';
@@ -94,6 +101,11 @@ const DRAG_HOLD_MS = 2_500;
 /** Radians per pixel of a drag on the world. */
 const DRAG_YAW = 0.006;
 const DRAG_PITCH = 0.004;
+/** The on foot camera stays this far over the ground under it, in meters. */
+const CAMERA_GROUND_CLEARANCE = 0.4;
+/** The camera's ground ray starts this far over the camera and reaches this far down. */
+const CAMERA_GROUND_RISE = 0.5;
+const CAMERA_GROUND_REACH = 30;
 /** The camera keeps this far in front of whatever the ray from the player hits. */
 const CAMERA_CLEARANCE = 0.3;
 /** The narrowest tread the walk steps onto, in meters. */
@@ -116,6 +128,8 @@ const STILL: MoveAxes = { x: 0, y: 0 };
 
 /** The locations in the scene now, for the water and the channels. */
 const loadedNow = () => useLocationStore.getState().loaded;
+/** Physics steps after a location mounts before its ground is checked against the body. */
+const RESEAT_STEPS = 2;
 
 // Scratch values of the frame loop and the physics step: one player exists, so one set of each.
 const DESIRED = { x: 0, y: 0, z: 0 };
@@ -165,12 +179,18 @@ interface Motion {
   spawnPending: boolean;
   /** While the fishing panel is open the angler stands at the stance; where it stood before. */
   holding: { readonly from: { x: number; y: number; z: number } } | undefined;
+  /**
+   * Physics steps until the player is checked for ground that streamed in through its body (a
+   * location mounted around it, `groundThroughBody`); 0 when no check is due.
+   */
+  reseat: number;
 }
 
 /**
  * Puts the player on its feet at the spot the driving system asked for, or at the area's spawn.
  */
 function standUp(
+  world: RapierWorld,
   rigid: RapierRigidBody,
   area: LocationId,
   state: Motion,
@@ -180,7 +200,7 @@ function standUp(
   // On the surface the asker found, else the highest ground there (a raised road, a bridge
   // deck stands over the terrain), else the terrain.
   const feet = { x: pose.x, y: pose.y ?? ground(pose.x, pose.z), z: pose.z };
-  rigid.setEnabled(true);
+  setBodyEnabled(world, rigid, true);
   rigid.setTranslation(feet, true);
   rigid.setNextKinematicTranslation(feet);
   rigid.setRotation(turnTo(pose.heading), true);
@@ -192,6 +212,9 @@ function standUp(
   state.cameraPlaced = false;
   state.spawnPending = false;
   state.holding = undefined;
+  // A location that mounted before the stand up may not have been met by the ground query yet:
+  // check its ground against the body once the step after next sees it.
+  state.reseat = RESEAT_STEPS;
 }
 
 /**
@@ -229,6 +252,7 @@ export function PlayerRig() {
     cameraPlaced: false,
     spawnPending: true,
     holding: undefined,
+    reseat: 0,
   });
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), [rapier]);
   const footing = useMemo(
@@ -236,18 +260,10 @@ export function PlayerRig() {
     [rapier],
   );
   /**
-   * The colliders the walk meets. At a lake whose location is in the scene, the region's
-   * heightfields give way to the location's own ground and structures.
+   * The colliders the walk meets (`walkFilter`): at a lake whose location is in the scene, or
+   * over a channel (`channelGround`), the region's heightfield gives way to their own ground.
    */
-  const filter = useMemo(() => {
-    // Over a channel (the creek, the City River beyond its area) the flat heightfield is not the
-    // ground either: the channel's bed and banks are (`channelGround`).
-    const state = { location: undefined as MountedLocation | undefined, channel: false };
-    const keep = (candidate: RapierCollider): boolean =>
-      (state.location === undefined && !state.channel) ||
-      candidate.shapeType() !== rapier.ShapeType.HeightField;
-    return { state, keep };
-  }, [rapier]);
+  const filter = useMemo(() => walkFilter(world), [world]);
   /** The player in the water: wading depths, swimming, and climbing out (`swim-step.ts`). */
   const swim = useMemo(() => new SwimStep(world, rapier), [world, rapier]);
 
@@ -298,11 +314,23 @@ export function PlayerRig() {
 
   useEffect(() => registerFishingSpots(), []);
 
+  // A location that mounts joins the scene queries at the next step: the step after it, the
+  // player is checked for its ground cutting through the body.
+  useEffect(
+    () =>
+      useLocationStore.subscribe((now, before) => {
+        if (Object.keys(now.loaded).some((slug) => !(slug in before.loaded))) {
+          motion.current.reseat = RESEAT_STEPS;
+        }
+      }),
+    [],
+  );
+
   // While the player drives, the walking body leaves the physics world, so the vehicle and the
   // camera rays never meet an invisible capsule.
   useEffect(() => {
-    body.current?.setEnabled(onFoot);
-  }, [onFoot]);
+    if (body.current !== null) setBodyEnabled(world, body.current, onFoot);
+  }, [world, onFoot]);
 
   // Standing up in an area, or leaving the ground to the vehicle. The body may not exist yet on
   // the first render, so the frame loop places the player once it does.
@@ -314,9 +342,9 @@ export function PlayerRig() {
     if (!onFoot) {
       useInteractionStore.getState().setFocused(undefined);
       playerState.speed = 0;
-      body.current?.setEnabled(false);
+      if (body.current !== null) setBodyEnabled(world, body.current, false);
     }
-  }, [onFoot, area, swim]);
+  }, [world, onFoot, area, swim]);
 
   // Using what the player faces needs dry land: a swimmer who tries gets a short hint.
   useEffect(
@@ -358,7 +386,7 @@ export function PlayerRig() {
     const dt = physics.timestep;
     const state = motion.current;
     if (state.spawnPending) {
-      standUp(rigid, nowArea, state, groundAt);
+      standUp(world, rigid, nowArea, state, groundAt);
       return;
     }
     const mounted = mountedLocationOf(nowArea);
@@ -388,6 +416,32 @@ export function PlayerRig() {
       state.holding = undefined;
       if (stance !== undefined && stance.y > STEP_METERS) {
         rigid.setNextKinematicTranslation(back);
+        return;
+      }
+    }
+
+    // Ground that streamed in through a dry player's body (a location mounted around it): onto
+    // it, as the character controller cannot push out of a surface it starts under.
+    if (state.reseat > 0) {
+      state.reseat -= 1;
+      const through =
+        state.reseat === 0 && playerWater.mode === 'dry'
+          ? groundThroughBody(
+              rapier,
+              world,
+              from.x,
+              from.z,
+              from.y,
+              CAPSULE_CENTER * 2,
+              filter.keep,
+            )
+          : undefined;
+      if (through !== undefined) {
+        NEXT.x = from.x;
+        NEXT.y = through;
+        NEXT.z = from.z;
+        rigid.setNextKinematicTranslation(NEXT);
+        state.fallSpeed = 0;
         return;
       }
     }
@@ -494,7 +548,7 @@ export function PlayerRig() {
     const state = motion.current;
     const { area: nowArea } = useWorldStore.getState();
     // Placed here too, so a paused physics world still shows the player where it stands up.
-    if (state.spawnPending && nowArea !== 'road') standUp(rigid, nowArea, state, groundAt);
+    if (state.spawnPending && nowArea !== 'road') standUp(world, rigid, nowArea, state, groundAt);
     const feet = rigid.translation();
     playerState.x = feet.x;
     playerState.y = feet.y;
@@ -586,7 +640,21 @@ export function PlayerRig() {
         GOAL.copy(AIM).addScaled(LOOK, Math.max(0.5, hit.timeOfImpact - CAMERA_CLEARANCE));
       }
     }
-    GOAL.y = Math.max(GOAL.y, terrainHeight(GOAL.x, GOAL.z) + 0.4);
+    // Never under the ground there: the ground the walk meets (a location's own, a channel's
+    // bed and banks, a deck), from just over the camera down, else the layout's terrain.
+    const under =
+      groundUnder(
+        rapier,
+        world,
+        GOAL.x,
+        GOAL.z,
+        GOAL.y + CAMERA_GROUND_RISE,
+        CAMERA_GROUND_REACH,
+        filter.keep,
+      ) ??
+      channelGround(loadedNow(), GOAL.x, GOAL.z) ??
+      terrainHeight(GOAL.x, GOAL.z);
+    GOAL.y = Math.max(GOAL.y, under + CAMERA_GROUND_CLEARANCE);
     // Never under the water the player is in.
     if (inWater) GOAL.y = Math.max(GOAL.y, playerWater.level + SWIM_CAMERA_ABOVE);
 

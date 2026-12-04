@@ -8,20 +8,28 @@ import {
 } from '@deeppull/game-data';
 import { useParent } from '@playcanvas/react/hooks';
 import { Color, Entity, Quat, Vec3, type Material } from 'playcanvas';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import { loadImpostor } from '../../assets/impostors.ts';
 import type { ImpostorModelId } from '../../assets/manifest.ts';
 import { EngineCanvas } from '../../engine/host/EngineCanvas.tsx';
 import { PerspectiveCamera } from '../../engine/host/PerspectiveCamera.tsx';
-import { useEngine } from '../../engine/host/engine-context.ts';
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { linearToSrgb } from '../../engine/math/color.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { aimLight, lightIntensity } from '../../engine/scene/scene-look.ts';
 import type { LineStage } from '../../systems/fishing-flow.ts';
+import { createSkyLook, skyLookAt } from '../../systems/time-of-day/sky-look.ts';
+import {
+  shownHour,
+  shownRainStrength,
+  shownWeather,
+} from '../../systems/time-of-day/world-time.ts';
+import type { WeatherMix } from '../../systems/weather/weather.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { ImpostorBatch } from '../world/impostor/impostor-batch.ts';
 import { createImpostorMaterial } from '../world/impostor/impostor-material.ts';
+import { LAKE_SUN_INTENSITY, createLakeLight, lakeLightInto, rgbOfHex } from './lake-light.ts';
 import { MagnetLine, ROD_TIP } from './MagnetLine.tsx';
 import {
   boxMesh,
@@ -57,11 +65,8 @@ const CAMERA_TARGET: readonly [number, number, number] = [0, 0, 1.5];
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 1_000;
 
-/** three's ambient light of intensity 1.5 (PORTING.md section 6). */
-const AMBIENT_INTENSITY = 1.5;
-/** three's directional light: from this point toward the origin, at intensity 1.8. */
+/** three's directional light: from this point toward the origin (`lake-light.ts`). */
 const SUN_POSITION: readonly [number, number, number] = [9, 16, 7];
-const SUN_INTENSITY = 1.8;
 
 /** The foot of the rod on the jetty. */
 const ROD_FOOT: readonly [number, number, number] = [0.5, 0.3, 13];
@@ -330,32 +335,56 @@ function ForeignCast({ position }: { readonly position: readonly [number, number
   return null;
 }
 
+// Scratch values of the frame loop: one fishing view exists at a time.
+const LOOK = createSkyLook();
+const MIX: WeatherMix = { overcast: 0, rain: 0 };
+const LIGHT = createLakeLight();
+const CLEAR = new Color();
+
 /**
- * The light of the view: three's ambient light of 1.5 as the scene's constant ambient (linear
- * white times 1.5 / pi, back in sRGB) and its directional light of 1.8 shining from
- * `SUN_POSITION` toward the origin, at 1.8 / pi in linear light (`lightIntensity`, PORTING.md
- * section 6).
+ * The light of the view, following the sky of the world (`lake-light.ts`): three's ambient light
+ * of 1.5 and its directional light of 1.8 from `SUN_POSITION` toward the origin at a clear
+ * midday (`lightIntensity`, PORTING.md section 6), dimmed and colored by the hour and the
+ * weather, and the palette sky giving way to the world's sky toward dusk, at night, and under
+ * clouds. The direction stays: the view is a picture of the lake, not a sundial.
  */
-function Lights() {
+function Lights({ sky }: { readonly sky: string }) {
   const { app } = useEngine();
+  const paletteSky = useMemo(() => rgbOfHex(sky), [sky]);
+  const sun = useRef<Entity | null>(null);
   useLayoutEffect(() => {
-    const ambient = linearToSrgb(AMBIENT_INTENSITY / Math.PI);
     const before = app.scene.ambientLight.clone();
-    app.scene.ambientLight = new Color(ambient, ambient, ambient);
-    const sun = new Entity('lake-sun', app);
-    sun.addComponent('light', {
+    const made = new Entity('lake-sun', app);
+    made.addComponent('light', {
       type: 'directional',
       color: new Color(1, 1, 1),
-      intensity: lightIntensity(SUN_INTENSITY),
+      intensity: lightIntensity(LAKE_SUN_INTENSITY),
       castShadows: false,
     });
-    aimLight(sun, -SUN_POSITION[0], -SUN_POSITION[1], -SUN_POSITION[2]);
-    app.root.addChild(sun);
+    aimLight(made, -SUN_POSITION[0], -SUN_POSITION[1], -SUN_POSITION[2]);
+    app.root.addChild(made);
+    sun.current = made;
     return () => {
-      sun.destroy();
+      sun.current = null;
+      made.destroy();
       app.scene.ambientLight = before;
     };
   }, [app]);
+
+  useFrame(({ camera }) => {
+    skyLookAt(shownHour(), shownWeather(MIX), LOOK, shownRainStrength());
+    lakeLightInto(LOOK, paletteSky, LIGHT);
+    const [ar, ag, ab] = LIGHT.ambient;
+    app.scene.ambientLight.set(linearToSrgb(ar), linearToSrgb(ag), linearToSrgb(ab), 1);
+    const light = sun.current?.light;
+    if (light !== undefined) {
+      const [r, g, b] = LIGHT.sunColor;
+      light.color = CLEAR.set(r, g, b, 1);
+      light.intensity = lightIntensity(LIGHT.sunIntensity);
+    }
+    const [r, g, b] = LIGHT.clear;
+    if (camera.camera !== undefined) camera.camera.clearColor = CLEAR.set(r, g, b, 1);
+  });
   return null;
 }
 
@@ -389,7 +418,7 @@ export function LakeScene({ lakeId, stage, strain, target, ripples = [] }: LakeS
     <div className="dp-scene" role="img" aria-label={`The water of ${lakeById(lakeId).name}`}>
       <EngineCanvas toneMapping="none" dpr={[1, 2]} clearColor={palette.sky}>
         <ViewCamera />
-        <Lights />
+        <Lights sky={palette.sky} />
         <Scenery palette={palette} trees={trees !== undefined} />
         {trees === undefined ? null : <FarBankTrees tree={trees} />}
         {aim === undefined ? null : <AimMark at={aim} />}

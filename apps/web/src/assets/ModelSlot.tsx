@@ -2,8 +2,9 @@ import { useParent } from '@playcanvas/react/hooks';
 import { Vec3, type Entity } from 'playcanvas';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { useFrame } from '../engine/host/engine-context.ts';
+import { useEngine, useFrame } from '../engine/host/engine-context.ts';
 import { splitBlendPasses } from '../engine/scene/blend-passes.ts';
+import { shadowOnlyLayer } from '../engine/scene/shadow-layer.ts';
 import { useWorldStore } from '../state/world-store.ts';
 import { QUALITY_PRESETS } from '../systems/quality.ts';
 import { useReducedMotion } from '../systems/use-reduced-motion.ts';
@@ -11,6 +12,7 @@ import { noteStandIn } from './fallback-report.ts';
 import { modelTracks, useSlotModel } from './loaders.ts';
 import { modelSlotOf, type ModelSlotId } from './manifest.ts';
 import { LevelSwitch, finestBounds, levelSwitches } from './model-levels.ts';
+import { ShadowProxy } from './shadow-proxy.ts';
 import { SlotClips } from './slot-clips.ts';
 
 /** Farther than this from the camera a model's clips hold their pose, in meters. */
@@ -25,6 +27,11 @@ export interface ModelSlotProps {
   readonly castShadows?: boolean;
   /** Whether the model receives shadows. Off by default, as three's meshes were. */
   readonly receiveShadows?: boolean;
+  /**
+   * With `castShadows`: beyond a few meters from the camera the shadow comes from the next
+   * coarser level of detail (`shadow-proxy.ts`). For models without clips; off by default.
+   */
+  readonly coarseShadows?: boolean;
   /**
    * Called with the clips of the placed model once it is placed (undefined for a model without
    * clips), and with undefined when the placement goes. A model with an `idle` clip idles on its
@@ -52,6 +59,8 @@ interface Placement {
   readonly radius: number;
   /** The clips of a skinned model, undefined when the file has none. */
   readonly clips: SlotClips | undefined;
+  /** The coarser shadow of the model, when it has one. */
+  readonly shadow: ShadowProxy | undefined;
 }
 
 // Scratch vectors of the level choice: frame callbacks run one at a time.
@@ -62,11 +71,13 @@ function LoadedModel({
   id,
   castShadows = false,
   receiveShadows = false,
+  coarseShadows = false,
   onClips,
   onPlace,
 }: Omit<ModelSlotProps, 'children'>) {
   const model = useSlotModel(id);
   const parent = useParent();
+  const { app } = useEngine();
   const reducedMotion = useReducedMotion();
   const [placement, setPlacement] = useState<Placement | undefined>(undefined);
   // The latest callback, so a new function each render never places the model again.
@@ -95,7 +106,19 @@ function LoadedModel({
     const tracks = modelTracks(model);
     const clips =
       tracks.length > 0 ? new SlotClips(root, tracks, { phase: Math.random() }) : undefined;
-    setPlacement({ root, levels: new LevelSwitch(root), radius: finestBounds(root).radius, clips });
+    const levels = new LevelSwitch(root);
+    let shadow: ShadowProxy | undefined;
+    if (castShadows && coarseShadows && clips === undefined && levels.count > 1) {
+      // A second instance on the shadow only layer casts the coarser level's shadow.
+      const proxy = model.instantiateRenderEntity({ castShadows: true, receiveShadows: false });
+      const layer = shadowOnlyLayer(app).id;
+      for (const render of proxy.findComponents('render')) {
+        render.layers = [layer];
+      }
+      parent.addChild(proxy);
+      shadow = new ShadowProxy(root, proxy);
+    }
+    setPlacement({ root, levels, radius: finestBounds(root).radius, clips, shadow });
     onClipsRef.current?.(clips);
     const unplace = onPlaceRef.current?.(root);
     return () => {
@@ -103,9 +126,10 @@ function LoadedModel({
       onClipsRef.current?.(undefined);
       setPlacement(undefined);
       clips?.destroy();
+      shadow?.destroy();
       root.destroy();
     };
-  }, [id, model, parent, castShadows, receiveShadows]);
+  }, [id, model, parent, app, castShadows, receiveShadows, coarseShadows]);
 
   // One level of detail at a time, by the distance from the camera (ADR 0008).
   // The clips run while the model is near enough to be seen moving; with less motion asked
@@ -119,6 +143,7 @@ function LoadedModel({
     if (placement.levels.count > 0) {
       const { lodDistances } = QUALITY_PRESETS[useWorldStore.getState().quality];
       placement.levels.update(distance, levelSwitches(placement.radius, lodDistances));
+      placement.shadow?.update(placement.levels.current, placement.levels.count, distance);
     }
     if (placement.clips !== undefined && distance < CLIP_METERS) {
       placement.clips.paused = reducedMotion;

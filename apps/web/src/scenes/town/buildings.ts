@@ -402,41 +402,6 @@ export function fuelPumpsInStation(): Part[] {
   return FUEL_PUMP_SPOTS.flatMap(([x, z]) => placeParts(fuelPumpParts(), [x, 0, z]));
 }
 
-/** A street lamp's post and arm, in its frame: the arm reaches toward +Z. */
-export function lampPostParts(): Part[] {
-  return [
-    { shape: 'cylinder', size: [0.36, 0.3, 0.36], at: [0, 0, 0], color: C.darkMetal },
-    {
-      shape: 'cylinder',
-      size: [0.14, 4.4, 0.14],
-      at: [0, 0.3, 0],
-      taper: 0.7,
-      sides: 6,
-      color: C.darkMetal,
-    },
-    { shape: 'box', size: [0.08, 0.08, 1.1], at: [0, 4.55, 0.5], color: C.darkMetal },
-    { shape: 'box', size: [0.05, 0.25, 0.05], at: [0, 4.35, 1.0], color: C.darkMetal },
-    { shape: 'pyramid', size: [0.42, 0.2, 0.42], at: [0, 4.3, 1.0], color: C.darkMetal },
-  ];
-}
-
-/**
- * A street lamp's glass under the cap at the end of the arm: the part that glows at night. It
- * has a material of its own, so its vertex color is not used.
- */
-export function lampHeadParts(): Part[] {
-  return [
-    {
-      shape: 'cylinder',
-      size: [0.34, 0.42, 0.34],
-      at: [0, 3.88, 1.0],
-      taper: 0.8,
-      sides: 6,
-      color: C.paper,
-    },
-  ];
-}
-
 /** A bench of slats on two legs, its seat facing +Z. */
 export function benchParts(): Part[] {
   return [

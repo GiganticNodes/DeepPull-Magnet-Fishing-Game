@@ -15,7 +15,7 @@ import { CHUNK_CELLS, CHUNK_METERS, chunkAt } from '../terrain/chunks.ts';
 import { buildRoadCollider, roadSurfaceHeight } from '../terrain/road-surface.ts';
 import { buildChunkHeights } from '../terrain/terrain-chunk.ts';
 import { pointAlong, roadLength, terrainHeight } from '../world-layout.ts';
-import { GROUND_LIFT_METERS, spawnHeight, walkFloor } from './walk-ground.ts';
+import { GROUND_LIFT_METERS, groundThroughBody, spawnHeight, walkFloor } from './walk-ground.ts';
 
 /**
  * The ground of the walk in a Rapier world built as the game builds it: the shipped road
@@ -100,6 +100,32 @@ describe('the ground the player on foot stands on', () => {
     expect(walkFloor(R, world, 0, 0, surface, 0)).toBeCloseTo(surface, 3);
     // Far under it (deeper than the lift): left alone, on the terrain.
     expect(walkFloor(R, world, 0, 0, surface - GROUND_LIFT_METERS - 0.2, 0)).toBe(0);
+    world.free();
+  });
+
+  it('stands a player caught inside a raised road that streamed in around it on top', async () => {
+    const { R, world } = await raisedWorld();
+    const body = CAPSULE_CENTER * 2;
+    const surface = raisedHeight(0);
+    // On the placeholder at road level, the deck now 1.39 m up cuts through the body.
+    expect(surface).toBeGreaterThan(GROUND_LIFT_METERS);
+    expect(groundThroughBody(R, world, 0, 0, 0, body)).toBeCloseTo(surface, 3);
+    // Standing on it, or on the meadow beside it: nothing to climb onto.
+    expect(groundThroughBody(R, world, 0, 0, surface, body)).toBeUndefined();
+    expect(groundThroughBody(R, world, 0, 40, 0, body)).toBeUndefined();
+    // A post or a car beside the player is never ground.
+    expect(groundThroughBody(R, world, -6, 0, 0, body)).toBeUndefined();
+    expect(groundThroughBody(R, world, 6, 0, 0, body)).toBeUndefined();
+    // A deck over the player's head is left alone.
+    world.createCollider(R.ColliderDesc.cuboid(2, 0.1, 2).setTranslation(20, 2.4, 20));
+    world.step();
+    expect(groundThroughBody(R, world, 20, 20, 0, body)).toBeUndefined();
+    // A jetty 0.32 m over the bank a player was put down on before its location mounted.
+    world.createCollider(R.ColliderDesc.cuboid(1, 0.1, 3).setTranslation(-20, 0.02, -40));
+    world.step();
+    expect(groundThroughBody(R, world, -20, -40, -0.2, body)).toBeCloseTo(0.12, 3);
+    // Standing on it: nothing new.
+    expect(groundThroughBody(R, world, -20, -40, 0.12, body)).toBeUndefined();
     world.free();
   });
 

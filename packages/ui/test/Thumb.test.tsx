@@ -34,6 +34,8 @@ describe('Thumb', () => {
     expect(screen.getByRole('img', { name: 'Lightning Bolt sticker' })).toBeTruthy();
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('.dp-thumb__fallback [data-icon="chest"]')).not.toBeNull();
+    // A thing without a picture is not a failed load.
+    expect(container.querySelector('.dp-thumb')?.getAttribute('data-state')).toBe('none');
   });
 
   it('falls back to the icon when the picture fails to load', () => {

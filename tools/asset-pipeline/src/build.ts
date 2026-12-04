@@ -32,6 +32,7 @@ import {
   type Triangle,
 } from './location-measure.ts';
 import { buildMapping, type AssetResolution } from './mapping.ts';
+import { glassCacheTag } from './optimize/glass.ts';
 import type { PipelineOptions } from './options.ts';
 import { LOCATION_SOURCE_CATEGORY, REPO_ROOT, displayPath, publicUrl } from './paths.ts';
 import {
@@ -448,7 +449,9 @@ export async function runPipeline(
     try {
       const sourceBytes = new Uint8Array(await readFile(job.source));
       const sourceSha256 = sha256(sourceBytes);
-      const cacheKey = sha256(`${PIPELINE_VERSION}|${textureFingerprint}|${sourceSha256}`);
+      const cacheKey = sha256(
+        `${PIPELINE_VERSION}|${textureFingerprint}|${sourceSha256}${glassCacheTag(sourceBytes)}`,
+      );
       const cached = previousByOutput.get(shown(job.output));
       if (
         !options.force &&

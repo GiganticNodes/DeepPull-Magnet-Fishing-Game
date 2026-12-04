@@ -4,11 +4,14 @@ import { bridgeOf, roadOf } from '../world-layout.ts';
 import {
   ROAD_EDGES,
   ROAD_LIFT,
+  cutSection,
   inRoadGap,
   profileOf,
   roadSections,
+  segmentPieces,
   surfaceOf,
   type RoadGap,
+  type SectionEdge,
 } from './road-mesh.ts';
 
 /**
@@ -50,17 +53,30 @@ export function buildRoadCollider(
     for (const section of sections) {
       for (const edge of section) vertices.push(edge.x, edge.y, edge.z);
     }
+    // A section cut where a gap begins or ends gets vertices of its own.
+    const cut = (section: readonly SectionEdge[]): number => {
+      const first = vertices.length / 3;
+      for (const edge of section) vertices.push(edge.x, edge.y, edge.z);
+      return first;
+    };
     for (let index = 0; index < road.length - 1; index += 1) {
       const point = road[index];
       const after = road[index + 1];
       if (point === undefined || after === undefined) continue;
-      if (inRoadGap(gaps, lakeId, point.meters, after.meters)) continue;
-      const here = base + index * ROAD_EDGES;
-      const next = here + ROAD_EDGES;
-      for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
-        // Counter clockwise seen from above, as the drawn ribbon.
-        indices.push(here + edge, here + edge + 1, next + edge);
-        indices.push(here + edge + 1, next + edge + 1, next + edge);
+      for (const piece of segmentPieces(gaps, lakeId, point.meters, after.meters)) {
+        const here =
+          piece.keeps === 'next'
+            ? cut(cutSection(lakeId, point, after, piece.from, after))
+            : base + index * ROAD_EDGES;
+        const next =
+          piece.keeps === 'here'
+            ? cut(cutSection(lakeId, point, after, piece.to, point))
+            : base + (index + 1) * ROAD_EDGES;
+        for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
+          // Counter clockwise seen from above, as the drawn ribbon.
+          indices.push(here + edge, here + edge + 1, next + edge);
+          indices.push(here + edge + 1, next + edge + 1, next + edge);
+        }
       }
     }
   }
@@ -174,11 +190,23 @@ export function roadSurfaceHeight(x: number, z: number, gaps: readonly RoadGap[]
     if ((along < 0 && segment.first) || (along > 1 && segment.last)) continue;
     const share = Math.min(1, Math.max(0, along));
     if (inRoadGap(gaps, segment.lakeId, segment.startMeters, segment.endMeters)) continue;
+    // Within a segment a gap cuts, only its parts outside the gap are drawn, each in the
+    // surface and width of the point it keeps (`segmentPieces`).
+    const piece = segmentPieces(gaps, segment.lakeId, segment.startMeters, segment.endMeters).find(
+      (part) => share >= part.from && share <= part.to,
+    );
+    if (piece === undefined) continue;
     // Distance from the center line; every cross section is the same on both sides.
     const offset = Math.hypot(x - (segment.ax + dx * share), z - (segment.az + dz * share));
-    const width = segment.widthA + (segment.widthB - segment.widthA) * share;
     const meters = segment.startMeters + (segment.endMeters - segment.startMeters) * share;
-    const point = { x, z, meters, width };
+    const kept =
+      piece.keeps === 'both'
+        ? undefined
+        : piece.keeps === 'here'
+          ? { meters: segment.startMeters, width: segment.widthA }
+          : { meters: segment.endMeters, width: segment.widthB };
+    const width = kept?.width ?? segment.widthA + (segment.widthB - segment.widthA) * share;
+    const point = { x, z, meters: kept?.meters ?? meters, width };
     const profile = profileOf(surfaceOf(segment.lakeId, point), width);
     const height = profileHeight(profile.offsets, profile.heights, offset);
     if (height !== undefined) best = Math.max(best, ROAD_LIFT + height);

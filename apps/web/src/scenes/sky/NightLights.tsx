@@ -1,12 +1,22 @@
 import { useParent } from '@playcanvas/react/hooks';
-import { Color, Entity, type LightComponent, type StandardMaterial } from 'playcanvas';
+import {
+  BLEND_ADDITIVE,
+  CULLFACE_BACK,
+  Color,
+  Entity,
+  StandardMaterial,
+  type LightComponent,
+} from 'playcanvas';
 import { useLayoutEffect, useRef } from 'react';
 
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
+import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
+import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import type { Quality } from '../../systems/quality.ts';
-import { TOWN_LAMP_GLASS } from '../town/TownArea.tsx';
 import { LAMP_GLASS_MATERIAL } from '../world/RoadFurniture.tsx';
+import { lanternShell, ornateLamps } from './lantern-glow.ts';
 import { lampHeads, nearestLamps, steppedGlow } from './night-lights.ts';
 import { SKY } from './sky-state.ts';
 
@@ -26,9 +36,62 @@ const PICK_EVERY_SECONDS = 0.3;
 
 const MAX_LIGHTS = 4;
 
+/** The lanterns of the ornate lamps glow this much of the road lamps' glass. */
+const LANTERN_GLOW_SHARE = 0.6;
+
 /**
- * The street lamps at night (PRD 5.3): the emissive glass of every lamp of Town and the roads
- * glows from dusk to dawn, and a few real point lights (none on low) sit in the lamps nearest
+ * The glow over the panes of the ornate lamps' lanterns (`lantern-glow.ts`): additive and unlit,
+ * so it adds nothing by day and the model shows as baked. Its opacity stays under
+ * `SOLID_ALPHA` and it culls back faces, so `blendPasses` draws it as it is.
+ */
+const LANTERN_GLOW = new SharedMaterial('lantern-glow', () => {
+  const material = new StandardMaterial();
+  material.name = 'lantern-glow';
+  material.diffuse = new Color(0, 0, 0);
+  material.emissive = new Color().fromString('#ffc46b');
+  material.emissiveIntensity = 0;
+  material.useLighting = false;
+  material.useSkybox = false;
+  material.useFog = false;
+  material.blendType = BLEND_ADDITIVE;
+  material.opacity = 0.9;
+  material.depthWrite = false;
+  material.cull = CULLFACE_BACK;
+  material.update();
+  return material;
+});
+
+/** The glow shells of every ornate lamp's lantern, one instanced batch. */
+function LanternGlow() {
+  const { app } = useEngine();
+  const parent = useParent();
+  useLayoutEffect(() => {
+    const lamps = ornateLamps();
+    // The instance holds the only reference: disposing the batch destroys the mesh.
+    const mesh = meshFromArrays(app.graphicsDevice, lanternShell());
+    const batch = InstanceBatch.of(app, mesh, LANTERN_GLOW.get(app.graphicsDevice), {
+      name: 'lantern-glow',
+      cast: false,
+      receive: false,
+      cull: true,
+      capacity: lamps.length,
+    });
+    batch.begin();
+    for (const lamp of lamps) {
+      batch.push(lamp.x, lamp.y, lamp.z, lamp.heading, lamp.scale, lamp.scale, lamp.scale);
+    }
+    batch.end();
+    parent.addChild(batch.entity);
+    return () => {
+      batch.dispose();
+    };
+  }, [app, parent]);
+  return null;
+}
+
+/**
+ * The street lamps at night (PRD 5.3): the emissive glass of every road lamp and the lanterns
+ * of Town's ornate lamps glow from dusk to dawn, and a few real point lights (none on low) sit in the lamps nearest
  * the camera so the street under them is lit. With clustered lighting, lights coming and going
  * change no shader.
  */
@@ -74,9 +137,8 @@ export function NightLights() {
     if (glow !== picked.current.glow) {
       picked.current.glow = glow;
       const device = app.graphicsDevice;
-      for (const glass of [LAMP_GLASS_MATERIAL.get(device), TOWN_LAMP_GLASS.get(device)]) {
-        setGlow(glass, glow * LAMP_GLOW_INTENSITY);
-      }
+      setGlow(LAMP_GLASS_MATERIAL.get(device), glow * LAMP_GLOW_INTENSITY);
+      setGlow(LANTERN_GLOW.get(device), glow * LAMP_GLOW_INTENSITY * LANTERN_GLOW_SHARE);
     }
 
     // The real lights, at the lamps nearest the camera, a few times a second.
@@ -111,14 +173,14 @@ export function NightLights() {
     () => () => {
       const device = app.graphicsDevice as typeof app.graphicsDevice | null;
       if (device === null) return;
-      for (const material of [LAMP_GLASS_MATERIAL.peek(device), TOWN_LAMP_GLASS.peek(device)]) {
+      for (const material of [LAMP_GLASS_MATERIAL.peek(device), LANTERN_GLOW.peek(device)]) {
         if (material !== undefined) setGlow(material, 0);
       }
     },
     [app],
   );
 
-  return null;
+  return <LanternGlow />;
 }
 
 function setGlow(material: StandardMaterial, intensity: number): void {

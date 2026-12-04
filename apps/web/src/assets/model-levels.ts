@@ -360,6 +360,11 @@ export class LevelSwitch {
           this.shown < 0 ? undefined : this.shown,
         )
       : -1;
+    this.show(level);
+  }
+
+  /** Shows one level by its index (finest first), or nothing for -1. */
+  show(level: number): void {
     if (level === this.shown) return;
     this.shown = level;
     for (const [index, nodes] of this.levels.entries()) {

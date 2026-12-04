@@ -17,7 +17,7 @@ export type SettlementStyle =
   | 'town'
   /** A roadside hamlet or suburb past the edge of Town: houses with gardens and driveways. */
   | 'suburb'
-  /** The outskirts of the city by the river: tight rows with street lamps. */
+  /** The outskirts of the city by the river: tight rows, lit by the road's lamps. */
   | 'urban'
   /** Farms: houses far apart, a stall at the roadside, muddy yards. */
   | 'farm'

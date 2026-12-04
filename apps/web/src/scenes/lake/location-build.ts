@@ -31,6 +31,7 @@ import {
   type ModelLevel,
 } from '../../assets/model-levels.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
+import { isHerdAnimal } from '../../entities/animals/habitats.ts';
 import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
 import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { foliageField, plantsOf, type FoliagePlant } from '../../systems/foliage/foliage-field.ts';
@@ -407,6 +408,8 @@ export function buildLocation(
   // The placements, grouped by model: one batch per static asset type.
   const byModel = new Map<string, LocationPlacement[]>();
   for (const placement of data.placements) {
+    // The herds own the animals (`isHerdAnimal`): a placed one could only idle in place.
+    if (isHerdAnimal(placement)) continue;
     const list = byModel.get(placement.model) ?? [];
     list.push(placement);
     byModel.set(placement.model, list);

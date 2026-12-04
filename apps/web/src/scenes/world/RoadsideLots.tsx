@@ -6,6 +6,7 @@ import { modelSlotOf } from '../../assets/manifest.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
+import { shadowOnlyLayer } from '../../engine/scene/shadow-layer.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { foliageField, plantsOf } from '../../systems/foliage/foliage-field.ts';
 import { SLOT_FOLIAGE, type FoliageKind } from '../../systems/foliage/foliage-kinds.ts';
@@ -15,7 +16,7 @@ import {
   lotInView,
   lotLevelAt,
   lotLevelBounds,
-  lotLevelCasts,
+  lotShadowLevel,
   lotViewOf,
   lotViewTurn,
   type LotView,
@@ -25,10 +26,11 @@ import {
   LOT_MODEL_BOXES,
   roadsideLots,
   roadsidePieces,
+  townLampPieces,
   type LotModelId,
   type LotPiece,
 } from '../../systems/placement/roadside-lots.ts';
-import { QUALITY_PRESETS, type QualityPreset } from '../../systems/quality.ts';
+import { QUALITY_PRESETS, shadowCastDistance, type QualityPreset } from '../../systems/quality.ts';
 import { WET_PAVING_MATERIAL } from '../sky/wet-surfaces.ts';
 import { mergeParts } from '../town/kit.ts';
 import { foliageMaterial, plantShapeOf } from './foliage-bend.ts';
@@ -38,6 +40,8 @@ import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
 /** The batches of one model: one per level of detail, refilled as the camera moves. */
 interface ModelBatches {
   readonly batches: readonly InstanceBatch[];
+  /** The shadows, one batch per level on the shadow only layer (`lotShadowLevel`). */
+  readonly shadows: readonly InstanceBatch[];
   preset: QualityPreset | undefined;
   view: LotView | undefined;
 }
@@ -60,16 +64,26 @@ function fill(
   preset: QualityPreset,
   view: LotView,
 ): void {
-  const bounds = lotLevelBounds(LOT_MODEL_BOXES[model].kind, preset, state.batches.length);
+  const kind = LOT_MODEL_BOXES[model].kind;
+  const levels = state.batches.length;
+  const bounds = lotLevelBounds(kind, preset, levels);
   const reach = reachOf(model);
+  // A refill every few meters: the copies the shadow map reaches from wherever the camera moved.
+  const cast = shadowCastDistance(preset) + LOT_REFRESH_METERS;
   for (const batch of state.batches) batch.begin();
+  for (const batch of state.shadows) batch.begin();
   for (const piece of pieces) {
     if (!lotInView(view, piece.x, piece.z, reach * piece.scale)) continue;
-    const level = lotLevelAt(Math.hypot(piece.x - view.x, piece.z - view.z), bounds);
+    const distance = Math.hypot(piece.x - view.x, piece.z - view.z);
+    const level = lotLevelAt(distance, bounds);
     const batch = level < 0 ? undefined : state.batches[level];
-    batch?.push(piece.x, piece.y, piece.z, piece.heading, piece.scale, piece.scale, piece.scale);
+    const { x, y, z, heading, scale } = piece;
+    batch?.push(x, y, z, heading, scale, scale, scale);
+    const shadow = state.shadows[lotShadowLevel(kind, level, levels, distance, cast)];
+    shadow?.push(x, y, z, heading, scale, scale, scale);
   }
   for (const batch of state.batches) batch.end();
+  for (const batch of state.shadows) batch.end();
   state.preset = preset;
   state.view = view;
 }
@@ -126,17 +140,33 @@ function ModelCopies({
     const kind = LOT_MODEL_BOXES[model].kind;
     // Bushes and hedges bend away from what pushes through them (`foliage-bend.ts`).
     const plant = foliageKindOf(model);
+    const materials = slot.levels.map((mesh) =>
+      lotMaterial(app.graphicsDevice, slot.material, plant, mesh),
+    );
     const batches = slot.levels.map((mesh, level) =>
-      InstanceBatch.of(app, mesh, lotMaterial(app.graphicsDevice, slot.material, plant, mesh), {
+      InstanceBatch.of(app, mesh, materials[level] ?? slot.material, {
         name: `${model}:${level}`,
-        cast: lotLevelCasts(kind, level),
+        cast: false,
         // Trees receive no shadows: their foliage would shade itself in stripes.
         receive: kind !== 'tree',
         cull: true,
       }),
     );
-    for (const batch of batches) parent.addChild(batch.entity);
-    state.current = { batches, preset: undefined, view: undefined };
+    // The shadows come from their own batches on the shadow only layer, filled with the copies
+    // the shadow map reaches, a farther copy from a coarser level (`lotShadowLevel`).
+    const shadowLayer = shadowOnlyLayer(app).id;
+    const shadows = slot.levels.map((mesh, level) => {
+      const batch = InstanceBatch.of(app, mesh, materials[level] ?? slot.material, {
+        name: `${model}:shadow:${level}`,
+        cast: true,
+        receive: false,
+        cull: true,
+      });
+      if (batch.entity.render) batch.entity.render.layers = [shadowLayer];
+      return batch;
+    });
+    for (const batch of [...batches, ...shadows]) parent.addChild(batch.entity);
+    state.current = { batches, shadows, preset: undefined, view: undefined };
     // The walk, the vehicle, and the leaf bursts find the bushes in the foliage field.
     const releasePlants =
       plant === undefined
@@ -145,7 +175,7 @@ function ModelCopies({
     return () => {
       state.current = undefined;
       releasePlants?.();
-      for (const batch of batches) batch.dispose();
+      for (const batch of [...batches, ...shadows]) batch.dispose();
     };
   }, [app, parent, slot, model, pieces]);
 
@@ -186,7 +216,7 @@ function ModelCopies({
 /**
  * The settlements along the roads (`systems/placement/roadside-lots.ts`): the houses, the fuel
  * stop, the parked cars, fences, hedges, garden trees, street lamps, stalls, and signs of every
- * lot, each model one instanced batch per level of detail, filled with the copies near enough to
+ * lot, and Town's own street lamps (the same ornate lamp), each model one instanced batch per level of detail, filled with the copies near enough to
  * be drawn at that level; and the driveways, footpaths, forecourts, and farmyards as one static
  * mesh. A model whose file is not shipped is left out, never faked: the lot generator only uses
  * shipped models. The colliders come from `RoadsideSolids`.
@@ -194,7 +224,8 @@ function ModelCopies({
 export function RoadsideLots() {
   const byModel = useMemo(() => {
     const groups = new Map<LotModelId, LotPiece[]>();
-    for (const piece of roadsidePieces()) {
+    // Town's own street lamps are the lots' ornate lamp, drawn in the same batches.
+    for (const piece of [...roadsidePieces(), ...townLampPieces()]) {
       const list = groups.get(piece.model);
       if (list === undefined) groups.set(piece.model, [piece]);
       else list.push(piece);

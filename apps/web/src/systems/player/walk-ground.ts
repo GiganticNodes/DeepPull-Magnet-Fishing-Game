@@ -97,3 +97,30 @@ export function walkFloor(
   const ground = groundUnder(rapier, world, x, z, top, GROUND_LIFT_METERS + 1, keep);
   return Math.max(terrain, ground ?? -Infinity);
 }
+
+/** Ground at least this far over the feet cuts through the body. */
+export const GROUND_CUT_METERS = 0.05;
+
+/**
+ * The ground that came to cut through a standing player: a location streamed in around a
+ * player who stood on its placeholder or on the terrain under it (the approaches and the deck
+ * of the Bridge Creek location rise up to 1.39 m over the road level placeholder bridge; a
+ * jetty stands a few decimeters over the bank it was spawned on). The character controller
+ * cannot push out of a surface it starts under, and at a location nothing else lifts the
+ * player. Returns the highest fixed ground between `GROUND_CUT_METERS` over the feet and the
+ * top of the body, else undefined (a deck over the player's head, or nothing new).
+ *
+ * @param bodyHeight The height of the player's body over its feet.
+ */
+export function groundThroughBody(
+  rapier: Rapier,
+  world: RapierWorld,
+  x: number,
+  z: number,
+  feet: number,
+  bodyHeight: number,
+  keep?: (collider: RapierCollider) => boolean,
+): number | undefined {
+  const ground = groundUnder(rapier, world, x, z, feet + bodyHeight, bodyHeight, keep);
+  return ground !== undefined && ground > feet + GROUND_CUT_METERS ? ground : undefined;
+}

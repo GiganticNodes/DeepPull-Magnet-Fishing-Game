@@ -1,24 +1,25 @@
-import { LAMP_POSES } from '../town/town-layout.ts';
 import { LAMP_HEAD } from '../world/prop-geometries.ts';
 import { lampPosts } from '../../systems/terrain/furniture.ts';
 import { forwardOf } from '../../systems/world-layout.ts';
+import { lanternOf, ornateLamps } from './lantern-glow.ts';
 
 /**
  * Where the street lamps' light comes from, and which of them light the ground near the camera
  * (ADR 0003: emissive lamps, plus at most a few real lights near the camera). Pure.
  */
 
-/** Where the glass of a Town lamp hangs over its base: under the cap at the end of the arm. */
-const TOWN_LAMP_HEAD = { up: 3.9, along: 1 } as const;
-
 /** The light sources of every lamp of the region, as x, y, z triples, made once. */
 let heads: Float32Array | undefined;
 
-/** Every lamp head of Town and the roads, as x, y, z triples. */
+/**
+ * Every lamp head of the region, as x, y, z triples: the road lamps' glass and the lanterns of
+ * the ornate lamps of Town's streets.
+ */
 export function lampHeads(): Float32Array {
   if (heads !== undefined) return heads;
   const road = lampPosts();
-  const out = new Float32Array((road.length + LAMP_POSES.length) * 3);
+  const ornate = ornateLamps();
+  const out = new Float32Array((road.length + ornate.length) * 3);
   let index = 0;
   const put = (x: number, y: number, z: number): void => {
     out[index] = x;
@@ -34,13 +35,9 @@ export function lampHeads(): Float32Array {
       lamp.z + forward.z * LAMP_HEAD[2],
     );
   }
-  for (const pose of LAMP_POSES) {
-    const forward = forwardOf(pose.heading);
-    put(
-      pose.x + forward.x * TOWN_LAMP_HEAD.along,
-      TOWN_LAMP_HEAD.up,
-      pose.z + forward.z * TOWN_LAMP_HEAD.along,
-    );
+  for (const lamp of ornate) {
+    const lantern = lanternOf(lamp);
+    put(lantern.x, lantern.y, lantern.z);
   }
   heads = out;
   return out;

@@ -111,10 +111,14 @@ const baked = new WeakMap<LoadedModel, SlotMesh | null>();
 export function useSlotMesh(id: ModelSlotId): SlotMesh | undefined {
   const { app } = useEngine();
   const model = useSlotModel(id);
-  if (model === undefined) return undefined;
+  return model === undefined ? undefined : bakedSlotMesh(app.graphicsDevice, model);
+}
+
+/** The baked levels of a loaded model (`meshOf`), made once per model. */
+export function bakedSlotMesh(device: GraphicsDevice, model: LoadedModel): SlotMesh | undefined {
   let entry = baked.get(model);
   if (entry === undefined) {
-    entry = meshOf(app.graphicsDevice, model) ?? null;
+    entry = meshOf(device, model) ?? null;
     baked.set(model, entry);
   }
   return entry ?? undefined;

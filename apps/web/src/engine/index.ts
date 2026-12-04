@@ -82,6 +82,7 @@ export {
   type MassProperties,
 } from './physics/colliders.tsx';
 export { drawBody, rememberPose, syncedBody, type SyncedBody } from './physics/body-sync.ts';
+export { forgetBody, liveColliders, setBodyEnabled } from './physics/live-collider.ts';
 
 // Scene: entities with three style transforms, shared meshes, and the look of the scene.
 export { Group, MeshEntity, type GroupProps, type MeshEntityProps } from './scene/Group.tsx';

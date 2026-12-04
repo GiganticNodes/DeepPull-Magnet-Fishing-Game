@@ -14,7 +14,7 @@ import { locationOf } from '../travel.ts';
 import type { ResultsSeen, TutorialFacts } from './tutorial.ts';
 
 /** The price of the first purchase of the main progression (PRD 9.2): the rope magnet level 2. */
-const FIRST_UPGRADE_PRICE = BigInt(
+export const FIRST_UPGRADE_PRICE = BigInt(
   MAIN_PROGRESSION[0] === undefined ? 0 : shopItemBySku(MAIN_PROGRESSION[0]).price,
 );
 
@@ -34,15 +34,16 @@ export function resultsSeen(records: readonly OwnRecord[]): ResultsSeen {
 }
 
 /**
- * True when the coins and the starter car's cargo pay for the first upgrade. Undefined while
- * either is still being decrypted.
+ * True when the starter car holds a haul that, sold, pays for the first upgrade with the coins.
+ * Without cargo there is nothing to sell (coins from a mission alone do not call for the sell
+ * cue). Undefined while either is still being decrypted.
  */
 export function affordsFirstUpgrade(
   coins: bigint | undefined,
   cargoValue: bigint | undefined,
 ): boolean | undefined {
   if (coins === undefined || cargoValue === undefined) return undefined;
-  return coins + cargoValue >= FIRST_UPGRADE_PRICE;
+  return cargoValue > 0n && coins + cargoValue >= FIRST_UPGRADE_PRICE;
 }
 
 /**

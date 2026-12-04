@@ -1,12 +1,13 @@
-import { LAKE_AREA_RADIUS_METERS } from '@deeppull/game-data';
+import { BRIDGE_CREEK, LAKE_AREA_RADIUS_METERS } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { WILDLIFE_SPECIES } from '../../knowledge/wildlife.ts';
 import { TOWN_SPAWN } from '../../scenes/town/town-layout.ts';
 import { TOWN_PARKING } from '../../systems/driving/route.ts';
+import { frameOfSlug, worldToFrame } from '../../systems/locations/location-data.ts';
 import { clearOfLots } from '../../systems/placement/roadside-lots.ts';
 import { TOWN_RADIUS_METERS, placeOf } from '../../systems/world-layout.ts';
-import { HERDS, animalSlots, homeOf, seededRandom } from './habitats.ts';
+import { HERDS, animalSlots, homeOf, isHerdAnimal, seededRandom } from './habitats.ts';
 import { SPECIES_TRAITS, clipOf, isOut } from './species.ts';
 
 describe('HERDS', () => {
@@ -18,7 +19,7 @@ describe('HERDS', () => {
   });
 
   it('keeps every home inside its area', () => {
-    for (const herd of HERDS) {
+    for (const herd of HERDS.filter((each) => each.site === undefined)) {
       const home = homeOf(herd);
       const center = placeOf(herd.area);
       const limit = herd.area === 0 ? TOWN_RADIUS_METERS : LAKE_AREA_RADIUS_METERS;
@@ -29,6 +30,42 @@ describe('HERDS', () => {
   it('puts the ducks on lakes only', () => {
     for (const herd of HERDS.filter((each) => SPECIES_TRAITS[each.species].swims)) {
       expect(herd.area).not.toBe(0);
+    }
+  });
+
+  it('keeps the home of a site herd inside its location', () => {
+    for (const herd of HERDS.filter((each) => each.site !== undefined)) {
+      const site = herd.site ?? BRIDGE_CREEK;
+      const home = homeOf(herd);
+      const local = worldToFrame(frameOfSlug(site), home.x, home.z);
+      expect(local.across).toBeCloseTo(herd.home[0], 6);
+      expect(local.toward).toBeCloseTo(herd.home[1], 6);
+    }
+    expect(HERDS.some((herd) => herd.site === BRIDGE_CREEK)).toBe(true);
+  });
+
+  it('owns every animal a location places, and nothing else', () => {
+    expect(isHerdAnimal({ slot: 'duck' })).toBe(true);
+    expect(isHerdAnimal({ slot: 'kingfisher' })).toBe(true);
+    expect(isHerdAnimal({ slot: 'deer' })).toBe(true);
+    expect(isHerdAnimal({ slot: 'willow-tree-by-the-water' })).toBe(false);
+    expect(isHerdAnimal({ slot: null })).toBe(false);
+    // Each location animal of the shipped layouts has a herd at that place.
+    const placed: readonly [string, number | typeof BRIDGE_CREEK][] = [
+      ['duck', 1],
+      ['deer', 2],
+      ['kingfisher', 3],
+      ['kingfisher', BRIDGE_CREEK],
+    ];
+    for (const [species, where] of placed) {
+      expect(
+        HERDS.some((herd) =>
+          typeof where === 'number'
+            ? herd.species === species && herd.area === where && herd.site === undefined
+            : herd.species === species && herd.site === where,
+        ),
+        `${species} at ${String(where)}`,
+      ).toBe(true);
     }
   });
 

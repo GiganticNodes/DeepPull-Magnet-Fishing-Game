@@ -29,6 +29,7 @@ import { fencePanels, lampPosts } from '../terrain/furniture.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, scatterChunk } from '../terrain/scatter.ts';
 import {
+  TOWN_RADIUS_METERS,
   areaAt,
   forwardOf,
   nearChannel,
@@ -59,9 +60,11 @@ import {
   PROP_ROAD_METERS,
   clearOfLots,
   insideConvex,
+  ornateLampHeading,
   roadsideFootprints,
   roadsideLots,
   roadsidePieces,
+  townLampPieces,
   type LotPiece,
 } from './roadside-lots.ts';
 import { SETTLEMENTS } from './settlements.ts';
@@ -424,5 +427,33 @@ describe.skipIf(!shipped)('the lots against the shipped models', () => {
       const keyed = new Set(solids.map((solid) => solid.key.split(':')[2]));
       expect(keyed.size, model).toBe(copies.length);
     }
+  });
+});
+
+describe('street lamps', () => {
+  const town = placeOf(0);
+  const fromTown = (spot: { x: number; z: number }) => Math.hypot(spot.x - town.x, spot.z - town.z);
+
+  it('keep one style per street: the ornate lamp in Town, the road lamp on the roads out', () => {
+    const ornate = [...townLampPieces(), ...pieces.filter((piece) => piece.model === 'lamp-post')];
+    expect(ornate.length).toBeGreaterThan(LAMP_POSES.length);
+    for (const lamp of ornate) expect(fromTown(lamp)).toBeLessThan(TOWN_RADIUS_METERS);
+    for (const lamp of lampPosts()) expect(fromTown(lamp)).toBeGreaterThan(TOWN_RADIUS_METERS);
+  });
+
+  it("stand Town's lamps where its poses are, the arm reaching where each pose faces", () => {
+    const lamps = townLampPieces();
+    expect(lamps).toHaveLength(LAMP_POSES.length);
+    for (const [index, lamp] of lamps.entries()) {
+      const pose = LAMP_POSES[index];
+      if (pose === undefined) throw new Error('A lamp without a pose.');
+      expect([lamp.x, lamp.z]).toEqual([pose.x, pose.z]);
+      // The model's +X turned by the heading (a turn about +Y) is the pose's forward.
+      const arm = { x: Math.cos(lamp.heading), z: -Math.sin(lamp.heading) };
+      const facing = forwardOf(pose.heading);
+      expect(arm.x).toBeCloseTo(facing.x, 6);
+      expect(arm.z).toBeCloseTo(facing.z, 6);
+    }
+    expect(ornateLampHeading(0)).toBeCloseTo(Math.atan2(-forwardOf(0).z, forwardOf(0).x), 9);
   });
 });

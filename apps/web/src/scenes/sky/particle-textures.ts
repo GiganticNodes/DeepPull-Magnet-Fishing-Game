@@ -2,6 +2,7 @@ import {
   ADDRESS_CLAMP_TO_EDGE,
   FILTER_LINEAR,
   PIXELFORMAT_RGBA8,
+  PIXELFORMAT_SRGBA8,
   Texture,
   type GraphicsDevice,
 } from 'playcanvas';
@@ -17,12 +18,18 @@ export type Painter = (context: CanvasRenderingContext2D, size: number) => void;
 
 const textures = new WeakMap<GraphicsDevice, Map<string, Texture>>();
 
-/** A sprite painted on a canvas once per device and name (also the leaves of `FoliageRig`). */
+/**
+ * A sprite painted on a canvas once per device and name (also the leaves of `FoliageRig`).
+ *
+ * @param srgb True for the color map of a particle emitter, which PlayCanvas reads as sRGB
+ *   (it warns about a linear one); white sprites look the same either way.
+ */
 export function spriteTexture(
   device: GraphicsDevice,
   name: string,
   size: number,
   paint: Painter,
+  srgb = false,
 ): Texture {
   let made = textures.get(device);
   if (made === undefined) {
@@ -40,7 +47,7 @@ export function spriteTexture(
     name,
     width: size,
     height: size,
-    format: PIXELFORMAT_RGBA8,
+    format: srgb ? PIXELFORMAT_SRGBA8 : PIXELFORMAT_RGBA8,
     mipmaps: true,
     minFilter: FILTER_LINEAR,
     magFilter: FILTER_LINEAR,
@@ -54,30 +61,42 @@ export function spriteTexture(
 
 /** A thin ring, the ripple a raindrop leaves on still water. */
 export function rippleRingTexture(device: GraphicsDevice): Texture {
-  return spriteTexture(device, 'sky-ripple-ring', 64, (context, size) => {
-    const center = size / 2;
-    context.strokeStyle = 'rgba(255,255,255,1)';
-    context.lineWidth = size * 0.06;
-    context.beginPath();
-    context.arc(center, center, size * 0.4, 0, Math.PI * 2);
-    context.stroke();
-    context.strokeStyle = 'rgba(255,255,255,0.45)';
-    context.lineWidth = size * 0.035;
-    context.beginPath();
-    context.arc(center, center, size * 0.27, 0, Math.PI * 2);
-    context.stroke();
-  });
+  return spriteTexture(
+    device,
+    'sky-ripple-ring',
+    64,
+    (context, size) => {
+      const center = size / 2;
+      context.strokeStyle = 'rgba(255,255,255,1)';
+      context.lineWidth = size * 0.06;
+      context.beginPath();
+      context.arc(center, center, size * 0.4, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = 'rgba(255,255,255,0.45)';
+      context.lineWidth = size * 0.035;
+      context.beginPath();
+      context.arc(center, center, size * 0.27, 0, Math.PI * 2);
+      context.stroke();
+    },
+    true,
+  );
 }
 
 /** A round glow with a bright core: a firefly's light. */
 export function glowDotTexture(device: GraphicsDevice): Texture {
-  return spriteTexture(device, 'sky-glow-dot', 32, (context, size) => {
-    const center = size / 2;
-    const gradient = context.createRadialGradient(center, center, 0, center, center, center);
-    gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(0.25, 'rgba(255,255,255,0.8)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, size, size);
-  });
+  return spriteTexture(
+    device,
+    'sky-glow-dot',
+    32,
+    (context, size) => {
+      const center = size / 2;
+      const gradient = context.createRadialGradient(center, center, 0, center, center, center);
+      gradient.addColorStop(0, 'rgba(255,255,255,1)');
+      gradient.addColorStop(0.25, 'rgba(255,255,255,0.8)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, size, size);
+    },
+    true,
+  );
 }

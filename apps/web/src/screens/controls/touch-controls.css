@@ -33,6 +33,16 @@
   background: var(--dp-reed);
   opacity: 0.85;
   pointer-events: none;
+  transition:
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+/* Out at the rim the player runs: the knob lights up. */
+.dp-stick__knob--run {
+  background: var(--dp-brass);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dp-brass) 40%, transparent);
+  opacity: 1;
 }
 
 .dp-touch-actions {

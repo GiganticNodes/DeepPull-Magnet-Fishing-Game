@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { setBodyEnabled } from '../../engine/physics/live-collider.ts';
 import { loadRapier, type Rapier, type RapierWorld } from '../../engine/physics/rapier.ts';
 import {
   CAPSULE_CENTER,
@@ -71,7 +72,7 @@ async function townParking(): Promise<Scene> {
     world,
     vehicle,
     parkPlayer: (enabled) => {
-      player.setEnabled(enabled);
+      setBodyEnabled(world, player, enabled);
       world.step();
     },
   };

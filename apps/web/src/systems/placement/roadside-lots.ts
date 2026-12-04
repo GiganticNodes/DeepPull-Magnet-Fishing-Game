@@ -38,7 +38,7 @@ import { SETTLEMENTS, type Settlement, type SettlementStyle } from './settlement
  * The lots of the settlements along the roads (presentation only, off chain): houses facing the
  * road a few meters back from its edge, in rows with gaps, each with what a lived-in lot has:
  * a driveway with a parked car, a garden fence or a hedge, bushes by the porch, a tree behind
- * the house, street lamps in Town and the city, a stall and a muddy yard on farms, a tent by a
+ * the house, street lamps on Town's streets, a stall and a muddy yard on farms, a tent by a
  * forest cabin. The fuel stop has a filling station and a repair garage; each settlement outside
  * Town has a direction sign at both ends. Only shipped models are used (`LOT_MODELS`).
  *
@@ -316,7 +316,9 @@ const STYLES: Readonly<Record<SettlementStyle, StylePlan>> = {
     porchBush: 0.6,
     tree: 0.45,
     trees: ['tree-palm', 'tree-broadleaf'],
-    lamps: true,
+    // The road's own lamps light the city's outskirts: one lamp style per street, and the
+    // lots' ornate lamp belongs to Town's streets.
+    lamps: false,
     bench: 0.2,
     stall: 0,
     mud: 0,
@@ -917,7 +919,7 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
     }
   }
 
-  // Street lamps in Town and the city, their arms reaching over the road. A lamp stands where
+  // Street lamps on Town's streets, their arms reaching over the road. A lamp stands where
   // every street lamp does (`roadsideLampPose`): measured from the road's own center line and
   // edge at its place, not from the lot's turned frame, so it keeps its setback on a bend.
   if (plan.lamps) {
@@ -925,12 +927,10 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
     // The lot's X runs against the way of travel on the right of the road, along it on the left.
     const street = roadsideLampPose(settlement.lakeId, meters - side * lampX, side);
     if (placed.lampClear(street.x, street.z)) {
-      const toRoad = forwardOf(street.heading);
-      // The lamp's arm is its +X: turned to point at the road.
       const lamp = add('lamp-post', {
         x: street.x,
         z: street.z,
-        heading: Math.atan2(-toRoad.z, toRoad.x),
+        heading: ornateLampHeading(street.heading),
       });
       if (lamp !== undefined) placed.lamps.push(street);
     }
@@ -1080,6 +1080,39 @@ export function roadsideLots(): readonly RoadsideLot[] {
 /** The direction signs at the ends of the settlements outside Town. */
 export function settlementSignPieces(): readonly LotPiece[] {
   return build().signs;
+}
+
+/**
+ * The heading that turns the ornate street lamp (`lamp-post`), whose arm is its +X, so the arm
+ * reaches where a lamp pose faces (`roadsideLampPose`, `LAMP_POSES`: their +Z).
+ */
+export function ornateLampHeading(poseHeading: number): number {
+  const reach = forwardOf(poseHeading);
+  return Math.atan2(-reach.z, reach.x);
+}
+
+let townLamps: readonly LotPiece[] | undefined;
+
+/**
+ * Town's own street lamps (`LAMP_POSES`: round the square and along its four streets) as the
+ * lots' ornate lamp, so every lamp of Town's core is of one style; the roads out of Town keep
+ * the plain road lamp (`lampPosts`). Drawn with the lots' lamps (`RoadsideLots`); they collide
+ * as Town's lamps do (`townFurnitureColliders`). Town's ground is level at 0.
+ */
+export function townLampPieces(): readonly LotPiece[] {
+  townLamps ??= LAMP_POSES.map((pose) => {
+    const turned = { x: pose.x, z: pose.z, heading: ornateLampHeading(pose.heading) };
+    return {
+      model: 'lamp-post' as const,
+      x: pose.x,
+      y: 0,
+      z: pose.z,
+      heading: turned.heading,
+      scale: 1,
+      outline: pieceOutline('lamp-post', turned, 1),
+    };
+  });
+  return townLamps;
 }
 
 let pieces: readonly LotPiece[] | undefined;
