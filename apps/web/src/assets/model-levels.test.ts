@@ -1,19 +1,28 @@
 import {
-  BufferGeometry,
-  Group,
-  InterleavedBuffer,
-  InterleavedBufferAttribute,
-  Matrix4,
+  AppBase,
+  AppOptions,
+  BoundingBox,
+  Entity,
+  GraphNode,
+  Mat4,
   Mesh,
-  MeshStandardMaterial,
-} from 'three';
+  MeshInstance,
+  NullGraphicsDevice,
+  RenderComponentSystem,
+  SEMANTIC_POSITION,
+  StandardMaterial,
+  TYPE_INT16,
+  TYPE_UINT8,
+  Vec3,
+} from 'playcanvas';
 import { describe, expect, it } from 'vitest';
 
 import {
   LevelSwitch,
-  bakedGeometry,
+  bakedMesh,
+  dequantize,
   finestBounds,
-  floatAttribute,
+  floatStream,
   instancedCullDistance,
   instancedLevelSwitches,
   instancedSizeFactor,
@@ -24,45 +33,65 @@ import {
   sizeFactor,
 } from './model-levels.ts';
 
+const device = new NullGraphicsDevice({ width: 1, height: 1 });
+
+// Entities need an application with the render component system; nothing is drawn.
+const app = new AppBase(document.createElement('canvas'));
+const options = new AppOptions();
+options.graphicsDevice = device;
+options.componentSystems = [RenderComponentSystem];
+app.init(options);
+
 /**
- * A triangle stored like the pipeline stores positions (ADR 0008): normalized int16, padded to
- * an 8 byte stride (so three.js reads it as an interleaved attribute), with the dequantization
- * scale in the node matrix.
+ * A triangle stored like the pipeline stores positions (ADR 0008): normalized int16, with the
+ * dequantization scale in the node transform, padded to four components (an 8 byte stride).
+ * PlayCanvas keeps the integers as they are.
  */
-function quantizedTriangle(): BufferGeometry {
-  const stride = 4;
-  const data = new Int16Array([32767, 0, 0, 0, 0, 32767, 0, 0, -32767, -32767, 32767, 0]);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new InterleavedBufferAttribute(new InterleavedBuffer(data, stride), 3, 0, true),
+function quantizedTriangle(): Mesh {
+  const mesh = new Mesh(device);
+  mesh.setVertexStream(
+    SEMANTIC_POSITION,
+    [32767, 0, 0, 0, 0, 32767, 0, 0, -32767, -32767, 32767, 0],
+    4,
+    3,
+    TYPE_INT16,
+    true,
   );
-  return geometry;
+  mesh.setIndices([0, 1, 2]);
+  mesh.update();
+  // The GLB parser takes the bounds from the accessor, dequantized; `update` used the integers.
+  mesh.aabb = new BoundingBox(new Vec3(0, 0, 0.5), new Vec3(1, 1, 0.5));
+  return mesh;
 }
 
 /** A model like the pipeline's: a root with `<slot>_LOD0..2` meshes at the same place. */
-function threeLevelModel(): Group {
-  const root = new Group();
-  root.name = 'tree';
-  const material = new MeshStandardMaterial();
+function threeLevelModel(): Entity {
+  const root = new Entity('tree');
+  const material = new StandardMaterial();
   for (const level of [0, 1, 2]) {
-    const mesh = new Mesh(quantizedTriangle(), material);
-    mesh.name = `tree_LOD${level}`;
+    const node = new Entity(`tree_LOD${level}`);
+    node.addComponent('render', {
+      meshInstances: [new MeshInstance(quantizedTriangle(), material)],
+    });
     // The dequantization: 4 m of model per unit of the normalized values.
-    mesh.scale.setScalar(4);
-    root.add(mesh);
+    node.setLocalScale(4, 4, 4);
+    root.addChild(node);
   }
   return root;
 }
 
 describe('levels of detail', () => {
   it('read the level from the node names, or from the nearest named ancestor', () => {
-    const model = threeLevelModel();
-    const child = new Mesh();
-    model.children[1]?.add(child);
-    expect(levelOf(model.children[0] ?? model)).toBe(0);
+    const root = new GraphNode('tree');
+    const first = new GraphNode('tree_LOD0');
+    const second = new GraphNode('tree_LOD1');
+    const child = new GraphNode('leaves');
+    root.addChild(first);
+    root.addChild(second);
+    second.addChild(child);
+    expect(levelOf(first)).toBe(0);
     expect(levelOf(child)).toBe(1);
-    expect(levelOf(model)).toBeUndefined();
+    expect(levelOf(root)).toBeUndefined();
   });
 
   it('pick a level by distance, and keep the shown one near a bound', () => {
@@ -100,32 +129,37 @@ describe('levels of detail', () => {
   });
 });
 
-describe('quantized geometry', () => {
-  it('decodes normalized integers to floats', () => {
-    const position = quantizedTriangle().getAttribute('position') as InterleavedBufferAttribute;
-    const plain = floatAttribute(position);
-    expect(plain.normalized).toBe(false);
-    expect(plain.array).toBeInstanceOf(Float32Array);
-    expect(plain.getX(0)).toBeCloseTo(1, 4);
-    expect(plain.getY(2)).toBeCloseTo(-1, 4);
+describe('quantized meshes', () => {
+  it('decode normalized integers the way the GPU does', () => {
+    expect(dequantize(32767, TYPE_INT16, true)).toBeCloseTo(1, 6);
+    expect(dequantize(-32768, TYPE_INT16, true)).toBe(-1);
+    expect(dequantize(255, TYPE_UINT8, true)).toBe(1);
+    expect(dequantize(255, TYPE_UINT8, false)).toBe(255);
   });
 
-  it('bakes a matrix into the vertices without clamping them to [-1, 1]', () => {
-    const baked = bakedGeometry(quantizedTriangle(), new Matrix4().makeScale(4, 4, 4));
-    const position = baked.getAttribute('position');
-    expect(position.getX(0)).toBeCloseTo(4, 3);
-    expect(position.getY(1)).toBeCloseTo(4, 3);
-    expect(position.getX(2)).toBeCloseTo(-4, 3);
-    // Baking into a copy of the quantized attribute instead would have clamped to 1.
-    const naive = quantizedTriangle().applyMatrix4(new Matrix4().makeScale(4, 4, 4));
-    expect(naive.getAttribute('position').getX(0)).toBeLessThanOrEqual(1);
+  it('read a quantized stream as floats', () => {
+    const stream = floatStream(quantizedTriangle(), SEMANTIC_POSITION);
+    expect(stream?.components).toBe(4);
+    expect(stream?.data[0]).toBeCloseTo(1, 4);
+    expect(stream?.data[9]).toBeCloseTo(-1, 4);
   });
 
-  it('collect one baked geometry per level, finest first, in the model frame', () => {
-    const levels = modelLevels(threeLevelModel());
+  it('bake a matrix into the vertices without clamping them to [-1, 1]', () => {
+    const baked = bakedMesh(device, quantizedTriangle(), new Mat4().setScale(4, 4, 4));
+    const positions: number[] = [];
+    baked.getPositions(positions);
+    expect(positions[0]).toBeCloseTo(4, 3);
+    expect(positions[4]).toBeCloseTo(4, 3);
+    expect(positions[6]).toBeCloseTo(-4, 3);
+    expect(baked.aabb.halfExtents.x).toBeCloseTo(4, 3);
+  });
+
+  it('collect one baked mesh per level, finest first, in the model frame', () => {
+    const levels = modelLevels(device, threeLevelModel());
     expect(levels.map((level) => level.level)).toEqual([0, 1, 2]);
-    const first = levels[0]?.parts[0]?.geometry.getAttribute('position');
-    expect(first?.getX(0)).toBeCloseTo(4, 3);
+    const positions: number[] = [];
+    levels[0]?.parts[0]?.mesh.getPositions(positions);
+    expect(positions[0]).toBeCloseTo(4, 3);
     expect(finestBounds(threeLevelModel()).radius).toBeGreaterThan(3);
   });
 });
@@ -133,17 +167,27 @@ describe('quantized geometry', () => {
 describe('LevelSwitch', () => {
   it('shows exactly one level of a mounted model at a time', () => {
     const model = threeLevelModel();
+    // `enabled` reads true only for nodes in the scene.
+    app.root.addChild(model);
     const levels = new LevelSwitch(model);
     expect(levels.count).toBe(3);
-    const visible = () => model.children.map((child) => child.visible);
+    const shown = () => model.children.map((child) => child.enabled);
     levels.update(10, [50, 150]);
-    expect(visible()).toEqual([true, false, false]);
+    expect(shown()).toEqual([true, false, false]);
     levels.update(100, [50, 150]);
-    expect(visible()).toEqual([false, true, false]);
+    expect(shown()).toEqual([false, true, false]);
     levels.update(400, [50, 150]);
-    expect(visible()).toEqual([false, false, true]);
+    expect(shown()).toEqual([false, false, true]);
     expect(levels.current).toBe(2);
     levels.update(10, [50, 150], false);
-    expect(visible()).toEqual([false, false, false]);
+    expect(shown()).toEqual([false, false, false]);
+    model.destroy();
+  });
+
+  it('places the finest bounds where the model is, not at the origin', () => {
+    const model = threeLevelModel();
+    model.setLocalPosition(100, 0, 0);
+    // The bounds are in the frame of the root, so moving the root does not move them.
+    expect(finestBounds(model).center.distance(new Vec3(0, 0, 2))).toBeCloseTo(0, 5);
   });
 });

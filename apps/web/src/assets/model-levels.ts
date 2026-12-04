@@ -1,24 +1,36 @@
 import {
-  Box3,
-  BufferAttribute,
+  BoundingBox,
+  BoundingSphere,
+  Mat4,
   Mesh,
-  SkinnedMesh,
-  Sphere,
-  Vector3,
-  type BufferGeometry,
-  type InterleavedBufferAttribute,
+  SEMANTIC_COLOR,
+  SEMANTIC_NORMAL,
+  SEMANTIC_POSITION,
+  SEMANTIC_TANGENT,
+  SEMANTIC_TEXCOORD0,
+  SEMANTIC_TEXCOORD1,
+  TYPE_INT16,
+  TYPE_INT8,
+  TYPE_UINT16,
+  TYPE_UINT8,
+  Vec3,
+  type Entity,
+  type GraphNode,
+  type GraphicsDevice,
   type Material,
-  type Matrix4,
-  type Object3D,
-} from 'three';
+  type RenderComponent,
+} from 'playcanvas';
+
+import type { LoadedModel } from './loaders.ts';
 
 /**
- * The levels of detail of a model from the asset pipeline (ADR 0008). Every GLB holds all its
- * levels as mesh nodes `<slot>_LOD0`, `<slot>_LOD1`, `<slot>_LOD2` at the same place, so a scene
- * must draw one level per object, chosen by its distance from the camera. Positions, normals,
- * and tangents are quantized (normalized integers with the dequantization in the node matrix):
- * a geometry that bakes a matrix into its vertices takes float copies first, or the values
- * would clamp to [-1, 1].
+ * The levels of detail of a model from the asset pipeline (ADR 0008), on the PlayCanvas scene
+ * graph (ADR 0010). Every GLB holds all its levels as mesh nodes `<slot>_LOD0`, `<slot>_LOD1`,
+ * `<slot>_LOD2` at the same place, so a scene must draw one level per object, chosen by its
+ * distance from the camera. Positions, normals, and tangents are quantized (normalized integers
+ * with the dequantization in the node transform). PlayCanvas keeps them quantized on the GPU and
+ * `Mesh.getPositions` returns the raw integers, so a mesh that bakes a transform into its
+ * vertices reads them through `floatStream`, which decodes them first.
  */
 
 const LOD_NAME = /_LOD(\d+)$/;
@@ -41,9 +53,15 @@ const MAX_INSTANCED_FACTOR = 0.6;
 /** A level stays shown until the distance passes its bound by this share, so it never flickers. */
 const HYSTERESIS = 0.08;
 
-/** The level an object belongs to: its own `_LOD<n>` name or that of its nearest named ancestor. */
-export function levelOf(object: Object3D): number | undefined {
-  for (let current: Object3D | null = object; current !== null; current = current.parent) {
+/** A node of a scene graph, as far as the level names go. */
+export interface NamedNode {
+  readonly name: string;
+  readonly parent: NamedNode | null;
+}
+
+/** The level a node belongs to: its own `_LOD<n>` name or that of its nearest named ancestor. */
+export function levelOf(node: NamedNode): number | undefined {
+  for (let current: NamedNode | null = node; current !== null; current = current.parent) {
     const match = LOD_NAME.exec(current.name);
     if (match?.[1] !== undefined) return Number(match[1]);
   }
@@ -116,113 +134,202 @@ export function instancedCullDistance(
     : Infinity;
 }
 
-/** A float copy of an attribute: quantized values are decoded, interleaved ones unpacked. */
-export function floatAttribute(
-  attribute: BufferAttribute | InterleavedBufferAttribute,
-): BufferAttribute {
-  const { count, itemSize } = attribute;
-  const array = new Float32Array(count * itemSize);
-  for (let index = 0; index < count; index += 1) {
-    const offset = index * itemSize;
-    array[offset] = attribute.getX(index);
-    if (itemSize > 1) array[offset + 1] = attribute.getY(index);
-    if (itemSize > 2) array[offset + 2] = attribute.getZ(index);
-    if (itemSize > 3) array[offset + 3] = attribute.getW(index);
+/** Decodes one stored value of a vertex element, as the GPU reads it. */
+export function dequantize(value: number, dataType: number, normalize: boolean): number {
+  if (!normalize) return value;
+  switch (dataType) {
+    case TYPE_INT8:
+      return Math.max(value / 127, -1);
+    case TYPE_UINT8:
+      return value / 255;
+    case TYPE_INT16:
+      return Math.max(value / 32767, -1);
+    case TYPE_UINT16:
+      return value / 65535;
+    default:
+      return value;
   }
-  return new BufferAttribute(array, itemSize, false);
 }
 
-/** Attributes a matrix changes; every other attribute is kept as it is. */
-const TRANSFORMED_ATTRIBUTES = ['position', 'normal', 'tangent'] as const;
+/** A vertex stream as floats: the values and how many make one vertex. */
+export interface FloatStream {
+  readonly data: Float32Array;
+  readonly components: number;
+}
 
 /**
- * A copy of a geometry with `matrix` baked into it: positions, normals, and tangents as floats
- * first, so quantized values never clamp. The source is left untouched.
+ * A vertex stream of a mesh as floats, decoded the way the GPU decodes it (normalized integers
+ * divided out), or undefined when the mesh has no such stream.
  */
-export function bakedGeometry(source: BufferGeometry, matrix: Matrix4): BufferGeometry {
-  const geometry = source.clone();
-  for (const name of TRANSFORMED_ATTRIBUTES) {
-    const attribute = source.getAttribute(name) as
-      BufferAttribute | InterleavedBufferAttribute | undefined;
-    if (attribute !== undefined) geometry.setAttribute(name, floatAttribute(attribute));
+export function floatStream(mesh: Mesh, semantic: string): FloatStream | undefined {
+  const element = mesh.vertexBuffer.getFormat().elements.find((entry) => entry.name === semantic);
+  if (element === undefined) return undefined;
+  const raw: number[] = [];
+  const count = mesh.getVertexStream(semantic, raw);
+  const components = element.numComponents;
+  const data = new Float32Array(count * components);
+  for (let index = 0; index < data.length; index += 1) {
+    data[index] = dequantize(raw[index] ?? 0, element.dataType, element.normalize);
   }
-  geometry.applyMatrix4(matrix);
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
+  return { data, components };
 }
 
-/** One level of a model: its meshes baked into the model's frame. */
+const POINT = new Vec3();
+const NORMAL_MATRIX = new Mat4();
+
+/**
+ * A copy of a mesh with `matrix` baked into it, all in floats: positions moved, normals and
+ * tangents turned (tangent handedness kept), UVs and vertex colors copied, indices kept. The
+ * source is left untouched. Skinning data is not copied: skinned meshes are never baked.
+ */
+export function bakedMesh(device: GraphicsDevice, source: Mesh, matrix: Mat4): Mesh {
+  const mesh = new Mesh(device);
+  const positions = floatStream(source, SEMANTIC_POSITION);
+  if (positions !== undefined) {
+    const { data, components } = positions;
+    const baked = new Float32Array((data.length / components) * 3);
+    for (let vertex = 0; vertex * components < data.length; vertex += 1) {
+      const at = vertex * components;
+      POINT.set(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+      matrix.transformPoint(POINT, POINT);
+      baked[vertex * 3] = POINT.x;
+      baked[vertex * 3 + 1] = POINT.y;
+      baked[vertex * 3 + 2] = POINT.z;
+    }
+    mesh.setPositions(baked);
+  }
+  // Directions turn with the inverse transpose, so non uniform scales keep normals upright.
+  NORMAL_MATRIX.copy(matrix).invert().transpose();
+  for (const semantic of [SEMANTIC_NORMAL, SEMANTIC_TANGENT] as const) {
+    const stream = floatStream(source, semantic);
+    if (stream === undefined) continue;
+    const { data, components } = stream;
+    const baked = new Float32Array(data.length);
+    const turn = semantic === SEMANTIC_NORMAL ? NORMAL_MATRIX : matrix;
+    for (let at = 0; at < data.length; at += components) {
+      POINT.set(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0);
+      turn.transformVector(POINT, POINT).normalize();
+      baked[at] = POINT.x;
+      baked[at + 1] = POINT.y;
+      baked[at + 2] = POINT.z;
+      if (components > 3) baked[at + 3] = data[at + 3] ?? 1;
+    }
+    mesh.setVertexStream(semantic, baked, components);
+  }
+  for (const semantic of [SEMANTIC_TEXCOORD0, SEMANTIC_TEXCOORD1, SEMANTIC_COLOR] as const) {
+    const stream = floatStream(source, semantic);
+    if (stream !== undefined) mesh.setVertexStream(semantic, stream.data, stream.components);
+  }
+  const indices: number[] = [];
+  const indexCount = source.getIndices(indices);
+  if (indexCount > 0) mesh.setIndices(Uint32Array.from(indices));
+  mesh.update();
+  return mesh;
+}
+
+/** One level of a model: its meshes baked into the model's frame, each with its material. */
 export interface ModelLevel {
   readonly level: number;
-  /** One geometry per mesh of the level, each with the material it is drawn with. */
-  readonly parts: readonly { readonly geometry: BufferGeometry; readonly material: Material }[];
+  readonly parts: readonly { readonly mesh: Mesh; readonly material: Material }[];
+}
+
+/** The render components of an entity and of every entity under it. */
+function renderComponents(root: Entity): readonly RenderComponent[] {
+  return root.findComponents('render');
 }
 
 /**
- * The levels of a loaded model, finest first, each mesh baked into the frame of `root`. A
+ * The levels of a model instance, finest first, each mesh baked into the frame of `root`. A
  * model without `_LOD<n>` names is one level. Skinned meshes are skipped: they cannot be baked.
+ * The meshes are new and owned by the caller; each holds a reference of its own (see
+ * `SharedMesh`), so mesh instances that draw it never destroy it.
  */
-export function modelLevels(root: Object3D): readonly ModelLevel[] {
-  root.updateMatrixWorld(true);
-  const inverse = root.matrixWorld.clone().invert();
-  const byLevel = new Map<number, { geometry: BufferGeometry; material: Material }[]>();
-  root.traverse((object) => {
-    if (!(object instanceof Mesh) || object instanceof SkinnedMesh) return;
-    const own = object.material as Material | Material[];
-    const material: Material | undefined = Array.isArray(own) ? own[0] : own;
-    if (material === undefined) return;
-    const level = levelOf(object) ?? 0;
-    const matrix = inverse.clone().multiply(object.matrixWorld);
-    const parts = byLevel.get(level) ?? [];
-    parts.push({ geometry: bakedGeometry(object.geometry as BufferGeometry, matrix), material });
-    byLevel.set(level, parts);
-  });
+export function modelLevels(device: GraphicsDevice, root: Entity): readonly ModelLevel[] {
+  const inverse = new Mat4().copy(root.getWorldTransform()).invert();
+  const byLevel = new Map<number, { mesh: Mesh; material: Material }[]>();
+  for (const render of renderComponents(root)) {
+    const node = render.entity;
+    const relative = new Mat4().mul2(inverse, node.getWorldTransform());
+    for (const instance of render.meshInstances) {
+      const { mesh: source, material } = instance;
+      if (instance.skinInstance !== null || source === null || material === null) continue;
+      const level = levelOf(node) ?? 0;
+      const mesh = bakedMesh(device, source, relative);
+      mesh.incRefCount();
+      const parts = byLevel.get(level) ?? [];
+      parts.push({ mesh, material });
+      byLevel.set(level, parts);
+    }
+  }
   return [...byLevel.entries()]
     .sort(([a], [b]) => a - b)
     .map(([level, parts]) => ({ level, parts }));
 }
 
+/**
+ * The levels of a loaded model: an instance is made, baked, and destroyed again. This is the
+ * input of instancing (open world plan ruling 6): one geometry per level per repeated prop.
+ */
+export function loadedModelLevels(
+  device: GraphicsDevice,
+  model: LoadedModel,
+): readonly ModelLevel[] {
+  const instance = model.instantiateRenderEntity();
+  try {
+    return modelLevels(device, instance);
+  } finally {
+    instance.destroy();
+  }
+}
+
 /** The bounding sphere of the finest level of a model, in the frame of its root. */
-export function finestBounds(root: Object3D): Sphere {
-  root.updateMatrixWorld(true);
-  const box = new Box3();
-  const inverse = root.matrixWorld.clone().invert();
-  const finest = new Map<number, Box3>();
-  root.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const geometry = object.geometry as BufferGeometry;
-    if (geometry.boundingBox === null) geometry.computeBoundingBox();
-    const local = geometry.boundingBox;
-    if (local === null) return;
-    const level = levelOf(object) ?? 0;
-    const placed = local.clone().applyMatrix4(inverse.clone().multiply(object.matrixWorld));
-    const known = finest.get(level);
-    finest.set(level, known === undefined ? placed : known.union(placed));
-  });
+export function finestBounds(root: Entity): BoundingSphere {
+  const inverse = new Mat4().copy(root.getWorldTransform()).invert();
+  const finest = new Map<number, BoundingBox>();
+  const placed = new BoundingBox();
+  const relative = new Mat4();
+  for (const render of renderComponents(root)) {
+    const node = render.entity;
+    relative.mul2(inverse, node.getWorldTransform());
+    const level = levelOf(node) ?? 0;
+    for (const instance of render.meshInstances) {
+      if (instance.mesh === null) continue;
+      placed.setFromTransformedAabb(instance.mesh.aabb, relative);
+      const known = finest.get(level);
+      if (known === undefined) finest.set(level, placed.clone());
+      else known.add(placed);
+    }
+  }
   const first = [...finest.entries()].sort(([a], [b]) => a - b)[0];
-  if (first !== undefined) box.copy(first[1]);
-  return box.isEmpty() ? new Sphere(new Vector3(), 0) : box.getBoundingSphere(new Sphere());
+  if (first === undefined) return new BoundingSphere(new Vec3(), 0);
+  const box = first[1];
+  return new BoundingSphere(box.center.clone(), box.halfExtents.length());
+}
+
+/** A node whose drawing can be switched off with everything under it. */
+interface SwitchableNode extends NamedNode {
+  enabled: boolean;
 }
 
 /**
- * Shows one level of a mounted model at a time. Collects the objects named `_LOD<n>` under a
- * root once, then switches their visibility; nothing is allocated per update.
+ * Shows one level of a mounted model at a time. Collects the nodes named `_LOD<n>` under a root
+ * once, then switches them on and off (`enabled`, which takes their children along); nothing is
+ * allocated per update.
  */
 export class LevelSwitch {
-  private readonly levels: readonly (readonly Object3D[])[];
+  private readonly levels: readonly (readonly SwitchableNode[])[];
   private shown = -1;
 
-  constructor(root: Object3D) {
-    const byLevel = new Map<number, Object3D[]>();
-    root.traverse((object) => {
-      const match = LOD_NAME.exec(object.name);
+  constructor(root: GraphNode) {
+    const byLevel = new Map<number, SwitchableNode[]>();
+    root.forEach((node) => {
+      const match = LOD_NAME.exec(node.name);
       if (match?.[1] === undefined) return;
-      // Only the outermost named object of a branch switches; its children follow it.
-      if (object.parent !== null && levelOf(object.parent) !== undefined) return;
+      // Only the outermost named node of a branch switches; its children follow it.
+      if (node.parent !== null && levelOf(node.parent) !== undefined) return;
       const level = Number(match[1]);
       const list = byLevel.get(level) ?? [];
-      list.push(object);
+      list.push(node);
       byLevel.set(level, list);
     });
     this.levels = [...byLevel.entries()].sort(([a], [b]) => a - b).map(([, list]) => list);
@@ -251,8 +358,8 @@ export class LevelSwitch {
       : -1;
     if (level === this.shown) return;
     this.shown = level;
-    for (const [index, objects] of this.levels.entries()) {
-      for (const object of objects) object.visible = index === level;
+    for (const [index, nodes] of this.levels.entries()) {
+      for (const node of nodes) node.enabled = index === level;
     }
   }
 }

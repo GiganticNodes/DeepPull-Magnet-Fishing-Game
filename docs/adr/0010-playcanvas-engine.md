@@ -1,0 +1,33 @@
+# 0010: PlayCanvas as the 3D engine of the client
+
+- Status: accepted
+- Date: 2026-12-04
+
+## Context
+
+The 3D world of the client (`apps/web`) was built on three.js 0.187 through React Three Fiber 9.8, drei 10.7, and `@react-three/rapier` 2.2 (ADR 0003). The developer decided to move the world to the PlayCanvas engine. The move must not change how the game plays: the DOM screens, the Zustand stores, and everything in `systems/`, `chain/`, and `knowledge/` keep their behaviour, physics stays Rapier with the same step and the same integration parameters, and the asset pipeline output (ADR 0008: Meshopt geometry, `KHR_mesh_quantization`, KTX2 textures, `_LOD<n>` mesh nodes) loads unchanged.
+
+The port runs in parallel: one foundation layer first, then five porters, each owning a set of folders. This record covers the foundation and the rules the porters follow.
+
+## Decision
+
+**Packages.** `playcanvas` 2.24.3, `@playcanvas/react` 0.11.7, and `@dimforge/rapier3d-compat` 0.19.2, pinned exactly in `@deeppull/web`. Rapier 0.19.2 is the version `@react-three/rapier` 2.2.0 already ran, so the simulation is the same build. three.js and the `@react-three` packages stay installed until every porter is done; they leave in a separate change.
+
+**Engine layer.** `apps/web/src/engine/` holds everything that stands between React and PlayCanvas, exported from `engine/index.ts`. `engine/PORTING.md` maps every three.js, React Three Fiber, drei, and `@react-three/rapier` construct the client used to its replacement, with the conventions that differ.
+
+- **Host.** `EngineCanvas` replaces React Three Fiber's `Canvas`. It renders its own canvas and `@playcanvas/react`'s `ApplicationWithoutCanvas` (so `Entity`, `Render`, `Light`, and the other components of `@playcanvas/react` work inside it), on WebGL 2 with `powerPreference: 'high-performance'`. WebGL 2 is checked before the device is created: a device failure in `@playcanvas/react` 0.11.7 is only logged and then rejects unhandled, so the host throws `WebglUnavailableError` during render instead, and the error boundary of `WorldLayer` keeps the game playable without the world. Pausing stops the engine's tick loop.
+- **Look.** Every camera gets ACES tone mapping (`TONEMAP_ACES2`, the same curve as three's `ACESFilmicToneMapping`) and sRGB output (`GAMMA_SRGB`). The device pixel ratio is clamped by the host's `dpr` range, `[1, 1.75]` for the world, and `setPixelRatio` lowers it at runtime as drei's `PerformanceMonitor` did. The skybox layer is disabled, so the environment lighting never shows as a background.
+- **Frames.** `useFrame(callback, priority)` runs callbacks from the application's update event, lowest priority first, after the engine's animation update and before the render. `PerspectiveCamera makeDefault` claims the view; the latest claim renders and a released claim hands the view back.
+- **Physics.** `Physics` loads the Rapier WebAssembly once per page and steps a world exactly as `@react-three/rapier` 2.2 did: gravity -9.81, a fixed step of 1/60 s, the frame time clamped to [0, 0.5] s and accumulated, the same solver and integration parameters, and drawn poses interpolated between the last two steps. It runs as a frame callback of priority -50, so default callbacks see the bodies of the current frame, as they did. `usePhysics()` returns `{ world, rapier }`, `useBeforePhysicsStep` and `useAfterPhysicsStep` replace the step hooks, and `RigidBody` with the collider components (cuboid, capsule, ball, cylinder, heightfield, trimesh, convex hull) replaces the declarative bodies.
+- **Assets.** Models load through `app.assets.loadFromUrl(url, 'container')` once per URL and application (`assets/loaders.ts`), with PlayCanvas's Meshopt decoder and its Basis Universal workers set up once per page (`engine/assets/decoders.ts`). `ModelSlot`, `useSlotModel`, and the level of detail helpers keep their names; models are entity trees made with `instantiateRenderEntity`, with shadows off unless the placement asks for them, as three's meshes were.
+- **Lighting.** drei's `Environment` with `Lightformer`s and three's hemisphere light become one small HDR cube map filled on the CPU and prefiltered into PlayCanvas's environment atlas (`useEnvironment`); no HDR file is downloaded. Punctual light intensities are three's divided by pi, because three's lights (since r155) carry the 1/pi of the Lambert term and PlayCanvas's do not; environment intensities carry over unchanged.
+
+**ADR 0003 still holds.** Its rules are about budgets, not about three.js: few draw calls, instancing (`MeshInstance.setInstancing`), merged static meshes, levels of detail (`LevelSwitch` replaces drei's `Detailed`), streaming by distance, one sun with shadows, baked occlusion, no post processing on low and medium, no React state in frame callbacks, shared meshes and materials (`SharedMesh` builds a shared mesh once per graphics device), the lazily loaded world chunk, and the debug overlay (draw calls and triangles from `app.stats`).
+
+## Consequences
+
+- Porters work only in their own folders, use only `engine/` and the PlayCanvas and `@playcanvas/react` APIs that are installed, and follow `engine/PORTING.md`. A construct missing from the map is added to the engine layer, not solved locally.
+- The engine and Rapier load in the lazily loaded world chunk; the landing bundle stays free of them (checked with a production build).
+- **Decoders still come from three.** The Meshopt decoder is the one three ships (`three/examples/jsm/libs/meshopt_decoder.module.js`), and the Vite config still serves three's Basis transcoder at `/basis/`, whose `BASIS` module and `KTX2File` API are the ones PlayCanvas's Basis worker calls. Before three leaves the dependencies, the Meshopt decoder moves to `meshoptimizer` 1.1.1 (already locked for the asset pipeline, a new direct dependency of `@deeppull/web` that needs the supply chain check), and the transcoder needs another installed source; that change needs its own review.
+- **Open risks.** The cube map face orientation of the environment (X mirrored for PlayCanvas) is derived from the engine's sampling code and not yet checked on screen. PlayCanvas's own Euler angles equal three's order `ZYX`, not `XYZ`; ported code uses `quatFromEuler`. `@playcanvas/react` is below 1.0, so its API may change between minor versions; the pin is exact. Its `PhysicsProvider` imports the optional `sync-ammo` package dynamically; the production build succeeds without it, and the game never mounts that provider.
+- Physics behaviour must not drift: any change to the step, the clamp, or the integration parameters needs an ADR and new driving measurements (ADR 0006).

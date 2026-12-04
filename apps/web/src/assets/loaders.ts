@@ -1,9 +1,7 @@
+import type { AppBase, ContainerResource } from 'playcanvas';
 import { use } from 'react';
-import type { WebGLRenderer } from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
+import { useEngine } from '../engine/host/engine-context.ts';
 import { parseLocation, type LocationData } from '../systems/locations/location-data.ts';
 import {
   assetUrl,
@@ -14,52 +12,47 @@ import {
 } from './manifest.ts';
 
 /**
- * Loads the models of the manifest. Only the lazily loaded world imports this module, so the
- * loaders stay out of the landing bundle (ADR 0003). Files are Meshopt compressed by the asset
- * pipeline (CLAUDE.md 10) and carry KTX2 textures (Basis Universal, ADR 0008) or PNG ones,
- * and each file is requested once per visit.
+ * Loads the models of the manifest into the engine (ADR 0010). Only the lazily loaded world
+ * imports this module, so the engine stays out of the landing bundle (ADR 0003). Files are
+ * Meshopt compressed by the asset pipeline (CLAUDE.md 10) and carry KTX2 textures (Basis
+ * Universal, ADR 0008) or PNG ones; the host sets up both decoders
+ * (`engine/assets/decoders.ts`). Each file is requested once per visit and engine host.
  */
 
 /**
- * Where the Basis Universal transcoder of the installed three package is served: the Vite
- * config (`basisTranscoder` in `vite.config.ts`) serves it there in development and writes it
- * there in the build.
+ * A loaded model: PlayCanvas's container of the GLB. It is shared by every placement: call
+ * `instantiateRenderEntity()` for each one (three's `SkeletonUtils.clone`), and read its meshes,
+ * materials, and animation tracks from `renders`, `materials`, and `animations`.
  */
-export const BASIS_TRANSCODER_PATH = '/basis/';
-
-const ktx2 = new KTX2Loader().setTranscoderPath(BASIS_TRANSCODER_PATH);
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+export type LoadedModel = ContainerResource;
 
 /**
- * KTX2 textures are transcoded to a format the graphics card reads, which `KTX2Loader` learns
- * from the renderer. Loads wait for it, so a model requested during the first render of the
- * canvas never meets an unconfigured loader.
+ * One promise per URL and application: a model's meshes and textures live on the graphics device
+ * of the application that loaded it. A failed load resolves to undefined, and the scene keeps its
+ * placeholder.
  */
-let rendererReady: (() => void) | undefined;
-const textureSupport = new Promise<void>((resolve) => {
-  rendererReady = resolve;
-});
+const loadsByApp = new WeakMap<AppBase, Map<string, Promise<LoadedModel | undefined>>>();
 
-/** Tells the loaders which compressed texture formats the renderer supports. Call it once. */
-export function initTextureSupport(renderer: WebGLRenderer): void {
-  ktx2.detectSupport(renderer);
-  rendererReady?.();
-  rendererReady = undefined;
-}
-
-/** One promise per URL. A failed load resolves to undefined: the scene keeps its placeholder. */
-const loads = new Map<string, Promise<GLTF | undefined>>();
-
-/** Loads a model file once. */
-export function loadModel(url: string): Promise<GLTF | undefined> {
+/** Loads a model file once per application. */
+export function loadModel(app: AppBase, url: string): Promise<LoadedModel | undefined> {
+  let loads = loadsByApp.get(app);
+  if (loads === undefined) {
+    loads = new Map();
+    loadsByApp.set(app, loads);
+  }
   let pending = loads.get(url);
   if (pending === undefined) {
-    pending = textureSupport
-      .then(() => loader.loadAsync(url))
-      .catch((error: unknown) => {
-        if (import.meta.env.DEV) console.warn(`The model ${url} could not be loaded.`, error);
-        return undefined;
+    pending = new Promise<LoadedModel | undefined>((resolve) => {
+      app.assets.loadFromUrl(url, 'container', (error, asset) => {
+        const resource = asset?.resource;
+        if (error !== null || resource === undefined) {
+          if (import.meta.env.DEV) console.warn(`The model ${url} could not be loaded.`, error);
+          resolve(undefined);
+          return;
+        }
+        resolve(resource);
       });
+    });
     loads.set(url, pending);
   }
   return pending;
@@ -87,13 +80,11 @@ export function loadLocation(slug: LocationSlug): Promise<LocationData> {
 /**
  * The model of a slot, or undefined while the slot has no file: the caller then renders its
  * primitive placeholder. No request is made for a slot that is not available. While an
- * available file loads, the component suspends.
- *
- * The returned GLTF is shared: clone `gltf.scene` (with `SkeletonUtils.clone` for rigged
- * models) before mounting it more than once, or take its geometry for instancing.
+ * available file loads, the component suspends. Must render inside an `EngineCanvas`.
  */
-export function useSlotModel(id: ModelSlotId): GLTF | undefined {
+export function useSlotModel(id: ModelSlotId): LoadedModel | undefined {
+  const { app } = useEngine();
   const slot = modelSlotOf(id);
   // `use` may be called conditionally: an unavailable slot never loads anything.
-  return slot.available ? use(loadModel(assetUrl(slot.path))) : undefined;
+  return slot.available ? use(loadModel(app, assetUrl(slot.path))) : undefined;
 }

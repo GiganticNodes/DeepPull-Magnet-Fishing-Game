@@ -61,8 +61,9 @@ function hostingHeaders(): Plugin {
 }
 
 /**
- * The site path of the Basis Universal transcoder that `KTX2Loader` loads to decode the KTX2
- * textures of the models (`src/assets/loaders.ts`, `BASIS_TRANSCODER_PATH`).
+ * The site path of the Basis Universal transcoder that PlayCanvas's Basis workers load to decode
+ * the KTX2 textures of the models (`src/engine/assets/decoders.ts`, `BASIS_FOLDER` in
+ * `src/engine/assets/decoder-urls.ts`; ADR 0010).
  */
 const BASIS_PATH = '/basis/';
 const BASIS_FILES: Readonly<Record<string, string>> = {
@@ -73,8 +74,10 @@ const BASIS_FILES: Readonly<Record<string, string>> = {
 /**
  * Serves the Basis transcoder that ships with the installed `three` package at `/basis/`: from
  * the package in the dev server, and as files of the build (so `vite preview` and the host
- * serve them like anything in `public`). Nothing is copied into the repository, and the
- * transcoder always matches the three version of the loader.
+ * serve them like anything in `public`). Nothing is copied into the repository. PlayCanvas ships
+ * no transcoder of its own; three's build exposes the same `BASIS` module and `KTX2File` API
+ * that PlayCanvas's Basis worker calls (ADR 0010). When three leaves the dependencies, the
+ * transcoder must come from another installed package (see the ADR).
  */
 function basisTranscoder(): Plugin {
   const directory = path.dirname(

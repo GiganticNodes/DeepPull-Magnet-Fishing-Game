@@ -43,7 +43,7 @@ deep-pull/
 │   ├── runbooks/                 Season deployment, reveal, and publish procedures
 │   └── style-guide-3d.md         Palette, poly budgets, scale rules for assets
 ├── apps/
-│   └── web/                      Game client: Vite + React + React Three Fiber
+│   └── web/                      Game client: Vite + React + PlayCanvas (ADR 0010)
 ├── packages/
 │   ├── contracts/                Solidity + FHEVM, Hardhat 3 (modeled on the official FHEVM Hardhat 3 example)
 │   ├── game-data/                Single source of truth: items, lakes, odds, prices, upgrades, dialogue + codegen
@@ -87,7 +87,8 @@ deep-pull/
 ```
 apps/web/src/
 ├── app/            Providers (wagmi, React Query, Zama), routing, error boundaries, season instance selection
-├── scenes/         R3F scenes: world, town, lakes, interiors (shop, workshop, museum)
+├── engine/         PlayCanvas host, frame loop, cameras, Rapier physics, asset decoders, scene helpers (ADR 0010, see engine/PORTING.md)
+├── scenes/         3D scenes: world, town, lakes, interiors (shop, workshop, museum)
 ├── entities/       Vehicles, player character, characters, animals, magnets, containers
 ├── systems/        Driving, fishing flow, day and night cycle, weather, audio manager, input, tutorial
 ├── chain/          Contract calls, transaction state machines, session account, event subscriptions, presence feed
@@ -141,8 +142,8 @@ Versions below were checked on npm on November 11, 2026. Pin exact versions in `
 - Secrets are Hardhat configuration variables (`SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`), set once with `pnpm --filter @deeppull/contracts exec hardhat keystore set <NAME>`. They are stored encrypted outside the repository.
 
 ### 3.3 Client (`apps/web`, `packages/fhe-client`, `packages/ui`)
-- React 19 (React Three Fiber 9.8 accepts React 19.0 up to but not including 19.4), Vite (latest stable at scaffold time), React Three Fiber 9.8, drei 10.7, three 0.187.
-- Physics: `@react-three/rapier` 2.2. Vehicle control: `ecctrl` 2.x vehicle controller or Rapier `DynamicRayCastVehicleController`; decide once in an ADR.
+- React 19, Vite (latest stable at scaffold time), PlayCanvas 2.24.3 with `@playcanvas/react` 0.11.7 (ADR 0010). React renders the DOM screens and composes the scene; everything between React and the engine lives in `apps/web/src/engine/`. three.js, React Three Fiber, and drei are being removed: do not add new code on them.
+- Physics: Rapier through `@dimforge/rapier3d-compat` 0.19.2, stepped by `apps/web/src/engine/physics/` (fixed 1/60 s step, ADR 0010). Vehicle control: Rapier `DynamicRayCastVehicleController` (ADR 0006).
 - Wallet: wagmi 3 + viem 2. The session account is a viem local account (PRD section 13.4).
 - FHE: **`@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7.x**. `@zama-fhe/relayer-sdk` is deprecated and unsupported from November 6, 2026. Do not use it anywhere in the repository.
 - Sepolia relayer URL: `https://relayer.testnet.zama.org` (from the SDK chain presets; do not hard code it, use the preset).
@@ -328,7 +329,7 @@ In Blender press `N`, open the MCP for Blender tab, and click Start MCP Server. 
 ## 12. Code conventions
 
 - TypeScript `strict: true`, no `any`, no non null assertions without a comment explaining why.
-- React: function components, hooks, no class components. Keep R3F components free of business logic; logic lives in `systems/`, `chain/`, and `knowledge/`.
+- React: function components, hooks, no class components. Keep scene and entity components free of business logic; logic lives in `systems/`, `chain/`, and `knowledge/`.
 - Solidity: NatSpec on every external function, custom errors instead of revert strings, checks then effects then interactions, events for every public state change.
 - Naming: `PascalCase` components and contracts, `camelCase` functions and variables, `SCREAMING_SNAKE_CASE` constants, kebab case file names except React components.
 - Formatting: Prettier (TS, JSON, MD) and `prettier-plugin-solidity`. Lint must pass before commit.

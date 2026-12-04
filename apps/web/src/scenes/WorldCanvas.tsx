@@ -1,18 +1,16 @@
-import { LAKE_IDS } from '@deeppull/game-data';
-import { PerformanceMonitor, PerspectiveCamera } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Physics } from '@react-three/rapier';
+import { Vec3, type Entity } from 'playcanvas';
 import { Suspense, useCallback, useRef, useState } from 'react';
-import { ACESFilmicToneMapping, MathUtils, Vector3, type PerspectiveCamera as Camera } from 'three';
 
-import { initTextureSupport } from '../assets/loaders.ts';
+import { EngineCanvas } from '../engine/host/EngineCanvas.tsx';
+import { PerformanceMonitor } from '../engine/host/PerformanceMonitor.tsx';
+import { PerspectiveCamera } from '../engine/host/PerspectiveCamera.tsx';
+import { useEngine, useFrame } from '../engine/host/engine-context.ts';
+import { damp } from '../engine/math/scalar.ts';
+import { PHYSICS_STEP_SECONDS } from '../engine/physics/fixed-step.ts';
+import { Physics } from '../engine/physics/Physics.tsx';
 import { Animals } from '../entities/animals/Animals.tsx';
-import { PlayerRig } from '../entities/player/PlayerRig.tsx';
-import { VehicleRig } from '../entities/vehicles/VehicleRig.tsx';
-import { DebugProbe } from '../screens/debug/DebugProbe.tsx';
 import { useSettingsStore } from '../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../state/world-store.ts';
-import { AudioRig } from '../systems/audio/AudioRig.tsx';
 import {
   DPR_STEPS,
   declineBudget,
@@ -23,36 +21,30 @@ import {
 import { useReducedMotion } from '../systems/use-reduced-motion.ts';
 import { forwardOf, lakeSite, type Pose } from '../systems/world-layout.ts';
 import { tripPose } from '../systems/world-sync.ts';
-import { LakeArea } from './lake/LakeArea.tsx';
-import { SkyRig } from './sky/SkyRig.tsx';
-import { TownArea } from './town/TownArea.tsx';
-import { Region } from './world/Region.tsx';
-
-/** The physics world steps at a fixed rate, whatever the frame rate (ADR 0003). */
-const PHYSICS_STEP_SECONDS = 1 / 60;
+import { WORLD_COLORS } from './shared/materials.ts';
 
 function deviceDpr(): number {
   return typeof window === 'undefined' ? 1 : window.devicePixelRatio;
 }
 
 /**
- * Keeps the frame rate up (ADR 0003): when frames drop, drei's PerformanceMonitor reports a
+ * Keeps the frame rate up (ADR 0003): when frames drop, the performance monitor reports a
  * decline, and the world lowers the pixel ratio first, then the quality preset; when frames
  * recover, it raises them back in the reverse order, never above the player's setting. After
  * too many swings it stays where it is.
  */
 function AdaptiveBudget() {
-  const setDpr = useThree((state) => state.setDpr);
+  const engine = useEngine();
   const step = useRef(0);
   const settled = useRef(false);
 
   const apply = useCallback(
     (next: RenderBudget) => {
       step.current = next.dprStep;
-      setDpr(dprOf(next.dprStep, deviceDpr()));
+      engine.setPixelRatio(dprOf(next.dprStep, deviceDpr()));
       useWorldStore.getState().setQuality(next.quality);
     },
-    [setDpr],
+    [engine],
   );
   const current = (): RenderBudget => ({
     dprStep: step.current,
@@ -87,9 +79,10 @@ const VIEW_OFFSETS = {
 const CAMERA_DAMPING = 1.6;
 
 // Scratch vectors of the overview camera: one exists, and nothing here allocates per frame.
-const TARGET = new Vector3();
-const GOAL = new Vector3();
-const LOOK = new Vector3();
+const TARGET = new Vec3();
+const GOAL = new Vec3();
+const LOOK = new Vec3();
+const AT = new Vec3();
 
 /** The place the overview camera looks at now and the way it faces it. */
 function viewTarget(): { readonly pose: Pose; readonly kind: keyof typeof VIEW_OFFSETS } {
@@ -105,13 +98,12 @@ function viewTarget(): { readonly pose: Pose; readonly kind: keyof typeof VIEW_O
 }
 
 /**
- * A camera that shows something sensible before the rigs of Tasks 2 to 4 exist: Town from
- * above, a lake from behind its near shore, or the vehicle on the road. Later rigs take over
- * by mounting their own drei `PerspectiveCamera` with `makeDefault`; this one is the fallback
- * while none is mounted.
+ * A camera that shows something sensible while no rig has claimed the view: Town from above, a
+ * lake from behind its near shore, or the vehicle on the road. Rigs take over by mounting their
+ * own `PerspectiveCamera` with `makeDefault`; this one is the fallback while none is mounted.
  */
 function OverviewCamera() {
-  const camera = useRef<Camera>(null);
+  const camera = useRef<Entity | null>(null);
   const reducedMotion = useReducedMotion();
   const placed = useRef(false);
 
@@ -124,16 +116,18 @@ function OverviewCamera() {
     TARGET.set(pose.x, 0, pose.z);
     GOAL.set(pose.x - forward.x * back, up, pose.z - forward.z * back);
     if (reducedMotion || !placed.current) {
-      current.position.copy(GOAL);
+      AT.copy(GOAL);
       LOOK.copy(TARGET);
       placed.current = true;
     } else {
-      current.position.x = MathUtils.damp(current.position.x, GOAL.x, CAMERA_DAMPING, delta);
-      current.position.y = MathUtils.damp(current.position.y, GOAL.y, CAMERA_DAMPING, delta);
-      current.position.z = MathUtils.damp(current.position.z, GOAL.z, CAMERA_DAMPING, delta);
-      LOOK.x = MathUtils.damp(LOOK.x, TARGET.x, CAMERA_DAMPING, delta);
-      LOOK.z = MathUtils.damp(LOOK.z, TARGET.z, CAMERA_DAMPING, delta);
+      AT.copy(current.getPosition());
+      AT.x = damp(AT.x, GOAL.x, CAMERA_DAMPING, delta);
+      AT.y = damp(AT.y, GOAL.y, CAMERA_DAMPING, delta);
+      AT.z = damp(AT.z, GOAL.z, CAMERA_DAMPING, delta);
+      LOOK.x = damp(LOOK.x, TARGET.x, CAMERA_DAMPING, delta);
+      LOOK.z = damp(LOOK.z, TARGET.z, CAMERA_DAMPING, delta);
     }
+    current.setPosition(AT);
     current.lookAt(LOOK);
   });
 
@@ -146,53 +140,60 @@ export interface WorldCanvasProps {
 }
 
 /**
- * The 3D world behind the screens (open world plan): one canvas per ADR 0003, the physics
- * world, and one slot per area. Each slot is a component in its own folder that a later task
- * replaces; this file only composes them. Loaded lazily through `WorldLayer`, so three, React
- * Three Fiber, and Rapier stay out of the landing bundle.
+ * The 3D world behind the screens (open world plan): one PlayCanvas application per ADR 0003
+ * and ADR 0010, the physics world, and one slot per area. Each slot is a component in its own
+ * folder; this file only composes them. Loaded lazily through `WorldLayer`, so PlayCanvas and
+ * Rapier stay out of the landing bundle.
  *
- * | Slot | File | Task |
+ * The marked slots below are empty while the engine migration (ADR 0010) ports them; each
+ * porter mounts its components again at its own marked place, and nowhere else in this file.
+ * `Animals` draws nothing yet and needs no engine, so it stays mounted.
+ *
+ * | Slot | File | Porter |
  * | --- | --- | --- |
- * | `Region` | `scenes/world/Region.tsx` | 1 |
- * | `VehicleRig` | `entities/vehicles/VehicleRig.tsx` | 2 |
- * | `TownArea`, `PlayerRig` | `scenes/town/TownArea.tsx`, `entities/player/PlayerRig.tsx` | 3 |
- * | `LakeArea` (one per lake) | `scenes/lake/LakeArea.tsx` | 4 |
- * | `SkyRig`, `Animals` | `scenes/sky/SkyRig.tsx`, `entities/animals/Animals.tsx` | 5 |
- * | `AudioRig` | `systems/audio/AudioRig.tsx` | 6 |
- * | `DebugProbe` | `screens/debug/DebugProbe.tsx` | 7 |
+ * | `SkyRig` | `scenes/sky/SkyRig.tsx` | P1 |
+ * | `Region` | `scenes/world/Region.tsx` | P1 |
+ * | `TownArea` | `scenes/town/TownArea.tsx` | P2 |
+ * | `LakeArea` (one per lake, `LAKE_IDS`) | `scenes/lake/LakeArea.tsx` | P2 |
+ * | `PlayerRig` | `entities/player/PlayerRig.tsx` | P3 |
+ * | `VehicleRig` | `entities/vehicles/VehicleRig.tsx` | P4 |
+ * | `Animals` | `entities/animals/Animals.tsx` | P5 |
+ * | `AudioRig` | `systems/audio/AudioRig.tsx` | P5 |
+ * | `DebugProbe` | `screens/debug/DebugProbe.tsx` | P5 |
  */
 export function WorldCanvas({ paused }: WorldCanvasProps) {
   // Antialiasing is fixed when the context is created: off on a device that starts at low.
   const [antialias] = useState(() => useSettingsStore.getState().quality !== 'low');
   return (
-    <Canvas
+    <EngineCanvas
+      paused={paused}
+      antialias={antialias}
       dpr={[1, DPR_STEPS[0]]}
-      performance={{ min: 0.5 }}
-      shadows="percentage"
-      gl={{ antialias, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping }}
-      frameloop={paused ? 'never' : 'always'}
-      onCreated={({ gl }) => {
-        // The models carry KTX2 textures: the loaders learn the formats this renderer reads.
-        initTextureSupport(gl);
-      }}
+      toneMapping="aces"
+      clearColor={WORLD_COLORS.sky}
     >
       <AdaptiveBudget />
       <OverviewCamera />
-      <SkyRig />
+
+      {/* P1: SkyRig */}
+
       <Suspense fallback={null}>
         <Physics timeStep={PHYSICS_STEP_SECONDS} paused={paused}>
-          <Region />
-          <TownArea />
-          {LAKE_IDS.map((lakeId) => (
-            <LakeArea key={lakeId} lakeId={lakeId} />
-          ))}
-          <VehicleRig />
-          <PlayerRig />
+          {/* P1: Region */}
+
+          {/* P2: TownArea, then LakeArea per lake */}
+
+          {/* P4: VehicleRig */}
+
+          {/* P3: PlayerRig */}
         </Physics>
       </Suspense>
+
       <Animals />
-      <AudioRig />
-      <DebugProbe />
-    </Canvas>
+
+      {/* P5: AudioRig */}
+
+      {/* P5: DebugProbe */}
+    </EngineCanvas>
   );
 }

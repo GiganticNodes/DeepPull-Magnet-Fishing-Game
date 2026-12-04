@@ -1,17 +1,22 @@
 import {
   BoxGeometry,
   CapsuleGeometry,
-  CircleGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
-  MeshStandardMaterial,
+  Geometry,
   PlaneGeometry,
-} from 'three';
+  StandardMaterial,
+} from 'playcanvas';
+
+import { SharedMesh } from '../../engine/scene/shared-mesh.ts';
 
 /**
- * Geometries and materials shared by every placeholder of the world (ADR 0003): created once
- * per visit, never per mesh. Scale a mesh to size it; never change these geometries. Each one
- * has its origin at the base center (PRD 15.1), so a mesh at height 0 stands on the ground.
+ * Meshes and materials shared by every placeholder of the world (ADR 0003, ADR 0010): created
+ * once per visit, never per placement. Scale an entity to size it; never change these meshes.
+ * Each one has its origin at the base center (PRD 15.1), so a mesh at height 0 stands on the
+ * ground. The meshes are `SharedMesh`es, built on the graphics device that first draws them
+ * (`MeshEntity mesh={UNIT_BOX}` resolves them).
  */
 
 /** Colors of the placeholder world, close to the shared palette of the assets (PRD 15.1). */
@@ -30,40 +35,116 @@ export const WORLD_COLORS = {
   vehicles: ['#c8553d', '#3f7cac', '#d9a441', '#e07a2f'],
 } as const;
 
-const materials = new Map<string, MeshStandardMaterial>();
+/**
+ * three's `roughness: 0.95` in PlayCanvas terms: PlayCanvas materials take glossiness, which is
+ * one minus roughness.
+ */
+const PLACEHOLDER_GLOSS = 0.05;
 
-/** The flat shaded material of a color, shared by every mesh of that color. */
-export function flatMaterial(color: string): MeshStandardMaterial {
+/** A matte, non metallic, flat shaded material, as the placeholders had in three. */
+function placeholderMaterial(name: string): StandardMaterial {
+  const material = new StandardMaterial();
+  material.name = name;
+  material.useMetalness = true;
+  material.metalness = 0;
+  material.gloss = PLACEHOLDER_GLOSS;
+  material.flatShading = true;
+  return material;
+}
+
+const materials = new Map<string, StandardMaterial>();
+
+/**
+ * The flat shaded material of a color (`#rrggbb`, sRGB like three colors), shared by every mesh
+ * of that color.
+ */
+export function flatMaterial(color: string): StandardMaterial {
   let material = materials.get(color);
   if (material === undefined) {
-    material = new MeshStandardMaterial({
-      color,
-      flatShading: true,
-      roughness: 0.95,
-      metalness: 0,
-    });
+    material = placeholderMaterial(`flat-${color}`);
+    material.diffuse = new Color().fromString(color);
+    material.update();
     materials.set(color, material);
   }
   return material;
 }
 
-/** A material that takes its color from the vertices, for merged geometry of several colors. */
-export const VERTEX_COLOR_MATERIAL = new MeshStandardMaterial({
-  vertexColors: true,
-  flatShading: true,
-  roughness: 0.95,
-  metalness: 0,
-});
+/**
+ * A material that takes its color from the vertices, for merged geometry of several colors. The
+ * vertex colors are linear, as three's were: convert sRGB colors with `srgbToLinear`
+ * (`engine/math/color.ts`) before writing them into a `COLOR` stream.
+ */
+export const VERTEX_COLOR_MATERIAL = (() => {
+  const material = placeholderMaterial('vertex-color');
+  material.diffuseVertexColor = true;
+  material.update();
+  return material;
+})();
+
+/** Moves every vertex of a geometry up by `offset` meters. */
+function lifted<T extends Geometry>(geometry: T, offset: number): T {
+  const positions = geometry.positions;
+  if (positions === undefined) return geometry;
+  const moved = Array.from(positions);
+  for (let index = 1; index < moved.length; index += 3) moved[index] = (moved[index] ?? 0) + offset;
+  geometry.positions = moved;
+  return geometry;
+}
+
+/** A disc of `radius` in the XZ plane facing up, as a fan around its center. */
+function discGeometry(radius: number, segments: number): Geometry {
+  const geometry = new Geometry();
+  const positions = [0, 0, 0];
+  const normals = [0, 1, 0];
+  const uvs = [0.5, 0.5];
+  const indices: number[] = [];
+  for (let segment = 0; segment <= segments; segment += 1) {
+    const angle = (segment / segments) * Math.PI * 2;
+    const x = Math.cos(angle);
+    const z = Math.sin(angle);
+    positions.push(x * radius, 0, z * radius);
+    normals.push(0, 1, 0);
+    uvs.push(0.5 + x / 2, 0.5 - z / 2);
+    // Counter clockwise seen from above, so the face points up.
+    if (segment > 0) indices.push(0, segment + 1, segment);
+  }
+  geometry.positions = positions;
+  geometry.normals = normals;
+  geometry.uvs = uvs;
+  geometry.indices = indices;
+  return geometry;
+}
 
 /** A 1 meter cube standing on the ground. */
-export const UNIT_BOX = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+export const UNIT_BOX = SharedMesh.fromGeometry(
+  'unit-box',
+  () => new BoxGeometry({ yOffset: 0.5 }),
+);
 /** A 1 meter wide, 1 meter tall cylinder standing on the ground. */
-export const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0);
+export const UNIT_CYLINDER = SharedMesh.fromGeometry('unit-cylinder', () =>
+  lifted(new CylinderGeometry({ radius: 0.5, height: 1, heightSegments: 1, capSegments: 8 }), 0.5),
+);
 /** A 1 meter wide, 1 meter tall cone standing on the ground. */
-export const UNIT_CONE = new ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
+export const UNIT_CONE = SharedMesh.fromGeometry('unit-cone', () =>
+  lifted(
+    new ConeGeometry({
+      baseRadius: 0.5,
+      peakRadius: 0,
+      height: 1,
+      heightSegments: 1,
+      capSegments: 6,
+    }),
+    0.5,
+  ),
+);
 /** A capsule 1 meter tall and 0.5 meters wide standing on the ground: a person at scale 1.8. */
-export const UNIT_CAPSULE = new CapsuleGeometry(0.25, 0.5, 4, 8).translate(0, 0.5, 0);
+export const UNIT_CAPSULE = SharedMesh.fromGeometry('unit-capsule', () =>
+  lifted(new CapsuleGeometry({ radius: 0.25, height: 1, heightSegments: 4, sides: 8 }), 0.5),
+);
 /** A 1 meter square lying flat, facing up. */
-export const UNIT_PLANE = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+export const UNIT_PLANE = SharedMesh.fromGeometry(
+  'unit-plane',
+  () => new PlaneGeometry({ widthSegments: 1, lengthSegments: 1 }),
+);
 /** A disc 1 meter across lying flat, facing up. */
-export const UNIT_DISC = new CircleGeometry(0.5, 32).rotateX(-Math.PI / 2);
+export const UNIT_DISC = SharedMesh.fromGeometry('unit-disc', () => discGeometry(0.5, 32));

@@ -3,7 +3,7 @@ import { Suspense, lazy } from 'react';
 import { ErrorBoundary } from '../app/ErrorBoundary.tsx';
 import { DebugOverlay } from '../screens/debug/DebugOverlay.tsx';
 
-/** The world canvas in its own chunk: three, React Three Fiber, and Rapier load with it. */
+/** The world canvas in its own chunk: PlayCanvas and Rapier load with it (ADR 0010). */
 const WorldCanvas = lazy(() =>
   import('./WorldCanvas.tsx').then((module) => ({ default: module.WorldCanvas })),
 );

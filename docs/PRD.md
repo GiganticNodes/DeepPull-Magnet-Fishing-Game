@@ -1051,7 +1051,7 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 
 ### 13.1 Stack
 
-React 19, Vite, React Three Fiber 9.8, drei 10.7, three 0.187, `@react-three/rapier` 2.2, wagmi 3, viem 2, `@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7, TanStack Query 5, Zustand 5. Do not use `@zama-fhe/relayer-sdk` in the client (deprecated, unsupported from November 6, 2026).
+React 19, Vite, PlayCanvas 2.24 with `@playcanvas/react` 0.11, Rapier (`@dimforge/rapier3d-compat` 0.19) (ADR 0010), wagmi 3, viem 2, `@zama-fhe/sdk` and `@zama-fhe/react-sdk` 3.7, TanStack Query 5, Zustand 5. Do not use `@zama-fhe/relayer-sdk` in the client (deprecated, unsupported from November 6, 2026).
 
 ### 13.2 Scenes
 
@@ -1174,8 +1174,8 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 | 15 | Container contents | 24 models for the reveal animation and the museum | Custom |
 | 16 | Tools | Metal detector (3 levels), Bomb Disposal Kit, map case with the Torn Treasure Map | Custom |
 | 17 | Icons | 85 item icons, 12 animal icons, UI icons, rendered from models | Custom (rendered in Blender) |
-| 18 | Effects | Water shader (4 biome presets), ripples, cooldown murk, splash, bubbles, tier glow and sparkles, detector pulse, explosion, defusal puff, dust, rain | Three.js shaders and particles |
-| 19 | Sky and light | Day and night cycle, overcast, street lights | Three.js |
+| 18 | Effects | Water shader (4 biome presets), ripples, cooldown murk, splash, bubbles, tier glow and sparkles, detector pulse, explosion, defusal puff, dust, rain | PlayCanvas shaders and particles |
+| 19 | Sky and light | Day and night cycle, overcast, street lights | PlayCanvas |
 | 20 | Branding | Logo, favicon, X thumbnail, video cover | Custom 2D |
 
 ### 15.4 Production order
@@ -1197,7 +1197,7 @@ Assets are produced in the order a judge meets them, not by category. Each batch
 - **SFX**: ElevenLabs Text to Sound Effects on a paid plan (commercial license). Use `loop: true` for continuous sounds. Generate 3 to 4 variations for frequently played sounds and pick randomly at runtime.
 - **Music**: CC0 only: FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0. Eleven Music is not used unless the account is on the Pro plan or higher (Music terms restrict game use on lower plans).
 - **Processing**: FFmpeg `loudnorm`, MP3 output, recorded in `CREDITS.md`.
-- **Spatial audio**: Three.js `AudioListener` and `PositionalAudio` for world sounds (waterfall, animals, engines, crane).
+- **Spatial audio**: Web Audio panning positioned from the PlayCanvas scene (listener on the active camera) for world sounds (waterfall, animals, engines, crane).
 - **Prompt style**: one consistent descriptor for all SFX, for example "bright, clean, slightly cartoony, game ready".
 
 ### 16.2 Sound effects
