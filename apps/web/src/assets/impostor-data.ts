@@ -1,5 +1,5 @@
 /**
- * The JSON of a baked tree impostor (`/assets/impostors/<slot>.json`, written by
+ * The JSON of a baked impostor (a far tree or building) (`/assets/impostors/<slot>.json`, written by
  * `tools/asset-pipeline/src/impostor/impostors.ts`): the view layout of its atlas, the sphere
  * every view frames, the box of the model, and the names of its two KTX2 atlases. The far band of
  * the region draws the picture from it (`scenes/world/impostor/`). Pure: the parser checks every
@@ -30,6 +30,11 @@ export interface ImpostorData {
   /** File names of the atlases, next to the JSON. */
   readonly albedo: string;
   readonly normal: string;
+  /**
+   * The atlas of the light the model emits (lit windows at night), only for a model whose
+   * material emits any.
+   */
+  readonly emissive?: string;
 }
 
 /** The layout version this client draws. */
@@ -109,5 +114,6 @@ export function parseImpostorData(json: unknown, slot: string): ImpostorData {
     alphaCutoff: Math.min(1, Math.max(0, finite(json.alphaCutoff, 'alphaCutoff'))),
     albedo: fileName(json.albedo, 'albedo'),
     normal: fileName(json.normal, 'normal'),
+    ...(json.emissive === undefined ? {} : { emissive: fileName(json.emissive, 'emissive') }),
   };
 }

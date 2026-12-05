@@ -22,9 +22,17 @@ export interface ChaseRig {
 /** Field of view at rest, in degrees. */
 export const CHASE_FOV = 55;
 /** Field of view at top speed: a slightly wider view sells the speed. Not with reduced motion. */
-export const CHASE_FOV_AT_SPEED = 60;
+export const CHASE_FOV_AT_SPEED = 62;
 /** How fast the camera glides to its place behind the vehicle; higher is snappier. */
 export const CHASE_POSITION_DAMPING = 5;
+/**
+ * The eased camera trails its place by about `speed / damping`: past this lag, meters, it
+ * stiffens, so that it keeps up at the top speed instead of falling far behind.
+ */
+export const CHASE_MAX_LAG_METERS = 2.5;
+/** How much farther back and higher the camera sits at the top speed, meters. */
+export const CHASE_PULL_BACK_METERS = 1.8;
+export const CHASE_PULL_UP_SHARE = 0.25;
 /** How fast the camera turns after the vehicle. */
 export const CHASE_HEADING_DAMPING = 3;
 /** The camera never goes lower than this above the ground under it. */
@@ -50,9 +58,29 @@ export function dampAngle(current: number, target: number, lambda: number, delta
   return current + angleBetween(current, target) * (1 - Math.exp(-lambda * delta));
 }
 
+/** Share of the top speed, 0 to 1, eased so that town speeds barely change the view. */
+function speedShare(speed: number, topSpeed: number): number {
+  if (topSpeed <= 0) return 0;
+  const share = Math.min(1, Math.abs(speed) / topSpeed);
+  return share * share * (3 - 2 * share);
+}
+
 /** The field of view at a speed. */
 export function chaseFov(speed: number, topSpeed: number, reducedMotion: boolean): number {
   if (reducedMotion || topSpeed <= 0) return CHASE_FOV;
-  const share = Math.min(1, Math.abs(speed) / topSpeed);
-  return CHASE_FOV + (CHASE_FOV_AT_SPEED - CHASE_FOV) * share;
+  return CHASE_FOV + (CHASE_FOV_AT_SPEED - CHASE_FOV) * speedShare(speed, topSpeed);
+}
+
+/** How fast the camera glides at a speed: `CHASE_POSITION_DAMPING`, stiffer when fast. */
+export function chaseDamping(speed: number): number {
+  return Math.max(CHASE_POSITION_DAMPING, Math.abs(speed) / CHASE_MAX_LAG_METERS);
+}
+
+/**
+ * How much farther back the camera sits at a speed, meters (and `CHASE_PULL_UP_SHARE` of it
+ * higher): the road ahead opens up as the vehicle gathers speed. Never with reduced motion.
+ */
+export function chasePullBack(speed: number, topSpeed: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 0;
+  return CHASE_PULL_BACK_METERS * speedShare(speed, topSpeed);
 }

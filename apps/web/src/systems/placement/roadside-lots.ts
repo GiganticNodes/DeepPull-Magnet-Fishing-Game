@@ -16,7 +16,7 @@ import {
   type TownBuildingId,
 } from '../../scenes/town/town-layout.ts';
 import { groundHeight } from '../terrain/ground.ts';
-import { fencePanels, lampPosts, roadSigns, roadsideLampPose } from '../terrain/furniture.ts';
+import { fenceLinePanels, lampPosts, roadSigns, roadsideLampPose } from '../terrain/furniture.ts';
 import { createRandom, type Random } from '../terrain/random.ts';
 import {
   areaAt,
@@ -31,6 +31,8 @@ import {
   type Place,
   type Pose,
 } from '../world-layout.ts';
+import { fixedAccessZones, stripOutline } from './access.ts';
+import { DRESSING_BOXES } from './dressing-models.ts';
 import { outlineGap, type GroundSpot } from './footing.ts';
 import { SETTLEMENTS, type Settlement, type SettlementStyle } from './settlements.ts';
 
@@ -39,13 +41,19 @@ import { SETTLEMENTS, type Settlement, type SettlementStyle } from './settlement
  * road a few meters back from its edge, in rows with gaps, each with what a lived-in lot has:
  * a driveway with a parked car, a garden fence or a hedge, bushes by the porch, a tree behind
  * the house, street lamps on Town's streets, a stall and a muddy yard on farms, a tent by a
- * forest cabin. The fuel stop has a filling station and a repair garage; each settlement outside
- * Town has a direction sign at both ends. Only shipped models are used (`LOT_MODELS`).
+ * forest cabin. The fuel stop has a filling station and a repair garage. Direction signposts
+ * stand only at junctions (`signposts.ts`), never along a settlement's straight road. Only
+ * shipped models are used (`LOT_MODELS`).
  *
  * Pure and deterministic: every client builds the same lots from the settlement seeds. Lots
  * never stand on a road, the bridge, a channel, a lake area or its water, another lot, or what
  * Town already holds (its buildings, paths, square, lamps, benches, people, parking, animals);
- * their props keep clear of the lamps, fences, and signs along the roads. Every building stands
+ * their props keep clear of the lamps, fences, and signs along the roads. A lot's ways in (its
+ * footpath and driveway, `access.ts`) run clear from the road to the door and the parked car: a
+ * lot whose ways in would cross a lamp, a sign, or another lot's piece moves along the road, and
+ * nothing placed after it stands in them; the road fence line yields to them instead (the fences
+ * open there, `road-fences.ts`). Nothing stands in the fixed ways in either (Town's paths and
+ * parking, the junction mouths). Every building stands
  * level on its footing: the settlements' roadside is graded flat (`settlements.ts`), and a lot
  * whose ground still varies more than `FOOTING_SPREAD_METERS` is skipped. The scene draws the
  * lots (`scenes/world/RoadsideLots.tsx`), collides with them (`RoadsideSolids.tsx`), the maps
@@ -72,7 +80,6 @@ export const LOT_MODELS = [
   'tree-palm',
   'bench',
   'lamp-post',
-  'sign-direction',
   'mud-patch',
   'camping-tent',
   'campfire',
@@ -148,17 +155,10 @@ export const LOT_MODEL_BOXES: Readonly<Record<LotModelId, LotModelBox>> = {
   'tree-broadleaf': { minX: -0.6, maxX: 0.6, minZ: -0.6, maxZ: 0.6, height: 8, kind: 'tree' },
   'tree-conifer': { minX: -0.6, maxX: 0.6, minZ: -0.6, maxZ: 0.6, height: 11, kind: 'tree' },
   'tree-palm': { minX: -0.5, maxX: 0.5, minZ: -0.5, maxZ: 0.5, height: 9.5, kind: 'tree' },
-  bench: { minX: -0.89, maxX: 0.89, minZ: -0.56, maxZ: 0.47, height: 1.2, kind: 'prop' },
+  // The same bench as the dressing places, measured once (`bench-size.test.ts`).
+  bench: { ...DRESSING_BOXES.bench, kind: 'prop' },
   // A lamp by its plinth: its arm (+X, up to 1.23 m) reaches over the road above head height.
   'lamp-post': { minX: -0.46, maxX: 0.46, minZ: -0.46, maxZ: 0.46, height: 3.99, kind: 'prop' },
-  'sign-direction': {
-    minX: -0.91,
-    maxX: 0.97,
-    minZ: -0.85,
-    maxZ: 0.15,
-    height: 2.56,
-    kind: 'prop',
-  },
   'mud-patch': { minX: -1.48, maxX: 1.51, minZ: -1.07, maxZ: 1.04, height: 0.3, kind: 'prop' },
   'camping-tent': { minX: -0.96, maxX: 0.96, minZ: -0.99, maxZ: 1, height: 1.34, kind: 'prop' },
   campfire: { minX: -0.96, maxX: 0.96, minZ: -0.68, maxZ: 0.51, height: 1.5, kind: 'prop' },
@@ -228,8 +228,13 @@ const RETRY_METERS = 5;
 const LAMP_SPACING_METERS = 16;
 /** Lot fences run this far back from the road edge at least. */
 const MIN_FENCE_LINE_METERS = 1.3;
-/** Where a road is fenced (`fencePanels`), lots stand behind the fence. */
+/** Where a road is fenced (`fenceLinePanels`), lots stand behind the fence. */
 const FENCED_SETBACK_METERS = 7;
+/**
+ * A lot's street lamp stands this far from the middle of its driveway, across the way out: the
+ * driveway's half width, the lamp's plinth, and the gap props keep from a way in.
+ */
+const LAMP_BESIDE_DRIVEWAY = 1.8 + 0.46 + PROP_GAP_METERS;
 
 interface StylePlan {
   /** The houses of the style and their odds. */
@@ -539,10 +544,12 @@ interface Obstacle {
   readonly extent: Extent;
   /** Buildings keep a wider gap to buildings than props do. */
   readonly building: boolean;
+  /** The road fence line: it opens at a lot's ways in, so they may cross it. */
+  readonly yields: boolean;
 }
 
-function obstacle(outline: readonly GroundSpot[], building = false): Obstacle {
-  return { outline, extent: extentOf(outline), building };
+function obstacle(outline: readonly GroundSpot[], building = false, yields = false): Obstacle {
+  return { outline, extent: extentOf(outline), building, yields };
 }
 
 /** Obstacles by the cells of a grid they touch. */
@@ -631,9 +638,11 @@ function fixedObstacles(): Obstacle[] {
     const home = homeOf(herd);
     items.push(obstacle(disc(home.x, home.z, herd.radius + 2, 16)));
   }
+  // The fixed ways in: Town's paths and parking, the junction mouths.
+  for (const zone of fixedAccessZones()) items.push(obstacle(zone.outline));
   // The road furniture: lamps, fence panels, signs.
   for (const lamp of lampPosts()) items.push(obstacle(disc(lamp.x, lamp.z, 0.6)));
-  for (const panel of fencePanels()) {
+  for (const panel of fenceLinePanels()) {
     const forward = forwardOf(panel.heading);
     items.push(
       obstacle(
@@ -646,6 +655,8 @@ function fixedObstacles(): Obstacle[] {
           0.6,
           panel.length,
         ),
+        false,
+        true,
       ),
     );
   }
@@ -689,17 +700,21 @@ function lampSpots(): Place[] {
 class Placed {
   readonly grid = new ObstacleGrid();
   readonly lamps: Place[] = lampSpots();
-  readonly fences = fencePanels();
+  readonly fences = fenceLinePanels();
 
   constructor() {
     for (const item of fixedObstacles()) this.grid.add(item);
   }
 
-  /** True when an outline keeps its gap from everything placed. */
-  clear(outline: readonly GroundSpot[], building: boolean): boolean {
+  /**
+   * True when an outline keeps its gap from everything placed; a way in (`access`) may cross the
+   * road fence line, which opens for it.
+   */
+  clear(outline: readonly GroundSpot[], building: boolean, access = false): boolean {
     const extent = extentOf(outline);
     const reach = building ? BUILDING_GAP_METERS : PROP_GAP_METERS;
     for (const other of this.grid.near(extent, reach)) {
+      if (access && other.yields) continue;
       const gap = building && other.building ? BUILDING_GAP_METERS : PROP_GAP_METERS;
       if (
         extent.minX - gap > other.extent.maxX ||
@@ -881,6 +896,36 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
   // The building's middle along the lot, shifted away from the driveway.
   const bx = -ds * (driveway / 2) - (box.minX + box.maxX) / 2;
   const frontZ = -setback;
+  const left = bx + box.minX;
+  const right = bx + box.maxX;
+  const houseSide = ds > 0 ? right : left;
+  const yardSide = ds > 0 ? left : right;
+  const special = draw.model === 'fuel-station' || draw.model === 'workshop-garage';
+
+  // The paving, laid out first: its ways in must run clear from the road to the door and the
+  // car before anything of the lot stands (`access.ts`).
+  const pavings: LotPaving[] = [];
+  if (special) {
+    // The forecourt of the fuel station and the apron of the garage: paved up to the road.
+    pavings.push(paving(frame, 'forecourt', bx, 0.3, frontZ - depth * 0.6, width + 2));
+  } else {
+    // The footpath from the road to the door.
+    pavings.push(paving(frame, 'path', bx, 0.3, frontZ + 0.2, 1.3));
+  }
+  // The driveway with the car, beside the house.
+  const carX = draw.car === undefined ? undefined : houseSide + ds * (driveway / 2);
+  const carBox = draw.car === undefined ? undefined : boxOf(draw.car);
+  const carLength = carBox === undefined ? 0 : carBox.maxZ - carBox.minZ;
+  const carZ = frontZ - 0.6 - carLength / 2;
+  const drivewayPaving =
+    carX === undefined
+      ? undefined
+      : paving(frame, plan.paving, carX, 0.3, carZ - carLength / 2 - 0.8, special ? 3.6 : 3);
+  const ways = [...pavings, ...(drivewayPaving === undefined ? [] : [drivewayPaving])].map(
+    (strip) => stripOutline(strip, strip.width, strip.length),
+  );
+  if (!ways.every((way) => placed.clear(way, false, true))) return undefined;
+
   const building = tryPiece(placed, draw.model, at(bx, frontZ - box.maxZ));
   if (building === undefined) return undefined;
 
@@ -890,40 +935,21 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
     if (piece !== undefined) props.push(piece);
     return piece;
   };
-  const pavings: LotPaving[] = [];
-  const left = bx + box.minX;
-  const right = bx + box.maxX;
-  const houseSide = ds > 0 ? right : left;
-  const yardSide = ds > 0 ? left : right;
-  const special = draw.model === 'fuel-station' || draw.model === 'workshop-garage';
-
-  // The forecourt of the fuel station and the apron of the garage: paved up to the road.
-  if (special) {
-    pavings.push(paving(frame, 'forecourt', bx, 0.3, frontZ - depth * 0.6, width + 2));
-  } else {
-    // The footpath from the road to the door.
-    pavings.push(paving(frame, 'path', bx, 0.3, frontZ + 0.2, 1.3));
-  }
-
-  // The driveway with the car, beside the house.
-  let carX: number | undefined;
-  if (draw.car !== undefined) {
-    carX = houseSide + ds * (driveway / 2);
-    const car = boxOf(draw.car);
-    const length = car.maxZ - car.minZ;
-    const carZ = frontZ - 0.6 - length / 2;
+  // The car on its driveway; the driveway is paved only under a parked car.
+  if (draw.car !== undefined && carX !== undefined && drivewayPaving !== undefined) {
     const parked = add(draw.car, at(carX, carZ, frame.heading + (draw.carTurned ? Math.PI : 0)));
-    if (parked !== undefined) {
-      const end = carZ - length / 2 - 0.8;
-      pavings.push(paving(frame, plan.paving, carX, 0.3, end, special ? 3.6 : 3));
-    }
+    if (parked !== undefined) pavings.push(drivewayPaving);
+  }
+  // Nothing placed from here on stands in a way in: the lot's own props, the lots after it.
+  for (const strip of pavings) {
+    placed.grid.add(obstacle(stripOutline(strip, strip.width, strip.length)));
   }
 
   // Street lamps on Town's streets, their arms reaching over the road. A lamp stands where
   // every street lamp does (`roadsideLampPose`): measured from the road's own center line and
   // edge at its place, not from the lot's turned frame, so it keeps its setback on a bend.
   if (plan.lamps) {
-    const lampX = carX === undefined ? yardSide - ds * 0.6 : carX - ds * 2.2;
+    const lampX = carX === undefined ? yardSide - ds * 0.6 : carX - ds * LAMP_BESIDE_DRIVEWAY;
     // The lot's X runs against the way of travel on the right of the road, along it on the left.
     const street = roadsideLampPose(settlement.lakeId, meters - side * lampX, side);
     if (placed.lampClear(street.x, street.z)) {
@@ -1029,32 +1055,8 @@ function sideLots(settlement: Settlement, side: 1 | -1, placed: Placed): Roadsid
   return lots;
 }
 
-/** Where a settlement's direction signs stand: before it, facing the traffic coming in. */
-const SIGN_BEFORE_METERS = 10;
-const SIGN_SETBACK_METERS = 1.8;
-
-function settlementSigns(settlement: Settlement, placed: Placed): LotPiece[] {
-  if (settlement.style === 'town') return [];
-  const signs: LotPiece[] = [];
-  for (const [meters, side, facingTown] of [
-    [settlement.from - SIGN_BEFORE_METERS, 1, true],
-    [settlement.to + SIGN_BEFORE_METERS, -1, false],
-  ] as const) {
-    const frame = lotFrame(settlement.lakeId, meters, side, 0);
-    const spot = localToWorld(frame, 0, -SIGN_SETBACK_METERS);
-    const road = pointAlong(settlement.lakeId, meters).heading;
-    const piece = tryPiece(placed, 'sign-direction', {
-      ...spot,
-      heading: road + (facingTown ? Math.PI : 0),
-    });
-    if (piece !== undefined) signs.push(piece);
-  }
-  return signs;
-}
-
 interface Built {
   readonly lots: readonly RoadsideLot[];
-  readonly signs: readonly LotPiece[];
 }
 
 let built: Built | undefined;
@@ -1063,23 +1065,16 @@ function build(): Built {
   if (built !== undefined) return built;
   const placed = new Placed();
   const lots: RoadsideLot[] = [];
-  const signs: LotPiece[] = [];
   for (const settlement of SETTLEMENTS) {
-    signs.push(...settlementSigns(settlement, placed));
     for (const side of settlement.sides) lots.push(...sideLots(settlement, side, placed));
   }
-  built = { lots, signs };
+  built = { lots };
   return built;
 }
 
 /** Every lot along the roads, settlement by settlement. */
 export function roadsideLots(): readonly RoadsideLot[] {
   return build().lots;
-}
-
-/** The direction signs at the ends of the settlements outside Town. */
-export function settlementSignPieces(): readonly LotPiece[] {
-  return build().signs;
 }
 
 /**
@@ -1117,12 +1112,9 @@ export function townLampPieces(): readonly LotPiece[] {
 
 let pieces: readonly LotPiece[] | undefined;
 
-/** Every model standing on the lots and at the settlements: buildings, props, and signs. */
+/** Every model standing on the lots: buildings and props. */
 export function roadsidePieces(): readonly LotPiece[] {
-  pieces ??= [
-    ...roadsideLots().flatMap((lot) => [lot.building, ...lot.props]),
-    ...settlementSignPieces(),
-  ];
+  pieces ??= roadsideLots().flatMap((lot) => [lot.building, ...lot.props]);
   return pieces;
 }
 
@@ -1145,7 +1137,6 @@ function yardGrid(): ObstacleGrid {
     grid.add(obstacle(lot.yard));
     for (const piece of [lot.building, ...lot.props]) grid.add(obstacle(piece.outline));
   }
-  for (const sign of settlementSignPieces()) grid.add(obstacle(sign.outline));
   clearGrid = grid;
   return grid;
 }

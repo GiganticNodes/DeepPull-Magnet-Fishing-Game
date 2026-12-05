@@ -1,0 +1,283 @@
+/*
+ * Fishing in the world (docs/style-guide-ui.md, Layout): a few short lines at the bottom center
+ * over the water, never catching a click, and a small bar at the bottom right with the magnets
+ * and the detector and maps. The water stays in view.
+ */
+
+.dp-fishing-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 72px);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-1);
+  width: min(520px, calc(100vw - 2 * var(--dp-space-4)));
+  translate: -50% 0;
+  pointer-events: none;
+  text-align: center;
+}
+
+.dp-fishing-hud__line,
+.dp-fishing-hud__hint,
+.dp-fishing-hud__notice,
+.dp-fishing-hud__setup {
+  margin: 0;
+  padding: var(--dp-space-1) var(--dp-space-3);
+  border-radius: var(--dp-radius);
+  background: rgb(22 48 47 / 72%);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
+}
+
+.dp-fishing-hud__hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--dp-space-1) var(--dp-space-3);
+  color: var(--dp-haze);
+  font-size: var(--dp-text-xs);
+}
+
+.dp-fishing-hud__hint-part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dp-space-1);
+  white-space: nowrap;
+}
+
+.dp-fishing-hud__key {
+  min-width: 20px;
+  padding: 1px var(--dp-space-1);
+  border: 1px solid var(--dp-haze);
+  border-radius: 2px;
+  color: var(--dp-reed);
+  font: var(--dp-weight-strong) var(--dp-text-xs) / 1.2 var(--dp-font);
+  text-align: center;
+}
+
+.dp-fishing-hud__or {
+  margin: 0 2px;
+  color: var(--dp-haze);
+}
+
+.dp-fishing-hud__line--why {
+  color: var(--dp-brass);
+}
+
+/* A throw that was refused: louder than the quiet lines, with a short shake. */
+.dp-fishing-hud__line--refused {
+  padding: var(--dp-space-2) var(--dp-space-4);
+  border-left: 3px solid var(--dp-rust);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font-size: var(--dp-text-md);
+  font-weight: var(--dp-weight-strong);
+  animation: dp-fishing-refused 360ms var(--dp-ease-out);
+}
+
+@keyframes dp-fishing-refused {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  25% {
+    translate: -6px 0;
+  }
+
+  50% {
+    translate: 5px 0;
+  }
+
+  75% {
+    translate: -3px 0;
+  }
+}
+
+.dp-fishing-hud__line--error {
+  color: var(--dp-rust);
+  background: var(--dp-surface);
+}
+
+.dp-fishing-hud__notice,
+.dp-fishing-hud__setup {
+  position: fixed;
+  top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 56px);
+  left: 50%;
+  z-index: 45;
+  max-width: min(420px, calc(100vw - 2 * var(--dp-space-4)));
+  translate: -50% 0;
+  pointer-events: none;
+  font-size: var(--dp-text-md);
+}
+
+.dp-fishing-hud__setup {
+  top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 96px);
+}
+
+.dp-fishing-hud__arc {
+  width: 96px;
+  height: 52px;
+  opacity: 0;
+  transition: opacity var(--dp-motion-quick) var(--dp-ease-out);
+}
+
+.dp-fishing-hud__arc[data-shown='true'] {
+  opacity: 1;
+}
+
+.dp-fishing-hud__arc-back,
+.dp-fishing-hud__arc-fill {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 7;
+}
+
+.dp-fishing-hud__arc-back {
+  stroke: rgb(22 48 47 / 70%);
+}
+
+.dp-fishing-hud__arc-fill {
+  stroke: var(--dp-brass);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.dp-fishing-hud__toast {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  max-width: 100%;
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border-left: 3px solid var(--dp-reed);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
+  text-align: left;
+}
+
+.dp-fishing-hud__toast strong {
+  display: block;
+  font-size: var(--dp-text-md);
+}
+
+.dp-fishing-hud__toast[data-tier='junk'] {
+  border-left-color: var(--dp-tier-junk);
+}
+
+.dp-fishing-hud__toast[data-tier='uncommon'] {
+  border-left-color: var(--dp-tier-uncommon);
+}
+
+.dp-fishing-hud__toast[data-tier='rare'] {
+  border-left-color: var(--dp-tier-rare);
+}
+
+.dp-fishing-hud__toast[data-tier='epic'] {
+  border-left-color: var(--dp-tier-epic);
+}
+
+.dp-fishing-hud__toast[data-tier='legendary'] {
+  border-left-color: var(--dp-tier-legendary);
+}
+
+.dp-fishing-hud__detail {
+  display: block;
+  color: var(--dp-haze);
+}
+
+.dp-fishing-hud__bar {
+  position: fixed;
+  right: max(var(--dp-space-4), env(safe-area-inset-right));
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 8px);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--dp-space-2);
+  max-width: min(300px, calc(100vw - 2 * var(--dp-space-4)));
+}
+
+.dp-fishing-hud__magnets {
+  display: flex;
+  gap: var(--dp-space-1);
+}
+
+.dp-fishing-hud__chip {
+  min-height: 32px;
+  padding: 0 var(--dp-space-3);
+  border: 1px solid var(--dp-shoal);
+  border-radius: var(--dp-radius);
+  background: rgb(22 48 47 / 80%);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  cursor: pointer;
+}
+
+.dp-fishing-hud__chip[aria-pressed='true'],
+.dp-fishing-hud__chip[aria-expanded='true'] {
+  border-color: var(--dp-brass);
+  color: var(--dp-brass);
+}
+
+.dp-fishing-hud__chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.dp-fishing-hud__chip:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-fishing-hud__note {
+  color: var(--dp-haze);
+  font: var(--dp-weight-text) var(--dp-text-xs) / var(--dp-leading) var(--dp-font);
+}
+
+.dp-fishing-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--dp-space-2);
+  padding: var(--dp-space-2) var(--dp-space-3);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
+}
+
+.dp-fishing-tools__error {
+  color: var(--dp-rust);
+}
+
+@media (pointer: coarse) {
+  .dp-fishing-hud__bar {
+    bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 200px);
+  }
+
+  .dp-fishing-hud__chip {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  /* A touch screen has its throw button: no keys to name. */
+  .dp-fishing-hud__key,
+  .dp-fishing-hud__or {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-fishing-hud__arc {
+    transition: none;
+  }
+
+  .dp-fishing-hud__line--refused {
+    animation: none;
+  }
+}

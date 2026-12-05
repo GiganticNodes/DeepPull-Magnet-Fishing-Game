@@ -138,11 +138,113 @@ const FOG_WHITE = hex(0xdfe3e2);
 
 /** The sun's light at full height, in three's units (the placeholder sky's 2.4). */
 const SUN_INTENSITY = 2.4;
-/** Moonlight: enough to read the shapes of the world. */
-const MOON_INTENSITY = 0.5;
-/** The hemisphere light by day and by night (three's units). */
+/** The hemisphere light by day (three's units). */
 const HEMISPHERE_DAY = 1.1;
-const HEMISPHERE_NIGHT = 0.55;
+
+/**
+ * The light of the night, in one place (PRD 5.3): how bright the moon is, how much of it the
+ * clouds and the rain let through, and the least sky light the world ever gets, so the road
+ * edge, the fences, and the lake shore read at 30 to 50 m without a lamp or the headlamps, in
+ * any weather from dusk to dawn. The night stays a night: the moonlight and the sky light lean
+ * to a cool blue, and a street lamp is still many times brighter and warmer than either.
+ */
+export const NIGHT_LIGHT = {
+  /** The moon's light on a clear night (three's units). */
+  moon: 1.0,
+  /** Share of the moonlight a full overcast swallows (the sun loses `SUN_CLOUD_LOSS`). */
+  moonCloudLoss: 0.5,
+  /** Share of what is left that a downpour swallows (the sun loses `SUN_RAIN_LOSS`). */
+  moonRainLoss: 0.35,
+  /** The hemisphere light at night (three's units). */
+  hemisphere: 0.9,
+  /** The moonlit blue the sky half of the hemisphere leans to at night, by `skyTintShare`. */
+  skyTint: hex(0x3c4f80),
+  skyTintShare: 0.45,
+  /**
+   * The least sky light at full night, as `ambientLevel` measures it (the linear luma of the
+   * sky half times the hemisphere intensity over pi): about a third of the clear moonlight, so
+   * the shade of a wall or a tree is never black.
+   */
+  ambientFloor: 0.036,
+  /**
+   * The least light at full night on a surface facing up, sky light and moonlight together
+   * (`ambientLevel` plus `moonLevel`): the sky light makes up what the moon does not give, at
+   * the twilight swap of the sun for the moon, under clouds, and in rain.
+   */
+  floor: 0.085,
+  /**
+   * The sky half is lifted to the floor toward this pale moonlit blue (the color of a moonlit
+   * cloud cover) before its intensity is raised: a lighter color brightens the sky light
+   * without making it a grey day, and the water, which reads the sky's display color
+   * (`water-look.ts`), follows it in proportion.
+   */
+  floorSky: hex(0x7d93c4),
+} as const;
+
+/** Shares of the sunlight the clouds and the rain swallow. */
+const SUN_CLOUD_LOSS = 0.72;
+const SUN_RAIN_LOSS = 0.65;
+
+/** sRGB to linear light, one channel. */
+function linearOf(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+/**
+ * The sky light a surface facing up gets from the hemisphere of a look, as the environment
+ * bakes it (`environment-radiance.ts`: the sky half's linear color times the intensity over pi),
+ * as a linear luma.
+ */
+export function ambientLevel(look: Pick<SkyLook, 'hemisphereSky' | 'hemisphereIntensity'>): number {
+  return (linearLuma(look.hemisphereSky) * look.hemisphereIntensity) / Math.PI;
+}
+
+/**
+ * The direct light a surface facing up gets from the sun or the moon of a look, as a linear
+ * luma: the light's linear strength (three's intensity over pi, `lightIntensity` of
+ * `scene-look.ts`) times its color, at the height it shines from.
+ */
+export function moonLevel(
+  look: Pick<SkyLook, 'lightColor' | 'lightIntensity' | 'lightDirection'>,
+): number {
+  const height = Math.max(0, look.lightDirection[1]);
+  return (look.lightIntensity / Math.PI) * linearLuma(look.lightColor) * height;
+}
+
+// Scratch of `liftSkyLight`.
+const LIFT_FROM: Rgb = [0, 0, 0];
+
+/**
+ * Raises the sky light of `out` to `floor` (`ambientLevel`) when it is under it: the sky half
+ * moves toward `NIGHT_LIGHT.floorSky` just as far as needed, and only past that color does the
+ * intensity grow. Continuous in every input, so the light never jumps.
+ */
+function liftSkyLight(out: SkyLook, floor: number): void {
+  if (floor <= 0 || ambientLevel(out) >= floor) return;
+  copyRgb(out.hemisphereSky, LIFT_FROM);
+  copyRgb(NIGHT_LIGHT.floorSky, out.hemisphereSky);
+  const full = ambientLevel(out);
+  if (full <= floor) {
+    if (full > 0) out.hemisphereIntensity *= floor / full;
+    return;
+  }
+  // The share of the way to the floor's color that meets the floor: the level grows with it.
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 18; step += 1) {
+    const middle = (low + high) / 2;
+    copyRgb(LIFT_FROM, out.hemisphereSky);
+    mixInto(out.hemisphereSky, NIGHT_LIGHT.floorSky, middle);
+    if (ambientLevel(out) < floor) low = middle;
+    else high = middle;
+  }
+  copyRgb(LIFT_FROM, out.hemisphereSky);
+  mixInto(out.hemisphereSky, NIGHT_LIGHT.floorSky, high);
+}
+
+function linearLuma(color: Readonly<Rgb>): number {
+  return 0.2126 * linearOf(color[0]) + 0.7152 * linearOf(color[1]) + 0.0722 * linearOf(color[2]);
+}
 
 function gradientInto(keys: readonly ColorKey[], degrees: number, out: Rgb): void {
   const first = keys[0];
@@ -246,10 +348,14 @@ export function skyLookAt(
     out.lightDirection[1] = -out.lightDirection[1];
     out.lightDirection[2] = -out.lightDirection[2];
     copyRgb(MOON_COLOR, out.lightColor);
-    out.lightIntensity = MOON_INTENSITY * smoothstep(-3, -12, elevation);
+    out.lightIntensity = NIGHT_LIGHT.moon * smoothstep(-3, -12, elevation);
   }
-  // Clouds swallow most of the direct light; rain nearly all of it.
-  out.lightIntensity *= (1 - 0.72 * overcast) * (1 - 0.65 * shade);
+  // Clouds swallow most of the sunlight and rain nearly all of it. The moonlight reaches the
+  // ground through thin night clouds better, so a cloudy night keeps its shapes.
+  const night = 1 - daylight;
+  const cloudLoss = SUN_CLOUD_LOSS + (NIGHT_LIGHT.moonCloudLoss - SUN_CLOUD_LOSS) * night;
+  const rainLoss = SUN_RAIN_LOSS + (NIGHT_LIGHT.moonRainLoss - SUN_RAIN_LOSS) * night;
+  out.lightIntensity *= (1 - cloudLoss * overcast) * (1 - rainLoss * shade);
   // A grey sky turns the warm light white, and rain drains the color out of it.
   mixInto(out.lightColor, OVERCAST_DAY, 0.5 * overcast * daylight);
   desaturate(out.lightColor, 0.6 * shade);
@@ -267,7 +373,6 @@ export function skyLookAt(
   copyRgb(out.skyColor, out.fogColor);
 
   // The fog closes in with the morning fog, the clouds, the rain, and the dark.
-  const night = 1 - daylight;
   // Rain thickens the air into a mist: the far edge closes in further the harder it falls.
   out.fogNearScale = (1 - 0.85 * fog) * (1 - 0.55 * shade) * (1 - 0.3 * night);
   out.fogFarScale =
@@ -284,9 +389,17 @@ export function skyLookAt(
     desaturate(out.hemisphereGround, 0.4 * shade);
   }
   out.hemisphereIntensity =
-    (HEMISPHERE_NIGHT + (HEMISPHERE_DAY - HEMISPHERE_NIGHT) * daylight) *
+    (NIGHT_LIGHT.hemisphere + (HEMISPHERE_DAY - NIGHT_LIGHT.hemisphere) * daylight) *
     (1 + 0.12 * overcast * daylight) *
     (1 - 0.2 * shade);
+  // At night the sky light leans to the moonlit blue, and never falls under the night's floor:
+  // clouds and rain darken it down to the floor, not to black.
+  mixInto(out.hemisphereSky, NIGHT_LIGHT.skyTint, NIGHT_LIGHT.skyTintShare * night);
+  const floor = Math.max(
+    NIGHT_LIGHT.ambientFloor * night,
+    NIGHT_LIGHT.floor * night - moonLevel(out),
+  );
+  liftSkyLight(out, floor);
 
   // The environment's emitters: a bright disc where the light comes from, less behind clouds.
   out.environmentIntensity = 0.25 + 0.25 * daylight;

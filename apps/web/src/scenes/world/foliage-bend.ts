@@ -100,6 +100,13 @@ vec3 foliageBend(vec3 posW, vec3 localPos, mat4 model) {
 }
 `;
 
+/**
+ * The bend as a vertex shader function, `foliageBend(posW, localPos, modelMatrix)`, with its
+ * uniforms: for other plant shaders that bend the same way (the grass blades of
+ * `grass-field.ts`). Their material sets its own `uFoliageShape`.
+ */
+export const FOLIAGE_BEND_GLSL = UNIFORMS;
+
 /** A vertex of a plant, for `bendOf`: where it is and where its plant stands. */
 export interface PlantVertex {
   /** World position of the vertex before the bend. */

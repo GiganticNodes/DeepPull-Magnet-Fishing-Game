@@ -118,6 +118,27 @@ describe('the ground skirt', () => {
     }
   });
 
+  it('meets the circle at the height it is given and sinks from there', () => {
+    // A terrain edge that leans across the circle, a little over the rim.
+    const arcHeight = (x: number, _z: number, rim: number): number => rim + 0.05 + x * 0.001;
+    const skirt = buildGroundSkirt(coarseDisc(18.5, 75, 0.2), SKIRT_OPTIONS, arcHeight);
+    if (skirt === undefined) throw new Error('The disc has a rim.');
+    const far = SKIRT_OPTIONS.radius + SKIRT_OPTIONS.outset;
+    let outer = 0;
+    for (let vertex = 0; vertex < skirt.position.length / 3; vertex += 1) {
+      const x = skirt.position[vertex * 3] ?? 0;
+      const z = skirt.position[vertex * 3 + 2] ?? 0;
+      if (Math.hypot(x, z) <= SKIRT_OPTIONS.radius + 1e-3) continue;
+      outer += 1;
+      const onCircle = (x * SKIRT_OPTIONS.radius) / far;
+      expect(skirt.position[vertex * 3 + 1]).toBeCloseTo(
+        arcHeight(onCircle, 0, 0.2) - SKIRT_OPTIONS.drop,
+        5,
+      );
+    }
+    expect(outer).toBeGreaterThan(0);
+  });
+
   it('carries the attributes of the rim along each edge', () => {
     const skirt = buildGroundSkirt(disc);
     const colors = skirt?.attributes.find((attribute) => attribute.name === 'color');

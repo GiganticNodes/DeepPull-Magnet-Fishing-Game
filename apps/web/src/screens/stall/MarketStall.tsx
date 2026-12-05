@@ -1,9 +1,10 @@
 import { COSMETICS, cosmeticSku, shopItemBySku } from '@deeppull/game-data';
-import { Sheet } from '@deeppull/ui';
+import { Notice, Sheet } from '@deeppull/ui';
 
 import { usePlay } from '../../app/PlayContext.tsx';
 import { useCoins } from '../../chain/use-secrets.ts';
-import { offerFor } from '../../systems/shop-offers.ts';
+import { formatCoins } from '../../lib/format.ts';
+import { offerFor, shortOfCheapest } from '../../systems/shop-offers.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { OfferList } from '../shop/OfferList.tsx';
 import { PurchaseStatus } from '../shop/PurchaseStatus.tsx';
@@ -19,6 +20,8 @@ export function MarketStall({ open, onClose }: SheetPanelProps) {
   const offers = COSMETICS.filter((cosmetic) => cosmetic.seller === 'streetVendor').map(
     (cosmetic) => offerFor(profile, shopItemBySku(cosmeticSku(cosmetic.id))),
   );
+  // With the 50 starting coins nothing here is affordable yet (PRD 8.18): say so once.
+  const short = shortOfCheapest(offers, coins.value);
 
   return (
     <Sheet
@@ -28,6 +31,12 @@ export function MarketStall({ open, onClose }: SheetPanelProps) {
       help="Looks are public and never change your luck."
     >
       <PurchaseStatus />
+      {short !== undefined ? (
+        <Notice>
+          You need {formatCoins(short)} more coins for the cheapest item here. Sell a haul at the
+          merchant to earn them.
+        </Notice>
+      ) : null}
       <section className="dp-shelf" aria-label="For sale">
         <h3 className="dp-section">For sale</h3>
         <OfferList label="For sale" offers={offers} coins={coins.value} />

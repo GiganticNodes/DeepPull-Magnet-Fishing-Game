@@ -20,3 +20,7 @@ apps/web/vendor
 # byte for byte until the developer decides to reformat them.
 CLAUDE.md
 docs/PRD.md
+
+# Local asset sources and references, untracked on purpose (docs/STATUS.md)
+assets-src/asset for game
+assets-src/reference

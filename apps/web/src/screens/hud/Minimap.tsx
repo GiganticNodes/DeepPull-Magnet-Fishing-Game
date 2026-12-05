@@ -20,7 +20,12 @@ import {
   parkedVehicle,
   readFix,
 } from '../../systems/navigation/navigator.ts';
-import { guideFeed, useGuide } from '../../systems/navigation/use-guide.ts';
+import {
+  createRouteLine,
+  needsConnector,
+  trimmedLine,
+} from '../../systems/navigation/route-tracker.ts';
+import { guideFeed, trackFix, useGuide } from '../../systems/navigation/use-guide.ts';
 import {
   MAP_COLORS,
   drawLand,
@@ -28,6 +33,7 @@ import {
   drawPlayer,
   drawPoi,
   drawRoute,
+  drawRouteConnector,
   drawWaypoint,
   applyScreenTransform,
   mapPaths,
@@ -81,6 +87,7 @@ export function Minimap({ hidden }: { readonly hidden: boolean }) {
     const matrix = new Float64Array(6);
     const point = createPoint();
     const fix = createFix();
+    const line = createRouteLine();
     let range = Number.NaN;
     let last = 0;
     let shownMeters = -1;
@@ -123,7 +130,16 @@ export function Minimap({ hidden }: { readonly hidden: boolean }) {
       context.clip();
       drawLand(context, view, matrix, pixelRatio, world, LAND_STYLE);
       const { route, waypoint } = useNavigationStore.getState();
-      if (route !== undefined) drawRoute(context, route, view, 4);
+      // Only the way ahead: the part behind the player is cut off as the player moves on.
+      const tracker = guideFeed.tracker;
+      if (route !== undefined) {
+        trackFix(route, fix);
+        if (needsConnector(tracker)) {
+          const { playerX, playerZ } = tracker;
+          drawRouteConnector(context, playerX, playerZ, tracker.x, tracker.z, view, 2.5);
+        }
+        drawRoute(context, trimmedLine(tracker, line), view, 4);
+      }
 
       const inner = radius - BADGE_PIXELS / 2 - RIM_PIXELS;
       for (const poi of pois) {
@@ -184,8 +200,9 @@ export function Minimap({ hidden }: { readonly hidden: boolean }) {
       context.textBaseline = 'middle';
       context.fillText('N', northX, northY + 0.5);
 
-      // The distance left, written only when the shown number changes.
-      const meters = Number.isNaN(guideFeed.remaining) ? 0 : shownRemaining(guideFeed.remaining);
+      // The distance left along the route, written only when the shown number changes.
+      const toGo = route === undefined ? Number.NaN : tracker.toGo;
+      const meters = Number.isNaN(toGo) ? 0 : shownRemaining(toGo);
       if (meters !== shownMeters) {
         shownMeters = meters;
         const plate = distanceRef.current;

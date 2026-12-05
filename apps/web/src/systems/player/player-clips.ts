@@ -53,6 +53,12 @@ export const PLAYER_CLIPS = [
   'swim',
   'swim_fast',
   'climb_out',
+  // Magnet fishing in the world (`systems/fishing/rig-stage.ts`): the ready stance with the
+  // magnet hanging from the right hand, the rope paying out through the left hand while the
+  // magnet flies and sinks, and the last pull that lifts the magnet and its catch out.
+  'fish_ready',
+  'fish_payout',
+  'fish_lift',
 ] as const;
 
 export type PlayerClip = (typeof PLAYER_CLIPS)[number];
@@ -186,6 +192,11 @@ export interface PlayerFacts {
   readonly scan: ActionState | undefined;
   /** Milliseconds, on the clock of `since`. */
   readonly now: number;
+  /**
+   * The clip of the fishing rig while the player fishes in the world (`fishingClip`), which
+   * then takes the place of the cast clips below; undefined otherwise.
+   */
+  readonly fishing?: PlayerClip | undefined;
 }
 
 const RUNNING: ReadonlySet<TransactionPhase> = new Set([
@@ -260,6 +271,10 @@ export function clipForStage(
 export function selectPlayerClip(facts: PlayerFacts): PlayerClip {
   if (facts.walking) return 'walk';
   const { cast, scan } = facts;
+  // Fishing in the world: the rig's clip, except that a running scan sweeps the detector.
+  if (facts.fishing !== undefined) {
+    return scan !== undefined && isRunning(scan) ? 'detector_sweep' : facts.fishing;
+  }
   const tool = toolMotion(facts.castTool ?? 1);
   if (cast !== undefined && isRunning(cast)) {
     return (
@@ -294,6 +309,7 @@ const ONCE_CLIPS: ReadonlySet<PlayerClip> = new Set<PlayerClip>([
   'exit_truck',
   'shuffle_seat',
   'climb_out',
+  'fish_lift',
 ]);
 
 /** True for a clip that plays once and holds its last frame (`ONCE_CLIPS`). */

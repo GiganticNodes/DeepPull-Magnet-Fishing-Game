@@ -15,12 +15,8 @@ import {
   solidOf,
 } from '../../systems/collision/solid-rules.ts';
 import { CHUNK_RANGE } from '../../systems/terrain/chunks.ts';
-import {
-  FENCE_PANEL_METERS,
-  fencePanels,
-  lampPosts,
-  roadSigns,
-} from '../../systems/terrain/furniture.ts';
+import { roadFencePanels } from '../../systems/placement/road-fences.ts';
+import { FENCE_PANEL_METERS, lampPosts, roadSigns } from '../../systems/terrain/furniture.ts';
 import { groundHeight } from '../../systems/terrain/ground.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, scatterChunk } from '../../systems/terrain/scatter.ts';
 import { roadEdgeDistance } from '../../systems/world-layout.ts';
@@ -82,7 +78,7 @@ function furnitureAudits(): Audited[] {
   const fence = buildFenceGeometry().positions;
   const fenceShape = solidOf(ROAD_FURNITURE_SOLIDS.fence, { positions: fence });
   if (fenceShape === undefined) throw new Error('The fence measures no shape.');
-  for (const [index, panel] of fencePanels().entries()) {
+  for (const [index, panel] of roadFencePanels().entries()) {
     const name = `fence ${index}`;
     const stretch = panel.length / FENCE_PANEL_METERS;
     audited.push({
@@ -167,7 +163,7 @@ describe(
         lampPosts().length,
       );
       expect(furniture.filter((item) => item.name.startsWith('fence')).length).toBe(
-        fencePanels().length,
+        roadFencePanels().length,
       );
       expect(scatter.length).toBeGreaterThan(1000);
     });

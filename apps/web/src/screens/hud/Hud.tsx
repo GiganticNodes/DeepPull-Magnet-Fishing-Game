@@ -26,6 +26,7 @@ import { vehicleOf } from '../../systems/travel.ts';
 import { Minimap } from './Minimap.tsx';
 import { GasWarning } from './SessionGas.tsx';
 import { TransactionChip } from './TransactionChip.tsx';
+import { useRevealHold, useRevealPending } from './use-reveal-hold.ts';
 import { WorldClock } from './WorldClock.tsx';
 
 /** A value that is still being decrypted: a turning ring, named for screen readers. */
@@ -41,12 +42,14 @@ function Decrypting() {
 /** The coin balance: encrypted on chain, decrypted here for the wallet only. */
 function CoinBalance() {
   const coins = useCoins();
+  // A cast's coins show once its magnet is out of the water, not before.
+  const shown = useRevealHold(coins.value, useRevealPending());
   if (coins.isError) return <Notice tone="error">Coins could not be decrypted. Retrying.</Notice>;
   return (
     <Stat
       label="Coins"
       icon={<CoinIcon />}
-      value={coins.value === undefined ? <Decrypting /> : formatCoins(coins.value)}
+      value={shown === undefined ? <Decrypting /> : formatCoins(shown)}
       size="xl"
       tone="brass"
     />
@@ -60,12 +63,16 @@ function CargoLine() {
   const cargo = useCargo(vehicleClass);
   const level = profile.cargoLevel[vehicleClass - 1] ?? 0;
   const capacity = isLevel(level) ? cargoCapacityGrams(vehicleClass, level) : 0;
+  // A cast's catch goes into the hold once its magnet is out of the water, not before.
+  const pending = useRevealPending();
+  const shownGrams = useRevealHold(cargo.value?.grams, pending);
+  const shownValue = useRevealHold(cargo.value?.value, pending);
 
   if (cargo.isError) return <Notice tone="error">Cargo could not be decrypted. Retrying.</Notice>;
-  if (cargo.value === undefined) {
+  if (shownGrams === undefined || shownValue === undefined) {
     return <Stat label="Cargo" icon={<CargoIcon />} value={<Decrypting />} />;
   }
-  const grams = Number(cargo.value.grams);
+  const grams = Number(shownGrams);
   return (
     <div className="dp-hud__line">
       <Gauge
@@ -76,7 +83,7 @@ function CargoLine() {
         valueText={`${formatWeight(grams)} / ${formatWeight(capacity)}`}
         showValue
       />
-      <Stat label="Cargo value" icon={<CoinIcon />} value={formatCoins(cargo.value.value)} />
+      <Stat label="Cargo value" icon={<CoinIcon />} value={formatCoins(shownValue)} />
     </div>
   );
 }

@@ -13,9 +13,9 @@ import {
   type SolidRule,
 } from '../../systems/collision/solid-rules.ts';
 import type { SolidGeometry } from '../../systems/collision/solid-shapes.ts';
+import { roadFencePanels } from '../../systems/placement/road-fences.ts';
 import {
   FENCE_PANEL_METERS,
-  fencePanels,
   lampPosts,
   roadSigns,
   type RoadSign,
@@ -59,7 +59,7 @@ function furnitureSolids(): PlacedSolid[] {
   const fenceRule = ROAD_FURNITURE_SOLIDS.fence;
   const fence = measuredShape(FENCE, fenceRule, FENCE);
   if (fence !== undefined) {
-    for (const [index, panel] of fencePanels().entries()) {
+    for (const [index, panel] of roadFencePanels().entries()) {
       const solid = placeSolid(fence, {
         ...panel,
         yaw: panel.heading,

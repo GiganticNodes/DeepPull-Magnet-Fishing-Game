@@ -1,7 +1,9 @@
 import type { ToolClass } from '@deeppull/game-data';
 
+import { CAPSULE_RADIUS } from '../../entities/player/on-foot.ts';
 import type { PlayerClip } from '../player/player-clips.ts';
 import { forwardOf, type Pose } from '../world-layout.ts';
+import { HULL_INSET_METERS } from './vehicle-hull.ts';
 
 /**
  * Getting in and out of the vehicle the way the player sees it, built on the rules GTA San
@@ -482,18 +484,52 @@ export function planExit(
   };
 }
 
-/** Where the figure stands once out, in the vehicle's frame, and its heading there. */
+/**
+ * The player's walking capsule stands at least this far off the vehicle's collision box once
+ * out, in meters: more than the character controller's offset, so the walk starts free.
+ */
+export const EXIT_HULL_GAP_METERS = 0.05;
+
+/**
+ * `point` (in the vehicle's frame) moved straight out of the vehicle's side, front, or back, by
+ * the nearest way, until the player's capsule there clears the collision box by
+ * `EXIT_HULL_GAP_METERS`; a point already clear is returned as it is. The stand points of the
+ * door clips lie a few centimeters inside that (the pickup's and the truck's capsule overlapped
+ * their hulls), and a walk that starts inside a solid is stuck (bug 39).
+ */
+export function clearOfBody(layout: CabLayout, point: FloorPoint): FloorPoint {
+  const clear = CAPSULE_RADIUS + EXIT_HULL_GAP_METERS;
+  const sideX = layout.halfWidth - HULL_INSET_METERS + clear;
+  const endZ = layout.halfLength - HULL_INSET_METERS + clear;
+  const outX = sideX - Math.abs(point.x);
+  const outZ = endZ - Math.abs(point.z);
+  if (outX <= 0 || outZ <= 0) return point;
+  if (outX <= outZ) return { x: (point.x < 0 ? -1 : 1) * sideX, z: point.z };
+  return { x: point.x, z: (point.z < 0 ? -1 : 1) * endZ };
+}
+
+/**
+ * Where the player stands once out, in the vehicle's frame, and its heading there: where the
+ * figure's clip ends, a door's stand point moved clear of the vehicle's body (`clearOfBody`).
+ */
 export function exitEnd(plan: BoardingPlan): {
   readonly x: number;
   readonly z: number;
   readonly heading: number;
 } {
-  return { x: plan.end.x, z: plan.end.z, heading: 0 };
+  // Climbing out unseen the player stands where the way out found room (behind, in front, on
+  // the roof): only a door's stand point is moved.
+  const at = plan.route === 'climb' ? plan.end : clearOfBody(plan.layout, plan.end);
+  return { x: at.x, z: at.z, heading: 0 };
 }
 
-/** Where the player stands once out of the driver's door: at the door, facing forward. */
+/**
+ * Where the player stands once out of the driver's door: at the door, clear of the body, facing
+ * forward.
+ */
 export function exitPose(layout: CabLayout, vehicle: Pose): Pose {
-  const at = toWorld(vehicle, layout.stand.x, layout.stand.z);
+  const stand = clearOfBody(layout, layout.stand);
+  const at = toWorld(vehicle, stand.x, stand.z);
   return { x: at.x, z: at.z, heading: vehicle.heading };
 }
 

@@ -50,7 +50,8 @@ describe('key capture', () => {
   it('names the action that loses a key to another one', () => {
     expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyE')).toBe('interact');
     expect(displacedAction(DEFAULT_BINDINGS, 'interact', 'KeyE')).toBeUndefined();
-    expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyQ')).toBeUndefined();
+    expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyZ')).toBeUndefined();
+    expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyQ')).toBe('magnet');
   });
 });
 

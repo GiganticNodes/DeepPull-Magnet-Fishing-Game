@@ -15,6 +15,8 @@ import type { DiscreteAction, HeldAction, MoveAxes } from './input.ts';
  * | X (left) | Inventory |
  * | Y (top) | Map |
  * | View (Back) | Journal |
+ * | Right bumper, held | Fishing: winds up the throw, let go to throw |
+ * | Left bumper | Fishing: changes the magnet |
  *
  * The browser has no events for a stick, so pads are polled once per animation frame, and only
  * while a pad is connected: with no pad the game pays nothing.
@@ -39,6 +41,8 @@ const BUTTON = {
   b: 1,
   x: 2,
   y: 3,
+  leftBumper: 4,
+  rightBumper: 5,
   leftTrigger: 6,
   rightTrigger: 7,
   view: 8,
@@ -56,11 +60,13 @@ export const PAD_ACTIONS: ReadonlyMap<number, DiscreteAction> = new Map<number, 
   [BUTTON.x, 'inventory'],
   [BUTTON.y, 'map'],
   [BUTTON.view, 'journal'],
+  [BUTTON.leftBumper, 'magnet'],
 ]);
 
 /** The held action of each button that counts while it is down. */
 export const PAD_HOLDS: ReadonlyMap<number, HeldAction> = new Map<number, HeldAction>([
   [BUTTON.leftStick, 'run'],
+  [BUTTON.rightBumper, 'throw'],
 ]);
 
 function clampAxis(value: number): number {

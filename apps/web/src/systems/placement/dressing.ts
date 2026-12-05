@@ -16,8 +16,9 @@ import {
 } from '../../scenes/town/town-layout.ts';
 import { dominantBiome, type Biome } from '../terrain/biomes.ts';
 import { groundHeight } from '../terrain/ground.ts';
-import { fencePanels, lampPosts, roadSigns } from '../terrain/furniture.ts';
+import { lampPosts, roadSigns } from '../terrain/furniture.ts';
 import { createRandom, type Random } from '../terrain/random.ts';
+import { TRAFFIC_SHOULDER_METERS } from '../traffic/corridors.ts';
 import {
   LAKE_AREA_RADIUS_METERS,
   TOWN_RADIUS_METERS,
@@ -35,20 +36,26 @@ import {
   type Pose,
 } from '../world-layout.ts';
 import { DRESSING_BOXES, dressingOutline, type DressingModelId } from './dressing-models.ts';
+import type { AccessZone } from './access.ts';
 import { outlineGap, type GroundSpot } from './footing.ts';
-import {
-  insideConvex,
-  roadsideLots,
-  settlementSignPieces,
-  type RoadsideLot,
-} from './roadside-lots.ts';
+import { roadJunctions } from './junctions.ts';
+import { roadFencePanels } from './road-fences.ts';
+import { insideConvex, roadsideLots, type RoadsideLot } from './roadside-lots.ts';
 import { SETTLEMENTS, type SettlementStyle } from './settlements.ts';
+import {
+  armLabels,
+  signpostPlans,
+  signpostSpots,
+  type SignArm,
+  type SignpostPlan,
+} from './signposts.ts';
+import { worldAccessZones } from './world-access.ts';
 
 /**
  * The dressing of the open world (presentation only, off chain): what makes Town, the
- * settlements, and the roadsides look lived in beyond the lots' houses and gardens. Town's square
- * gets a market row beside the street vendor, planters and benches, a direction post, and a small
- * car park; each lot's yard gets clutter of its kind (a bench under the garden tree, a rock
+ * settlements, and the roadsides look lived in beyond the lots' houses and gardens. Each junction
+ * gets its direction signposts on its corners (`signposts.ts`; nowhere else); Town's square gets a
+ * market row beside the street vendor, planters and benches, and a small car park; each lot's yard gets clutter of its kind (a bench under the garden tree, a rock
  * garden, a paddock fence and a muddy yard on a farm, a tent and a campfire or a canoe by a forest
  * cabin); and the open roadsides get picnic spots, benches at the views, campsites and rock
  * outcrops in the woods, rubble on the rocky land, and farm stands near the farms. Only scenery
@@ -56,16 +63,18 @@ import { SETTLEMENTS, type SettlementStyle } from './settlements.ts';
  *
  * Pure and deterministic: every client builds the same pieces from the seeds below. A piece never
  * stands on or within `DRESSING_ROAD_KEEP_METERS` of a road surface (the curb strip stays free
- * for people walking along the streets and for passing traffic), nor in a channel, a lake area, the
- * bridge's approaches, a lot, Town's buildings, paths, lamps, benches, pumps, people, parking, or
- * spawn, the homes of the animals, the road furniture, or another piece; and only where the ground
+ * for people walking along the streets and for passing traffic; a junction's signpost stands on
+ * the verge, `SIGNPOST_ROAD_KEEP_METERS`), nor in a channel, a lake area, the bridge's approaches,
+ * a lot, a way in (`access.ts`: driveways, paths, Town's paths and parking, junction mouths),
+ * Town's buildings, lamps, benches, pumps, people, or spawn, the homes of the animals, the road
+ * furniture, or another piece; and only where the ground
  * under it is dry and nearly level. Each piece stands at the lowest ground under its outline. The
  * scatter keeps its trees and rocks off the pieces (`clearOfDressing`); the scene draws them
  * (`scenes/world/WorldDressing.tsx`) and collides with them (`scenes/world/dressing-solids.ts`).
  */
 
 /** Where a piece of dressing stands: its kind of place. */
-export type DressingZone = 'town' | 'yard' | 'roadside';
+export type DressingZone = 'town' | 'yard' | 'roadside' | 'junction';
 
 /** One model of the dressing: its base, the way its front (+Z) faces, and its scale. */
 export interface DressingPiece {
@@ -210,8 +219,6 @@ const VIGNETTES = {
     part('bush', 1.7, 0, 0.6, 0.85),
     part('bush', -1.7, 0, 2.3, 0.85),
   ]),
-  /** A direction post with a planter. */
-  signpost: vignette(1, [part('sign-direction', 0, 0), part('bush', 1.6, -0.6, 1.9, 0.8)]),
   /** A small car park: three cars side by side with a bush at each end. */
   carPark: vignette(3, [
     part('ambient-car-1', 0, 0),
@@ -439,7 +446,7 @@ function fixedObstacles(): Obstacle[] {
   }
   // The road furniture: lamps, fence panels, signs.
   for (const lamp of lampPosts()) items.push(obstacle(disc(lamp.x, lamp.z, 0.6)));
-  for (const panel of fencePanels()) {
+  for (const panel of roadFencePanels()) {
     const forward = forwardOf(panel.heading);
     const middle = {
       x: panel.x + (forward.x * panel.length) / 2,
@@ -465,7 +472,8 @@ function fixedObstacles(): Obstacle[] {
   for (const lot of roadsideLots()) {
     for (const piece of [lot.building, ...lot.props]) items.push(obstacle(piece.outline));
   }
-  for (const sign of settlementSignPieces()) items.push(obstacle(sign.outline));
+  // The ways in: driveways, paths, Town's paths and parking, the junction mouths (`access.ts`).
+  for (const zone of worldAccessZones()) items.push(obstacle(zone.outline));
   return items;
 }
 
@@ -480,12 +488,16 @@ function landAt(x: number, z: number): boolean {
  * The height a piece stands at on its outline: the lowest ground under it, or undefined when the
  * ground there is not level enough, is wet, lies too close to a road, or is not land.
  */
-function footingOf(outline: readonly GroundSpot[], spread: number): number | undefined {
+function footingOf(
+  outline: readonly GroundSpot[],
+  spread: number,
+  roadKeep = DRESSING_ROAD_KEEP_METERS,
+): number | undefined {
   let low = Infinity;
   let high = -Infinity;
-  for (const sample of samplesOf(outline, 1)) {
+  for (const sample of samplesOf(outline, roadKeep < 1 ? 0.25 : 1)) {
     if (!landAt(sample.x, sample.z)) return undefined;
-    if (roadEdgeDistance(sample.x, sample.z) < DRESSING_ROAD_KEEP_METERS) return undefined;
+    if (roadEdgeDistance(sample.x, sample.z) < roadKeep) return undefined;
     const ground = groundHeight(sample.x, sample.z);
     low = Math.min(low, ground);
     high = Math.max(high, ground);
@@ -499,6 +511,8 @@ class Placed {
   readonly grid = new OutlineGrid();
   readonly yards = new OutlineGrid();
   readonly pieces: DressingPiece[] = [];
+  /** The ways in the dressing itself opens: the car park's way out to its street. */
+  readonly ways: AccessZone[] = [];
 
   constructor() {
     for (const item of fixedObstacles()) this.grid.add(item);
@@ -516,6 +530,7 @@ class Placed {
     zone: DressingZone,
     within: readonly GroundSpot[] | undefined,
     pending: readonly (readonly GroundSpot[])[],
+    roadKeep = DRESSING_ROAD_KEEP_METERS,
   ): DressingPiece | undefined {
     const outline = dressingOutline(model, pose, scale);
     if (within !== undefined && !outline.every((point) => insideConvex(within, point.x, point.z))) {
@@ -526,7 +541,7 @@ class Placed {
     if (within === undefined && !this.yards.clear(outline, DRESSING_GAP_METERS)) return undefined;
     if (pending.some((other) => outlineGap(outline, other) < DRESSING_GAP_METERS)) return undefined;
     const kind = DRESSING_BOXES[model].kind;
-    const y = footingOf(outline, kind === 'small' ? DRESSING_SPREAD_METERS : 0.6);
+    const y = footingOf(outline, kind === 'small' ? DRESSING_SPREAD_METERS : 0.6, roadKeep);
     if (y === undefined) return undefined;
     return { model, x: pose.x, y, z: pose.z, heading: pose.heading, scale, outline, zone };
   }
@@ -572,6 +587,47 @@ class Placed {
   }
 }
 
+// The junctions.
+
+/**
+ * A junction's signpost keeps its whole outline, arms included, this far from the edge of every
+ * road surface: past the traffic shoulder (`clearOfTraffic`), as near as a road sign stands.
+ */
+export const SIGNPOST_ROAD_KEEP_METERS = 0.6;
+
+/** A direction signpost at a junction, and the names on its arms. */
+export interface JunctionSignpost {
+  readonly junction: string;
+  readonly piece: DressingPiece;
+  readonly labels: readonly { readonly arm: SignArm; readonly text: string }[];
+  readonly plan: SignpostPlan;
+}
+
+/** The signposts of every junction, each on the first clear spot of its corner. */
+function dressJunctions(placed: Placed): JunctionSignpost[] {
+  const posts: JunctionSignpost[] = [];
+  for (const junction of roadJunctions()) {
+    for (const plan of signpostPlans(junction)) {
+      for (const spot of signpostSpots(plan)) {
+        const piece = placed.fit(
+          'sign-direction',
+          spot,
+          1,
+          'junction',
+          undefined,
+          [],
+          SIGNPOST_ROAD_KEEP_METERS,
+        );
+        if (piece === undefined) continue;
+        placed.keep(piece);
+        posts.push({ junction: junction.id, piece, labels: armLabels(plan), plan });
+        break;
+      }
+    }
+  }
+  return posts;
+}
+
 // Town.
 
 /** The vignettes of Town's square, by the quarter they dress (toward the junction). */
@@ -580,9 +636,9 @@ const TOWN_QUARTERS: readonly {
   readonly vignettes: readonly VignetteId[];
 }[] = [
   // North west, beside the street vendor's stall: the market row.
-  { angle: -Math.PI * 0.75, vignettes: ['market', 'planters', 'signpost'] },
+  { angle: -Math.PI * 0.75, vignettes: ['market', 'planters'] },
   // North east, by the merchant's shop.
-  { angle: -Math.PI * 0.25, vignettes: ['planters', 'signpost', 'planters'] },
+  { angle: -Math.PI * 0.25, vignettes: ['planters', 'planters'] },
   // South east, by the workshop: the spawn and the parked vehicle keep their room.
   { angle: Math.PI * 0.25, vignettes: ['planters', 'gardenBench'] },
   // South west, by the museum and the notice board.
@@ -616,13 +672,57 @@ function dressTown(placed: Placed): void {
       }
     }
   }
-  // A car park off a street of Town, its cars nosed toward the street.
-  search: for (const radius of [44, 52, 60, 70, 82, 95]) {
-    for (const angle of [Math.PI * 0.75, -Math.PI * 0.25, Math.PI * 0.25, -Math.PI * 0.75]) {
-      for (const swing of TOWN_SWINGS) {
-        if (placed.tryVignette(VIGNETTES.carPark, townAnchor(angle + swing, radius), 'town')) {
-          break search;
-        }
+  dressCarPark(placed);
+}
+
+/** The noses of the car park's cars stand this far from the road edge, in meters. */
+const CAR_PARK_NOSE_METERS = DRESSING_ROAD_KEEP_METERS + 0.4;
+/** From the noses back to the anchor of the car park vignette, in meters. */
+const CAR_PARK_DEPTH_METERS = 2.7;
+/** The way out of the car park across the verge: as wide as its row of cars, in meters. */
+const CAR_PARK_WAY_WIDTH_METERS = 10;
+/** Where along each road the car park is tried, in meters from the junction. */
+const CAR_PARK_FROM_METERS = 20;
+const CAR_PARK_TO_METERS = 400;
+const CAR_PARK_STEP_METERS = 2;
+
+/**
+ * A small car park beside a street, its cars nosed toward the street, with the verge between
+ * them and the road left open as their way out (`access.ts`): Town's streets first, then the
+ * roads out of Town. Nothing placed after it stands in the way out, and the scatter keeps out.
+ */
+function dressCarPark(placed: Placed): void {
+  for (
+    let meters = CAR_PARK_FROM_METERS;
+    meters <= CAR_PARK_TO_METERS;
+    meters += CAR_PARK_STEP_METERS
+  ) {
+    for (const lakeId of LAKE_IDS) {
+      for (const side of [1, -1] as const) {
+        const nose = roadsideAnchor(lakeId, meters, side, CAR_PARK_NOSE_METERS);
+        const reach = CAR_PARK_NOSE_METERS + TRAFFIC_SHOULDER_METERS;
+        const way = strip(
+          { ...localToWorld(nose, 0, reach / 2), heading: nose.heading },
+          CAR_PARK_WAY_WIDTH_METERS,
+          reach,
+        );
+        if (!placed.grid.clear(way, DRESSING_GAP_METERS)) continue;
+        if (!placed.yards.clear(way, DRESSING_GAP_METERS)) continue;
+        if (way.some((point) => !landAt(point.x, point.z))) continue;
+        const anchor = {
+          ...localToWorld(nose, 0, -CAR_PARK_DEPTH_METERS),
+          heading: nose.heading,
+        };
+        const zone = TOWN_RADIUS_METERS > meters ? 'town' : 'roadside';
+        const before = placed.pieces.length;
+        if (!placed.tryVignette(VIGNETTES.carPark, anchor, zone)) continue;
+        placed.grid.add(obstacle(way));
+        const cars = placed.pieces
+          .slice(before)
+          .filter((piece) => piece.model.startsWith('ambient-car'))
+          .map((piece) => piece.outline);
+        placed.ways.push({ kind: 'parking', id: 'car-park', outline: way, serves: cars });
+        return;
       }
     }
   }
@@ -907,21 +1007,47 @@ function dressRoadsides(placed: Placed): void {
 
 // The whole dressing.
 
-/** Builds the dressing of the region afresh: Town, then the yards, then the roadsides. */
-export function buildWorldDressing(): readonly DressingPiece[] {
+interface Dressed {
+  readonly pieces: readonly DressingPiece[];
+  readonly signposts: readonly JunctionSignpost[];
+  readonly ways: readonly AccessZone[];
+}
+
+function dressAll(): Dressed {
   const placed = new Placed();
+  const signposts = dressJunctions(placed);
   dressTown(placed);
   dressYards(placed);
   dressRoadsides(placed);
-  return placed.pieces;
+  return { pieces: placed.pieces, signposts, ways: placed.ways };
 }
 
-let built: readonly DressingPiece[] | undefined;
+/**
+ * Builds the dressing of the region afresh: the junctions' signposts, Town, then the yards, then
+ * the roadsides.
+ */
+export function buildWorldDressing(): readonly DressingPiece[] {
+  return dressAll().pieces;
+}
+
+let built: Dressed | undefined;
 
 /** Every piece of the dressing of the region, built once: Town, the yards, and the roadsides. */
 export function worldDressing(): readonly DressingPiece[] {
-  built ??= buildWorldDressing();
-  return built;
+  built ??= dressAll();
+  return built.pieces;
+}
+
+/** The ways in the dressing opens itself (`access.ts`): the car park's way out to its street. */
+export function dressingAccessZones(): readonly AccessZone[] {
+  built ??= dressAll();
+  return built.ways;
+}
+
+/** The direction signposts at the junctions, with the names on their arms (part of the dressing). */
+export function junctionSignposts(): readonly JunctionSignpost[] {
+  built ??= dressAll();
+  return built.signposts;
 }
 
 // The scatter's clearance.
@@ -939,6 +1065,7 @@ export function clearOfDressing(x: number, z: number, radius: number): boolean {
   if (clearGrid === undefined) {
     const grid = new OutlineGrid();
     for (const piece of worldDressing()) grid.add(obstacle(piece.outline));
+    for (const way of dressingAccessZones()) grid.add(obstacle(way.outline));
     clearGrid = grid;
   }
   return clearGrid.clear(disc(x, z, radius), SCATTER_MARGIN_METERS);

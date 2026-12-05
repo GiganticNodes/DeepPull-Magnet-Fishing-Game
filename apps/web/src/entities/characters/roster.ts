@@ -4,13 +4,19 @@ import type { ModelSlotId } from '../../assets/manifest.ts';
 import { TOWN_CHARACTER_POSES } from '../../scenes/town/town-layout.ts';
 import { frameToWorld, lakeFrame } from '../../systems/locations/location-data.ts';
 import { lakeSite, type Pose } from '../../systems/world-layout.ts';
-import type { Look } from './figure.ts';
+import { FIGURE_HEIGHT_METERS, type Look } from './figure.ts';
 
 /**
  * The seven characters of PRD 5.4 in the world: where each stands and how its placeholder looks.
  * Six keep a counter in Town; the angler waits at the Village Pond jetty. Their behavior is
  * decoration (CLAUDE.md section 9): it follows the player's position only, never game state.
  */
+
+/**
+ * How tall the kid stands, to the top of the cap, in meters: a child of ten to twelve, the
+ * height of the `kid` model (C-146, reshaped from the sheet's 1.35 m toddler proportions).
+ */
+export const KID_HEIGHT_METERS = 1.42;
 
 /** How close the player walks up to a character to talk, in meters. */
 export const TALK_REACH_METERS = 3;
@@ -89,7 +95,9 @@ export const CHARACTER_LOOKS: Readonly<Record<CharacterId, Look>> = {
     trousers: '#4a4f57',
     shoes: '#c8553d',
     hat: 'none',
-    scale: 0.72,
+    // A child of ten to twelve: 1.42 m like the kid's model, against the 1.8 m adult figure. The
+    // capsule of `characterSolid` scales with it.
+    scale: KID_HEIGHT_METERS / FIGURE_HEIGHT_METERS,
   },
   angler: {
     skin: SKIN[2],

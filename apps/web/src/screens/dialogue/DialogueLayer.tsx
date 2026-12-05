@@ -3,6 +3,7 @@ import './dialogue.css';
 import { useInteractAction } from '../../systems/interaction/use-interaction.ts';
 import { useTalkRequests, useTownReactions } from '../../systems/interaction/use-talk.ts';
 import { EdgeHint } from '../hud/EdgeHint.tsx';
+import type { Whereabouts } from '../panels.ts';
 import { SwimHint } from '../hud/SwimHint.tsx';
 import { TutorialGuide } from '../tutorial/TutorialGuide.tsx';
 import { ActionPrompt } from './ActionPrompt.tsx';
@@ -15,9 +16,9 @@ import { Subtitles } from './Subtitles.tsx';
  * something that needs dry land. Mount it once on
  * the game board, below the purchase and exhibit providers.
  */
-export function DialogueLayer() {
+export function DialogueLayer({ where }: { readonly where: Whereabouts }) {
   useInteractAction();
-  useTalkRequests();
+  useTalkRequests(where);
   useTownReactions();
   return (
     <>

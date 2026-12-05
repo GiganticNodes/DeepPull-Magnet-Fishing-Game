@@ -2,12 +2,13 @@ import { shadowCastDistance, type QualityPreset } from '../quality.ts';
 import type { ScatterKind } from './scatter.ts';
 
 /**
- * How the region draws its scattered trees, bushes, and rocks at each distance (ADR 0003, PRD 19
- * frame budget): in bands around the camera, each one instanced batch of one model. Close by a
- * prop shows its asset's finest level, a little farther its coarser level, and beyond the first
- * distance of the quality preset a tree is its impostor (a picture baked from the model) and a
- * bush or a rock its cheap placeholder; shadows come only from the bands near
- * enough for the sun's shadow map to show them. Measured at the Quarry Lake fishing spot, drawing
+ * How the region draws its scattered bushes and rocks at each distance (ADR 0003, PRD 19 frame
+ * budget), and its trees until their files have loaded: in bands around the camera, each one
+ * instanced batch of one model. Close by a prop shows its asset's finest level, a little farther
+ * its coarser level, and beyond the first distance of the quality preset a bush or a rock its
+ * cheap placeholder; shadows come only from the bands near enough for the sun's shadow map to
+ * show them. Trees with their asset and impostor loaded take per tree tiers with hysteresis and
+ * dissolves instead (`tree-tiers.ts`, `scenes/world/tree-layer.ts`). Measured at the Quarry Lake fishing spot, drawing
  * every prop at its finest level cost about 1.86 million triangles on medium; the bands keep the
  * region's props near a tenth of that. Pure: the scatter field builds its batches from this.
  *
@@ -18,15 +19,14 @@ import type { ScatterKind } from './scatter.ts';
  * the graphics card switches between it and the finite bands exactly at the distance
  * (`createBandMaterial` in `scenes/world/instancing.ts`), so the near levels never pop in over
  * the far placeholders. For that the last finite band also holds the props up to
- * `BAND_MARGIN_METERS` past its end. Trees do not switch at once: their impostor band begins a
- * little earlier, and over that crossfade both are drawn through complementary screen doors.
+ * `BAND_MARGIN_METERS` past its end.
  */
 
 /**
- * The model a band draws: the asset's finest or coarser level, the placeholder (only while a
- * kind has no asset file), or the impostor of a tree (`scenes/world/impostor/`).
+ * The model a band draws: the asset's finest or coarser level, or the placeholder (only while a
+ * kind has no asset file).
  */
-export type BandModel = 'fine' | 'coarse' | 'placeholder' | 'impostor';
+export type BandModel = 'fine' | 'coarse' | 'placeholder';
 
 export interface ScatterBand {
   readonly model: BandModel;
@@ -36,11 +36,6 @@ export interface ScatterBand {
   readonly to: number;
   /** True when the props of the band cast shadows. */
   readonly cast: boolean;
-  /**
-   * An impostor band is drawn from here already, fading in while the levels before it fade out
-   * (the crossfade, `treeCrossfade`), and alone from `from` on.
-   */
-  readonly fadeFrom?: number;
 }
 
 /** The finest level of an asset shows within this share of the preset's first LOD distance. */
@@ -50,25 +45,8 @@ export const BAND_REFRESH_METERS = 4;
 /** The last finite band holds the props this far past its end, so none is missing between refills. */
 export const BAND_MARGIN_METERS = BAND_REFRESH_METERS + 1;
 
-/** The share of the first LOD distance over which near trees crossfade into their impostors. */
-export const IMPOSTOR_FADE_SHARE = 0.25;
-
 /** Far trees beyond the near density: this many times the preset's density, at most all. */
 export const FAR_DENSITY_BOOST = 1.5;
-
-/**
- * Where near trees crossfade into their impostors: from a quarter before the first LOD distance
- * to it (medium 37.5 to 50 m). The bake's 256 texel views hold about 19 texels per meter of a
- * tree, near the screen's own at that distance on a 1080 pixel high view, and ending the near
- * levels at the first distance keeps their triangles where they were.
- */
-export function treeCrossfade(preset: QualityPreset): {
-  readonly from: number;
-  readonly to: number;
-} {
-  const [first] = preset.lodDistances;
-  return { from: first * (1 - IMPOSTOR_FADE_SHARE), to: first };
-}
 
 /**
  * The fuller far forest: impostors cost two triangles, so from where the fog begins the far band
@@ -93,9 +71,8 @@ export function fullerForest(preset: QualityPreset): {
 }
 
 /**
- * What lies beyond a kind's near bands: trees go over to their impostors as far as the land is
- * loaded (without an impostor, their coarser level reaches the second LOD distance and they end
- * there), bushes and small rocks to the placeholder up to the second LOD distance
+ * What lies beyond a kind's near bands: trees (until their impostor loads) keep their coarser
+ * level to the second LOD distance and end there, bushes and small rocks to the placeholder up to the second LOD distance
  * and then vanish into the grass, and large rocks keep their coarser level up to the second LOD
  * distance (where the fog begins) and the placeholder beyond, as far as the land is loaded.
  */
@@ -125,13 +102,11 @@ const CASTS: Readonly<Record<ScatterKind, boolean>> = {
  *
  * @param assetLevels How many levels of the kind's asset are loaded: 0 while it has no file
  *   (the placeholder stands in), 1, or 2 and more (finest and coarser).
- * @param impostor True when the kind's impostor is loaded (trees with an asset only).
  */
 export function scatterBands(
   kind: ScatterKind,
   preset: QualityPreset,
   assetLevels: number,
-  impostor = false,
 ): readonly ScatterBand[] {
   const [first, second] = preset.lodDistances;
   const tail = TAILS[kind];
@@ -156,20 +131,8 @@ export function scatterBands(
   } else {
     add(near, 0, first);
   }
-  if (tail === 'trees') {
-    if (impostor && assetLevels > 0) {
-      const fade = treeCrossfade(preset);
-      bands.push({
-        model: 'impostor',
-        from: first,
-        to: Infinity,
-        cast: false,
-        fadeFrom: fade.from,
-      });
-    } else {
-      add(middle, first, second);
-    }
-  } else if (tail === 'small') add('placeholder', first, second);
+  if (tail === 'trees') add(middle, first, second);
+  else if (tail === 'small') add('placeholder', first, second);
   else {
     add(middle, first, second);
     add('placeholder', second, Infinity);
@@ -197,33 +160,16 @@ export interface BandFill {
   readonly drawFrom: number;
   /** ...and nearer than this. */
   readonly drawTo: number;
-  /**
-   * The crossfade with an impostor band: an impostor band fades in, a near band fades out, from
-   * `from` over `width` meters. Absent where nothing crossfades.
-   */
-  readonly fade?: { readonly from: number; readonly width: number };
 }
 
 /** How each band of a kind is filled and drawn, in the order of `bands`. */
 export function bandFills(bands: readonly ScatterBand[]): readonly BandFill[] {
-  const endlessBand = bands.find((band) => band.to === Infinity);
-  const endless = endlessBand?.from;
-  const fadeFrom = endlessBand?.fadeFrom;
-  const fade =
-    endless === undefined || fadeFrom === undefined
-      ? undefined
-      : { from: fadeFrom, width: endless - fadeFrom };
+  const endless = bands.find((band) => band.to === Infinity)?.from;
   const finite = bands.filter((band) => band.to !== Infinity);
   const last = finite.at(-1);
   return bands.map((band): BandFill => {
     if (band.to === Infinity) {
-      return {
-        holdFrom: 0,
-        holdTo: Infinity,
-        drawFrom: fade?.from ?? band.from,
-        drawTo: Infinity,
-        ...(fade === undefined ? {} : { fade }),
-      };
+      return { holdFrom: 0, holdTo: Infinity, drawFrom: band.from, drawTo: Infinity };
     }
     if (endless === undefined) {
       return { holdFrom: band.from, holdTo: band.to, drawFrom: 0, drawTo: Infinity };
@@ -233,8 +179,6 @@ export function bandFills(bands: readonly ScatterBand[]): readonly BandFill[] {
       holdTo: band === last ? band.to + BAND_MARGIN_METERS : band.to,
       drawFrom: 0,
       drawTo: endless,
-      // Only the bands that reach into the crossfade fade out.
-      ...(fade === undefined || band.to <= fade.from ? {} : { fade }),
     };
   });
 }

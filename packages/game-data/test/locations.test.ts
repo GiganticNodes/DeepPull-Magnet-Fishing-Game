@@ -422,6 +422,7 @@ describe('parseShippedLocation', () => {
       [6.9, 1.39],
       [20, 0],
     ],
+    clearance: { deckTop: 1.39, width: 4.84, height: 4.33, from: -4.9, to: 4.9 },
   };
   const CREEK = {
     left: [
@@ -478,6 +479,17 @@ describe('parseShippedLocation', () => {
     expect(shippedErrors(shippedCreek({ span: { ...SPAN, profile: [] } }), BRIDGE_CREEK)).toEqual([
       'span.profile',
     ]);
+    expect(location?.span?.clearance).toEqual(SPAN.clearance);
+    for (const clearance of [
+      undefined,
+      { ...SPAN.clearance, height: Number.NaN },
+      { ...SPAN.clearance, width: 0 },
+      { ...SPAN.clearance, from: 5, to: -5 },
+    ]) {
+      expect(shippedErrors(shippedCreek({ span: { ...SPAN, clearance } }), BRIDGE_CREEK)).toEqual([
+        'span.clearance',
+      ]);
+    }
     expect(shippedErrors(shippedCreek({ creek: null }), BRIDGE_CREEK)).toEqual(['creek']);
     expect(
       shippedErrors(

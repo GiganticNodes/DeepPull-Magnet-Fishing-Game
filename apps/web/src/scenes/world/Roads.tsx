@@ -7,7 +7,13 @@ import { TrimeshCollider } from '../../engine/physics/colliders.tsx';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
 import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useLocationStore } from '../../state/location-store.ts';
-import { buildRoadMesh } from '../../systems/terrain/road-mesh.ts';
+import {
+  apronCut,
+  buildApronCollider,
+  buildApronMesh,
+  mergeRoadMeshes,
+} from '../../systems/terrain/road-apron.ts';
+import { buildRoadMesh, type RoadGap } from '../../systems/terrain/road-mesh.ts';
 import { buildRoadCollider } from '../../systems/terrain/road-surface.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
 import { registerWetSurface } from '../sky/wet-surfaces.ts';
@@ -44,21 +50,31 @@ const ROAD_MATERIAL = new SharedMaterial('road', () => {
  */
 export function Roads() {
   const creekMounted = useLocationStore((state) => state.loaded[BRIDGE_CREEK] !== undefined);
-  const road = useMemo(() => {
+  // The ribbon leaves the span to the location while it is mounted, and the stretch of every
+  // apron (`road-apron.ts`) to the apron, which tapers into the location's own surface.
+  const cut = useMemo(() => {
     const span = bridgeOf(1);
-    return buildRoadMesh(
-      LAKE_IDS,
-      creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [],
-    );
+    const gaps: RoadGap[] =
+      creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [];
+    return apronCut(gaps);
   }, [creekMounted]);
+  const road = useMemo(
+    () => mergeRoadMeshes(buildRoadMesh(LAKE_IDS, cut.gaps), buildApronMesh(cut.aprons)),
+    [cut],
+  );
   const collider = useMemo(() => {
-    const span = bridgeOf(1);
-    const surface = buildRoadCollider(
-      LAKE_IDS,
-      creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [],
-    );
-    return [surface.vertices, surface.indices] as const;
-  }, [creekMounted]);
+    const surface = buildRoadCollider(LAKE_IDS, cut.gaps);
+    const apron = buildApronCollider(cut.aprons);
+    const base = surface.vertices.length / 3;
+    const vertices = new Float32Array(surface.vertices.length + apron.vertices.length);
+    vertices.set(surface.vertices, 0);
+    vertices.set(apron.vertices, surface.vertices.length);
+    const indices = new Uint32Array(surface.indices.length + apron.indices.length);
+    indices.set(surface.indices, 0);
+    for (let i = 0; i < apron.indices.length; i += 1)
+      indices[surface.indices.length + i] = (apron.indices[i] ?? 0) + base;
+    return [vertices, indices] as const;
+  }, [cut]);
   return (
     <>
       <MeshEntity name="roads" mesh={road} material={ROAD_MATERIAL} receiveShadows />

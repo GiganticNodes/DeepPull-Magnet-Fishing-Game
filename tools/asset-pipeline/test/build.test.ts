@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runPipeline, type AvailableModels } from '../src/build.ts';
 import { formatJson } from '../src/files.ts';
+import { OPEN_SKY_METERS } from '../src/location-measure.ts';
 import type { PipelineOptions } from '../src/options.ts';
 import { DEFAULT_PATHS } from '../src/paths.ts';
 import type { PipelineReport } from '../src/report.ts';
@@ -207,7 +208,7 @@ beforeEach(async () => {
   await writeModel('vegetation-and-props/reed-and-cattail-clump', { texture: false });
   await writeModel('vegetation-and-props/lily-pads-with-flower');
   await writeModel('direct-items/bottle-caps', { size: [0.1, 0.02, 0.1], lods: 1 });
-  await writeModel('animals/duck', { skinned: true, lods: 3, size: [0.4, 0.5, 0.6] });
+  await writeModel('animals/duck', { skinned: true, lods: 3, size: [0.4, 0.38, 0.6] });
   await writeModel('vegetation-and-props/statue');
   await mkdir(path.join(root, 'source', 'hazards', 'old-grenade'), { recursive: true });
   await writeModel('misc/thing');
@@ -406,6 +407,22 @@ describe('runPipeline', () => {
     expect(lines.some((line) => line.includes('the file of the previous run stays'))).toBe(true);
   });
 
+  it('refuses a person or animal model of the wrong size and keeps the previous file', async () => {
+    await run();
+    const duck = path.join(root, 'public', 'assets', 'models', 'animals', 'duck.glb');
+    const before = await readFile(duck);
+    // A duck as tall as a dog.
+    await writeModel('animals/duck', { skinned: true, lods: 3, size: [0.4, 0.9, 0.6] });
+    const result = await run();
+    expect(result.exitCode).toBe(1);
+    expect(
+      result.report?.errors.some(
+        (error) => error.startsWith('C-192') && error.includes('duck stands 0.900 m tall'),
+      ),
+    ).toBe(true);
+    expect(Buffer.compare(await readFile(duck), before)).toBe(0);
+  });
+
   it('ships Bridge Creek with the road profile over its span and the creek ends it measured', async () => {
     await writeBridgeCreek();
     const result = await run();
@@ -420,6 +437,14 @@ describe('runPipeline', () => {
     expect(creek.span?.profile[0]).toEqual([-20, 0]);
     expect(creek.span?.profile.at(-1)).toEqual([20, 0]);
     expect(creek.span?.roadMeters).toEqual([372, 412]);
+    // The roadway through the bridge: the test's bridge is a plain 3.5 x 12 m slab.
+    expect(creek.span?.clearance).toEqual({
+      deckTop: 1.39,
+      width: 3.5,
+      height: OPEN_SKY_METERS,
+      from: -6,
+      to: 6,
+    });
     // 10 m across the creek in steps of 0.25 m, on both sides.
     expect(creek.creek?.left).toHaveLength(41);
     expect(creek.creek?.right[0]).toEqual([-5, 0.01]);

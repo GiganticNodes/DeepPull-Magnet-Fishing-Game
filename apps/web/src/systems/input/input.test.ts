@@ -30,7 +30,8 @@ describe('input', () => {
   it('finds the action of a key from the bindings', () => {
     expect(actionOfKey(DEFAULT_BINDINGS, 'KeyW')).toBe('forward');
     expect(actionOfKey(DEFAULT_BINDINGS, 'ArrowLeft')).toBe('left');
-    expect(actionOfKey(DEFAULT_BINDINGS, 'KeyQ')).toBeUndefined();
+    expect(actionOfKey(DEFAULT_BINDINGS, 'KeyQ')).toBe('magnet');
+    expect(actionOfKey(DEFAULT_BINDINGS, 'KeyZ')).toBeUndefined();
   });
 
   it('holds movement keys until they are released and reads them as axes', () => {

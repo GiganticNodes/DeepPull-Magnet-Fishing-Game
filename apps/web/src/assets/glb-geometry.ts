@@ -12,7 +12,7 @@ import type { SolidGeometry } from '../systems/collision/solid-shapes.ts';
  */
 
 /** The parts of the glTF JSON this reader uses. */
-interface GltfJson {
+export interface GltfJson {
   readonly scene?: number;
   readonly scenes?: readonly { readonly nodes?: readonly number[] }[];
   readonly nodes?: readonly GltfNode[];
@@ -25,7 +25,7 @@ interface GltfJson {
   readonly bufferViews?: readonly GltfBufferView[];
 }
 
-interface GltfNode {
+export interface GltfNode {
   readonly name?: string;
   readonly mesh?: number;
   readonly skin?: number;
@@ -91,9 +91,9 @@ const COMPONENT_BYTES: Readonly<Record<number, number>> = {
   5126: 4,
 };
 
-type Matrix = Float64Array;
+export type Matrix = Float64Array;
 
-function identity(): Matrix {
+export function identity(): Matrix {
   const m = new Float64Array(16);
   m[0] = 1;
   m[5] = 1;
@@ -103,7 +103,7 @@ function identity(): Matrix {
 }
 
 /** a * b, column major as glTF stores matrices. */
-function multiply(a: Matrix, b: ArrayLike<number>): Matrix {
+export function multiply(a: Matrix, b: ArrayLike<number>): Matrix {
   const out = new Float64Array(16);
   for (let column = 0; column < 4; column += 1) {
     for (let row = 0; row < 4; row += 1) {
@@ -116,7 +116,7 @@ function multiply(a: Matrix, b: ArrayLike<number>): Matrix {
 }
 
 /** The local matrix of a node: its matrix, or its translation, rotation, and scale. */
-function localMatrix(node: GltfNode): Matrix {
+export function localMatrix(node: GltfNode): Matrix {
   if (node.matrix !== undefined) return Float64Array.from(node.matrix);
   const [tx = 0, ty = 0, tz = 0] = node.translation ?? [];
   const [qx = 0, qy = 0, qz = 0, qw = 1] = node.rotation ?? [];
@@ -236,7 +236,7 @@ class GlbReader {
 }
 
 /** Splits a GLB file into its JSON and its binary chunk. */
-function parseGlb(file: Uint8Array): GlbReader {
+export function parseGlb(file: Uint8Array): GlbReader {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   if (view.getUint32(0, true) !== GLB_MAGIC) throw new RangeError('Not a GLB file.');
   let json: GltfJson | undefined;

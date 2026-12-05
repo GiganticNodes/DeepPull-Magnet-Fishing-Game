@@ -11,7 +11,7 @@ import {
   sectionHeight,
 } from './channel-water.ts';
 import { frameToWorld } from './location-data.ts';
-import { channelGround, waterSurfaceAt } from './water-surface.ts';
+import { channelGround, placeholderWaterLevel, waterSurfaceAt } from './water-surface.ts';
 
 const creekCorridor = () => {
   const corridor = channelCorridors().find((candidate) => candidate.id === 'creek');
@@ -85,7 +85,9 @@ describe('the water surface at a point', () => {
     const site = lakeSite(1);
     const water = waterSurfaceAt({}, site.center.x, site.center.z);
     expect(terrainHeight(site.center.x, site.center.z)).toBeLessThan(site.waterLevel);
-    expect(water).toMatchObject({ kind: 'lake', level: site.waterLevel });
+    // Drawn a little over the lake's level, and swum at the height it is drawn.
+    expect(water).toMatchObject({ kind: 'lake', level: placeholderWaterLevel(1) });
+    expect(placeholderWaterLevel(1)).toBeCloseTo(site.waterLevel + 0.02, 6);
     expect(water?.bed).toBe(terrainHeight(site.center.x, site.center.z));
   });
 

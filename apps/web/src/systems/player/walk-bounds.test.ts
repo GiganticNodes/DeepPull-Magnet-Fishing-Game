@@ -2,7 +2,8 @@ import { LAKE_IDS, type LocationId } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { confine } from '../../entities/player/on-foot.ts';
-import { fencePanels, lampPosts, roadSigns } from '../terrain/furniture.ts';
+import { roadFencePanels } from '../placement/road-fences.ts';
+import { lampPosts, roadSigns } from '../terrain/furniture.ts';
 import {
   LAKE_AREA_RADIUS_METERS,
   TOWN_RADIUS_METERS,
@@ -85,7 +86,7 @@ describe('where the player may walk on foot', () => {
   });
 
   it('reaches every street lamp, fence, and road sign from Town', () => {
-    const props = [...lampPosts(), ...fencePanels(), ...roadSigns().map((sign) => sign.pose)];
+    const props = [...lampPosts(), ...roadFencePanels(), ...roadSigns().map((sign) => sign.pose)];
     for (const prop of props) {
       const area = areaAt(prop.x, prop.z);
       if (area !== undefined && area !== 0) continue;

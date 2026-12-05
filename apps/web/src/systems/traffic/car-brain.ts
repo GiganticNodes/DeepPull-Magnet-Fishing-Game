@@ -2,6 +2,20 @@ import { carWheelbase, rearAxle, type TrafficCarSpec } from './car-models.ts';
 import { MAX_STEER, moveCar, wrapAngle } from './car-motion.ts';
 import { kTurnStep, startKTurn, type KTurn } from './k-turn.ts';
 import {
+  BACK_OFF_METERS,
+  CLOSE_START_METERS,
+  TURN_KEEP_METERS,
+  backOffStep,
+  backingOff,
+  leadsIntoJam,
+  pickNext,
+  roomToPass,
+  shouldBackOff,
+  trackStuck,
+  turnRoom,
+  zoneHoldMeters,
+} from './traffic-unstick.ts';
+import {
   SINGLE_LANE_OFFSET_METERS,
   createEdgePoint,
   createProjection,
@@ -100,8 +114,14 @@ export interface CarState {
   honkAt: number;
   /** True while the car slows down hard enough to light its brake lamps. */
   braking: boolean;
-  /** Seconds the car waits before it drives on (after a crash). */
+  /** Seconds the car waits before it drives on (after a crash or backing off). */
   hold: number;
+  /** Index of the car this one stands behind this frame, -1 for none (`traffic-unstick.ts`). */
+  waitOn: number;
+  /** Seconds the car has stood still, in any mode. */
+  stuckFor: number;
+  /** Meters the car may still back off to break a deadlock, 0 while it does not. */
+  backOff: number;
   /** The turn in legs at the end of a lane. */
   readonly turn: KTurn;
   /** Path samples of this frame: points ahead along the lane, with the shift. */
@@ -139,9 +159,13 @@ export function createCar(index: number, spec: TrafficCarSpec): CarState {
     honkAt: -Infinity,
     braking: false,
     hold: 0,
+    waitOn: -1,
+    stuckFor: 0,
+    backOff: 0,
     turn: {
       gear: 1,
       legs: 0,
+      heldFor: 0,
       originX: 0,
       originZ: 0,
       heading: 0,
@@ -197,8 +221,6 @@ const AT_LINE_METERS = 1.6;
 const EXIT_ROOM_METERS = 9;
 /** A car claims a single lane stretch this far before it, in meters. */
 export const ZONE_CLAIM_METERS = 30;
-/** And waits this far before it when the other direction holds it, in meters. */
-const ZONE_WAIT_METERS = 4;
 /** A car honks after this many seconds held up by the player, at most this often. */
 export const HONK_AFTER_SECONDS = 1.2;
 export const HONK_EVERY_SECONDS = 6;
@@ -277,13 +299,18 @@ export function placeCar(
   car.blocker = undefined;
   car.braking = false;
   car.hold = 0;
+  car.waitOn = -1;
+  car.stuckFor = 0;
+  car.backOff = 0;
 }
 
-/** Picks the edge after the current one when the car gets near its end. */
-function chooseNext(car: CarState, edge: TrafficEdge, random: () => number): void {
+/**
+ * Picks the edge after the current one when the car gets near its end, past a road that is jammed
+ * (`pickNext`).
+ */
+function chooseNext(car: CarState, edge: TrafficEdge, world: TrafficWorld): void {
   if (car.next >= 0 || edge.next.length === 0) return;
-  const pick = Math.min(edge.next.length - 1, Math.floor(random() * edge.next.length));
-  car.next = edge.next[pick] ?? -1;
+  car.next = pickNext(world, edge, world.random());
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -512,6 +539,10 @@ function tryPass(car: CarState, world: TrafficWorld, edge: TrafficEdge, hit: Pat
   car.avoidStart = car.s;
   car.avoidEnd = end;
   car.passGroup = obstacle.group;
+  // Stopped close behind it: the way around starts already part out, a sharper swing.
+  if (!passClear(car, world, edge) && Math.abs(car.speed) < STANDING_SPEED) {
+    car.avoidStart = car.s - CLOSE_START_METERS;
+  }
   samplePath(car, world.network);
   const around = firstHit(car, world, car.passGroup, { distance: Infinity, index: -1 });
   if (!passClear(car, world, edge) || around.distance < end + PASS_RAMP_METERS - car.s) {
@@ -566,8 +597,13 @@ function advanceEdge(car: CarState, network: TrafficNetwork): void {
 function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents): void {
   const { network, time } = world;
   const { spec } = car;
+  // Giving way to a car it blocked and that blocked it (`traffic-unstick.ts`).
+  if (backingOff(car)) {
+    backOffStep(car, world, dt);
+    return;
+  }
   let edge = edgeOf(network, car.edge);
-  if (edge.length - car.s < 70) chooseNext(car, edge, world.random);
+  if (edge.length - car.s < 70) chooseNext(car, edge, world);
 
   // A pass is over once the car is back in its lane.
   if (car.avoidTarget !== 0 && car.s > car.avoidEnd + PASS_RAMP_METERS) {
@@ -609,6 +645,10 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
     target = Math.min(target, stopSpeed(toLine, COMFORT_BRAKE));
     if (toLine < AT_LINE_METERS && Math.abs(car.speed) < 0.3) {
       if (car.arrivedAt < 0) car.arrivedAt = time;
+      // The road it meant to take jammed meanwhile: take another.
+      if (car.next >= 0 && leadsIntoJam(world, car.next)) {
+        car.next = pickNext(world, edge, world.random());
+      }
       if (
         time - car.arrivedAt >= STOP_HOLD_SECONDS &&
         car.next >= 0 &&
@@ -636,9 +676,21 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
     if (car.zoneClaim === zone.index && car.s - spec.halfLength > zone.end) car.zoneClaim = -1;
     if (car.zoneClaim !== zone.index && front < zone.start + 0.5) {
       const toZone = zone.start - front;
-      if (toZone < ZONE_CLAIM_METERS) {
+      // Waiting where the lanes are still apart, so a car coming out passes it.
+      const hold = zoneHoldMeters(edge);
+      if (toZone < ZONE_CLAIM_METERS + hold) {
         if (zoneFree(car, world, zone.index)) car.zoneClaim = zone.index;
-        else target = Math.min(target, stopSpeed(toZone - ZONE_WAIT_METERS, COMFORT_BRAKE));
+        else {
+          target = Math.min(target, stopSpeed(toZone - hold, COMFORT_BRAKE));
+          // The other direction never clears the stretch (the player stands in it): turn back.
+          if (
+            car.stuckFor > GIVE_UP_SECONDS &&
+            turnRoom(car, world, valueOnEdge(edge, edge.offsets, car.s, car.segment)) &&
+            startKTurn(car, network)
+          ) {
+            return;
+          }
+        }
       }
     }
   }
@@ -649,13 +701,18 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
   const obstacle = hit.index >= 0 ? world.obstacles[hit.index] : undefined;
   let held = false;
   if (obstacle !== undefined) {
-    const room = hit.distance - STOP_GAPS[obstacle.kind];
+    // A car turning around in front gets room to swing back; one pulling out to pass leaves
+    // room behind it to see what it passes and pull out too.
+    const ahead = obstacle.owner >= 0 ? world.cars[obstacle.owner] : undefined;
+    const roomy = ahead !== undefined && (ahead.mode === 'turn' || ahead.avoidTarget !== 0);
+    const room = hit.distance - (roomy ? TURN_KEEP_METERS : STOP_GAPS[obstacle.kind]);
     const limit = stopSpeed(room, COMFORT_BRAKE);
     if (limit < target) {
       target = limit;
-      held = limit < 0.5 && hit.distance < 10;
+      held = limit < 0.5 && hit.distance < (roomy ? TURN_KEEP_METERS + 4 : 10);
     }
   }
+  car.waitOn = held && obstacle !== undefined ? obstacle.owner : -1;
   if (held && obstacle !== undefined) {
     car.blockedFor = car.blocker === obstacle.kind ? car.blockedFor + dt : dt;
     car.blocker = obstacle.kind;
@@ -668,9 +725,30 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
       events.honk = true;
     }
     if (car.avoidTarget === 0) tryPass(car, world, edge, hit);
-    // Held by something that never moves: turn around and drive back.
-    if (car.blockedFor > GIVE_UP_SECONDS && edge.kind === 'lane' && obstacle.kind !== 'car') {
-      startKTurn(car, network);
+    // A wait that does not end: two cars that block each other, one backs off.
+    if (shouldBackOff(car, world)) {
+      car.backOff = BACK_OFF_METERS;
+      backOffStep(car, world, dt);
+      return;
+    }
+    // Stopped too close to something standing to pull out around it (it came out from behind a
+    // car that passed it): back off to the gap.
+    const short = roomToPass(car, world, obstacle, hit.distance);
+    if (short > 0) {
+      car.backOff = short;
+      backOffStep(car, world, dt);
+      return;
+    }
+    // Held by something that never moves, or behind a car held as long: turn around and drive
+    // back, once the road around is free to turn in.
+    const front = obstacle.kind === 'car' ? world.cars[obstacle.owner] : undefined;
+    if (
+      car.blockedFor > GIVE_UP_SECONDS &&
+      edge.kind === 'lane' &&
+      (obstacle.kind !== 'car' || (front?.stuckFor ?? 0) > GIVE_UP_SECONDS) &&
+      turnRoom(car, world, valueOnEdge(edge, edge.offsets, car.s, car.segment)) &&
+      startKTurn(car, network)
+    ) {
       return;
     }
   } else {
@@ -712,12 +790,15 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
  * crash (the physics move it then). `events` collects what the scene should play.
  */
 export function stepCar(car: CarState, world: TrafficWorld, dt: number, events: CarEvents): void {
-  if (!car.active || car.mode === 'crash') return;
-  if (car.mode === 'turn') {
-    kTurnStep(car, world, dt);
+  if (!car.active) return;
+  if (car.mode === 'crash') {
+    car.waitOn = -1;
+    car.backOff = 0;
     return;
   }
-  drive(car, world, dt, events);
+  if (car.mode === 'turn') kTurnStep(car, world, dt);
+  else drive(car, world, dt, events);
+  trackStuck(car, dt);
 }
 
 /**
@@ -759,6 +840,9 @@ export function resumeDriving(car: CarState, network: TrafficNetwork, upright: n
   car.zoneClaim = -1;
   car.blockedFor = 0;
   car.blocker = undefined;
+  car.waitOn = -1;
+  car.stuckFor = 0;
+  car.backOff = 0;
   car.hold = 2.5;
   return true;
 }
@@ -771,4 +855,7 @@ export function parkCar(car: CarState): void {
   car.zoneClaim = -1;
   car.speed = 0;
   car.braking = false;
+  car.waitOn = -1;
+  car.stuckFor = 0;
+  car.backOff = 0;
 }

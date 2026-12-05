@@ -33,6 +33,11 @@ export interface ModelSlotProps {
    */
   readonly coarseShadows?: boolean;
   /**
+   * Scales the distances at which the model switches to its coarser levels (1 by default): the
+   * ambient traffic, many copies at once, takes its coarser levels sooner.
+   */
+  readonly levelScale?: number;
+  /**
    * Called with the clips of the placed model once it is placed (undefined for a model without
    * clips), and with undefined when the placement goes. A model with an `idle` clip idles on its
    * own; the caller picks other clips through the handle. The slot advances the clips.
@@ -72,6 +77,7 @@ function LoadedModel({
   castShadows = false,
   receiveShadows = false,
   coarseShadows = false,
+  levelScale = 1,
   onClips,
   onPlace,
 }: Omit<ModelSlotProps, 'children'>) {
@@ -142,7 +148,7 @@ function LoadedModel({
     const distance = CAMERA.distance(MODEL);
     if (placement.levels.count > 0) {
       const { lodDistances } = QUALITY_PRESETS[useWorldStore.getState().quality];
-      placement.levels.update(distance, levelSwitches(placement.radius, lodDistances));
+      placement.levels.update(distance / levelScale, levelSwitches(placement.radius, lodDistances));
       placement.shadow?.update(placement.levels.current, placement.levels.count, distance);
     }
     if (placement.clips !== undefined && distance < CLIP_METERS) {

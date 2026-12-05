@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { devOnlyMarkersIn } from './src/systems/dev-debug/production-guard.ts';
 import hosting from './vercel.json' with { type: 'json' };
 
 /**
@@ -116,8 +117,33 @@ function basisTranscoder(): Plugin {
   };
 }
 
+/**
+ * Fails a production build that still holds the development debug API (`window.__deepPullDebug`,
+ * `src/systems/dev-debug/production-guard.ts`): it must stay in development builds only.
+ */
+function noDevDebug(): Plugin {
+  let production = false;
+  return {
+    name: 'deeppull:no-dev-debug',
+    apply: 'build',
+    configResolved(config) {
+      production = config.isProduction;
+    },
+    generateBundle(_options, bundle) {
+      if (!production) return;
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue;
+        const found = devOnlyMarkersIn(file.code);
+        if (found.length > 0) {
+          this.error(`${file.fileName} holds the development debug API (${found.join(', ')}).`);
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), hostingHeaders(), basisTranscoder()],
+  plugins: [react(), hostingHeaders(), basisTranscoder(), noDevDebug()],
   build: {
     assetsDir: HASHED_ASSETS_DIRECTORY,
   },

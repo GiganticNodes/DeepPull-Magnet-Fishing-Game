@@ -220,6 +220,24 @@ export interface LocationLayout {
 export interface ShippedSpan extends LocationSpan {
   /** [toward, up] from one end of the span to the other, `toward` increasing. */
   readonly profile: readonly SectionPoint[];
+  /** The roadway through the bridge, measured on the bridge's own triangles. */
+  readonly clearance: SpanClearance;
+}
+
+/**
+ * The roadway through the bridge of Bridge Creek, measured by the asset pipeline on the bridge's
+ * triangles in the location frame (meters): the deck the road crosses, the clear width between
+ * the nearest structure on either side of the road (guardrails, trusses, a sign) from just above
+ * the deck up to the clear height, the clear height from the deck to the lowest structure over
+ * that width (the portal bracing), and the stretch along the road (`from` to `to`, in `toward`)
+ * where structure stands over the roadway.
+ */
+export interface SpanClearance {
+  readonly deckTop: number;
+  readonly width: number;
+  readonly height: number;
+  readonly from: number;
+  readonly to: number;
 }
 
 /**
@@ -694,6 +712,7 @@ function readSpan(
     return null;
   }
   let profile: SectionPoint[] = [];
+  let clearance: SpanClearance = NO_CLEARANCE;
   if (options.shipped) {
     const read = readSection(
       isRecord(value) ? value.profile : undefined,
@@ -703,8 +722,43 @@ function readSpan(
     );
     if (read === undefined) return null;
     profile = read;
+    const measured = readClearance(isRecord(value) ? value.clearance : undefined, issues);
+    if (measured === undefined) return null;
+    clearance = measured;
   }
-  return { roadMeters: [start, end], middleMeters: middle, profile };
+  return { roadMeters: [start, end], middleMeters: middle, profile, clearance };
+}
+
+/** The clearance of a span that was not measured: the layouts of the Blender lanes. */
+const NO_CLEARANCE: SpanClearance = { deckTop: 0, width: 0, height: 0, from: 0, to: 0 };
+
+/** The measured roadway through the bridge: finite numbers, a positive box, `from` before `to`. */
+function readClearance(value: unknown, issues: LayoutIssue[]): SpanClearance | undefined {
+  const fields = ['deckTop', 'width', 'height', 'from', 'to'] as const;
+  if (!isRecord(value) || !fields.every((field) => isFiniteNumber(value[field]))) {
+    issues.push({
+      severity: 'error',
+      path: 'span.clearance',
+      message: 'must be { deckTop, width, height, from, to } with finite numbers.',
+    });
+    return undefined;
+  }
+  const clearance: SpanClearance = {
+    deckTop: value.deckTop as number,
+    width: value.width as number,
+    height: value.height as number,
+    from: value.from as number,
+    to: value.to as number,
+  };
+  if (!(clearance.width > 0 && clearance.height > 0 && clearance.from < clearance.to)) {
+    issues.push({
+      severity: 'error',
+      path: 'span.clearance',
+      message: 'must have a positive width and height and run forward (from < to).',
+    });
+    return undefined;
+  }
+  return clearance;
 }
 
 /** The measured creek ends of the shipped Bridge Creek: both banks at the region's height. */

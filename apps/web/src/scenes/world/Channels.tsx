@@ -1,7 +1,8 @@
-import { BLEND_NORMAL, Color, StandardMaterial } from 'playcanvas';
-import { useEffect, useMemo } from 'react';
+import { useParent } from '@playcanvas/react/hooks';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 
 import { BRIDGE_CREEK, lakeLocation } from '../../assets/manifest.ts';
+import { useEngine } from '../../engine/host/engine-context.ts';
 import { linearColor } from '../../engine/math/color.ts';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
 import type { MeshArrays } from '../../engine/scene/mesh-data.ts';
@@ -16,16 +17,21 @@ import {
 import {
   CHANNEL_TAPER_METERS,
   PLACEHOLDER_CREEK,
-  PLACEHOLDER_CREEK_WATER_LEVEL,
-  RIVER_WATER_LEVEL,
+  channelWaterLevel,
 } from '../../systems/locations/channel-water.ts';
-import type { LocationFrame, SectionPoint } from '../../systems/locations/location-data.ts';
+import {
+  frameToWorld,
+  type LocationFrame,
+  type SectionPoint,
+} from '../../systems/locations/location-data.ts';
 import {
   LAKE_AREA_RADIUS_METERS,
   channelCorridors,
   type ChannelCorridor,
 } from '../../systems/world-layout.ts';
 import { createChannelMaterial } from '../lake/location-build.ts';
+import type { WaterStyleId } from '../water/water-look.ts';
+import { createWaterSurface, type WaterBasin } from '../water/water-surfaces.ts';
 import { openGroundHole } from './ground-holes.ts';
 
 /**
@@ -85,20 +91,6 @@ function geometryOf(mesh: StripMesh, color?: (segment: number) => Linear): MeshA
   return { positions: mesh.positions, normals: mesh.normals, colors };
 }
 
-const WATER_MATERIAL = new SharedMaterial('channel-water', () => {
-  const material = new StandardMaterial();
-  material.name = 'channel-water';
-  material.diffuse = new Color().fromString('#466f6c');
-  material.useMetalness = true;
-  material.metalness = 0;
-  // three's roughness 0.12.
-  material.gloss = 0.88;
-  material.blendType = BLEND_NORMAL;
-  material.opacity = 0.86;
-  material.update();
-  return material;
-});
-
 /** The ground of every channel: vertex colors, both faces drawn (`location-build.ts`). */
 const CHANNEL_MATERIAL = new SharedMaterial('channel-ground', createChannelMaterial);
 
@@ -112,6 +104,68 @@ interface ChannelMesh {
 interface ChannelPart {
   readonly section: readonly SectionPoint[];
   readonly side: 1 | -1;
+}
+
+/** One mesh of the triangles of several (unindexed, as the strips are). */
+function mergeArrays(list: readonly MeshArrays[]): MeshArrays {
+  const positions = new Float32Array(list.reduce((sum, item) => sum + item.positions.length, 0));
+  const normals = new Float32Array(positions.length);
+  let at = 0;
+  for (const item of list) {
+    positions.set(item.positions, at);
+    if (item.normals instanceof Float32Array) normals.set(item.normals, at);
+    at += item.positions.length;
+  }
+  return { positions, normals };
+}
+
+/** The water of a channel: both sides in one surface, and the shore its reflections see. */
+interface ChannelWaterMesh {
+  readonly key: string;
+  readonly data: MeshArrays;
+  readonly basin: WaterBasin;
+}
+
+/** The shore of a channel's water: along the corridor, as wide as its water reaches. */
+function channelBasin(frame: LocationFrame, positions: Float32Array): WaterBasin {
+  const center = frameToWorld(frame, 0, 0);
+  const along = frameToWorld(frame, 1, 0);
+  const ax = along.x - center.x;
+  const az = along.z - center.z;
+  let halfWidth = 0;
+  for (let index = 0; index + 2 < positions.length; index += 3) {
+    const dx = (positions[index] ?? 0) - center.x;
+    const dz = (positions[index + 2] ?? 0) - center.z;
+    // Distance from the middle line of the channel.
+    halfWidth = Math.max(halfWidth, Math.abs(dx * -az + dz * ax));
+  }
+  return { kind: 'channel', x: center.x, z: center.z, ax, az, halfWidth };
+}
+
+/** Draws a channel's water with the shared water of `scenes/water`. */
+function ChannelWater({
+  water,
+  level,
+  style,
+}: {
+  readonly water: ChannelWaterMesh;
+  readonly level: number;
+  readonly style: WaterStyleId;
+}) {
+  const { app } = useEngine();
+  const parent = useParent();
+  useLayoutEffect(() => {
+    const surface = createWaterSurface(app, water.data, {
+      name: `channel-${water.key}`,
+      style,
+      level,
+      basin: water.basin,
+      band: true,
+    });
+    parent.addChild(surface.entity);
+    return surface.dispose;
+  }, [app, parent, water, level, style]);
+  return null;
 }
 
 /** The ground and water meshes of a channel, from its parts (one per side). */
@@ -150,11 +204,16 @@ function useChannel(
   innerRadius: number,
   waterLevel: number,
   urban: boolean,
-): readonly ChannelMesh[] {
+): { readonly ground: readonly ChannelMesh[]; readonly water: ChannelWaterMesh | undefined } {
   const meshes = useMemo(() => {
-    if (corridor === undefined || parts === undefined) return [];
+    if (corridor === undefined || parts === undefined) return { ground: [], water: undefined };
     const frame = { origin: corridor.origin, heading: corridor.heading };
-    return buildMeshes(frame, corridor, parts, innerRadius, waterLevel, urban);
+    const built = buildMeshes(frame, corridor, parts, innerRadius, waterLevel, urban);
+    const data = mergeArrays(built.filter((mesh) => mesh.water).map((mesh) => mesh.data));
+    return {
+      ground: built.filter((mesh) => !mesh.water),
+      water: { key: `${corridor.id}:water`, data, basin: channelBasin(frame, data.positions) },
+    };
   }, [corridor, parts, innerRadius, waterLevel, urban]);
   useEffect(() => {
     if (corridor === undefined || parts === undefined) return undefined;
@@ -204,31 +263,33 @@ export function Channels() {
           ] satisfies readonly ChannelPart[]),
     [riverSection],
   );
+  const creekLevel = channelWaterLevel('creek', creekLocation);
+  const riverLevel = channelWaterLevel('river', cityRiver);
   const creekMeshes = useChannel(
     creek,
     creekParts,
     creekLocation === undefined ? 0 : LAKE_AREA_RADIUS_METERS,
-    creekLocation?.data.water.level ?? PLACEHOLDER_CREEK_WATER_LEVEL,
+    creekLevel,
     false,
   );
-  const riverMeshes = useChannel(
-    river,
-    riverParts,
-    LAKE_AREA_RADIUS_METERS,
-    cityRiver?.data.water.level ?? RIVER_WATER_LEVEL,
-    true,
-  );
+  const riverMeshes = useChannel(river, riverParts, LAKE_AREA_RADIUS_METERS, riverLevel, true);
   return (
     <>
-      {[...creekMeshes, ...riverMeshes].map((mesh) => (
+      {[...creekMeshes.ground, ...riverMeshes.ground].map((mesh) => (
         <MeshEntity
           key={mesh.key}
           name={`channel-${mesh.key}`}
           mesh={mesh.data}
-          material={mesh.water ? WATER_MATERIAL : CHANNEL_MATERIAL}
-          receiveShadows={!mesh.water}
+          material={CHANNEL_MATERIAL}
+          receiveShadows
         />
       ))}
+      {creekMeshes.water === undefined ? null : (
+        <ChannelWater water={creekMeshes.water} level={creekLevel} style="creek" />
+      )}
+      {riverMeshes.water === undefined ? null : (
+        <ChannelWater water={riverMeshes.water} level={riverLevel} style="river" />
+      )}
     </>
   );
 }

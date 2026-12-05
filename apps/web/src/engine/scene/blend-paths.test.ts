@@ -21,6 +21,8 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
  */
 const PROBES: Readonly<Record<string, string>> = {
   'assets/model-levels.ts': 'bakes the levels for instancing (drawn by InstanceBatch)',
+  'entities/traffic/occupant-bake.ts':
+    'poses and bakes seated drivers for instancing (drawn by InstanceBatch in car-occupants.ts)',
   'scenes/museum/MuseumHall.tsx': 'bakes the levels for LevelInstances (InstanceBatch)',
   'scenes/world/solid-colliders.ts': 'reads the triangles for colliders',
 };

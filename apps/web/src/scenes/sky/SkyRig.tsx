@@ -21,6 +21,7 @@ import {
 import { RAINING_THRESHOLD, type WeatherMix } from '../../systems/weather/weather.ts';
 import { Fireflies } from './Fireflies.tsx';
 import { NightLights } from './NightLights.tsx';
+import { WorldWater } from '../water/WorldWater.tsx';
 import { Rain } from './Rain.tsx';
 import { SKY, SKY_PRIORITY, environmentSpecOf } from './sky-state.ts';
 import { Sun } from './Sun.tsx';
@@ -150,6 +151,7 @@ export function SkyRig() {
       <Sun />
       <NightLights />
       <Rain />
+      <WorldWater />
       <Fireflies />
     </>
   );

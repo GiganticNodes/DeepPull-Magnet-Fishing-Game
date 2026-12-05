@@ -2,7 +2,7 @@ import type { LakeId } from '@deeppull/game-data';
 
 import type { FramePoint } from '../../systems/locations/location-data.ts';
 import type { MapView } from '../../systems/navigation/map-view.ts';
-import type { Route } from '../../systems/navigation/road-graph.ts';
+import type { RouteLine } from '../../systems/navigation/route-tracker.ts';
 import type { Place } from '../../systems/world-layout.ts';
 import { MAP_BOUNDS, mapGeometry, type MapGeometry } from './map-geometry.ts';
 import { POI_ICON_PATHS, VEHICLE_ICON_PATH, WAYPOINT_ICON_PATH } from './map-icons.ts';
@@ -263,17 +263,21 @@ export function drawLand(
   }
 }
 
-/** Draws a route as a bold line with a dark edge. Expects the world transform. */
+/**
+ * Draws the part of a route still ahead (`trimmedLine` of `route-tracker.ts`) as a bold line
+ * with a dark edge. Expects the world transform.
+ */
 export function drawRoute(
   context: CanvasRenderingContext2D,
-  route: Route,
+  line: RouteLine,
   view: MapView,
   widthPixels: number,
 ): void {
+  if (line.count < 2) return;
   context.beginPath();
-  for (let index = 0; index < route.xs.length; index += 1) {
-    const x = route.xs[index] ?? 0;
-    const z = route.zs[index] ?? 0;
+  for (let index = 0; index < line.count; index += 1) {
+    const x = line.xs[index] ?? 0;
+    const z = line.zs[index] ?? 0;
     if (index === 0) context.moveTo(x, z);
     else context.lineTo(x, z);
   }
@@ -285,6 +289,39 @@ export function drawRoute(
   context.strokeStyle = MAP_COLORS.route;
   context.lineWidth = widthPixels / view.scale;
   context.stroke();
+}
+
+/** The dashes of the way back to the route, in world units; refilled per draw, never reallocated. */
+const connectorDash = [0, 0];
+const NO_DASH: number[] = [];
+
+/**
+ * Draws the way from a player who strayed back to the nearest point of the route: a thin dashed
+ * line in the route's color. Expects the world transform.
+ */
+export function drawRouteConnector(
+  context: CanvasRenderingContext2D,
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  view: MapView,
+  widthPixels: number,
+): void {
+  context.beginPath();
+  context.moveTo(fromX, fromZ);
+  context.lineTo(toX, toZ);
+  context.lineCap = 'round';
+  connectorDash[0] = (widthPixels * 1.2) / view.scale;
+  connectorDash[1] = (widthPixels * 1.6) / view.scale;
+  context.setLineDash(connectorDash);
+  context.strokeStyle = MAP_COLORS.routeCasing;
+  context.lineWidth = (widthPixels + 2) / view.scale;
+  context.stroke();
+  context.strokeStyle = MAP_COLORS.route;
+  context.lineWidth = widthPixels / view.scale;
+  context.stroke();
+  context.setLineDash(NO_DASH);
 }
 
 const iconPaths = new Map<string, Path2D>();

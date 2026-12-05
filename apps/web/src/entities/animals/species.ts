@@ -158,12 +158,14 @@ export const SPECIES_TRAITS: Readonly<Record<AnimalSpecies, SpeciesTraits>> = {
   },
   cat: {
     ...BASE,
-    walkSpeed: 0.7,
+    // A real sized domestic cat (ear tips 0.37 m, 0.36 m nose to rump): the speeds of its walk
+    // and flee clips, so the planted paws do not slide (`species-size.test.ts`).
+    walkSpeed: 0.43,
     fleeSpeed: 3.5,
     walkerReach: 2.5,
     shelters: true,
-    bodyRadius: 0.13,
-    bodyHalfLength: 0.17,
+    bodyRadius: 0.09,
+    bodyHalfLength: 0.1,
     mass: 4,
     hopMeters: 0.3,
   },

@@ -26,6 +26,8 @@ export interface LoadedImpostor {
   readonly data: ImpostorData;
   readonly albedo: Texture;
   readonly normal: Texture;
+  /** The emitted light's atlas (sRGB), when the impostor has one. */
+  readonly emissive?: Texture;
 }
 
 const loadsByApp = new WeakMap<AppBase, Map<string, Promise<LoadedImpostor | undefined>>>();
@@ -60,17 +62,20 @@ async function fetchImpostor(app: AppBase, slot: string, url: string) {
   if (!response.ok) throw new Error(`The impostor ${url} answered ${response.status}.`);
   const data = parseImpostorData(await response.json(), slot);
   const folder = url.slice(0, url.lastIndexOf('/') + 1);
-  const textures = [
+  const files = [
     { url: `${folder}${data.albedo}`, srgb: true },
     { url: `${folder}${data.normal}`, srgb: false },
-  ].map(({ url: file, srgb }) => {
+  ];
+  if (data.emissive !== undefined) files.push({ url: `${folder}${data.emissive}`, srgb: true });
+  const textures = files.map(({ url: file, srgb }) => {
     const pending = loadTexture(app, file, srgb);
     loadTrackerOf(app).track(file, pending, (texture) => texture === undefined);
     return pending;
   });
-  const [albedo, normal] = await Promise.all(textures);
+  const [albedo, normal, emissive] = await Promise.all(textures);
   if (albedo === undefined || normal === undefined) return undefined;
-  return { data, albedo, normal };
+  // Without its light the picture still draws: only the night windows stay dark.
+  return emissive === undefined ? { data, albedo, normal } : { data, albedo, normal, emissive };
 }
 
 /** Loads the impostor of a slot once per application; undefined when it has none or failed. */

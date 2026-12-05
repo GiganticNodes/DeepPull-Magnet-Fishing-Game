@@ -33,11 +33,14 @@ import {
   placementWorldYaw,
   type LocationData,
 } from '../../systems/locations/location-data.ts';
+import { SCATTER_STRIDE } from '../../systems/terrain/scatter.ts';
+import { placedTrees } from '../../systems/terrain/tree-sources.ts';
 import { forwardOf } from '../../systems/world-layout.ts';
 import {
   buildLocation,
   groundSkirtMesh,
   idleStart,
+  placedTreeKind,
   placementMatrix,
   waterMesh,
 } from './location-build.ts';
@@ -92,7 +95,28 @@ describe.skipIf(!locationAvailable('village-pond'))('buildLocation', () => {
     expect(animals.length).toBeGreaterThan(0);
     expect(animals.every((placement) => isHerdAnimal(placement))).toBe(true);
     expect(built.animated).toHaveLength(0);
-    expect(built.batches).toHaveLength(urls.filter((url) => !url.includes('/animals/')).length);
+    // The region's tree models join the region's trees (`tree-sources.ts`): no batch of their own.
+    const ownTrees = data.placements.filter((placement) => placedTreeKind(placement.model));
+    expect(ownTrees.length).toBeGreaterThan(0);
+    expect(built.batches).toHaveLength(
+      urls.filter((url) => !url.includes('/animals/') && placedTreeKind(url) === undefined).length,
+    );
+    const registered = placedTrees('broadleaf').find(
+      (props) => props.length === ownTrees.length * SCATTER_STRIDE,
+    );
+    expect(registered).toBeDefined();
+    // Each tree stands where its placement's matrix puts the model, turned and scaled alike.
+    const first = ownTrees[0];
+    if (first !== undefined && registered !== undefined) {
+      const matrix = placementMatrix(built.frame, first).data;
+      expect(registered[0]).toBeCloseTo(matrix[12] ?? Number.NaN, 4);
+      expect(registered[1]).toBeCloseTo(matrix[13] ?? Number.NaN, 4);
+      expect(registered[2]).toBeCloseTo(matrix[14] ?? Number.NaN, 4);
+      const heading = registered[3] ?? 0;
+      const scale = registered[4] ?? 0;
+      expect(Math.cos(heading) * scale).toBeCloseTo(matrix[0] ?? Number.NaN, 4);
+      expect(-Math.sin(heading) * scale).toBeCloseTo(matrix[2] ?? Number.NaN, 4);
+    }
     // The ground and each structure (the jetty) get a fixed collider.
     const structures = data.placements.filter((placement) => STRUCTURE_ASSETS.has(placement.asset));
     expect(built.colliders).toHaveLength(1 + structures.length);
@@ -107,6 +131,7 @@ describe.skipIf(!locationAvailable('village-pond'))('buildLocation', () => {
     expect(built.stance).toBeDefined();
     expect(built.approach?.x).toBeCloseTo(built.stance?.x ?? Number.NaN, 6);
     built.dispose();
+    expect(placedTrees('broadleaf')).not.toContain(registered);
   });
 
   it('puts a placement where the frame says, turned by the lane convention', () => {

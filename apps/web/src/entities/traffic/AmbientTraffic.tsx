@@ -1,5 +1,5 @@
 import { useParent } from '@playcanvas/react/hooks';
-import { Quat, Vec3, type Entity } from 'playcanvas';
+import { Quat, Vec3, type Entity, type MeshInstance } from 'playcanvas';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
@@ -21,6 +21,8 @@ import { joltSpin } from '../../systems/driving/crash.ts';
 import { groundHeight } from '../../systems/driving/route.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
+import { headlampDemand } from '../../systems/driving/vehicle-lights.ts';
+import { morningFog } from '../../systems/time-of-day/clock.ts';
 import type { WheelSource } from '../../systems/driving/wheel-pose.ts';
 import {
   createCar,
@@ -32,7 +34,16 @@ import {
   type CarState,
   type TrafficWorld,
 } from '../../systems/traffic/car-brain.ts';
-import { TRAFFIC_CAR_SPECS, poolModel } from '../../systems/traffic/car-models.ts';
+import { TRAFFIC_CAR_SPECS } from '../../systems/traffic/car-models.ts';
+import { PAINT_PALETTE, pickPaint } from '../../systems/traffic/car-paint.ts';
+import {
+  laneNeighbors,
+  pickModel,
+  poolModels,
+  type LaneNeighbors,
+} from '../../systems/traffic/model-mix.ts';
+import { laneShares } from '../../systems/traffic/traffic-density.ts';
+import { useWorldLoadStore } from '../../state/world-load-store.ts';
 import {
   ANIMAL_GROUP_BASE,
   PLAYER_GROUP,
@@ -71,6 +82,8 @@ import { CAPSULE_RADIUS } from '../player/on-foot.ts';
 import { playerState } from '../player/player-state.ts';
 import { ModelWheels } from '../vehicles/vehicle-parts.ts';
 import { CarLights, type LampFrame } from './car-lights.ts';
+import { useCarOccupants } from './car-occupants.ts';
+import { preparePaint, setCarPaint } from './car-paint.ts';
 
 /**
  * The ambient traffic (presentation only): up to a quality's cap of the three ambient car
@@ -90,8 +103,18 @@ import { CarLights, type LampFrame } from './car-lights.ts';
  * game state (CLAUDE.md section 9).
  */
 
-/** Cars in the pool: the cap of the highest quality. */
-const POOL_SIZE = TRAFFIC_CAP.high;
+/** The model of each car of the pool: every model's share of the highest cap, with a margin. */
+const POOL = poolModels(TRAFFIC_CAP.high);
+const POOL_SIZE = POOL.length;
+/** The most cars put out at one check, and while the loading screen covers the world. */
+const SPAWNS_PER_CHECK = 2;
+const COVERED_SPAWNS_PER_CHECK = 8;
+/**
+ * The cars take their coarser levels at this share of a single model's distances (medium: the
+ * sedan's second level from about 19 m, its third from about 56 m), so a busy street stays in
+ * the triangle budget.
+ */
+const TRAFFIC_LEVEL_SCALE = 0.6;
 /** Circles of every car, the player, the vehicle, and the animals nearby. */
 const OBSTACLE_CAPACITY = 192;
 /** Animals farther than this from the player are left out of the obstacles, in meters. */
@@ -124,6 +147,9 @@ interface CarRuntime {
   readonly rotation: Quat;
   readonly wheelSource: WheelSource;
   wheels: ModelWheels | undefined;
+  /** The palette entry of the car's body paint, and the mesh instances that wear it. */
+  paint: number;
+  painted: readonly MeshInstance[];
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -154,6 +180,7 @@ const UP = new Vec3();
 const AHEAD = new Vec3();
 const PROJECTION = createProjection();
 const POINT = createEdgePoint();
+const NEIGHBORS: LaneNeighbors = { ahead: undefined, behind: undefined };
 
 function wheelSourceOf(car: CarState): WheelSource {
   return {
@@ -183,8 +210,10 @@ export function AmbientTraffic() {
 
   const sim = useMemo(() => {
     const runtimes: CarRuntime[] = Array.from({ length: POOL_SIZE }, (_, index) => {
-      const car = createCar(index, TRAFFIC_CAR_SPECS[poolModel(index)]);
+      const car = createCar(index, TRAFFIC_CAR_SPECS[POOL[index] ?? 'ambient-car-1']);
       return {
+        paint: 0,
+        painted: [],
         car,
         body: undefined,
         loose: 0,
@@ -206,7 +235,17 @@ export function AmbientTraffic() {
       random: seededRandom(0x7a4ff1c),
     };
     const events: CarEvents = { honk: false };
-    return { runtimes, cars, obstacles, brainWorld, events, checkIn: 0, held: false };
+    // `limit` caps the cars in development checks (`window.deepPullTraffic.limit`).
+    return {
+      runtimes,
+      cars,
+      obstacles,
+      brainWorld,
+      events,
+      checkIn: 0,
+      held: false,
+      limit: Infinity,
+    };
   }, [network]);
 
   // One kinematic box per car, parked far below the world while the car is not out.
@@ -266,6 +305,9 @@ export function AmbientTraffic() {
     };
   }, [app, parent]);
 
+  // The driver and passengers of every car: instanced seated people near the camera.
+  const occupants = useCarOccupants(app, parent);
+
   /** Puts a car out on a lane, its body with it. */
   const launch = useCallback(
     (runtime: CarRuntime, edge: number, s: number, speed: number) => {
@@ -273,6 +315,10 @@ export function AmbientTraffic() {
       placeCar(car, network, edge, s, speed);
       runtime.loose = 0;
       runtime.wreck = false;
+      // A fresh paint each time the car comes out, so a repeated model still looks different.
+      runtime.paint = pickPaint(sim.brainWorld.random);
+      setCarPaint(runtime.painted, runtime.paint);
+      occupants.current?.seat(car.index, car.spec.slot);
       restPose(car.spec, car.x, car.z, car.heading, groundHeight, runtime.pose);
       quatFromEuler(runtime.rotation, runtime.pose.pitch, car.heading, runtime.pose.roll, 'YXZ');
       if (body !== undefined) {
@@ -285,7 +331,7 @@ export function AmbientTraffic() {
         setBodyEnabled(world, body, true);
       }
     },
-    [network, rapier, world],
+    [network, rapier, world, sim, occupants],
   );
 
   /** Takes a car away, its body back below the world. */
@@ -314,9 +360,10 @@ export function AmbientTraffic() {
     if (!import.meta.env.DEV) return undefined;
     const holder = window as Window & { deepPullTraffic?: unknown };
     const cars = () =>
-      sim.runtimes.map(({ car, wreck }) => ({
+      sim.runtimes.map(({ car, wreck, paint }) => ({
         index: car.index,
         model: car.spec.slot,
+        paint: PAINT_PALETTE[paint]?.name,
         active: car.active,
         mode: car.mode,
         wreck,
@@ -325,6 +372,8 @@ export function AmbientTraffic() {
         speed: Math.round(car.speed * 10) / 10,
         braking: car.braking,
         blocker: car.blocker ?? null,
+        // Seconds standing (`traffic-unstick.ts`), for a check that no car stays stuck.
+        stuck: Math.round(car.stuckFor * 10) / 10,
       }));
     // Puts car `index` on the lane nearest (`x`, `z`) that runs along `heading`, at that point.
     const put = (index: number, x: number, z: number, heading: number, speed = 6): boolean => {
@@ -386,7 +435,11 @@ export function AmbientTraffic() {
       sim.held = on;
       if (on) clear();
     };
-    const hook = { cars, put, near, clear, hold };
+    // Caps the cars around the player (a before and after check), or lifts the cap.
+    const limit = (most?: number) => {
+      sim.limit = most ?? Infinity;
+    };
+    const hook = { cars, put, near, clear, hold, limit };
     holder.deepPullTraffic = hook;
     return () => {
       if (holder.deepPullTraffic === hook) delete holder.deepPullTraffic;
@@ -503,6 +556,34 @@ export function AmbientTraffic() {
     runtime.pose.y = at.y;
   }
 
+  /**
+   * Puts out up to `missing` cars where the lanes around the player want them (all at once while
+   * the loading screen still covers the world), each a model unlike the cars just ahead of and
+   * behind it in its lane (`model-mix.ts`).
+   */
+  function spawnCars(missing: number): void {
+    const covered = !useWorldLoadStore.getState().ready;
+    const options = {
+      covered,
+      height: groundHeight,
+      shares: laneShares(network, FOCUS.x, FOCUS.z),
+      // Clear of the player, the parked vehicle, and the animals too.
+      obstacles: sim.obstacles,
+    };
+    const most = Math.min(missing, covered ? COVERED_SPAWNS_PER_CHECK : SPAWNS_PER_CHECK);
+    const { random } = sim.brainWorld;
+    const freeOf = (slot: string) =>
+      sim.runtimes.find((runtime) => !runtime.car.active && runtime.car.spec.slot === slot);
+    for (let count = 0; count < most; count += 1) {
+      const spot = findSpawn(network, FOCUS, VIEW, sim.cars, random, 16, options);
+      if (spot === undefined) return;
+      const neighbors = laneNeighbors(sim.cars, spot.edge, spot.s, NEIGHBORS);
+      const model = pickModel(random, neighbors, (slot) => freeOf(slot) !== undefined);
+      const free = model === undefined ? undefined : freeOf(model);
+      if (free !== undefined) launch(free, spot.edge, spot.s, spot.speed);
+    }
+  }
+
   useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, MAX_STEP_SECONDS);
     const { brainWorld, obstacles, events, runtimes } = sim;
@@ -511,6 +592,7 @@ export function AmbientTraffic() {
     CAMERA.copy(camera.getPosition());
     FORWARD.copy(camera.forward);
     VIEW.x = CAMERA.x;
+    VIEW.y = CAMERA.y;
     VIEW.z = CAMERA.z;
     VIEW.forwardX = FORWARD.x;
     VIEW.forwardZ = FORWARD.z;
@@ -579,7 +661,9 @@ export function AmbientTraffic() {
     if (sim.checkIn <= 0) {
       sim.checkIn = SPAWN_CHECK_SECONDS;
       const quality = useWorldStore.getState().quality;
-      const target = sim.held ? 0 : trafficTarget(network, FOCUS.x, FOCUS.z, quality);
+      const target = sim.held
+        ? 0
+        : Math.min(sim.limit, trafficTarget(network, FOCUS.x, FOCUS.z, quality));
       let active = 0;
       for (const runtime of runtimes) if (runtime.car.active) active += 1;
       for (const runtime of runtimes) {
@@ -595,16 +679,7 @@ export function AmbientTraffic() {
           if (!lost) break;
         }
       }
-      if (active < target) {
-        // The pool's cars in order, so the models mix.
-        const free = runtimes.find(
-          (runtime) => !runtime.car.active && runtime.car.index < TRAFFIC_CAP[quality],
-        );
-        if (free !== undefined) {
-          const spot = findSpawn(network, FOCUS, VIEW, sim.cars, brainWorld.random);
-          if (spot !== undefined) launch(free, spot.edge, spot.s, spot.speed);
-        }
-      }
+      if (active < target) spawnCars(target - active);
     }
 
     // The drivers.
@@ -618,12 +693,19 @@ export function AmbientTraffic() {
       }
     }
 
-    // The bodies drawn where they are, and the lamps.
-    const night = SKY.lampGlow;
+    // The bodies drawn where they are, and the lamps: on from dusk to dawn, and in heavy rain or
+    // thick fog, as the player's vehicle (`vehicle-lights.ts`).
+    const night = headlampDemand({
+      dark: SKY.lampGlow,
+      rain: SKY.rainStrength,
+      fog: morningFog(SKY.hour),
+    });
     const light = lights.current;
     const lit = night > LAMPS_ON;
     light?.setNight(night);
     light?.begin();
+    const people = occupants.current;
+    people?.begin(useWorldStore.getState().quality);
     for (const runtime of runtimes) {
       const { car, body } = runtime;
       const root = roots.current[car.index];
@@ -640,6 +722,7 @@ export function AmbientTraffic() {
       }
       root.setPosition(car.x, runtime.pose.y, car.z);
       root.setRotation(runtime.rotation);
+      people?.place(car.index, car.spec.slot, root, CAMERA, FORWARD);
       runtime.wheels?.pose(car.spec, 0, runtime.wheelSource, car.spin);
       if (light === null || car.mode === 'crash') continue;
       const { headlamps, taillamps } = car.spec;
@@ -663,6 +746,7 @@ export function AmbientTraffic() {
       }
     }
     light?.end();
+    people?.end();
   });
 
   return (
@@ -679,11 +763,16 @@ export function AmbientTraffic() {
             id={runtime.car.spec.slot}
             castShadows
             coarseShadows
+            levelScale={TRAFFIC_LEVEL_SCALE}
             onPlace={(root) => {
               const wheels = new ModelWheels(root, runtime.car.spec);
               runtime.wheels = wheels;
+              const painted = preparePaint(app.graphicsDevice, root, runtime.car.spec.slot);
+              runtime.painted = painted;
+              setCarPaint(painted, runtime.paint);
               return () => {
                 if (runtime.wheels === wheels) runtime.wheels = undefined;
+                if (runtime.painted === painted) runtime.painted = [];
               };
             }}
           >

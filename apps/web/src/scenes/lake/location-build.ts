@@ -1,9 +1,7 @@
 import { STRUCTURE_ASSETS } from '@deeppull/game-data';
 import {
-  BLEND_NORMAL,
   BoundingBox,
   CULLFACE_NONE,
-  Color,
   Entity,
   Mat4,
   Mesh,
@@ -33,25 +31,55 @@ import {
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { isHerdAnimal } from '../../entities/animals/habitats.ts';
 import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
-import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
+import { meshFromArrays, type MeshArrays } from '../../engine/scene/mesh-data.ts';
 import { foliageField, plantsOf, type FoliagePlant } from '../../systems/foliage/foliage-field.ts';
 import { LOCATION_FOLIAGE, type FoliageKind } from '../../systems/foliage/foliage-kinds.ts';
-import { buildGroundSkirt, type SkirtAttribute } from '../../systems/locations/ground-skirt.ts';
+import {
+  SKIRT_OPTIONS,
+  buildGroundSkirt,
+  type ArcHeight,
+  type SkirtAttribute,
+} from '../../systems/locations/ground-skirt.ts';
 import {
   fishingApproach,
   fishingStanceOf,
   frameOf,
+  footprintCorners,
   frameToWorld,
+  insideOutline,
   placementWorldYaw,
+  worldToFrame,
   type FishingStance,
   type LocationData,
   type LocationFrame,
   type LocationPlacement,
   type ModelFootprint,
 } from '../../systems/locations/location-data.ts';
+import { terrainArcHeight } from '../../systems/locations/skirt-height.ts';
 import type { Place } from '../../systems/world-layout.ts';
+import { styleOfLocation, type WaterStyleId } from '../water/water-look.ts';
+import {
+  EMITTER_STRIDE,
+  POST_STRENGTH,
+  REED_STRENGTH,
+  pointsAlongOutline,
+  setRippleEmitters,
+} from '../water/water-ripples.ts';
+import {
+  createWaterSurface,
+  type WaterBasin,
+  type WaterSurfaceHandle,
+} from '../water/water-surfaces.ts';
 import { foliageMaterial, plantShapeOf } from '../world/foliage-bend.ts';
 import { LevelInstances, destroyLevels, poseMatrix, type InstancePose } from './level-instances.ts';
+import { modelSlotOf, type ModelSlotId } from '../../assets/manifest.ts';
+import {
+  registerTrees,
+  treeKindOfSlot,
+  treePlacements,
+  type PlacedTree,
+  type TreeKind,
+} from '../../systems/terrain/tree-sources.ts';
 import { openContour, triangulatePolygon, type PolygonPoint } from './polygon-fill.ts';
 
 /**
@@ -108,15 +136,6 @@ export interface BuiltLocation {
   readonly dispose: () => void;
 }
 
-/** One color of water per location; the full water shader comes with the fishing camera. */
-const WATER_COLORS: Readonly<Record<string, string>> = {
-  'village-pond': '#3f7f86',
-  'forest-lake': '#2f6158',
-  'city-river': '#4d6f78',
-  'quarry-lake': '#2c7c81',
-  'bridge-creek': '#4a7466',
-};
-
 /** True when any mesh under `root` is skinned. */
 function hasSkin(root: Entity): boolean {
   return root
@@ -170,6 +189,13 @@ function locationPlants(
   }));
 }
 
+/** The region tree kind a placement's model is (a scattered tree model), or undefined. */
+export function placedTreeKind(model: string): TreeKind | undefined {
+  const slot = model.slice(model.lastIndexOf('/') + 1).replace(/\.glb$/, '');
+  const kind = treeKindOfSlot(slot);
+  return kind !== undefined && modelSlotOf(slot as ModelSlotId).path === model ? kind : undefined;
+}
+
 /** The world matrix of a placement. */
 export function placementMatrix(frame: LocationFrame, placement: LocationPlacement): Mat4 {
   const at = frameToWorld(frame, placement.across, placement.toward);
@@ -197,6 +223,11 @@ function placeEntity(entity: Entity, x: number, y: number, z: number, yaw: numbe
  * shape geometry turned flat put it. Faces point up.
  */
 export function waterMesh(device: GraphicsDevice, outline: readonly PolygonPoint[]): Mesh {
+  return meshFromArrays(device, waterArrays(outline));
+}
+
+/** The arrays of `waterMesh`. */
+export function waterArrays(outline: readonly PolygonPoint[]): MeshArrays {
   // The shape lies in the (-across, -toward) plane; turned flat, it lies at (-across, toward).
   const shape = openContour(outline.map(([across, toward]): PolygonPoint => [-across, -toward]));
   const positions: number[] = [];
@@ -205,49 +236,121 @@ export function waterMesh(device: GraphicsDevice, outline: readonly PolygonPoint
     positions.push(u, 0, -v);
     normals.push(0, 1, 0);
   }
-  return meshFromArrays(device, {
+  return {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     indices: Uint32Array.from(triangulatePolygon(shape)),
-  });
+  };
 }
 
-/** The water material of a location: clear, smooth, a little see through. */
-function waterMaterial(color: string): StandardMaterial {
-  const material = new StandardMaterial();
-  material.name = 'location-water';
-  material.diffuse = new Color().fromString(color);
-  material.useMetalness = true;
-  material.metalness = 0;
-  // three's roughness 0.12.
-  material.gloss = 0.88;
-  material.opacity = 0.86;
-  material.blendType = BLEND_NORMAL;
-  material.update();
-  return material;
+/**
+ * The shore of a location's water as its reflections see it (`water-surfaces.ts`): a river or
+ * creek is a channel along the frame's across axis (the way it flows), the width of its
+ * outline; still water a round basin around the outline's center, as wide as the outline on
+ * average.
+ */
+export function waterBasin(
+  outline: readonly PolygonPoint[],
+  frame: LocationFrame,
+  style: WaterStyleId,
+): WaterBasin {
+  if (style === 'river' || style === 'creek') {
+    const towards = outline.map(([, toward]) => toward);
+    const low = Math.min(...towards);
+    const high = Math.max(...towards);
+    const middle = (low + high) / 2;
+    const center = frameToWorld(frame, 0, middle);
+    const along = frameToWorld(frame, 1, middle);
+    return {
+      kind: 'channel',
+      x: center.x,
+      z: center.z,
+      ax: along.x - center.x,
+      az: along.z - center.z,
+      halfWidth: (high - low) / 2,
+    };
+  }
+  let across = 0;
+  let toward = 0;
+  for (const [a, t] of outline) {
+    across += a / outline.length;
+    toward += t / outline.length;
+  }
+  let radius = 0;
+  for (const [a, t] of outline) radius += Math.hypot(a - across, t - toward) / outline.length;
+  const center = frameToWorld(frame, across, toward);
+  return { kind: 'round', x: center.x, z: center.z, radius };
 }
 
-/** The flat water surface of the outline, in world coordinates. */
+/** The flat water surface of the outline, in world coordinates, with the shared water. */
 export function buildWater(
   app: AppBase,
   data: LocationData,
   frame: LocationFrame,
-): { readonly entity: Entity; readonly material: StandardMaterial } {
-  const material = waterMaterial(WATER_COLORS[data.location] ?? '#3f7f86');
-  const entity = new Entity(`${data.location}-water`, app);
-  entity.addComponent('render', {
-    meshInstances: [new MeshInstance(waterMesh(app.graphicsDevice, data.water.outline), material)],
-    castShadows: false,
-    receiveShadows: true,
+): WaterSurfaceHandle {
+  const style = styleOfLocation(data.location);
+  const water = createWaterSurface(app, waterArrays(data.water.outline), {
+    name: `${data.location}-water`,
+    style,
+    level: data.water.level,
+    basin: waterBasin(data.water.outline, frame, style),
+    band: true,
   });
-  placeEntity(entity, frame.origin.x, data.water.level, frame.origin.z, frame.heading);
-  return { entity, material };
+  placeEntity(water.entity, frame.origin.x, data.water.level, frame.origin.z, frame.heading);
+  return water;
 }
 
-/** The coarsest level a collider is built from, for a model of the given levels. */
-function colliderLevel<T>(levels: readonly T[], finer: boolean): T | undefined {
-  // The ground keeps its second level (a few thousand triangles); structures their coarsest.
-  return finer ? (levels[1] ?? levels[0]) : levels.at(-1);
+/** Spacing of the rings along the edge of what stands in the water (a jetty's posts). */
+const POST_SPACING_METERS = 1.8;
+
+/**
+ * The standing rings of a location's water (`water-ripples.ts`): along the sides of every
+ * structure where they stand in the water (a jetty's posts, a moored boat), and at every reed
+ * that grows in it.
+ */
+export function waterEmitters(
+  data: LocationData,
+  frame: LocationFrame,
+  structures: readonly { placement: LocationPlacement; footprint: ModelFootprint }[],
+  plants: readonly FoliagePlant[],
+): Float32Array {
+  const outline = data.water.outline;
+  const out: number[] = [];
+  for (const { placement, footprint } of structures) {
+    const corners = footprintCorners(placement, footprint);
+    for (const [across, toward] of pointsAlongOutline(corners, POST_SPACING_METERS)) {
+      if (!insideOutline(outline, across, toward)) continue;
+      const at = frameToWorld(frame, across, toward);
+      out.push(at.x, at.z, POST_STRENGTH, (out.length / EMITTER_STRIDE) * 1.37);
+    }
+  }
+  for (const plant of plants) {
+    if (plant.kind !== 'reeds') continue;
+    const { across, toward } = worldToFrame(frame, plant.x, plant.z);
+    if (!insideOutline(outline, across, toward)) continue;
+    out.push(plant.x, plant.z, REED_STRENGTH, (out.length / EMITTER_STRIDE) * 0.91);
+  }
+  return Float32Array.from(out);
+}
+
+/** What a location collider is built for: its ground, or a structure (a jetty, dock, bridge). */
+export type ColliderKind = 'ground' | 'structure';
+
+/**
+ * The index of the level a collider is built from, among `count` levels (finest first). The
+ * ground keeps its second level (a few thousand triangles of smooth terrain). A structure
+ * collides as it is drawn, from its finest level: its coarser levels decimate a plank deck into
+ * planks tilted by up to 5 cm each, with holes between some of them, so the walk rose and fell
+ * along every plank and the camera shook (bug 53). The finest structure is at most about 13k
+ * triangles (the City River dock).
+ */
+export function colliderLevelIndex(count: number, kind: ColliderKind): number {
+  return kind === 'ground' ? Math.min(1, count - 1) : 0;
+}
+
+/** The level a collider is built from, for a model of the given levels (finest first). */
+function colliderLevel<T>(levels: readonly T[], kind: ColliderKind): T | undefined {
+  return levels[colliderLevelIndex(levels.length, kind)];
 }
 
 /** The triangles of meshes placed by a matrix, as one collider mesh. */
@@ -289,8 +392,13 @@ const SKIRT_STREAMS = [
 /**
  * The skirt of one mesh of a ground level (`systems/locations/ground-skirt.ts`) as a mesh with
  * the ground mesh's own streams, or undefined for a mesh without an edge on the area circle.
+ * The skirt meets the circle at `arcHeight` (`systems/locations/skirt-height.ts`).
  */
-export function groundSkirtMesh(device: GraphicsDevice, source: Mesh): Mesh | undefined {
+export function groundSkirtMesh(
+  device: GraphicsDevice,
+  source: Mesh,
+  arcHeight?: ArcHeight,
+): Mesh | undefined {
   const stream = floatStream(source, SEMANTIC_POSITION);
   if (stream === undefined) return undefined;
   // The skirt reads x, y, z per vertex.
@@ -309,11 +417,15 @@ export function groundSkirtMesh(device: GraphicsDevice, source: Mesh): Mesh | un
     }
   }
   const index: number[] = [];
-  const skirt = buildGroundSkirt({
-    position,
-    index: source.getIndices(index) === 0 ? null : index,
-    attributes,
-  });
+  const skirt = buildGroundSkirt(
+    {
+      position,
+      index: source.getIndices(index) === 0 ? null : index,
+      attributes,
+    },
+    SKIRT_OPTIONS,
+    arcHeight,
+  );
   if (skirt === undefined) return undefined;
   const mesh = new Mesh(device);
   mesh.setPositions(skirt.position);
@@ -377,10 +489,11 @@ export function buildLocation(
   placeEntity(groundRoot, frame.origin.x, 0, frame.origin.z, frame.heading);
   root.addChild(groundRoot);
   // Each level's rim is a polygon inside the circle the region terrain leaves out: a skirt per
-  // level fills the sliver, and switches with its level.
+  // level fills the sliver up to the region terrain's edge, and switches with its level.
+  const arcHeight = terrainArcHeight(frame);
   for (const level of groundLevels) {
     for (const [part, { mesh, material }] of level.parts.entries()) {
-      const skirt = groundSkirtMesh(device, mesh);
+      const skirt = groundSkirtMesh(device, mesh, arcHeight);
       if (skirt === undefined) continue;
       const entity = new Entity(`${data.location}_skirt${part}_LOD${level.level}`, app);
       entity.addComponent('render', {
@@ -395,7 +508,7 @@ export function buildLocation(
   splitBlendPasses(groundRoot);
   const groundSwitch = new LevelSwitch(groundRoot);
   const colliders: ColliderMesh[] = [];
-  const groundCollider = colliderLevel(groundLevels, true);
+  const groundCollider = colliderLevel(groundLevels, 'ground');
   if (groundCollider !== undefined) {
     colliders.push(
       colliderMeshOf(
@@ -407,9 +520,26 @@ export function buildLocation(
 
   // The placements, grouped by model: one batch per static asset type.
   const byModel = new Map<string, LocationPlacement[]>();
+  // The region's tree models join the region's trees, with their tiers, pictures, and dissolves
+  // (`scenes/world/tree-layer.ts`), so a species changes the same here as along the roads.
+  const trees = new Map<TreeKind, PlacedTree[]>();
   for (const placement of data.placements) {
     // The herds own the animals (`isHerdAnimal`): a placed one could only idle in place.
     if (isHerdAnimal(placement)) continue;
+    const treeKind = placedTreeKind(placement.model);
+    if (treeKind !== undefined) {
+      const at = frameToWorld(frame, placement.across, placement.toward);
+      const list = trees.get(treeKind) ?? [];
+      list.push({
+        x: at.x,
+        y: placement.up,
+        z: at.z,
+        heading: placementWorldYaw(frame, placement.rotationY),
+        scale: placement.scale,
+      });
+      trees.set(treeKind, list);
+      continue;
+    }
     const list = byModel.get(placement.model) ?? [];
     list.push(placement);
     byModel.set(placement.model, list);
@@ -468,7 +598,7 @@ export function buildLocation(
     batches.push(batch);
     root.addChild(batch.group);
     if (STRUCTURE_ASSETS.has(first.asset)) {
-      const level = colliderLevel(levels, false);
+      const level = colliderLevel(levels, 'structure');
       for (const placement of placements) {
         structures.push({ placement, footprint });
         if (level !== undefined) {
@@ -485,6 +615,10 @@ export function buildLocation(
 
   const water = buildWater(app, data, frame);
   root.addChild(water.entity);
+  const releaseRipples = setRippleEmitters(
+    `location:${data.location}`,
+    waterEmitters(data, frame, structures, plants),
+  );
 
   const stance = fishingStanceOf(data);
   const approachPoint = fishingApproach(data, structures);
@@ -495,6 +629,9 @@ export function buildLocation(
 
   // The walk, the vehicle, and the leaf bursts find the soft plants in the foliage field.
   const releasePlants = foliageField.set(`location:${data.location}`, plantsOf(plants));
+  const releaseTrees = [...trees].map(([kind, placed]) =>
+    registerTrees(`location:${data.location}:${kind}`, kind, treePlacements(placed)),
+  );
 
   return {
     data,
@@ -509,12 +646,15 @@ export function buildLocation(
     colliders,
     dispose() {
       releasePlants();
+      for (const release of releaseTrees) release();
+      releaseRipples();
+      // The water leaves the rig's registry before the root takes its entity.
+      water.dispose();
       for (const batch of batches) batch.dispose();
       // The ground, its skirts, and the water go with the root; the meshes of their instances
       // with them.
       root.destroy();
       for (const levels of ownedLevels) destroyLevels(levels);
-      water.material.destroy();
     },
   };
 }

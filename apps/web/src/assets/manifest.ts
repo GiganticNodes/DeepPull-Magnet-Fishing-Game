@@ -224,16 +224,28 @@ export function modelSlotOf(id: ModelSlotId): ModelSlot {
 // Impostors.
 
 /**
- * The trees the region draws far away as impostors (`scenes/world/impostor/`): pictures of the
+ * The models the world draws far away as impostors (`scenes/world/impostor/`): pictures of the
  * model from a ring of views, baked by the asset pipeline from the same Blender export as the
- * model (`tools/asset-pipeline/src/impostor/`, which reads this list). The pipeline writes
- * `/assets/impostors/<slot>.json` with the view layout and the names of its two KTX2 atlases,
- * and lists the slots it baked in `available-models.generated.json`.
+ * model (`tools/asset-pipeline/src/impostor/`, which reads this list). The trees of the region
+ * scatter use the tree views; the buildings (Town's, the lots' houses and garages, and the lake
+ * landmarks) use the building views of the `town` and `landmarks` groups. The pipeline writes
+ * `/assets/impostors/<slot>.json` with the view layout and the names of its KTX2 atlases, and
+ * lists the slots it baked in `available-models.generated.json`.
  */
 const IMPOSTOR_MODELS = [
   'tree-broadleaf',
   'tree-conifer',
   'tree-palm',
+  'house-1',
+  'house-2',
+  'house-3',
+  'house-4',
+  'workshop-garage',
+  'fuel-station',
+  'scrap-shop',
+  'museum',
+  'lighthouse',
+  'quarry-structures',
 ] as const satisfies readonly NamedModelId[];
 
 export type ImpostorModelId = (typeof IMPOSTOR_MODELS)[number];

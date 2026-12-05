@@ -5,7 +5,6 @@ import type {
   RapierWorld,
 } from '../../engine/physics/rapier.ts';
 import { useLocationStore } from '../../state/location-store.ts';
-import { WALK_GROUPS } from '../../systems/collision/collision-groups.ts';
 import type { MoveAxes } from '../../systems/input/input.ts';
 import type { Interactable } from '../../systems/interaction/registry.ts';
 import { waterSurfaceAt } from '../../systems/locations/water-surface.ts';
@@ -35,6 +34,7 @@ import { headingOf, type Place } from '../../systems/world-layout.ts';
 import { turnToward, walkVelocity } from './on-foot.ts';
 import { playerState } from './player-state.ts';
 import { createWaterProbe, type WaterProbe } from './water-probe.ts';
+import { WalkMover } from '../../systems/player/walk-move.ts';
 
 /**
  * The player in the water, one physics step at a time, for the on foot rig (`PlayerRig.tsx`):
@@ -89,6 +89,8 @@ function turnTo(heading: number): typeof TURN {
 
 export class SwimStep {
   private readonly probe: WaterProbe;
+  /** The swim's step through the character controller, kinematic solids held off. */
+  private readonly mover: WalkMover;
   private vy = 0;
   private push = 0;
   private climb: { readonly path: Climb; seconds: number } | undefined;
@@ -102,6 +104,7 @@ export class SwimStep {
 
   constructor(world: RapierWorld, rapier: Rapier) {
     this.probe = createWaterProbe(world, rapier);
+    this.mover = new WalkMover(world);
     this.climbPrompt = {
       id: 'water:climb-out',
       position: this.promptAt,
@@ -230,9 +233,9 @@ export class SwimStep {
     DESIRED.z = motion.velocity.z * dt;
     const kcc = body.controller;
     kcc.disableSnapToGround();
-    kcc.computeColliderMovement(body.capsule, DESIRED, undefined, WALK_GROUPS, body.keep);
+    // A vehicle stalled in the water never holds the swimmer on the spot (`walk-move.ts`).
+    const moved = this.mover.move(kcc, body.capsule, DESIRED, dt, body.keep);
     kcc.enableSnapToGround(WALK_SNAP_METERS);
-    const moved = kcc.computedMovement();
     NEXT.x = from.x + moved.x;
     NEXT.y = from.y + moved.y;
     NEXT.z = from.z + moved.z;

@@ -11,12 +11,16 @@ import { LOCATIONS, type LocationId } from '@deeppull/game-data';
 export const EDGE_HINT_SHOW_MS = 4_000;
 /** The hint for the same place shows again no sooner than this after it last showed. */
 export const EDGE_HINT_COOLDOWN_MS = 15_000;
+/** A longer hint (a counter that stays shut, `counter-access.ts`) stays up this long. */
+export const COUNTER_HINT_SHOW_MS = 6_500;
 
 export interface EdgeHint {
   readonly place: LocationId;
   readonly text: string;
   /** When it showed, in the clock of `noteClosedEdge` (milliseconds). */
   readonly shownAt: number;
+  /** How long it stays up, in milliseconds. Default: `EDGE_HINT_SHOW_MS`. */
+  readonly holdMs?: number;
 }
 
 /** What the hint says at the edge of a place. */

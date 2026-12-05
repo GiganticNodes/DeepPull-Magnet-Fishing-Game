@@ -50,11 +50,33 @@ describe('impostor data', () => {
     expect(() => parseImpostorData(null, 'tree-conifer')).toThrow();
   });
 
-  it('lists an impostor for each scattered tree, next to its atlases', () => {
+  it('reads the optional atlas of the light a building emits', () => {
+    expect(parseImpostorData(VALID, 'tree-conifer').emissive).toBeUndefined();
+    const lit = parseImpostorData(
+      { ...VALID, emissive: 'tree-conifer-emissive.ktx2' },
+      'tree-conifer',
+    );
+    expect(lit.emissive).toBe('tree-conifer-emissive.ktx2');
+    expect(() =>
+      parseImpostorData({ ...VALID, emissive: '../windows.png' }, 'tree-conifer'),
+    ).toThrow();
+  });
+
+  it('lists an impostor for each scattered tree and each building, next to its atlases', () => {
     expect(IMPOSTOR_SLOTS.map((slot) => slot.id)).toEqual([
       'tree-broadleaf',
       'tree-conifer',
       'tree-palm',
+      'house-1',
+      'house-2',
+      'house-3',
+      'house-4',
+      'workshop-garage',
+      'fuel-station',
+      'scrap-shop',
+      'museum',
+      'lighthouse',
+      'quarry-structures',
     ]);
     for (const slot of IMPOSTOR_SLOTS) {
       expect(slot.path).toBe(`/assets/impostors/${slot.id}.json`);
@@ -67,8 +89,8 @@ describe('impostor data', () => {
     for (const slot of IMPOSTOR_SLOTS.filter((entry) => entry.available)) {
       const file = path.join(PUBLIC, slot.path);
       const data = parseImpostorData(JSON.parse(readFileSync(file, 'utf8')), slot.id);
-      // Trunk base on the ground of the model, the sphere around the whole tree.
-      expect(data.min[1]).toBeCloseTo(0, 3);
+      // Trunk base on the ground of the model (a tree), the sphere around the whole model.
+      if (slot.id.startsWith('tree-')) expect(data.min[1]).toBeCloseTo(0, 3);
       expect(data.radius).toBeGreaterThanOrEqual((data.max[1] - data.min[1]) / 2);
     }
   });

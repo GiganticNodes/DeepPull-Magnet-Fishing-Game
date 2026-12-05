@@ -1,6 +1,7 @@
 import { BagIcon, IconButton, MapIcon, createIcon } from '@deeppull/ui';
 import { useEffect, useRef, type PointerEvent } from 'react';
 
+import { useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { setAnalogMove, setHeldFrom, triggerAction } from '../../systems/input/input.ts';
 import { readJoystick } from './joystick.ts';
 import { useCoarsePointer } from './use-coarse-pointer.ts';
@@ -16,6 +17,34 @@ const HandIcon = createIcon(
     <path d="M17.5 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6H13a6 6 0 0 1-4.7-2.3l-3-3.8a1.5 1.5 0 0 1 2.4-1.8l.8 1" />
   </>,
 );
+
+/**
+ * The throw button while fishing: hold to wind up the throw, let go to throw (the throw action
+ * held from the touch source). Lost releases end the hold too.
+ */
+function ThrowButton() {
+  const release = (): void => {
+    setHeldFrom('touch', 'throw', false);
+  };
+  useEffect(() => release, []);
+  return (
+    <span className="dp-touch-actions__throw">
+      <button
+        type="button"
+        className="dp-touch-throw"
+        onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setHeldFrom('touch', 'throw', true);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
+      >
+        Throw
+      </button>
+    </span>
+  );
+}
 
 /** How far the knob travels from the center, as a share of the pad's width. */
 const KNOB_TRAVEL = 0.34;
@@ -102,11 +131,13 @@ function Joystick() {
  */
 export function TouchControls() {
   const touch = useCoarsePointer();
+  const fishing = useFishingStore((state) => state.lakeId !== undefined);
   if (!touch) return null;
   return (
     <>
       <Joystick />
       <div className="dp-touch-actions" role="group" aria-label="Touch controls">
+        {fishing ? <ThrowButton /> : null}
         <span className="dp-touch-actions__map">
           <IconButton
             label="Map"

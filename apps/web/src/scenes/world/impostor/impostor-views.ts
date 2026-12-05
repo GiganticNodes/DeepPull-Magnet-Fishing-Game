@@ -30,6 +30,18 @@ export interface ViewGrid {
   readonly rows: number;
   /** Elevation between two rows, in radians. */
   readonly rowStep: number;
+  /**
+   * The share of each step, at either end, where the nearest view shows alone (0 to under 0.5;
+   * 0, the default, blends across the whole step). Hard edged buildings use a narrow blend so
+   * two views ghost over each other only near the middle of a step.
+   */
+  readonly edge?: number;
+}
+
+/** A blend weight across a step, narrowed to the middle `1 - 2 * edge` of it. */
+export function narrowBlend(weight: number, edge = 0): number {
+  if (edge <= 0) return weight;
+  return Math.min(1, Math.max(0, (weight - edge) / (1 - 2 * edge)));
 }
 
 export function viewBasis(theta: number, phi: number): ViewBasis {
@@ -76,13 +88,13 @@ export function viewSamples(grid: ViewGrid, toward: Vec3): readonly ViewSample[]
   const column = turn * grid.azimuths;
   const a0 = Math.floor(column) % grid.azimuths;
   const a1 = (a0 + 1) % grid.azimuths;
-  const wa = column - Math.floor(column);
+  const wa = narrowBlend(column - Math.floor(column), grid.edge);
   const phi = Math.asin(Math.min(1, Math.max(-1, toward[1])));
   const clamped = Math.min(topElevation(grid), Math.max(0, phi));
   const row = grid.rowStep > 0 ? clamped / grid.rowStep : 0;
   const e0 = Math.min(grid.rows - 1, Math.floor(row));
   const e1 = Math.min(grid.rows - 1, e0 + 1);
-  const we = Math.min(1, Math.max(0, row - e0));
+  const we = narrowBlend(Math.min(1, Math.max(0, row - e0)), grid.edge);
   return [
     { column: a0, row: e0, weight: (1 - wa) * (1 - we) },
     { column: a1, row: e0, weight: wa * (1 - we) },

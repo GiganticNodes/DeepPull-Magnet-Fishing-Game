@@ -47,6 +47,8 @@ import { groundUnder } from '../../systems/player/walk-ground.ts';
 import { QUALITY_PRESETS, type QualityPreset } from '../../systems/quality.ts';
 import { dressingSolids, type DressingCopy } from './dressing-solids.ts';
 import { useDressingToggle } from './dressing-toggle.ts';
+import { FarFade, reportFarCopies } from './impostor/building-far.ts';
+import { SignpostLabels } from './SignpostLabels.tsx';
 import { foliageMaterial, plantShapeOf } from './foliage-bend.ts';
 import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
 import { modelGeometry } from './solid-colliders.ts';
@@ -55,6 +57,8 @@ import { StaticSolids, type PlacedSolid } from './static-solids.ts';
 /** The batches of one model: one per level of detail, refilled as the camera moves. */
 interface ModelBatches {
   readonly batches: readonly InstanceBatch[];
+  /** A landmark's coarsest level fading out into its impostor (`BuildingImpostors`). */
+  readonly far: FarFade | undefined;
   preset: QualityPreset | undefined;
   view: LotView | undefined;
 }
@@ -74,7 +78,8 @@ function fill(
   preset: QualityPreset,
   view: LotView,
 ): void {
-  const bounds = dressingLevelBounds(DRESSING_BOXES[model].kind, preset, state.batches.length);
+  const levelBounds = dressingLevelBounds(DRESSING_BOXES[model].kind, preset, state.batches.length);
+  const bounds = state.far?.bounds(levelBounds, preset) ?? levelBounds;
   const reach = reachOf(model);
   for (const batch of state.batches) batch.begin();
   for (const copy of copies) {
@@ -132,8 +137,17 @@ function ModelCopies({
     const kind = DRESSING_BOXES[model].kind;
     // Bushes bend away from what pushes through them (`foliage-bend.ts`).
     const plant = foliageKindOf(model);
+    const materials = slot.levels.map((mesh) =>
+      levelMaterial(app.graphicsDevice, slot.material, plant, mesh),
+    );
+    // A landmark with an impostor fades its coarsest level out into it far away, where the far
+    // batches draw its reported copies.
+    const preset = QUALITY_PRESETS[useWorldStore.getState().quality];
+    const far =
+      kind === 'landmark' ? FarFade.of(app.graphicsDevice, model, materials, preset) : undefined;
+    const withdraw = far === undefined ? undefined : reportFarCopies('dressing', model, copies);
     const batches = slot.levels.map((mesh, level) =>
-      InstanceBatch.of(app, mesh, levelMaterial(app.graphicsDevice, slot.material, plant, mesh), {
+      InstanceBatch.of(app, mesh, far?.materials[level] ?? materials[level] ?? slot.material, {
         name: `dressing:${model}:${level}`,
         cast: dressingLevelCasts(kind, level),
         receive: true,
@@ -141,7 +155,7 @@ function ModelCopies({
       }),
     );
     for (const batch of batches) parent.addChild(batch.entity);
-    state.current = { batches, preset: undefined, view: undefined };
+    state.current = { batches, far, preset: undefined, view: undefined };
     // The walk, the vehicle, and the leaf bursts find the bushes in the foliage field.
     let releasePlants: (() => void) | undefined;
     if (plant !== undefined) {
@@ -165,6 +179,8 @@ function ModelCopies({
       state.current = undefined;
       releasePlants?.();
       for (const batch of batches) batch.dispose();
+      withdraw?.();
+      far?.dispose();
     };
   }, [app, parent, slot, model, copies]);
 
@@ -203,6 +219,7 @@ function ModelCopies({
     const last = current.view;
     if (
       preset === current.preset &&
+      current.far?.stale !== true &&
       last !== undefined &&
       Math.hypot(view.x - last.x, view.z - last.z) < LOT_REFRESH_METERS &&
       lotViewTurn(view, last) < LOT_REFRESH_RADIANS &&
@@ -294,8 +311,9 @@ function useLakePieces(): readonly LakeDressingPiece[] {
 }
 
 /**
- * The dressing of the world (`systems/placement/dressing.ts`, `lake-dressing.ts`): Town's market
- * row, planters, benches, signposts, and car park; the clutter of the lots' yards; the picnic
+ * The dressing of the world (`systems/placement/dressing.ts`, `lake-dressing.ts`): the junctions'
+ * signposts with the names on their arms (`SignpostLabels`); Town's market row, planters,
+ * benches, and car park; the clutter of the lots' yards; the picnic
  * spots, viewpoints, campsites, outcrops, rubble, paddocks, and farm stands of the roadsides; and
  * the lake shores' canoes, campsites, benches, the Forest Lake waterfall, the City River
  * lighthouse, and the quarry's rock crusher and rail siding, which stand on a lake's ground once
@@ -354,6 +372,7 @@ export function WorldDressing() {
           </Suspense>
         );
       })}
+      {modelSlotOf('sign-direction').available ? <SignpostLabels /> : null}
     </>
   );
 }

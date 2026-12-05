@@ -59,7 +59,11 @@ describe('route progress', () => {
   it('rounds the distance it shows to calm steps', () => {
     expect(shownRemaining(0)).toBe(0);
     expect(shownRemaining(Number.NaN)).toBe(0);
-    expect(shownRemaining(3)).toBe(10);
+    expect(shownRemaining(0.3)).toBe(1);
+    expect(shownRemaining(3)).toBe(3);
+    expect(shownRemaining(87.6)).toBe(88);
+    expect(shownRemaining(99.4)).toBe(99);
+    expect(shownRemaining(104)).toBe(100);
     expect(shownRemaining(344)).toBe(340);
     expect(shownRemaining(1_249)).toBe(1_200);
     expect(shownRemaining(2_460)).toBe(2_500);

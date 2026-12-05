@@ -107,6 +107,26 @@ export function offerFor(shopper: Shopper, item: ShopItem): Offer {
   return { item, quantity, price: item.price * quantity, state: offerState(shopper, item) };
 }
 
+/**
+ * The coins still missing for the cheapest offer that can be bought now, when the balance
+ * covers none of them: the counter then says so once instead of only greying every row.
+ * Undefined while the balance is unknown, when nothing is on offer, or when one is affordable.
+ */
+export function shortOfCheapest(
+  offers: readonly Offer[],
+  coins: bigint | undefined,
+): bigint | undefined {
+  if (coins === undefined) return undefined;
+  let cheapest: bigint | undefined;
+  for (const offer of offers) {
+    if (offer.state !== 'available') continue;
+    const price = BigInt(offer.price);
+    if (price <= coins) return undefined;
+    if (cheapest === undefined || price < cheapest) cheapest = price;
+  }
+  return cheapest === undefined ? undefined : cheapest - coins;
+}
+
 /** The offers of some purchase families, in the order of the shop catalog. */
 export function offersOf(shopper: Shopper, families: readonly SkuFamily[]): Offer[] {
   return SHOP_ITEMS.filter((item) => families.includes(item.family)).map((item) =>

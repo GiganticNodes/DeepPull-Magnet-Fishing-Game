@@ -6,7 +6,21 @@ import { readMove, type MoveAxes } from '../input/input.ts';
 import { forwardOf, tripLength } from '../world-layout.ts';
 import { isBoarding } from './boarding.ts';
 import { useDriveStore, type DriveState } from './drive-store.ts';
-import { driveCommand, hasInput, steerToward } from './handling.ts';
+import {
+  DIRECTION_CHANGE_SPEED,
+  driveCommand,
+  hasInput,
+  steerToward,
+  throttleOf,
+} from './handling.ts';
+import {
+  createDrivetrain,
+  gearFor,
+  gearLabel,
+  stepDrivetrain,
+  type Drivetrain,
+} from './powertrain.ts';
+import { surfaceGripAt } from './surface.ts';
 import {
   groundHeight,
   headingOfRotation,
@@ -23,6 +37,7 @@ import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
 import { inWater, waterDrive } from './water-drag.ts';
 import { foliageVehicleDrive } from '../foliage/foliage-slow.ts';
+import { takeVehiclePlacement } from './placement-request.ts';
 import {
   bodyModeOf,
   drivePhase,
@@ -75,6 +90,8 @@ export interface VehicleMachine {
   spin: number;
   /** True while the engine is drowned in deep water (`water-drag.ts`). */
   stalled: boolean;
+  /** The gear, an upshift under way, and the ground the tires feel (`powertrain.ts`). */
+  drivetrain: Drivetrain;
 }
 
 export function createVehicleMachine(rescues: number): VehicleMachine {
@@ -90,6 +107,7 @@ export function createVehicleMachine(rescues: number): VehicleMachine {
     steering: 0,
     spin: 0,
     stalled: false,
+    drivetrain: createDrivetrain(),
   };
 }
 
@@ -243,7 +261,12 @@ function steer(context: VehicleStep): number {
   machine.stalled = drive.stalled;
   // Bushes and reeds hold it back a little more (`foliage-slow.ts`).
   const held = foliageVehicleDrive(drive, at.x, at.y, at.z, spec.width, spec.length);
-  const command = inWater(driveCommand(spec, input, speed, step), spec, held, step);
+  // The gearbox and the ground: asphalt, gravel, or grass (`surface.ts`).
+  const { drivetrain } = machine;
+  const throttle = throttleOf(input);
+  const ground = surfaceGripAt(at.x, at.z);
+  stepDrivetrain(drivetrain, spec, speed, throttle, ground, DIRECTION_CHANGE_SPEED, step);
+  const command = inWater(driveCommand(spec, input, speed, step, drivetrain), spec, held, step);
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
@@ -263,6 +286,14 @@ function report(context: VehicleStep, phase: DrivePhase, speed: number): void {
   vehicleTelemetry.heading = heading;
   vehicleTelemetry.speed = speed;
   vehicleTelemetry.upright = uprightOfRotation(rotation);
+  vehicleTelemetry.topSpeed = context.spec.topSpeed;
+  // At the wheel the gearbox's own gear; rolling on its own, the gear that fits the pace.
+  vehicleTelemetry.gear =
+    machine.bodyMode === 'drive'
+      ? gearLabel(machine.drivetrain)
+      : speed > 0.1
+        ? String(gearFor(context.spec, speed))
+        : '';
   if (machine.bodyMode === 'drive') {
     machine.pose = onGround({ x: position.x, z: position.z, heading });
     if (position.y < groundHeight(position.x, position.z) - FALL_METERS) {
@@ -303,6 +334,9 @@ export function stepVehicle(context: VehicleStep): void {
       rescuePlacement(phase, chassis.translation(), context.chainNow, spec, TOW_TRUCK),
     );
   }
+  // A placement asked for by hand (`placement-request.ts`) moves a parked vehicle only.
+  const asked = takeVehiclePlacement();
+  if (asked !== undefined && phase.kind === 'parked') teleport(context, asked);
 
   const wanted = bodyModeOf(phase, world.mode, drive.autoDrive);
   const mode: BodyMode = wanted === 'drive' && machine.settle > 0 ? 'hold' : wanted;

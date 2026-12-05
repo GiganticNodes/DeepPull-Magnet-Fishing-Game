@@ -191,43 +191,79 @@ export function lampPosts(): readonly PropPose[] {
   return found;
 }
 
+/** A stretch of road fenced on the given sides, in meters along the road. */
+export interface FencedStretch {
+  readonly lakeId: LakeId;
+  readonly from: number;
+  readonly to: number;
+  readonly sides: readonly (1 | -1)[];
+}
+
 /** Stretches of road with fences on both sides: farmland around Village Pond and south of Town. */
-const FENCED: readonly { lakeId: LakeId; from: number; to: number; sides: readonly (1 | -1)[] }[] =
-  [
-    { lakeId: 1, from: 430, to: 740, sides: [1, -1] },
-    { lakeId: 3, from: 150, to: 330, sides: [-1] },
-    { lakeId: 4, from: 180, to: 300, sides: [1] },
-  ];
+export const FENCED_STRETCHES: readonly FencedStretch[] = [
+  { lakeId: 1, from: 430, to: 740, sides: [1, -1] },
+  { lakeId: 3, from: 150, to: 330, sides: [-1] },
+  { lakeId: 4, from: 180, to: 300, sides: [1] },
+];
 /** Every so many panels a fence has a gap, like a gate into the field. */
-const GATE_EVERY = 14;
+export const GATE_EVERY = 14;
 
-let fences: readonly FencePose[] | undefined;
+/**
+ * True where a fence line may not run at all: by the bridge, and inside Town or a lake area.
+ * `meters` is along the road, (`x`, `z`) the point of the fence line there.
+ */
+export function fenceLineOpen(lakeId: LakeId, meters: number, x: number, z: number): boolean {
+  return nearBridge(lakeId, meters) || areaAt(x, z) !== undefined;
+}
 
-/** Every fence panel of the region. */
-export function fencePanels(): readonly FencePose[] {
-  if (fences !== undefined) return fences;
+/** The fence panel along a road from `from` to `to` meters, on `side`, on the ground. */
+export function fencePanelBetween(
+  lakeId: LakeId,
+  side: 1 | -1,
+  from: number,
+  to: number,
+): FencePose {
+  const start = besideRoad(lakeId, from, side, FENCE_SETBACK_METERS);
+  const end = besideRoad(lakeId, to, side, FENCE_SETBACK_METERS);
+  return {
+    x: start.x,
+    z: start.z,
+    y: groundHeight((start.x + end.x) / 2, (start.z + end.z) / 2),
+    heading: headingOf(end.x - start.x, end.z - start.z),
+    length: Math.hypot(end.x - start.x, end.z - start.z),
+  };
+}
+
+let fenceLine: readonly FencePose[] | undefined;
+
+/**
+ * The fence line along the fenced stretches before anything opens it: whole panels with a field
+ * gate every `GATE_EVERY` panels. The roadside lots stand behind it (`roadside-lots.ts`); the
+ * fences that stand in the world are this line opened at every driveway, path, and other way in
+ * (`roadFencePanels` in `systems/placement/road-fences.ts`).
+ */
+export function fenceLinePanels(): readonly FencePose[] {
+  if (fenceLine !== undefined) return fenceLine;
   const found: FencePose[] = [];
-  for (const { lakeId, from, to, sides } of FENCED) {
+  for (const { lakeId, from, to, sides } of FENCED_STRETCHES) {
     for (const side of sides) {
       let panel = 0;
       for (let meters = from; meters + FENCE_PANEL_METERS <= to; meters += FENCE_PANEL_METERS) {
         panel += 1;
         if (panel % GATE_EVERY === 0 || nearBridge(lakeId, meters)) continue;
-        const start = besideRoad(lakeId, meters, side, FENCE_SETBACK_METERS);
-        const end = besideRoad(lakeId, meters + FENCE_PANEL_METERS, side, FENCE_SETBACK_METERS);
-        if (areaAt(start.x, start.z) !== undefined || areaAt(end.x, end.z) !== undefined) continue;
-        const length = Math.hypot(end.x - start.x, end.z - start.z);
-        found.push({
-          x: start.x,
-          z: start.z,
-          y: groundHeight((start.x + end.x) / 2, (start.z + end.z) / 2),
-          heading: headingOf(end.x - start.x, end.z - start.z),
-          length,
-        });
+        const pose = fencePanelBetween(lakeId, side, meters, meters + FENCE_PANEL_METERS);
+        const end = forwardOf(pose.heading);
+        if (
+          areaAt(pose.x, pose.z) !== undefined ||
+          areaAt(pose.x + end.x * pose.length, pose.z + end.z * pose.length) !== undefined
+        ) {
+          continue;
+        }
+        found.push(pose);
       }
     }
   }
-  fences = found;
+  fenceLine = found;
   return found;
 }
 

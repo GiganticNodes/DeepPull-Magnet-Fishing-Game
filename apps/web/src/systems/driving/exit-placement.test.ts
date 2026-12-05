@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAB_LAYOUTS, toVehicleFrame, toWorld } from './boarding.ts';
+import { CAB_LAYOUTS, clearOfBody, toVehicleFrame, toWorld } from './boarding.ts';
 import {
   MAX_SAMPLE_RISE,
   exitCandidates,
@@ -93,6 +93,8 @@ function world(
 }
 
 const CAR = CAB_LAYOUTS[1];
+/** The car's driver door spot: its clip's stand point, clear of the hull (bug 39). */
+const DOOR = clearOfBody(CAR, CAR.stand);
 const flat = (): ExitGround => ({ y: 0, wet: false });
 
 function car(x: number, z: number, heading = 0, y = 0, upright = 1): ExitVehicle {
@@ -116,7 +118,7 @@ describe('the way out of the vehicle', () => {
   it('stands beside the driver door of the vehicle as it stands now, on flat road', () => {
     const vehicle = car(70.9, -376.2, 0.7);
     const spot = placeExit(CAR, vehicle, world(flat));
-    const door = toWorld(vehicle, CAR.stand.x, CAR.stand.z);
+    const door = toWorld(vehicle, DOOR.x, DOOR.z);
     expect(spot.side).toBe('driver');
     expect(spot.x).toBeCloseTo(door.x, 9);
     expect(spot.z).toBeCloseTo(door.z, 9);
@@ -150,7 +152,7 @@ describe('the way out of the vehicle', () => {
       const spot = placeExit(CAR, vehicle, bridge(vehicle));
       expect(spot.side).toBe('driver');
       expect(spot.y).toBeCloseTo(DECK, 9);
-      expect(spot.x).toBeCloseTo(1.5 + CAR.stand.x, 9);
+      expect(spot.x).toBeCloseTo(1.5 + DOOR.x, 9);
     });
 
     it('gets out on the passenger side when the car stands against the railing', () => {
@@ -159,7 +161,7 @@ describe('the way out of the vehicle', () => {
       const spot = placeExit(CAR, vehicle, bridge(vehicle));
       expect(spot.side).toBe('passenger');
       expect(spot.y).toBeCloseTo(DECK, 9);
-      expect(spot.x).toBeCloseTo(2.2 - CAR.stand.x, 9);
+      expect(spot.x).toBeCloseTo(2.2 - DOOR.x, 9);
     });
 
     it('gets out behind on a narrow truss bridge, under its beams, never onto the roof', () => {
@@ -208,7 +210,7 @@ describe('the way out of the vehicle', () => {
       world((x) => slope(x)),
     );
     expect(spot.side).toBe('driver');
-    expect(spot.y).toBeCloseTo(0.4 * CAR.stand.x, 9);
+    expect(spot.y).toBeCloseTo(0.4 * DOOR.x, 9);
   });
 
   it('refuses a slope too steep to stand on and takes the other side', () => {
@@ -238,7 +240,7 @@ describe('the way out of the vehicle', () => {
     const trunk: Box = { minX: 1.1, maxX: 1.5, minZ: -0.7, maxZ: -0.3, bottom: 0, top: 6 };
     const spot = placeExit(CAR, car(0, 0), world(flat, [trunk]));
     expect(spot.side).toBe('passenger');
-    expect(spot.x).toBeCloseTo(-CAR.stand.x, 9);
+    expect(spot.x).toBeCloseTo(-DOOR.x, 9);
   });
 
   it('never gets out into the water beside a shore', () => {
@@ -258,7 +260,7 @@ describe('the way out of the vehicle', () => {
     expect(spot.side).toBe('driver');
     expect(spot.inWater).toBe(true);
     expect(spot.y).toBeCloseTo(-1.2, 9);
-    expect(spot.x).toBeCloseTo(CAR.stand.x, 9);
+    expect(spot.x).toBeCloseTo(DOOR.x, 9);
   });
 
   it('gets out into the water down a drop off a shelf, never onto the roof', () => {
@@ -303,16 +305,16 @@ describe('the way out of the vehicle', () => {
   });
 
   it('finds the driver door of a car on its roof on the other side of its heading', () => {
-    expect(exitCandidates(CAR, -1)[0]).toMatchObject({ side: 'driver', x: -CAR.stand.x });
+    expect(exitCandidates(CAR, -1)[0]).toMatchObject({ side: 'driver', x: -DOOR.x });
     const spot = placeExit(CAR, car(0, 0, 0, 0, -0.98), world(flat));
     expect(spot.side).toBe('driver');
-    expect(spot.x).toBeCloseTo(-CAR.stand.x, 9);
+    expect(spot.x).toBeCloseTo(-DOOR.x, 9);
   });
 
   it('places a stuck or tipped car the same way, from its pose now', () => {
     const vehicle = car(-40, 12, Math.PI / 2, 0.3, 0.1);
     const spot = placeExit(CAR, vehicle, world(flat));
-    const door = toWorld(vehicle, CAR.stand.x, CAR.stand.z);
+    const door = toWorld(vehicle, DOOR.x, DOOR.z);
     expect(spot.x).toBeCloseTo(door.x, 9);
     expect(spot.z).toBeCloseTo(door.z, 9);
   });
@@ -348,15 +350,15 @@ describe('a roadside verge (developer report: the door on the road side, a fence
       const spot = placeExit(CAR, vehicle, verge(vehicle));
       expect(spot.side).toBe('driver');
       const local = toVehicleFrame(vehicle, spot.x, spot.z);
-      expect(local.x).toBeCloseTo(CAR.stand.x, 6);
-      expect(local.z).toBeCloseTo(CAR.stand.z, 6);
+      expect(local.x).toBeCloseTo(DOOR.x, 6);
+      expect(local.z).toBeCloseTo(DOOR.z, 6);
       expect(spot.y).toBeCloseTo(0.04, 6);
     });
   }
 
   it('still gets out on the driver side with a street lamp a step ahead of the door', () => {
     const vehicle = car(10, 20);
-    const door = toWorld(vehicle, CAR.stand.x, CAR.stand.z);
+    const door = toWorld(vehicle, DOOR.x, DOOR.z);
     // A lamp post beside the road, 1.2 m ahead of the door (heading 0: left is +x).
     const lamp: Box = {
       minX: door.x - 0.1,

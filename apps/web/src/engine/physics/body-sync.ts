@@ -61,3 +61,22 @@ export function drawBody(synced: SyncedBody, alpha: number): void {
     entity.setRotation(CURRENT_ROTATION);
   }
 }
+
+/**
+ * Draws a body that was just put somewhere (`setTranslation`, a stand-up, a respawn) where it now
+ * is, from this frame on: its entity moves there at once and the pose before the next step is the
+ * new one, so the entity is never drawn between the old place and the new one. Without it the
+ * entity kept its last drawn pose until the next step, then slid from wherever the body was
+ * before over the step, and a camera aimed at it swung with it. Bodies other than `body` are left
+ * alone; a body that has no entity of its own does nothing.
+ */
+export function snapSyncedBody(synced: Iterable<SyncedBody>, body: RapierRigidBody): void {
+  for (const entry of synced) {
+    if (entry.body !== body) continue;
+    rememberPose(entry);
+    const translation = body.translation();
+    const rotation = body.rotation();
+    entry.entity.setPosition(translation.x, translation.y, translation.z);
+    entry.entity.setRotation(rotation.x, rotation.y, rotation.z, rotation.w);
+  }
+}

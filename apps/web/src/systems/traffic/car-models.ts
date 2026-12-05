@@ -108,22 +108,3 @@ export function carWheelbase(spec: TrafficCarSpec): number {
 export function rearAxle(spec: TrafficCarSpec): number {
   return spec.axles[spec.axles.length - 1] ?? 0;
 }
-
-/**
- * The model of each car of the pool, by its index: sedans and city cars more often than vans,
- * mixed so neighbors differ.
- */
-const POOL_ORDER: readonly TrafficModelId[] = [
-  'ambient-car-1',
-  'ambient-car-3',
-  'ambient-car-2',
-  'ambient-car-1',
-  'ambient-car-3',
-  'ambient-car-1',
-  'ambient-car-2',
-  'ambient-car-3',
-];
-
-export function poolModel(index: number): TrafficModelId {
-  return POOL_ORDER[index % POOL_ORDER.length] ?? 'ambient-car-1';
-}

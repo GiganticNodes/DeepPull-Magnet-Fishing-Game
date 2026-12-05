@@ -1,6 +1,7 @@
 import { LAKE_IDS, type LakeId } from '@deeppull/game-data';
 
 import { bridgeOf, roadOf } from '../world-layout.ts';
+import { apronCut, apronSurfaceHeight } from './road-apron.ts';
 import {
   ROAD_EDGES,
   ROAD_LIFT,
@@ -174,11 +175,14 @@ function profileHeight(offsets: readonly number[], heights: readonly number[], o
  * roads overlap, as at the town junction, the highest ribbon counts, as it is the one drawn.
  */
 export function roadSurfaceHeight(x: number, z: number, gaps: readonly RoadGap[] = []): number {
+  // The aprons at the location joints take the ribbon's place over their stretch.
+  const cut = apronCut(gaps);
+  const apron = apronSurfaceHeight(x, z, cut.aprons);
   const segments = segmentBuckets().get(
     bucketKey(Math.floor(x / BUCKET_METERS), Math.floor(z / BUCKET_METERS)),
   );
-  if (segments === undefined) return -Infinity;
-  let best = -Infinity;
+  if (segments === undefined) return apron;
+  let best = apron;
   for (const segment of segments) {
     const dx = segment.bx - segment.ax;
     const dz = segment.bz - segment.az;
@@ -189,12 +193,15 @@ export function roadSurfaceHeight(x: number, z: number, gaps: readonly RoadGap[]
     // nearest point is the joint, which covers the outside of a bend as the ribbon does.
     if ((along < 0 && segment.first) || (along > 1 && segment.last)) continue;
     const share = Math.min(1, Math.max(0, along));
-    if (inRoadGap(gaps, segment.lakeId, segment.startMeters, segment.endMeters)) continue;
+    if (inRoadGap(cut.gaps, segment.lakeId, segment.startMeters, segment.endMeters)) continue;
     // Within a segment a gap cuts, only its parts outside the gap are drawn, each in the
     // surface and width of the point it keeps (`segmentPieces`).
-    const piece = segmentPieces(gaps, segment.lakeId, segment.startMeters, segment.endMeters).find(
-      (part) => share >= part.from && share <= part.to,
-    );
+    const piece = segmentPieces(
+      cut.gaps,
+      segment.lakeId,
+      segment.startMeters,
+      segment.endMeters,
+    ).find((part) => share >= part.from && share <= part.to);
     if (piece === undefined) continue;
     // Distance from the center line; every cross section is the same on both sides.
     const offset = Math.hypot(x - (segment.ax + dx * share), z - (segment.az + dz * share));

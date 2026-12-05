@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { LastView } from '../host/camera-start.ts';
 import { CameraStack } from '../host/camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from '../host/engine-context.ts';
 import { FrameLoop } from '../host/frame-loop.ts';
@@ -35,6 +36,7 @@ function testEngine(): Engine {
     app,
     frames: new FrameLoop<FrameState>(),
     cameras: new CameraStack<Entity>(camera),
+    view: new LastView(),
     canvas: document.createElement('canvas'),
     pixelRatio: 1,
     setPixelRatio: () => undefined,

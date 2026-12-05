@@ -4,7 +4,13 @@ import { useLocationStore, type MountedLocation } from '../../state/location-sto
 import { lakeFrame, type LocationData } from '../locations/location-data.ts';
 import { lakeSite } from '../world-layout.ts';
 import { registeredInteractables } from './registry.ts';
-import { fishingApproachOf, registerFishingSpots } from './spots.ts';
+import { useFishingStore } from '../fishing/fishing-store.ts';
+import {
+  FISHING_LABEL,
+  fishingApproachOf,
+  registerFishingSpots,
+  setFishingSpotLabel,
+} from './spots.ts';
 
 function spotOf(lakeId: number) {
   return [...registeredInteractables()].find((entry) => entry.id === `fishing:${lakeId}`);
@@ -39,6 +45,20 @@ describe('fishing spots', () => {
     expect(spotOf(3)?.position).toEqual(lakeSite(3).fishingSpot);
     remove();
     expect(spotOf(3)).toBeUndefined();
+  });
+
+  it('ask the fishing director to start at the lake, and carry its prompt', () => {
+    const remove = registerFishingSpots();
+    expect(spotOf(2)?.label).toBe(FISHING_LABEL);
+    setFishingSpotLabel(2, 'Needs the lake permit');
+    expect(spotOf(2)?.label).toBe('Needs the lake permit');
+    expect(spotOf(1)?.label).toBe(FISHING_LABEL);
+    spotOf(2)?.onInteract();
+    expect(useFishingStore.getState().takeEntryRequest()).toBe(2);
+    expect(useFishingStore.getState().takeEntryRequest()).toBeUndefined();
+    setFishingSpotLabel(2, undefined);
+    expect(spotOf(2)?.label).toBe(FISHING_LABEL);
+    remove();
   });
 
   it('use the approach of a mounted location', () => {

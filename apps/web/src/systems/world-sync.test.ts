@@ -118,6 +118,50 @@ describe('syncWorld', () => {
   });
 });
 
+describe('a trip started at the shore of its lake', () => {
+  it('keeps the player on foot where it stands until the gear is set up', () => {
+    const before = standingAt(0, 1_000);
+    const arrival = 1_003 + travelSeconds(0, 1);
+    const view = syncWorld(before, facts(1, arrival, 1_004), 'chain', undefined, 1);
+    expect(view.mode).toBe('onFoot');
+    expect(view.area).toBe(0);
+    expect(view.trip).toBeUndefined();
+    expect(view.hereTrip).toEqual({ to: 1, arrivalTime: arrival });
+    // The next look at the same trip changes nothing, with or without the request.
+    expect(syncWorld(view, facts(1, arrival, 1_010), 'chain', undefined)).toBe(view);
+    expect(syncWorld(view, facts(1, arrival, 1_010), 'chain', undefined, 1)).toBe(view);
+  });
+
+  it('arrives at the lake once the minimum travel time has passed', () => {
+    const arrival = 1_003 + travelSeconds(0, 1);
+    const waiting = syncWorld(
+      standingAt(0, 1_000),
+      facts(1, arrival, 1_004),
+      'chain',
+      undefined,
+      1,
+    );
+    const arrived = syncWorld(waiting, facts(1, arrival, arrival + 1), 'chain', undefined);
+    expect(arrived).toEqual({
+      mode: 'onFoot',
+      area: 1,
+      trip: undefined,
+      settled: { location: 1, seenAt: arrival + 1 },
+    });
+    expect(arrived.hereTrip).toBeUndefined();
+  });
+
+  it('drives a trip the request does not match, and never fakes the location', () => {
+    const arrival = 1_003 + travelSeconds(0, 2);
+    const other = syncWorld(standingAt(0, 1_000), facts(2, arrival, 1_004), 'chain', undefined, 1);
+    expect(other.area).toBe('road');
+    expect(other.hereTrip).toBeUndefined();
+    // Town is never a shore.
+    const home = syncWorld(standingAt(1, 1_000), facts(0, arrival, 1_004), 'chain', undefined, 0);
+    expect(home.area).toBe('road');
+  });
+});
+
 describe('resolveTrip', () => {
   it('tells a drive home from a tow by the time left, when the start was seen', () => {
     const seen = standingAt(2, 2_000).settled;

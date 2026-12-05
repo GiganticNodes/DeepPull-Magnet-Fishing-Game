@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "layers": [
+    {
+      "layer": "grass",
+      "source": "Grass004",
+      "tileMeters": 2.2,
+      "mean": [0.1269, 0.1612, 0.0343],
+      "albedo": "grass-albedo.ktx2",
+      "normal": "grass-normal.ktx2",
+      "cacheKey": "ee77228b2c6990f30da8448a9cdaced68d06540f64b1ef40cfd7a89e25deb2cf"
+    },
+    {
+      "layer": "soil",
+      "source": "Ground067",
+      "tileMeters": 2.6,
+      "mean": [0.2028, 0.1253, 0.0609],
+      "albedo": "soil-albedo.ktx2",
+      "normal": "soil-normal.ktx2",
+      "cacheKey": "ac85cf3fe514f2d8c6c6615773838d816fe2c2e1be914651fd150c4ce6dd253b"
+    },
+    {
+      "layer": "rock",
+      "source": "Rock030",
+      "tileMeters": 4,
+      "mean": [0.084, 0.0782, 0.0661],
+      "albedo": "rock-albedo.ktx2",
+      "normal": "rock-normal.ktx2",
+      "cacheKey": "f08b74f68f17883b6f1fdf175552e445222f0ff2302a482b0b299cf3ff13111c"
+    }
+  ]
+}

@@ -22,13 +22,17 @@ import type { NodeIO } from '@gltf-transform/core';
 
 import { readGenerationManifest, type SourceAsset } from './catalog.ts';
 import { runImpostors, type ImpostorJob } from './impostor/impostors.ts';
+import { impostorLayoutOf } from './impostor/layout.ts';
 import { fileSha256, formatJson, isInside, sha256, writeIfChanged } from './files.ts';
 import {
   acrossOnCircle,
   crossSectionAt,
+  deckTopAt,
   finestTriangles,
   placeTriangles,
   roadProfile,
+  spanClearance,
+  type Clearance,
   type Triangle,
 } from './location-measure.ts';
 import { buildMapping, type AssetResolution } from './mapping.ts';
@@ -52,6 +56,7 @@ import {
   type UnbuiltSlotEntry,
   type UnmappedAsset,
 } from './report.ts';
+import { STANDING_HEIGHTS, standingHeight, standingHeightProblem } from './standing-height.ts';
 import { detectToktx, runCommand, type CommandRunner } from './textures.ts';
 import { listModelSlots, readWebManifest, type CatalogData } from './web-manifest.ts';
 
@@ -458,6 +463,12 @@ export async function runPipeline(
         cached?.cacheKey === cacheKey &&
         (await fileSha256(job.output)) === cached.outputSha256
       ) {
+        // A person or animal kept from the last run is still measured: the ranges may be newer.
+        if (job.slot !== null && STANDING_HEIGHTS[job.slot] !== undefined) {
+          const kept = await io.readBinary(new Uint8Array(await readFile(job.output)));
+          const problem = standingHeightProblem(job.slot, standingHeight(kept));
+          if (problem !== undefined) throw new Error(problem);
+        }
         models.push({
           ...cached,
           kind: job.kind,
@@ -471,6 +482,14 @@ export async function runPipeline(
         continue;
       }
       const result = await optimizeModel(io, sourceBytes, strategy);
+      // A person or animal of the wrong size is never shipped (`STANDING_HEIGHTS`).
+      if (job.slot !== null && STANDING_HEIGHTS[job.slot] !== undefined) {
+        const problem = standingHeightProblem(
+          job.slot,
+          standingHeight(await io.readBinary(result.bytes)),
+        );
+        if (problem !== undefined) throw new Error(problem);
+      }
       await writeIfChanged(job.output, result.bytes);
       written += 1;
       models.push({
@@ -621,7 +640,7 @@ export async function runPipeline(
       span:
         layout.span === null || measured === undefined
           ? null
-          : { ...layout.span, profile: measured.profile },
+          : { ...layout.span, profile: measured.profile, clearance: measured.clearance },
       creek: measured?.creek ?? null,
       placements,
     };
@@ -665,7 +684,9 @@ export async function runPipeline(
   // Impostors: the far pictures of the slots the game draws as impostors, from the same sources.
   const impostorJobs: ImpostorJob[] = webManifest.impostorModels.flatMap((slot) => {
     const job = sortedJobs.find((each) => each.slot === slot);
-    return job === undefined || failedUrls.has(job.url) ? [] : [{ slot, source: job.source }];
+    return job === undefined || failedUrls.has(job.url)
+      ? []
+      : [{ slot, source: job.source, layout: impostorLayoutOf(slot, webManifest.namedModels) }];
   });
   const impostorStep = await runImpostors(impostorJobs, {
     io,
@@ -749,13 +770,15 @@ const CREEK_INSET_METERS = 0.01;
 
 interface BridgeSpanMeasures {
   readonly profile: SectionPoint[];
+  readonly clearance: Clearance;
   readonly creek: CreekEnds;
 }
 
 /**
  * Measures Bridge Creek on its exported GLBs: the surface the road follows over the span (the
- * ground's approaches and the deck of the structures the layout places, at their finest level)
- * and the creek's cross section along the area edge on both sides, where the game's channel
+ * ground's approaches and the deck of the structures the layout places, at their finest level),
+ * the roadway through those structures (clear width and height, `spanClearance`), and the
+ * creek's cross section along the area edge on both sides, where the game's channel
  * strip starts.
  */
 async function measureBridgeSpan(
@@ -768,7 +791,7 @@ async function measureBridgeSpan(
   if (span === null) throw new Error('the layout has no span.');
   const ground = finestTriangles(await io.read(groundFile));
   const models = new Map<string, Triangle[]>();
-  const surface: Triangle[] = [...ground];
+  const structures: Triangle[] = [];
   for (const placement of layout.placements) {
     if (!STRUCTURE_ASSETS.has(placement.asset)) continue;
     let triangles = models.get(placement.asset);
@@ -778,9 +801,9 @@ async function measureBridgeSpan(
       triangles = finestTriangles(await io.read(file));
       models.set(placement.asset, triangles);
     }
-    for (const triangle of placeTriangles(triangles, placement)) surface.push(triangle);
+    for (const triangle of placeTriangles(triangles, placement)) structures.push(triangle);
   }
-  const profile = roadProfile(surface, {
+  const profile = roadProfile([...ground, ...structures], {
     half: (span.roadMeters[1] - span.roadMeters[0]) / 2,
     step: PROFILE_STEP_METERS,
     start: 0,
@@ -793,7 +816,12 @@ async function measureBridgeSpan(
       to,
       step: CREEK_STEP_METERS,
     });
-  return { profile, creek: { left: section(-1), right: section(1) } };
+  // The roadway through the bridge, from the deck the road crosses at the middle of the span.
+  const middle = profile.reduce((best, point) =>
+    Math.abs(point[0]) < Math.abs(best[0]) ? point : best,
+  );
+  const clearance = spanClearance(structures, deckTopAt(structures, middle[0], middle[1]));
+  return { profile, clearance, creek: { left: section(-1), right: section(1) } };
 }
 
 function pick(placement: LocationLayout['placements'][number]) {

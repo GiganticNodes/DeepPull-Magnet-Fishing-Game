@@ -168,7 +168,7 @@ export function Characters() {
       {meshes.map((mesh, index) => {
         const pose = CHARACTER_POSES[mesh.id];
         // The placeholder is one adult figure, scaled down for the kid; the models come at
-        // their real size (the kid's is 1.35 m).
+        // their real size (the kid's is 1.42 m, `KID_HEIGHT_METERS`).
         const scale = CHARACTER_LOOKS[mesh.id].scale ?? 1;
         return (
           <Group key={mesh.id} name={mesh.id} position={[pose.x, footing[mesh.id] ?? 0, pose.z]}>

@@ -83,11 +83,12 @@ export function hasArrived(
 }
 
 /**
- * The distance left as the HUD shows it, in whole meters: steps of 10 m under a kilometer and of
- * 100 m beyond, so the number counts down calmly while driving.
+ * The distance left as the HUD shows it, in whole meters: every meter for the last 100 m, so the
+ * number follows the player on the final approach, then steps of 10 m under a kilometer and of
+ * 100 m beyond, so a long way counts down calmly while driving.
  */
 export function shownRemaining(meters: number): number {
   if (!Number.isFinite(meters) || meters <= 0) return 0;
-  const step = meters < 1_000 ? 10 : 100;
+  const step = meters < 100 ? 1 : meters < 1_000 ? 10 : 100;
   return Math.max(step, Math.round(meters / step) * step);
 }

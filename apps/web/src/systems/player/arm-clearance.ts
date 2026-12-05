@@ -67,6 +67,11 @@ export const VEST_ARM_DEGREES: Readonly<Record<PlayerClip, number>> = {
   swim: 28,
   swim_fast: 28,
   climb_out: 28,
+  // Magnet fishing in the world, not measured: the ready stance and the pay-out hold the hands
+  // in front like the cast, and the lift pulls up and back like the reel.
+  fish_ready: 18,
+  fish_payout: 25,
+  fish_lift: 32,
 };
 
 /** The vest angle of a clip in radians, 0 without a vest. */

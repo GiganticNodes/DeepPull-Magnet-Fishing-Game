@@ -1,4 +1,4 @@
-import type { ToolClass } from '@deeppull/game-data';
+import type { LocationId, ToolClass } from '@deeppull/game-data';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { create } from 'zustand';
@@ -48,6 +48,12 @@ export interface WorldState extends WorldView {
   /** Who decides when a trip ends in the world besides the chain. `chain` until a driving system sets it. */
   readonly arrivalGate: ArrivalGate;
   /**
+   * The lake the player asked a trip to from its own shore (`systems/fishing/trip-here.ts`),
+   * until the chain shows that trip: the world then keeps the player where it stands.
+   */
+  readonly hereRequest: LocationId | undefined;
+  readonly setHereRequest: (lake: LocationId | undefined) => void;
+  /**
    * Takes a new look at the chain into account. Called by `useWorldSync` only.
    *
    * @param chainOffset Seconds from the browser clock to the chain clock.
@@ -77,15 +83,17 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   chainOffset: 0,
   cosmeticsEquipped: 0n,
   arrivalGate: 'chain',
+  hereRequest: undefined,
   sync(facts, start, offset) {
     const state = get();
-    const view = syncWorld(state, facts, state.arrivalGate, start);
+    const view = syncWorld(state, facts, state.arrivalGate, start, state.hereRequest);
     if (
       view === state ||
       (view.mode === state.mode &&
         view.area === state.area &&
         view.trip === state.trip &&
-        view.settled === state.settled)
+        view.settled === state.settled &&
+        view.hereTrip === state.hereTrip)
     ) {
       if (state.vehicleClass !== facts.vehicleClass || state.chainOffset !== offset) {
         set({ vehicleClass: facts.vehicleClass, chainOffset: offset });
@@ -97,9 +105,15 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       area: view.area,
       trip: view.trip,
       settled: view.settled,
+      hereTrip: view.hereTrip,
+      // The shore trip the request asked for is on chain now: the request is used up.
+      hereRequest: view.hereTrip === undefined ? state.hereRequest : undefined,
       vehicleClass: facts.vehicleClass,
       chainOffset: offset,
     });
+  },
+  setHereRequest(hereRequest) {
+    set({ hereRequest });
   },
   setMode(mode) {
     set({ mode });
@@ -123,6 +137,8 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   reset() {
     set({
       ...INITIAL_WORLD_VIEW,
+      hereTrip: undefined,
+      hereRequest: undefined,
       focus: 'free',
       vehicleClass: 1,
       chainOffset: 0,

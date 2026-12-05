@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   BakeThrottle,
   MIN_BAKE_SECONDS,
+  NIGHT_LIGHT,
+  ambientLevel,
   createSkyLook,
   environmentKey,
   hexOf,
+  moonLevel,
   skyLookAt,
   type SkyLook,
 } from './sky-look.ts';
@@ -38,8 +41,8 @@ describe('the look of the sky', () => {
     expect(night.night).toBe(true);
     expect(brightness(night.skyColor)).toBeLessThan(0.4);
     expect(night.lightDirection[1]).toBeGreaterThan(0.3);
-    expect(night.lightIntensity).toBeGreaterThan(0.2);
-    expect(night.lightIntensity).toBeLessThan(0.6);
+    expect(night.lightIntensity).toBeCloseTo(NIGHT_LIGHT.moon);
+    expect(night.lightIntensity).toBeLessThan(lookAt(12).lightIntensity / 2);
     expect(night.lightColor[2]).toBeGreaterThan(night.lightColor[0]);
     expect(night.lampGlow).toBe(1);
     expect(night.fireflies).toBe(1);
@@ -116,6 +119,75 @@ describe('the look of the sky', () => {
         expect(look.fogNearScale).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('the light of the night', () => {
+  const MIXES = [
+    ['clear', CLEAR, 0],
+    ['overcast', OVERCAST, 0],
+    ['drizzle', RAIN, 0.3],
+    ['downpour', RAIN, 1],
+  ] as const;
+
+  /** The light on a surface facing up: the sky light and the moon (or the sun). */
+  const total = (look: SkyLook) => ambientLevel(look) + moonLevel(look);
+
+  it('never falls under the floor from dusk to dawn, in any weather', () => {
+    for (const [, mix, strength] of MIXES) {
+      for (let minute = 0; minute < 24 * 60; minute += 5) {
+        const look = skyLookAt(minute / 60, mix, createSkyLook(), strength);
+        if (!look.night) continue;
+        expect(total(look)).toBeGreaterThanOrEqual(NIGHT_LIGHT.floor - 1e-4);
+        expect(ambientLevel(look)).toBeGreaterThanOrEqual(NIGHT_LIGHT.ambientFloor - 1e-4);
+      }
+    }
+  });
+
+  it('keeps the darkest night within a few times the clearest, not ten', () => {
+    const clear = total(lookAt(1));
+    const downpour = total(skyLookAt(1, RAIN, createSkyLook(), 1));
+    expect(downpour).toBeLessThan(clear);
+    expect(downpour).toBeGreaterThan(clear / 2.5);
+  });
+
+  it('stays a night: far darker than the day, the sky light a cool blue', () => {
+    const clearDay = total(lookAt(13));
+    const greyDay = total(lookAt(13, OVERCAST));
+    for (const [, mix, strength] of MIXES) {
+      const look = skyLookAt(2, mix, createSkyLook(), strength);
+      expect(total(look)).toBeLessThan(clearDay / 5);
+      expect(total(look)).toBeLessThan(greyDay / 2);
+      const [r, g, b] = look.hemisphereSky;
+      expect(b).toBeGreaterThan(g);
+      expect(g).toBeGreaterThan(r);
+    }
+  });
+
+  it('keeps a street lamp many times brighter than the night around it', () => {
+    // A lamp's light (`NightLights.tsx`: 2.2, warm, 15 m reach) 5 m away, linear falloff.
+    const lamp = 2.2 * (1 - 5 / 15) * 0.8;
+    for (const [, mix, strength] of MIXES) {
+      expect(lamp).toBeGreaterThan(6 * total(skyLookAt(23, mix, createSkyLook(), strength)));
+    }
+  });
+
+  it('lifts the night smoothly, with no jump at the swap of the sun for the moon', () => {
+    for (const [, mix, strength] of MIXES) {
+      let previous = total(skyLookAt(18, mix, createSkyLook(), strength));
+      for (let minute = 18 * 60 + 1; minute <= 30 * 60; minute += 1) {
+        const next = total(skyLookAt((minute / 60) % 24, mix, createSkyLook(), strength));
+        expect(Math.abs(next - previous)).toBeLessThan(0.006);
+        previous = next;
+      }
+    }
+  });
+
+  it('leaves the day as it was', () => {
+    const noon = lookAt(12.75);
+    expect(noon.hemisphereIntensity).toBeCloseTo(1.1);
+    expect(hexOf(noon.hemisphereSky)).toBe('#bcd6e2');
+    expect(lookAt(13, OVERCAST).lightIntensity).toBeCloseTo(2.4 * 0.28, 1);
   });
 });
 

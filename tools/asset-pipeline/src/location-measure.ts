@@ -30,7 +30,11 @@ function levelOfNode(node: Node): number {
   return 0;
 }
 
-/** The triangles of the finest level of detail of a model, in its own frame. Skins are skipped. */
+/**
+ * The triangles of the finest level of detail of a model, in its own frame. Skins are skipped.
+ * Every triangle winds counterclockwise seen from its front, also under a mirroring node
+ * transform (glTF reverses the winding there), so its facing can be read from its corners.
+ */
 export function finestTriangles(document: Document): Triangle[] {
   const nodes = document
     .getRoot()
@@ -43,6 +47,11 @@ export function finestTriangles(document: Document): Triangle[] {
   for (const node of nodes) {
     if (levelOfNode(node) !== finest) continue;
     const m = node.getWorldMatrix();
+    const mirrored =
+      m[0] * (m[5] * m[10] - m[6] * m[9]) -
+        m[4] * (m[1] * m[10] - m[2] * m[9]) +
+        m[8] * (m[1] * m[6] - m[2] * m[5]) <
+      0;
     for (const primitive of node.getMesh()?.listPrimitives() ?? []) {
       if (primitive.getMode() !== Primitive.Mode.TRIANGLES) continue;
       const position = primitive.getAttribute('POSITION');
@@ -65,7 +74,8 @@ export function finestTriangles(document: Document): Triangle[] {
         const a = corner(at);
         const b = corner(at + 1);
         const c = corner(at + 2);
-        if (a !== undefined && b !== undefined && c !== undefined) triangles.push([a, b, c]);
+        if (a === undefined || b === undefined || c === undefined) continue;
+        triangles.push(mirrored ? [a, c, b] : [a, b, c]);
       }
     }
   }
@@ -91,9 +101,15 @@ export function placeTriangles(
 
 /**
  * Heights of every surface a vertical line at (x, z) meets, lowest first; walls (surfaces whose
- * normal leans more than `MIN_UP_SHARE` from up) do not count.
+ * normal leans more than `MIN_UP_SHARE` from up) do not count. With `facing` 'up' only the
+ * surfaces whose front faces up count (a floor, not the underside of a slab).
  */
-export function surfacesAt(triangles: readonly Triangle[], x: number, z: number): number[] {
+export function surfacesAt(
+  triangles: readonly Triangle[],
+  x: number,
+  z: number,
+  facing: 'any' | 'up' = 'any',
+): number[] {
   const heights: number[] = [];
   for (const [a, b, c] of triangles) {
     if (
@@ -115,6 +131,7 @@ export function surfacesAt(triangles: readonly Triangle[], x: number, z: number)
     const nz = e1x * e2y - e1y * e2x;
     const length = Math.hypot(nx, ny, nz);
     if (length < 1e-12 || Math.abs(ny) < MIN_UP_SHARE * length) continue;
+    if (facing === 'up' && ny < 0) continue;
     // Barycentric coordinates in the xz plane.
     const det = e1x * e2z - e2x * e1z;
     if (Math.abs(det) < 1e-12) continue;
@@ -214,4 +231,160 @@ export function acrossOnCircle(
   sign: 1 | -1,
 ): (toward: number) => number {
   return (toward) => sign * (Math.sqrt(Math.max(0, radius * radius - toward * toward)) - inset);
+}
+
+/** The roadway through a bridge, in the frame group (see `SpanClearance` of the game data). */
+export interface Clearance {
+  readonly deckTop: number;
+  readonly width: number;
+  readonly height: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Steps of the walks along and across the deck. */
+const DECK_STEP_METERS = 0.05;
+/** A surface this close to the deck top is the deck. */
+const DECK_TOLERANCE_METERS = 0.02;
+/** The clear width is measured from this far above the deck: a curb or kick rail counts. */
+const CURB_METERS = 0.1;
+/** The clear height is read over this strip along the center line, this far to each side. */
+const CENTER_STRIP_METERS = 0.5;
+/** The clear height of a bridge with nothing over its deck (a pony truss, a slab). */
+export const OPEN_SKY_METERS = 20;
+
+/** The part of a convex polygon where `axis` (0 x, 1 y, 2 z) is at least or at most `value`. */
+function clipPolygon(
+  polygon: readonly Vec3[],
+  axis: 0 | 1 | 2,
+  value: number,
+  keep: 'above' | 'below',
+): Vec3[] {
+  const inside = (point: Vec3) => (keep === 'above' ? point[axis] >= value : point[axis] <= value);
+  const out: Vec3[] = [];
+  for (let index = 0; index < polygon.length; index += 1) {
+    const current = polygon[index];
+    const next = polygon[(index + 1) % polygon.length];
+    if (current === undefined || next === undefined) continue;
+    if (inside(current)) out.push(current);
+    if (inside(current) !== inside(next)) {
+      const t = (value - current[axis]) / (next[axis] - current[axis]);
+      out.push([
+        current[0] + (next[0] - current[0]) * t,
+        current[1] + (next[1] - current[1]) * t,
+        current[2] + (next[2] - current[2]) * t,
+      ]);
+    }
+  }
+  return out;
+}
+
+/** The part of a triangle inside an axis aligned box (any bound may be infinite). */
+function clipToBox(
+  triangle: Triangle,
+  min: readonly [number, number, number],
+  max: readonly [number, number, number],
+): Vec3[] {
+  let polygon: Vec3[] = [...triangle];
+  for (const axis of [0, 1, 2] as const) {
+    if (Number.isFinite(min[axis])) polygon = clipPolygon(polygon, axis, min[axis], 'above');
+    if (Number.isFinite(max[axis])) polygon = clipPolygon(polygon, axis, max[axis], 'below');
+    if (polygon.length === 0) return polygon;
+  }
+  return polygon;
+}
+
+/** How far the deck reaches from the origin along `axis` (0 across, 2 along) in direction `sign`. */
+function deckReach(
+  triangles: readonly Triangle[],
+  deckTop: number,
+  axis: 0 | 2,
+  sign: 1 | -1,
+): number {
+  const onDeck = (offset: number) => {
+    const x = axis === 0 ? sign * offset : 0;
+    const z = axis === 2 ? sign * offset : 0;
+    return surfacesAt(triangles, x, z).some(
+      (height) => Math.abs(height - deckTop) <= DECK_TOLERANCE_METERS,
+    );
+  };
+  if (!onDeck(0)) throw new MeasureError(`the bridge has no deck at its middle (up ${deckTop}).`);
+  let offset = 0;
+  while (offset < 100 && onDeck(offset + DECK_STEP_METERS)) offset += DECK_STEP_METERS;
+  // The edge lies within the next step: halve it down to a tenth of a millimeter.
+  let beyond = offset + DECK_STEP_METERS;
+  while (beyond - offset > 1e-4) {
+    const middle = (offset + beyond) / 2;
+    if (onDeck(middle)) offset = middle;
+    else beyond = middle;
+  }
+  return offset;
+}
+
+/**
+ * The deck top of the structures over a span at `toward` on the road's line (across 0): of the
+ * structures' surfaces there that face up, the one nearest to `road`, the height of the road
+ * profile there. The underside of a deck or slab is never the deck, even where the profile runs
+ * at its height (a slab on flat ground with no ramp onto it).
+ */
+export function deckTopAt(triangles: readonly Triangle[], toward: number, road: number): number {
+  const decks = surfacesAt(triangles, 0, toward, 'up');
+  if (decks.length === 0) {
+    throw new MeasureError(`the bridge has no deck on the road at toward ${toward} m.`);
+  }
+  return decks.reduce((best, height) =>
+    Math.abs(height - road) < Math.abs(best - road) ? height : best,
+  );
+}
+
+/**
+ * The roadway through the structures over a span (the bridge, placed in the frame group): the
+ * deck at `deckTop` under the middle of the span, how far it runs along the road (`from`, `to`),
+ * the clear height from the deck to the lowest structure over the road's center line, and the
+ * clear width between the nearest structure left and right of the road, from just above the deck
+ * (`CURB_METERS`: a kick rail counts) up to the clear height, no wider than the deck itself.
+ * Nothing stands within that width below that height (else the width would end at it), so the
+ * box is clear everywhere: a knee plate low at a truss narrows the width, never the height.
+ */
+export function spanClearance(triangles: readonly Triangle[], deckTop: number): Clearance {
+  const from = -deckReach(triangles, deckTop, 2, -1);
+  const to = deckReach(triangles, deckTop, 2, 1);
+  const deckLeft = deckReach(triangles, deckTop, 0, -1);
+  const deckRight = deckReach(triangles, deckTop, 0, 1);
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const triangle of triangles) {
+    const part = clipToBox(
+      triangle,
+      [-CENTER_STRIP_METERS, deckTop + CURB_METERS, from],
+      [CENTER_STRIP_METERS, Number.POSITIVE_INFINITY, to],
+    );
+    for (const point of part) lowest = Math.min(lowest, point[1]);
+  }
+  const height = Number.isFinite(lowest) ? lowest - deckTop : OPEN_SKY_METERS;
+  let left = deckLeft;
+  let right = deckRight;
+  for (const triangle of triangles) {
+    const part = clipToBox(
+      triangle,
+      [Number.NEGATIVE_INFINITY, deckTop + CURB_METERS, from],
+      // Just under the clear height: the underside of the girder that sets it is not beside it.
+      [Number.POSITIVE_INFINITY, deckTop + height - 1e-3, to],
+    );
+    if (part.length === 0) continue;
+    const xs = part.map((point) => point[0]);
+    const low = Math.min(...xs);
+    const high = Math.max(...xs);
+    if (low <= 0 && high >= 0) {
+      left = 0;
+      right = 0;
+    } else if (high < 0) left = Math.min(left, -high);
+    else right = Math.min(right, low);
+  }
+  return {
+    deckTop: millimeters(deckTop),
+    width: millimeters(left + right),
+    height: millimeters(height),
+    from: millimeters(from),
+    to: millimeters(to),
+  };
 }

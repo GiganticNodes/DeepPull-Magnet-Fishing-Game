@@ -19,7 +19,12 @@ import {
   type MapView,
 } from '../../systems/navigation/map-view.ts';
 import { createFix, parkedVehicle, readFix } from '../../systems/navigation/navigator.ts';
-import { guideFeed } from '../../systems/navigation/use-guide.ts';
+import {
+  createRouteLine,
+  needsConnector,
+  trimmedLine,
+} from '../../systems/navigation/route-tracker.ts';
+import { guideFeed, trackFix } from '../../systems/navigation/use-guide.ts';
 import { lakeSite, placeOf } from '../../systems/world-layout.ts';
 import {
   MAP_COLORS,
@@ -29,6 +34,7 @@ import {
   drawPlayer,
   drawPoi,
   drawRoute,
+  drawRouteConnector,
   drawWaypoint,
   landImage,
   mapPaths,
@@ -211,6 +217,7 @@ export function WorldMap() {
     const matrix = new Float64Array(6);
     const point = createPoint();
     const fix = createFix();
+    const routeLine = createRouteLine();
     const pad: PadMemory = { rightStick: false };
     let pixelRatio = 1;
     let lastDraw = 0;
@@ -298,7 +305,17 @@ export function WorldMap() {
       context.save();
       drawLand(context, view, matrix, pixelRatio, world, LAND_STYLE);
       const { route, waypoint: pin } = useNavigationStore.getState();
-      if (route !== undefined) drawRoute(context, route, view, 4.5);
+      // Only the way ahead of the player, as on the minimap.
+      readFix(fix);
+      const tracker = guideFeed.tracker;
+      if (route !== undefined) {
+        trackFix(route, fix);
+        if (needsConnector(tracker)) {
+          const { playerX, playerZ } = tracker;
+          drawRouteConnector(context, playerX, playerZ, tracker.x, tracker.z, view, 3);
+        }
+        drawRoute(context, trimmedLine(tracker, routeLine), view, 4.5);
+      }
 
       applyScreenTransform(context, pixelRatio);
       context.font = `700 12px 'Barlow Semi Condensed', 'Arial Narrow', sans-serif`;
@@ -320,7 +337,6 @@ export function WorldMap() {
         if (point.x > view.width + BADGE_PIXELS || point.y > view.height + BADGE_PIXELS) continue;
         drawPoi(context, poi.kind, point.x, point.y, BADGE_PIXELS, pixelRatio);
       }
-      readFix(fix);
       const parked = parkedVehicle();
       if (parked !== undefined) {
         worldToScreen(view, parked.x, parked.z, point);
@@ -359,7 +375,8 @@ export function WorldMap() {
       context.restore();
 
       // The plate of the pin mounts with the pin: its text is checked, not remembered.
-      const meters = Number.isNaN(guideFeed.remaining) ? 0 : shownRemaining(guideFeed.remaining);
+      const toGo = route === undefined ? Number.NaN : tracker.toGo;
+      const meters = Number.isNaN(toGo) ? 0 : shownRemaining(toGo);
       const text = meters === 0 ? '' : formatDistance(meters);
       if (distanceRef.current !== null && distanceRef.current.textContent !== text) {
         distanceRef.current.textContent = text;

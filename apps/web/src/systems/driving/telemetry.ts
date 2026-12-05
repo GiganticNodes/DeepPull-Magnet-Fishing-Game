@@ -18,6 +18,10 @@ export interface VehicleTelemetry {
   speed: number;
   /** Height of the vehicle's up axis: 1 upright, below 0 on its roof. */
   upright: number;
+  /** Top speed of the vehicle on asphalt, m/s: the scale of the speedometer. */
+  topSpeed: number;
+  /** The gear to show: `R`, `1` to `6`, or empty while the vehicle stands with nobody driving. */
+  gear: string;
 }
 
 /** The one vehicle of the world. */
@@ -29,6 +33,8 @@ export const vehicleTelemetry: VehicleTelemetry = {
   heading: 0,
   speed: 0,
   upright: 1,
+  topSpeed: 0,
+  gear: '',
 };
 
 /** A vehicle farther than this from any road surface, outside the places, is lost. */

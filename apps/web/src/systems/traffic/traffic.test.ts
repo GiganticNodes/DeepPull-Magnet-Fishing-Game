@@ -15,8 +15,9 @@ import {
   type Obstacle,
   type TrafficWorld,
 } from './car-brain.ts';
-import { TRAFFIC_CAR_SPECS, TRAFFIC_MODELS, poolModel } from './car-models.ts';
+import { TRAFFIC_CAR_SPECS, TRAFFIC_MODELS } from './car-models.ts';
 import { cornerSpread } from './k-turn.ts';
+import { poolModels } from './model-mix.ts';
 import {
   SINGLE_LANE_OFFSET_METERS,
   STOP_LINE_METERS,
@@ -488,8 +489,7 @@ describe('the traffic models', () => {
   it('are the ambient cars only, never an upgrade vehicle or a character', () => {
     const upgrades = ['starter-car', 'pickup', 'heavy-truck', 'crane-truck', 'tow-truck'];
     const characters = new Set<string>(Object.values(CHARACTER_SLOTS));
-    for (let index = 0; index < 16; index += 1) {
-      const model = poolModel(index);
+    for (const model of poolModels(TRAFFIC_CAP.high)) {
       expect(TRAFFIC_MODELS).toContain(model);
       expect(upgrades).not.toContain(model);
       expect(characters.has(model)).toBe(false);

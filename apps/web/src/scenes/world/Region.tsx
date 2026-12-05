@@ -1,6 +1,7 @@
 import { LAKE_IDS } from '@deeppull/game-data';
 
 import { BridgeCreek } from './BridgeCreek.tsx';
+import { BuildingImpostors } from './BuildingImpostors.tsx';
 import { Channels } from './Channels.tsx';
 import { Landmarks } from './Landmarks.tsx';
 import { PlaceholderSolids } from './PlaceholderSolids.tsx';
@@ -39,6 +40,7 @@ export function Region() {
       <RoadFurniture />
       <RoadSolids />
       <RoadsideLots />
+      <BuildingImpostors />
       <RoadsideSolids />
       <WorldDressing />
       <PlaceholderSolids />

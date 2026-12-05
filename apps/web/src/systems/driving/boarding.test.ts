@@ -16,6 +16,7 @@ import {
   SEATED_HIP_HEIGHT,
   boardingFrame,
   cameraHandoff,
+  clearOfBody,
   createBoardingFrame,
   doorRelease,
   exitControlSeconds,
@@ -320,8 +321,11 @@ describe('getting out of the driver door', () => {
     const vehicle = { x: 4, z: -2, heading: 1.1 };
     const pose = exitPose(CAR, vehicle);
     const local = toVehicleFrame(vehicle, pose.x, pose.z);
-    expect(local.x).toBeCloseTo(CAR.stand.x, 6);
-    expect(local.z).toBeCloseTo(CAR.stand.z, 6);
+    // The clip's stand point, moved clear of the hull (bug 39).
+    const door = clearOfBody(CAR, CAR.stand);
+    expect(local.x).toBeCloseTo(door.x, 6);
+    expect(local.z).toBeCloseTo(door.z, 6);
+    expect(door.x).toBeGreaterThan(CAR.stand.x);
     expect(pose.heading).toBe(vehicle.heading);
   });
 });

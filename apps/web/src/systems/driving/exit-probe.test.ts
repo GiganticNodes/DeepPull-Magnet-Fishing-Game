@@ -7,7 +7,7 @@ import {
   CAPSULE_HALF_HEIGHT,
   CAPSULE_RADIUS,
 } from '../../entities/player/on-foot.ts';
-import { CAB_LAYOUTS, toWorld } from './boarding.ts';
+import { CAB_LAYOUTS, clearOfBody, toWorld } from './boarding.ts';
 import { placeExit, type ExitVehicle } from './exit-placement.ts';
 import { createGroundProbe } from './exit-probe.ts';
 import { TOWN_PARKING } from './route.ts';
@@ -84,7 +84,8 @@ describe('the way out of the car at the Town spawn (bug 19)', () => {
     parkPlayer(false);
     const layout = CAB_LAYOUTS[CAR];
     const spot = placeExit(layout, vehicle, createGroundProbe(world, R).exit(vehicle));
-    const door = toWorld(vehicle, layout.stand.x, layout.stand.z);
+    const stand = clearOfBody(layout, layout.stand);
+    const door = toWorld(vehicle, stand.x, stand.z);
     expect(spot.side).toBe('driver');
     expect(spot.x).toBeCloseTo(door.x, 6);
     expect(spot.z).toBeCloseTo(door.z, 6);

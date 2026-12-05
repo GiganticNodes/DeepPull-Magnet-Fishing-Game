@@ -32,7 +32,10 @@ export type InputAction =
   | 'map'
   | 'journal'
   | 'close'
-  | 'debug';
+  | 'debug'
+  | 'ready'
+  | 'throw'
+  | 'magnet';
 
 export const INPUT_ACTIONS = [
   'forward',
@@ -46,6 +49,9 @@ export const INPUT_ACTIONS = [
   'journal',
   'close',
   'debug',
+  'ready',
+  'throw',
+  'magnet',
 ] as const satisfies readonly InputAction[];
 
 /** Keys per action, as `KeyboardEvent.code` values: physical keys, whatever the layout. */
@@ -67,6 +73,11 @@ export const DEFAULT_BINDINGS: Bindings = {
   journal: ['KeyJ'],
   close: ['Escape'],
   debug: ['F3'],
+  // Fishing in the world: F takes out the magnet at a fishing spot, Space (or the left mouse
+  // button over the world) is held to wind up and let go to throw, Q changes the magnet.
+  ready: ['KeyF'],
+  throw: ['Space'],
+  magnet: ['KeyQ'],
 };
 
 /** Keys one action may hold at most. */

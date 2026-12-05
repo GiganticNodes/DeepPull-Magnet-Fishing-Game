@@ -14,6 +14,7 @@ import { Group } from '../../engine/scene/Group.tsx';
 
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
+import { CHASSIS_LINEAR_DAMPING } from '../../systems/driving/powertrain.ts';
 import { onGround, parkingPose, type GroundPose } from '../../systems/driving/route.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { drivePhase, placementFor } from '../../systems/driving/trip-machine.ts';
@@ -30,19 +31,21 @@ import {
   type FilterFlags,
   type VehicleMachine,
 } from '../../systems/driving/vehicle-step.ts';
+import { HULL_INSET_METERS } from '../../systems/driving/vehicle-hull.ts';
 import { useCrashReaction } from './crash-reaction.ts';
 import { DriverFigure } from './DriverFigure.tsx';
+import { useVehicleLamps } from './use-vehicle-lamps.ts';
 import type { VehicleParts } from './vehicle-parts.ts';
 import { VehicleModel } from './VehicleModel.tsx';
 
 /** Slows a spin or a roll of the chassis: a vehicle leans in a bend but settles at once. */
 const ANGULAR_DAMPING = 1.2;
-/** Air drag, small: the engine taper sets the top speed. */
-const LINEAR_DAMPING = 0.05;
+/** A little loss besides the drag of the drivetrain model (`powertrain.ts`). */
+const LINEAR_DAMPING = CHASSIS_LINEAR_DAMPING;
 /** Friction of the hull against walls and props; the tires grip through the controller. */
 const HULL_FRICTION = 0.4;
 /** The hull box sits a little inside the outer size, so that it never pokes out of the model. */
-const HULL_INSET = 0.05;
+const HULL_INSET = HULL_INSET_METERS;
 
 /** Where a vehicle appears when the world opens: where its phase puts it. */
 function startPose(spec: VehicleSpec): GroundPose {
@@ -153,6 +156,8 @@ export function DrivenVehicle({
   });
   // Crashes into trees, walls, and posts: the jolt, the camera shake, the sound, the scrape.
   useCrashReaction(body, machine);
+  // Head, tail, brake, and reverse lamps.
+  useVehicleLamps(parts, machine);
 
   const resting = restingSuspensionLength(spec);
   useFrame((_, delta) => {

@@ -54,7 +54,8 @@ export interface DressingBox {
 }
 
 export const DRESSING_BOXES: Readonly<Record<DressingModelId, DressingBox>> = {
-  bench: { minX: -0.89, maxX: 0.89, minZ: -0.56, maxZ: 0.47, height: 1.2, kind: 'small' },
+  // A real sized park bench: seat 0.44 m, back 0.87 m (`bench-size.test.ts`).
+  bench: { minX: -0.8, maxX: 0.8, minZ: -0.37, maxZ: 0.31, height: 0.87, kind: 'small' },
   bush: { minX: -0.73, maxX: 0.75, minZ: -0.63, maxZ: 0.63, height: 1.2, kind: 'small' },
   campfire: { minX: -0.96, maxX: 0.96, minZ: -0.68, maxZ: 0.51, height: 1.5, kind: 'small' },
   'camping-tent': { minX: -0.96, maxX: 0.96, minZ: -0.99, maxZ: 1, height: 1.34, kind: 'small' },

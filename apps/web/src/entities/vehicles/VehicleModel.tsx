@@ -12,6 +12,7 @@ import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { wheelPlacements, type VehicleShape } from '../../systems/driving/vehicle-specs.ts';
 import { wheelPose, type WheelPose, type WheelSource } from '../../systems/driving/wheel-pose.ts';
 import { shapeOf, vehicleBodyMesh, wheelMesh } from './vehicle-geometry.ts';
+import { VehicleLamps } from './vehicle-lamps.ts';
 import { ModelWheels, NodeHinge, type VehicleParts, type WheelRig } from './vehicle-parts.ts';
 
 // Scratch values for the wheel matrices: nothing here allocates per frame.
@@ -126,23 +127,28 @@ export interface VehicleModelProps {
  */
 export function VehicleModel({ kind, parts }: VehicleModelProps) {
   const shape = shapeOf(kind);
+  const { app } = useEngine();
   const place = useCallback(
     (root: Entity) => {
       const placed: VehicleParts = {
         wheels: new ModelWheels(root, shape),
         door: NodeHinge.find(root, 'door_driver'),
         steeringWheel: NodeHinge.find(root, 'steering_wheel'),
+        lamps: VehicleLamps.find(app, root),
       };
       parts.current = placed;
       return () => {
         if (parts.current === placed) parts.current = null;
+        placed.lamps?.dispose();
       };
     },
-    [shape, parts],
+    [app, shape, parts],
   );
 
   return (
-    <ModelSlot id={shape.slot} onPlace={place}>
+    // The model casts its shadow like the placeholder body: without it the seated driver's
+    // figure cast the only shadow, a person on the ground beside the car.
+    <ModelSlot id={shape.slot} castShadows coarseShadows onPlace={place}>
       <MeshEntity
         name="vehicle-body"
         mesh={vehicleBodyMesh(kind)}

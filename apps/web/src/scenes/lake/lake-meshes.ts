@@ -19,9 +19,9 @@ import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { cylinderTriangles, faceNormals, icosahedronTriangles } from '../town/kit.ts';
 
 /**
- * The meshes and materials of the lake view of the fishing panel (`LakeScene`, `MagnetLine`):
- * three's primitive geometries as the scene drew them, centered where three centered them, and
- * its two material kinds. The scene creates them on its own device and destroys them when it
+ * Small primitive meshes and two material kinds (three's primitive geometries, centered where
+ * three centered them), for the fishing rig's marker and flash (`scenes/fishing/FishingRig.tsx`)
+ * and the museum interior. Each user creates them on its device and destroys them when it
  * unmounts.
  */
 

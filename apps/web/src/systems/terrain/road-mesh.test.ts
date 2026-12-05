@@ -1,3 +1,4 @@
+import { BRIDGE_ROAD_METERS } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { bridgeOf, forwardOf, pointAlong } from '../world-layout.ts';
@@ -80,7 +81,7 @@ describe('the ribbon at the edge of a gap', () => {
     }
   });
 
-  it('meets the edges of the span at full width, drawn, walked, and driven the same', () => {
+  it('meets the edges of the span at the creek road width, drawn, walked, and driven the same', () => {
     const collider = buildRoadCollider([1], gaps);
     for (const [meters, side] of [
       [bridge.start - 0.05, -1],
@@ -88,9 +89,10 @@ describe('the ribbon at the edge of a gap', () => {
     ] as const) {
       const at = pointAlong(1, meters);
       const right = { x: forwardOf(at.heading).z, z: -forwardOf(at.heading).x };
-      // Three meters off the center line: on the wide road's asphalt, past the bridge's planks.
-      const x = at.x + right.x * 3;
-      const z = at.z + right.z * 3;
+      // Inside the edge of the creek's road, which the apron (`road-apron.ts`) narrows to.
+      const off = BRIDGE_ROAD_METERS / 2 - 0.2;
+      const x = at.x + right.x * off;
+      const z = at.z + right.z * off;
       expect(roadSurfaceHeight(x, z, gaps)).toBeGreaterThan(0);
       const inside = pointAlong(1, meters - side * 0.3);
       expect(roadSurfaceHeight(inside.x, inside.z, gaps)).toBe(-Infinity);

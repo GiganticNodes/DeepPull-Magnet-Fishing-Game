@@ -47,21 +47,52 @@ export interface Suspension {
   readonly stiffness: number;
 }
 
+/**
+ * The model's own extent, measured on its GLB: across its mirrors, and from its base up to the
+ * top of whatever rides on the roof (a rack, a light bar, a folded boom). What a bridge, a gate,
+ * or a portal must clear; `width` and `height` of the shape are the body the hull follows.
+ */
+export interface VehicleExtent {
+  readonly overallWidth: number;
+  readonly overallHeight: number;
+}
+
 /** A vehicle the player drives: its shape and how it handles. */
-export interface VehicleSpec extends VehicleShape {
+export interface VehicleSpec extends VehicleShape, VehicleExtent {
   /** Height of the bottom of the body above the ground. */
   readonly clearance: number;
   /** Height of the collision box, from the clearance up: the frame and the lower body. */
   readonly hullHeight: number;
   readonly mass: number;
-  /** Forward top speed in m/s. */
+  /** Forward top speed on level asphalt in m/s, where the engine's governor cuts in. */
   readonly topSpeed: number;
   /** Reverse top speed in m/s. */
   readonly reverseSpeed: number;
-  /** Acceleration from standstill on level ground at full throttle, m/s². */
+  /**
+   * Acceleration from standstill on level ground at full throttle, m/s²: the pull of the launch,
+   * held until the engine's power runs out (`powertrain.ts`).
+   */
   readonly acceleration: number;
+  /** Power the engine delivers at the wheels, watts: what pulls past the launch. */
+  readonly power: number;
+  /**
+   * Where each forward gear runs out, as a share of the top speed, lowest gear first; the last
+   * is 1. The gearbox shifts up at the end of a gear and the pull steps down with it.
+   */
+  readonly gears: readonly number[];
+  /** Seconds an upshift under throttle cuts the power. */
+  readonly shiftSeconds: number;
+  /** Drag coefficient times frontal area, m². */
+  readonly dragArea: number;
+  /** Engine braking in top gear with nothing pressed, m/s²; lower gears hold back more. */
+  readonly engineBraking: number;
   /** Deceleration at full brake, m/s². */
   readonly braking: number;
+  /**
+   * The sideways acceleration full steering asks for at speed, m/s²: well under the tipping
+   * point of the vehicle (half its track over the height of its center of mass, times g).
+   */
+  readonly cornerGrip: number;
   /** Largest angle of the front wheels, in radians. */
   readonly maxSteer: number;
   /** How fast the front wheels turn, in radians per second. */
@@ -79,6 +110,8 @@ const STARTER_CAR: VehicleSpec = {
   width: 1.7,
   height: 1.5,
   length: 3.9,
+  overallWidth: 2.23,
+  overallHeight: 2.09,
   wheelRadius: 0.312,
   wheelWidth: 0.2,
   track: 1.377,
@@ -87,10 +120,16 @@ const STARTER_CAR: VehicleSpec = {
   clearance: 0.2,
   hullHeight: 0.62,
   mass: 1_100,
-  topSpeed: 58 * KMH,
-  reverseSpeed: 18 * KMH,
-  acceleration: 3.2,
-  braking: 7.5,
+  topSpeed: 110 * KMH,
+  reverseSpeed: 26 * KMH,
+  acceleration: 4.2,
+  power: 55_000,
+  gears: [0.2, 0.37, 0.56, 0.78, 1],
+  shiftSeconds: 0.2,
+  dragArea: 0.7,
+  engineBraking: 0.45,
+  braking: 9.5,
+  cornerGrip: 11,
   maxSteer: 0.6,
   steerRate: 2.2,
   suspension: { restLength: 0.3, travel: 0.18, stiffness: 32 },
@@ -103,6 +142,8 @@ const PICKUP: VehicleSpec = {
   width: 1.9,
   height: 1.7,
   length: 5.3,
+  overallWidth: 2.21,
+  overallHeight: 2.21,
   wheelRadius: 0.434,
   wheelWidth: 0.26,
   track: 1.601,
@@ -111,10 +152,16 @@ const PICKUP: VehicleSpec = {
   clearance: 0.28,
   hullHeight: 0.63,
   mass: 2_100,
-  topSpeed: 55 * KMH,
-  reverseSpeed: 16 * KMH,
-  acceleration: 2.8,
-  braking: 7,
+  topSpeed: 105 * KMH,
+  reverseSpeed: 24 * KMH,
+  acceleration: 3.7,
+  power: 105_000,
+  gears: [0.19, 0.35, 0.54, 0.76, 1],
+  shiftSeconds: 0.24,
+  dragArea: 0.95,
+  engineBraking: 0.5,
+  braking: 9,
+  cornerGrip: 10,
   maxSteer: 0.55,
   steerRate: 2,
   suspension: { restLength: 0.35, travel: 0.22, stiffness: 30 },
@@ -127,6 +174,8 @@ const HEAVY_TRUCK: VehicleSpec = {
   width: 2.5,
   height: 3,
   length: 7.6,
+  overallWidth: 2.87,
+  overallHeight: 3.43,
   wheelRadius: 0.526,
   wheelWidth: 0.34,
   track: 1.834,
@@ -135,10 +184,16 @@ const HEAVY_TRUCK: VehicleSpec = {
   clearance: 0.42,
   hullHeight: 0.9,
   mass: 8_500,
-  topSpeed: 52 * KMH,
-  reverseSpeed: 12 * KMH,
-  acceleration: 1.8,
-  braking: 5.5,
+  topSpeed: 85 * KMH,
+  reverseSpeed: 16 * KMH,
+  acceleration: 2.2,
+  power: 200_000,
+  gears: [0.12, 0.22, 0.35, 0.5, 0.72, 1],
+  shiftSeconds: 0.4,
+  dragArea: 5.2,
+  engineBraking: 0.55,
+  braking: 7,
+  cornerGrip: 6.5,
   maxSteer: 0.5,
   steerRate: 1.6,
   suspension: { restLength: 0.4, travel: 0.22, stiffness: 36 },
@@ -151,6 +206,8 @@ const CRANE_TRUCK: VehicleSpec = {
   width: 2.55,
   height: 3,
   length: 9.6,
+  overallWidth: 3.06,
+  overallHeight: 3.88,
   wheelRadius: 0.6,
   wheelWidth: 0.36,
   track: 2.01,
@@ -159,10 +216,16 @@ const CRANE_TRUCK: VehicleSpec = {
   clearance: 0.45,
   hullHeight: 0.95,
   mass: 15_000,
-  topSpeed: 50 * KMH,
-  reverseSpeed: 10 * KMH,
-  acceleration: 1.4,
-  braking: 5,
+  topSpeed: 75 * KMH,
+  reverseSpeed: 14 * KMH,
+  acceleration: 1.7,
+  power: 260_000,
+  gears: [0.11, 0.2, 0.32, 0.47, 0.7, 1],
+  shiftSeconds: 0.45,
+  dragArea: 6.2,
+  engineBraking: 0.55,
+  braking: 6.5,
+  cornerGrip: 5.5,
   maxSteer: 0.45,
   steerRate: 1.4,
   suspension: { restLength: 0.4, travel: 0.2, stiffness: 40 },
@@ -178,11 +241,13 @@ export const VEHICLE_SPECS: Readonly<Record<ToolClass, VehicleSpec>> = {
 };
 
 /** The tow truck of the fuel station (PRD 8.3): never driven, only seen pulling a vehicle home. */
-export const TOW_TRUCK: VehicleShape = {
+export const TOW_TRUCK: VehicleShape & VehicleExtent = {
   slot: 'tow-truck',
   width: 2.45,
   height: 2.95,
   length: 6.8,
+  overallWidth: 2.44,
+  overallHeight: 2.75,
   wheelRadius: 0.48,
   wheelWidth: 0.32,
   track: 1.774,

@@ -505,6 +505,41 @@ export function channelCorridors(): readonly ChannelCorridor[] {
   return CHANNELS;
 }
 
+/**
+ * The discs where a fishing location draws its own ground (ADR 0008): every lake area, and the
+ * Bridge Creek location around the middle of the bridge span, which is no lake. The region
+ * terrain leaves a hole of `LAKE_AREA_RADIUS_METERS` there once the location is mounted
+ * (`scenes/world/ground-holes.ts`), and each location's ground meets the circle at height 0
+ * (but where a channel crosses it). So the region ground is flat over every one of these discs
+ * and blends into the hills only past them: a hill standing over the circle would end in a cut
+ * edge high above the location's ground, with the sky showing through the gap under it.
+ */
+export interface GroundDisc {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+function buildGroundDiscs(): readonly GroundDisc[] {
+  const discs: GroundDisc[] = LAKE_IDS.map((lakeId) => ({
+    ...lakeSite(lakeId).center,
+    radius: LAKE_AREA_RADIUS_METERS,
+  }));
+  const bridge = bridgeOf(BRIDGE_LAKE);
+  if (bridge !== undefined) {
+    const middle = pointAlong(BRIDGE_LAKE, (bridge.start + bridge.end) / 2);
+    discs.push({ x: middle.x, z: middle.z, radius: LAKE_AREA_RADIUS_METERS });
+  }
+  return discs;
+}
+
+const GROUND_DISCS: readonly GroundDisc[] = buildGroundDiscs();
+
+/** The discs of the locations' own grounds, where the region ground lies flat. */
+export function locationGroundDiscs(): readonly GroundDisc[] {
+  return GROUND_DISCS;
+}
+
 /** How far a point lies outside a channel's corridor, in meters: 0 inside it. */
 export function channelDistance(corridor: ChannelCorridor, x: number, z: number): number {
   const forward = forwardOf(corridor.heading);
@@ -608,11 +643,31 @@ function roadBuckets(): Map<string, Segment[]> {
  * road. Exact up to `ROAD_QUERY_METERS`; farther points give `Infinity`.
  */
 export function roadEdgeDistance(x: number, z: number): number {
+  return nearestRoad(x, z).edge;
+}
+
+/** The nearest road to a point: `roadEdgeDistance`, and the road's width there (0 if none). */
+export interface NearestRoad {
+  readonly edge: number;
+  readonly width: number;
+}
+
+// One answer object, overwritten by each query: the physics step asks every step.
+const NEAREST: { edge: number; width: number } = { edge: Infinity, width: 0 };
+
+/**
+ * The edge distance of the nearest road surface and its width there. The result is reused by
+ * the next call: read it at once, never keep it.
+ */
+export function nearestRoad(x: number, z: number): NearestRoad {
+  NEAREST.edge = Infinity;
+  NEAREST.width = 0;
   const segments = roadBuckets().get(
     bucketKey(Math.floor(x / BUCKET_METERS), Math.floor(z / BUCKET_METERS)),
   );
-  if (segments === undefined) return Infinity;
+  if (segments === undefined) return NEAREST;
   let best = Infinity;
+  let width = 0;
   for (const segment of segments) {
     const dx = segment.bx - segment.ax;
     const dz = segment.bz - segment.az;
@@ -622,10 +677,18 @@ export function roadEdgeDistance(x: number, z: number): number {
         ? 0
         : clamp(((x - segment.ax) * dx + (z - segment.az) * dz) / lengthSquared, 0, 1);
     const distance = Math.hypot(x - (segment.ax + dx * share), z - (segment.az + dz * share));
-    const edge = distance - lerp(segment.halfA, segment.halfB, share);
-    if (edge < best) best = edge;
+    const half = lerp(segment.halfA, segment.halfB, share);
+    const edge = distance - half;
+    if (edge < best) {
+      best = edge;
+      width = half * 2;
+    }
   }
-  return best <= ROAD_QUERY_METERS ? best : Infinity;
+  if (best <= ROAD_QUERY_METERS) {
+    NEAREST.edge = best;
+    NEAREST.width = width;
+  }
+  return NEAREST;
 }
 
 // The graded roadside of the settlements.
@@ -778,12 +841,15 @@ function flatness(x: number, z: number): number {
         ),
     );
   }
-  for (const location of LOCATION_IDS) {
+  // Town, and every disc where a location draws its own ground (the lake areas, Bridge Creek).
+  const town = placeOf(0);
+  const townRadius = areaRadius(0);
+  const fromTown = Math.hypot(x - town.x, z - town.z);
+  flat = Math.max(flat, 1 - smoothstep(townRadius, townRadius + AREA_BLEND_METERS, fromTown));
+  for (const disc of GROUND_DISCS) {
     if (flat >= 1) return 1;
-    const center = placeOf(location);
-    const distance = Math.hypot(x - center.x, z - center.z);
-    const radius = areaRadius(location);
-    flat = Math.max(flat, 1 - smoothstep(radius, radius + AREA_BLEND_METERS, distance));
+    const distance = Math.hypot(x - disc.x, z - disc.z);
+    flat = Math.max(flat, 1 - smoothstep(disc.radius, disc.radius + AREA_BLEND_METERS, distance));
   }
   return flat;
 }

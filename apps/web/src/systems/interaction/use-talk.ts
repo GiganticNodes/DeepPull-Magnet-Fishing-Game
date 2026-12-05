@@ -7,16 +7,18 @@ import { usePurchases } from '../../chain/PurchaseProvider.tsx';
 import { useChainNow } from '../../chain/use-chain-now.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { missionDay } from '../../knowledge/missions.ts';
+import type { Whereabouts } from '../../screens/panels.ts';
 import { useActivityStore } from '../../state/activity-store.ts';
+import { showPlaceHint } from '../../state/edge-hint-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore, type Trip } from '../../state/world-store.ts';
 import { tankShare } from '../shop-offers.ts';
 import { vehicleOf } from '../travel.ts';
 import { useTutorialStore } from '../tutorial/tutorial-store.ts';
 import { useConversationStore } from './conversation.ts';
+import { counterAccess } from './counter-access.ts';
 import { useSubtitleStore } from './subtitles.ts';
 import {
-  CHARACTER_PANELS,
   EMPTY_TALK_MEMORY,
   bestTierSold,
   completesTierSet,
@@ -30,9 +32,12 @@ const CLAIM_ACTION = 'claimMission';
 
 /**
  * Answers the talk requests of the characters: the counter opens, and the character says its
- * line. The angler repeats the open tutorial step, or gives the next tip. Mount it once.
+ * line. A counter that does not work where the chain puts the player (another place, a trip
+ * under way, the season over) stays shut, and the HUD says why (`counter-access.ts`). The
+ * angler repeats the open tutorial step, or gives the next tip. Mount it once.
  */
-export function useTalkRequests(): void {
+export function useTalkRequests(where: Whereabouts): void {
+  const { location, onTheRoad, ended } = where;
   const { profile } = usePlay();
   const now = useChainNow();
   const request = useConversationStore((state) => state.request);
@@ -43,8 +48,9 @@ export function useTalkRequests(): void {
   useEffect(() => {
     if (request === undefined || request.serial === answered.current) return;
     answered.current = request.serial;
-    const panel = CHARACTER_PANELS[request.id];
-    if (panel !== undefined) openPanel(panel);
+    const access = counterAccess(request.id, { location, onTheRoad, ended });
+    if (access.kind === 'open') openPanel(access.panel);
+    else if (access.kind === 'closed') showPlaceHint(0, access.hint, performance.now());
     if (request.id === 'angler' && useTutorialStore.getState().replay() !== undefined) return;
     const line = openingLine(
       request.id,
@@ -57,7 +63,7 @@ export function useTalkRequests(): void {
     );
     memory.current = line.memory;
     useSubtitleStore.getState().say([{ speaker: request.id, text: line.text, hold: false }], 'now');
-  }, [request, profile, now, openPanel]);
+  }, [request, profile, now, openPanel, location, onTheRoad, ended]);
 }
 
 function say(speaker: CharacterId, text: string): void {

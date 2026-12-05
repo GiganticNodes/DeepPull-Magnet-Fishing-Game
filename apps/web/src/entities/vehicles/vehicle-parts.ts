@@ -8,6 +8,7 @@ import {
   type WheelPose,
   type WheelSource,
 } from '../../systems/driving/wheel-pose.ts';
+import type { VehicleLamps } from './vehicle-lamps.ts';
 
 // Scratch values of the frame loop.
 const POSE: WheelPose = { lift: 0, steering: 0, roll: 0 };
@@ -37,6 +38,8 @@ export interface VehicleParts {
   readonly door?: NodeHinge | undefined;
   /** The steering wheel of a loaded model, turned about its column; undefined without one. */
   readonly steeringWheel?: NodeHinge | undefined;
+  /** The lamps of a loaded model with lamp nodes (`vehicle-lamps.ts`); undefined without them. */
+  readonly lamps?: VehicleLamps | undefined;
 }
 
 /** The driver's door opens this far, in radians (about 66 degrees). */

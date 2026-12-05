@@ -1,4 +1,4 @@
-import { LAKE_IDS } from '@deeppull/game-data';
+import { LAKE_IDS, type LakeId } from '@deeppull/game-data';
 
 import { lakeLocation, type LocationSlug } from '../../assets/manifest.ts';
 import type { MountedLocation } from '../../state/location-store.ts';
@@ -53,6 +53,20 @@ function locationWater(location: MountedLocation, x: number, z: number): WaterSu
   return { kind: 'location', level: location.data.water.level, bed: undefined, location };
 }
 
+/**
+ * The placeholder water of a lake whose location is not mounted floats this far over the lake's
+ * `waterLevel`, clear of the terrain's bank where it meets the square.
+ */
+export const PLACEHOLDER_WATER_LIFT = 0.02;
+
+/**
+ * The height of a lake's placeholder water: the one source of it, `LakeArea.tsx` draws the square
+ * there and the player wades and swims by it.
+ */
+export function placeholderWaterLevel(lakeId: LakeId): number {
+  return lakeSite(lakeId).waterLevel + PLACEHOLDER_WATER_LIFT;
+}
+
 /** The placeholder water of a lake whose location is not mounted, where its terrain dips under. */
 function placeholderLake(loaded: Loaded, x: number, z: number): WaterSurface | undefined {
   for (const lakeId of LAKE_IDS) {
@@ -65,8 +79,8 @@ function placeholderLake(loaded: Loaded, x: number, z: number): WaterSurface | u
     if (Math.abs(dx * forward.x + dz * forward.z) > half) continue;
     if (Math.abs(-dx * forward.z + dz * forward.x) > half) continue;
     const bed = terrainHeight(x, z);
-    if (bed < site.waterLevel)
-      return { kind: 'lake', level: site.waterLevel, bed, location: undefined };
+    const level = placeholderWaterLevel(lakeId);
+    if (bed < level) return { kind: 'lake', level, bed, location: undefined };
   }
   return undefined;
 }

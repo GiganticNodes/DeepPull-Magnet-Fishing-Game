@@ -6,43 +6,33 @@ import { lakeSite, roadOf } from '../world-layout.ts';
 import { HIDE_MARGIN_METERS, chunksWithin } from './chunks.ts';
 import { groundHeight } from './ground.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, scatterChunk, type ScatterKind } from './scatter.ts';
+import { treeTierBounds } from './tree-tiers.ts';
 import {
   BAND_MARGIN_METERS,
+  BAND_REFRESH_METERS,
   FAR_DENSITY_BOOST,
   bandFills,
   fillHolds,
   fullerForest,
   scatterBands,
-  treeCrossfade,
   type BandModel,
 } from './scatter-bands.ts';
 
 const MEDIUM = QUALITY_PRESETS.medium;
 
 const short = (bands: ReturnType<typeof scatterBands>) =>
-  bands.map(
-    (band) =>
-      `${band.model} ${band.from}-${band.to}${band.cast ? ' cast' : ''}${
-        band.fadeFrom === undefined ? '' : ` fading from ${band.fadeFrom}`
-      }`,
-  );
+  bands.map((band) => `${band.model} ${band.from}-${band.to}${band.cast ? ' cast' : ''}`);
 
 describe('scatter bands', () => {
-  it('give trees their finest level near, the coarser one to the first distance, then the impostor', () => {
-    expect(short(scatterBands('conifer', MEDIUM, 2, true))).toEqual([
-      'fine 0-15 cast',
-      'coarse 15-40 cast',
-      'coarse 40-50',
-      'impostor 50-Infinity fading from 37.5',
-    ]);
-    // Until the impostor has loaded, the coarser level reaches the second distance and ends.
+  it('give trees their finest level near and the coarser one to the second distance until their impostor loads', () => {
+    // With the impostor loaded the tree layer takes over (`tree-tiers.ts`).
     expect(short(scatterBands('conifer', MEDIUM, 2))).toEqual([
       'fine 0-15 cast',
       'coarse 15-40 cast',
       'coarse 40-150',
     ]);
     // Without its file the placeholder stands in for the asset, and no picture of it exists.
-    expect(short(scatterBands('palm', MEDIUM, 0, true))).toEqual([
+    expect(short(scatterBands('palm', MEDIUM, 0))).toEqual([
       'placeholder 0-40 cast',
       'placeholder 40-150',
     ]);
@@ -52,41 +42,11 @@ describe('scatter bands', () => {
     for (const quality of QUALITIES) {
       for (const kind of SCATTER_KINDS) {
         for (const levels of [0, 1, 2]) {
-          for (const impostor of [false, true]) {
-            const models = scatterBands(kind, QUALITY_PRESETS[quality], levels, impostor).map(
-              (band) => band.model,
-            );
-            for (const model of models) {
-              expect(['fine', 'coarse', 'placeholder', 'impostor']).toContain(model);
-            }
-            if (models.includes('impostor'))
-              expect(['broadleaf', 'conifer', 'palm']).toContain(kind);
-          }
+          const models = scatterBands(kind, QUALITY_PRESETS[quality], levels).map(
+            (band) => band.model,
+          );
+          for (const model of models) expect(['fine', 'coarse', 'placeholder']).toContain(model);
         }
-      }
-    }
-  });
-
-  it('crossfade trees over the last quarter before the first distance on every preset', () => {
-    for (const quality of QUALITIES) {
-      const preset = QUALITY_PRESETS[quality];
-      const [first] = preset.lodDistances;
-      const fade = treeCrossfade(preset);
-      expect(fade.to).toBe(first);
-      expect(fade.from).toBeCloseTo(first * 0.75);
-      const bands = scatterBands('broadleaf', preset, 2, true);
-      const fills = bandFills(bands);
-      const far = fills.at(-1);
-      expect(far).toMatchObject({ holdTo: Infinity, drawFrom: fade.from, drawTo: Infinity });
-      expect(far?.fade).toEqual({ from: fade.from, width: first - fade.from });
-      // The near bands that reach into the crossfade fade out over the same band; the others
-      // draw as before.
-      for (const [index, band] of bands.entries()) {
-        if (band.to === Infinity) continue;
-        const fill = fills[index];
-        if (band.to > fade.from) expect(fill?.fade).toEqual(far?.fade);
-        else expect(fill?.fade).toBeUndefined();
-        expect(fill?.drawTo).toBe(first);
       }
     }
   });
@@ -141,28 +101,22 @@ describe('scatter bands', () => {
   });
 
   it('sort each prop into one near band, and switch to the far band exactly where it begins', () => {
-    const bands = scatterBands('conifer', MEDIUM, 2, true);
+    const bands = scatterBands('rockLarge', MEDIUM, 2);
     const fills = bandFills(bands);
     // Every distance belongs to exactly one near band, but the last near band also holds the
-    // props just past its end, which the graphics card hands to the impostors at 50 m.
-    for (const distance of [0, 7, 14.9, 15, 39.9, 40, 49.9]) {
+    // props just past its end, which the graphics card hands to the placeholders at 150 m.
+    for (const distance of [0, 7, 14.9, 15, 39.9, 40, 149.9]) {
       const holding = fills.filter((fill) => fill.holdTo !== Infinity && fillHolds(fill, distance));
       expect(holding, String(distance)).toHaveLength(1);
     }
     const last = fills[2];
-    expect(last?.holdTo).toBe(50 + BAND_MARGIN_METERS);
+    expect(last?.holdTo).toBe(150 + BAND_MARGIN_METERS);
     expect(fills.slice(0, 3).map((fill) => [fill.drawFrom, fill.drawTo])).toEqual([
-      [0, 50],
-      [0, 50],
-      [0, 50],
+      [0, 150],
+      [0, 150],
+      [0, 150],
     ]);
-    expect(fills[3]).toEqual({
-      holdFrom: 0,
-      holdTo: Infinity,
-      drawFrom: 37.5,
-      drawTo: Infinity,
-      fade: { from: 37.5, width: 12.5 },
-    });
+    expect(fills[3]).toEqual({ holdFrom: 0, holdTo: Infinity, drawFrom: 150, drawTo: Infinity });
     // Without a far band nothing needs the graphics card's test.
     expect(bandFills(scatterBands('bush', MEDIUM, 2)).map((fill) => fill.drawTo)).toEqual([
       Infinity,
@@ -174,13 +128,23 @@ describe('scatter bands', () => {
   it('keep the region props of a medium frame far under the PRD 19 budget everywhere', () => {
     // The heaviest levels of the region assets (the finest at about 3,900 triangles, the
     // coarser at about 1,200), the largest placeholders, and the impostor's quad.
-    const TRIANGLES: Readonly<Record<BandModel, number>> = {
+    const TRIANGLES: Readonly<Record<BandModel | 'impostor', number>> = {
       fine: 3_900,
       coarse: 1_200,
       placeholder: 110,
       impostor: 2,
     };
     const fuller = fullerForest(MEDIUM);
+    // Trees: their tier at the far end of the hysteresis, the costliest a tree can show there
+    // (`tree-tiers.ts`: the finest level to the first distance), every model copy within the
+    // shadow reach drawn twice.
+    const tiers = treeTierBounds(MEDIUM);
+    const castReach = shadowCastDistance(MEDIUM) + BAND_REFRESH_METERS;
+    const treeTriangles = (distance: number): number => {
+      const model = distance <= tiers.nearOut ? 'fine' : 'impostor';
+      const cast = model !== 'impostor' && distance <= castReach;
+      return TRIANGLES[model] * (cast ? 2 : 1);
+    };
     const cache = new Map<string, ReturnType<typeof scatterChunk>>();
     const frame = (x: number, z: number): number => {
       let triangles = 0;
@@ -189,15 +153,24 @@ describe('scatter bands', () => {
         const scatter = cache.get(key) ?? scatterChunk(column, row, groundHeight);
         cache.set(key, scatter);
         for (const kind of SCATTER_KINDS as readonly ScatterKind[]) {
-          const bands = scatterBands(kind, MEDIUM, 2, true);
+          if (kind === 'broadleaf' || kind === 'conifer' || kind === 'palm') {
+            const props = scatter[kind];
+            for (let offset = 0; offset < props.length; offset += SCATTER_STRIDE) {
+              // The far pictures also draw the fuller forest's extra trees (counted everywhere).
+              if ((props[offset + 5] ?? 1) >= fuller.density) continue;
+              const distance = Math.hypot((props[offset] ?? 0) - x, (props[offset + 2] ?? 0) - z);
+              const extra = (props[offset + 5] ?? 1) >= MEDIUM.propDensity;
+              triangles += extra ? TRIANGLES.impostor : treeTriangles(distance);
+            }
+            continue;
+          }
+          const bands = scatterBands(kind, MEDIUM, 2);
           const fills = bandFills(bands);
           for (const [index, band] of bands.entries()) {
             const fill = fills[index];
             const props = scatter[kind];
             for (let offset = 0; offset < props.length; offset += SCATTER_STRIDE) {
-              // The impostors also draw the fuller forest's extra trees (counted everywhere).
-              const density = band.model === 'impostor' ? fuller.density : MEDIUM.propDensity;
-              if (fill === undefined || (props[offset + 5] ?? 1) >= density) continue;
+              if (fill === undefined || (props[offset + 5] ?? 1) >= MEDIUM.propDensity) continue;
               const distance = Math.hypot((props[offset] ?? 0) - x, (props[offset + 2] ?? 0) - z);
               if (!fillHolds(fill, distance)) continue;
               // The shadow pass draws a casting band a second time.

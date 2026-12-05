@@ -1,4 +1,4 @@
-import type { LocationId, SectionPoint } from '@deeppull/game-data';
+import type { LocationId, SectionPoint, SpanClearance } from '@deeppull/game-data';
 import { create } from 'zustand';
 
 import { BRIDGE_CREEK, lakeLocation, type LocationSlug } from '../assets/manifest.ts';
@@ -69,10 +69,14 @@ export function mountedLocationOf(area: LocationId | 'road'): MountedLocation | 
   return useLocationStore.getState().loaded[lakeLocation(area)];
 }
 
-/** The road over Bridge Creek: the location's frame and the profile measured along its road. */
+/**
+ * The road over Bridge Creek: the location's frame, the profile measured along its road, and the
+ * roadway through its bridge (clear width and height over the deck).
+ */
 export interface BridgeDeck {
   readonly frame: LocationFrame;
   readonly profile: readonly SectionPoint[];
+  readonly clearance: SpanClearance;
 }
 
 /** The deck of the Bridge Creek mounted now: wheels ask every frame, and nothing is allocated. */
@@ -87,10 +91,13 @@ export function bridgeCreekDeck(): BridgeDeck | undefined {
   const creek = useLocationStore.getState().loaded[BRIDGE_CREEK];
   if (creek === undefined) return undefined;
   if (deckCache?.location !== creek) {
-    const profile = creek.data.span?.profile;
+    const span = creek.data.span;
     deckCache = {
       location: creek,
-      deck: profile === undefined ? undefined : { frame: creek.frame, profile },
+      deck:
+        span === null
+          ? undefined
+          : { frame: creek.frame, profile: span.profile, clearance: span.clearance },
     };
   }
   return deckCache.deck;

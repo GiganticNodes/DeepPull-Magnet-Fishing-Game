@@ -8,7 +8,8 @@ import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { shadowOnlyLayer } from '../../engine/scene/shadow-layer.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
-import { FENCE_PANEL_METERS, fencePanels, lampPosts } from '../../systems/terrain/furniture.ts';
+import { roadFencePanels } from '../../systems/placement/road-fences.ts';
+import { FENCE_PANEL_METERS, lampPosts } from '../../systems/terrain/furniture.ts';
 import {
   FurnitureRefill,
   furnitureReach,
@@ -82,7 +83,7 @@ function buildFurniture(app: AppBase): Furniture {
     if (batch.entity.render) batch.entity.render.layers = [shadowLayer];
   }
   const batches = [fences, posts, glass, fenceShadows, postShadows];
-  const panels = fencePanels();
+  const panels = roadFencePanels();
   const lamps = lampPosts();
   for (const batch of batches) root.addChild(batch.entity);
   return {

@@ -1,11 +1,13 @@
 import { clearOfDressing } from '../placement/dressing.ts';
+import { roadFencePanels } from '../placement/road-fences.ts';
 import { clearOfLots } from '../placement/roadside-lots.ts';
 import { areaAt, nearChannel, roadEdgeDistance } from '../world-layout.ts';
 import { BIOMES, biomeWeights, emptyWeights, type Biome } from './biomes.ts';
 import { CHUNK_METERS } from './chunks.ts';
-import { fencePanels, lampPosts, roadSigns } from './furniture.ts';
+import { lampPosts, roadSigns } from './furniture.ts';
 import { patchNoise } from './noise.ts';
 import { createRandom, hashUnit, smoothstep, type Random } from './random.ts';
+import { TREE_SHARES, treeKindAt } from './tree-mix.ts';
 
 /**
  * Props scattered over the land (PRD 15.3 group 2): trees, bushes, and rocks, from a seed per
@@ -74,7 +76,7 @@ const ODDS: Readonly<Record<Biome, BiomeOdds>> = {
     tree: 0.03,
     bush: 0.05,
     rock: 0.012,
-    trees: [0.7, 0.3, 0],
+    trees: TREE_SHARES.country,
     largeRocks: 0.2,
     grove: 0.72,
   },
@@ -82,7 +84,7 @@ const ODDS: Readonly<Record<Biome, BiomeOdds>> = {
     tree: 0.02,
     bush: 0.05,
     rock: 0.01,
-    trees: [0.85, 0, 0.15],
+    trees: TREE_SHARES.meadow,
     largeRocks: 0.1,
     grove: 0.35,
   },
@@ -90,7 +92,7 @@ const ODDS: Readonly<Record<Biome, BiomeOdds>> = {
     tree: 0.78,
     bush: 0.12,
     rock: 0.03,
-    trees: [0.35, 0.65, 0],
+    trees: TREE_SHARES.woods,
     largeRocks: 0.3,
     grove: 0.15,
   },
@@ -98,11 +100,18 @@ const ODDS: Readonly<Record<Biome, BiomeOdds>> = {
     tree: 0.04,
     bush: 0.06,
     rock: 0.008,
-    trees: [0.5, 0, 0.5],
+    trees: TREE_SHARES.urban,
     largeRocks: 0.1,
     grove: 0.1,
   },
-  rock: { tree: 0.05, bush: 0.04, rock: 0.2, trees: [0, 1, 0], largeRocks: 0.35, grove: 0.1 },
+  rock: {
+    tree: 0.05,
+    bush: 0.04,
+    rock: 0.2,
+    trees: TREE_SHARES.rock,
+    largeRocks: 0.35,
+    grove: 0.1,
+  },
 };
 
 const SCALE_RANGE: Readonly<Record<ScatterKind, readonly [number, number]>> = {
@@ -214,7 +223,7 @@ function furnitureByCell(): Map<string, FurniturePiece[]> {
       bz: pose.z,
       radius: SIGN_ROOM,
     })),
-    ...fencePanels().map((panel) => ({
+    ...roadFencePanels().map((panel) => ({
       ax: panel.x,
       az: panel.z,
       bx: panel.x + Math.sin(panel.heading) * panel.length,
@@ -333,8 +342,10 @@ export function chunkCandidates(
       if (within !== undefined && !within(x, z)) continue;
       biomeWeights(x, z, weights);
       const grove = smoothstep(0.56, 0.74, patchNoise(x, z, 240, GROVE_SEED));
-      const kind = pickKind(weights, grove, roll, share);
-      if (kind === undefined) continue;
+      const picked = pickKind(weights, grove, roll, share);
+      if (picked === undefined) continue;
+      // Palms only as the City River's riverside planting (`tree-mix.ts`).
+      const kind = picked === 'palm' ? treeKindAt(picked, x, z, weights) : picked;
       const [low, high] = SCALE_RANGE[kind];
       found.push({ kind, x, z, heading, scale: low + (high - low) * size, rank });
     }

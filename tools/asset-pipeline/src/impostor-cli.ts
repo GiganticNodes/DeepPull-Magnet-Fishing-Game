@@ -8,6 +8,7 @@ import * as gameData from '@deeppull/game-data';
 import { readGenerationManifest } from './catalog.ts';
 import { formatJson, writeIfChanged } from './files.ts';
 import { runImpostors, type ImpostorJob } from './impostor/impostors.ts';
+import { impostorLayoutOf } from './impostor/layout.ts';
 import { buildMapping } from './mapping.ts';
 import { parseCommand } from './options.ts';
 import { REPO_ROOT, displayPath } from './paths.ts';
@@ -69,7 +70,7 @@ async function main(): Promise<number> {
       console.warn(`Warning: ${slot} has no exported GLB; it gets no impostor.`);
       continue;
     }
-    jobs.push({ slot, source });
+    jobs.push({ slot, source, layout: impostorLayoutOf(slot, webManifest.namedModels) });
   }
 
   let report: PipelineReport | undefined;

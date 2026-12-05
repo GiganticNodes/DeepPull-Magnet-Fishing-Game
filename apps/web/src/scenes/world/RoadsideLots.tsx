@@ -31,9 +31,16 @@ import {
   type LotPiece,
 } from '../../systems/placement/roadside-lots.ts';
 import { QUALITY_PRESETS, shadowCastDistance, type QualityPreset } from '../../systems/quality.ts';
+import {
+  TREE_KINDS,
+  registerTrees,
+  treeKindOfSlot,
+  treePlacements,
+} from '../../systems/terrain/tree-sources.ts';
 import { WET_PAVING_MATERIAL } from '../sky/wet-surfaces.ts';
 import { mergeParts } from '../town/kit.ts';
 import { foliageMaterial, plantShapeOf } from './foliage-bend.ts';
+import { FarFade } from './impostor/building-far.ts';
 import { lotPavingParts } from './roadside-paving.ts';
 import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
 
@@ -42,6 +49,8 @@ interface ModelBatches {
   readonly batches: readonly InstanceBatch[];
   /** The shadows, one batch per level on the shadow only layer (`lotShadowLevel`). */
   readonly shadows: readonly InstanceBatch[];
+  /** A building's coarsest level fading out into its impostor (`BuildingImpostors`). */
+  readonly far: FarFade | undefined;
   preset: QualityPreset | undefined;
   view: LotView | undefined;
 }
@@ -66,7 +75,8 @@ function fill(
 ): void {
   const kind = LOT_MODEL_BOXES[model].kind;
   const levels = state.batches.length;
-  const bounds = lotLevelBounds(kind, preset, levels);
+  const levelBounds = lotLevelBounds(kind, preset, levels);
+  const bounds = state.far?.bounds(levelBounds, preset) ?? levelBounds;
   const reach = reachOf(model);
   // A refill every few meters: the copies the shadow map reaches from wherever the camera moved.
   const cast = shadowCastDistance(preset) + LOT_REFRESH_METERS;
@@ -143,8 +153,18 @@ function ModelCopies({
     const materials = slot.levels.map((mesh) =>
       lotMaterial(app.graphicsDevice, slot.material, plant, mesh),
     );
+    // A building with an impostor fades its coarsest level out into it far away.
+    const far =
+      kind === 'building'
+        ? FarFade.of(
+            app.graphicsDevice,
+            model,
+            materials,
+            QUALITY_PRESETS[useWorldStore.getState().quality],
+          )
+        : undefined;
     const batches = slot.levels.map((mesh, level) =>
-      InstanceBatch.of(app, mesh, materials[level] ?? slot.material, {
+      InstanceBatch.of(app, mesh, far?.materials[level] ?? materials[level] ?? slot.material, {
         name: `${model}:${level}`,
         cast: false,
         // Trees receive no shadows: their foliage would shade itself in stripes.
@@ -166,7 +186,7 @@ function ModelCopies({
       return batch;
     });
     for (const batch of [...batches, ...shadows]) parent.addChild(batch.entity);
-    state.current = { batches, shadows, preset: undefined, view: undefined };
+    state.current = { batches, shadows, far, preset: undefined, view: undefined };
     // The walk, the vehicle, and the leaf bursts find the bushes in the foliage field.
     const releasePlants =
       plant === undefined
@@ -176,6 +196,7 @@ function ModelCopies({
       state.current = undefined;
       releasePlants?.();
       for (const batch of [...batches, ...shadows]) batch.dispose();
+      far?.dispose();
     };
   }, [app, parent, slot, model, pieces]);
 
@@ -200,6 +221,7 @@ function ModelCopies({
     const last = current.view;
     if (
       preset === current.preset &&
+      current.far?.stale !== true &&
       last !== undefined &&
       Math.hypot(view.x - last.x, view.z - last.z) < LOT_REFRESH_METERS &&
       lotViewTurn(view, last) < LOT_REFRESH_RADIANS &&
@@ -233,6 +255,19 @@ export function RoadsideLots() {
     return groups;
   }, []);
   const paving = useMemo(() => mergeParts(lotPavingParts(roadsideLots())), []);
+  // The garden trees join the region's trees, which draw them with the same tiers, pictures,
+  // and dissolves as the scattered ones (`scenes/world/tree-layer.ts`).
+  useLayoutEffect(() => {
+    const releases = TREE_KINDS.map((kind) => {
+      const trees = [...byModel].flatMap(([model, pieces]) =>
+        treeKindOfSlot(model) === kind ? pieces : [],
+      );
+      return registerTrees(`lots:${kind}`, kind, treePlacements(trees));
+    });
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [byModel]);
 
   return (
     <>
@@ -240,6 +275,8 @@ export function RoadsideLots() {
       {LOT_MODELS.map((model) => {
         const pieces = byModel.get(model);
         if (pieces === undefined || !modelSlotOf(model).available) return null;
+        // Trees are drawn by the region's trees (above).
+        if (treeKindOfSlot(model) !== undefined) return null;
         return (
           <Suspense key={model} fallback={null}>
             <ModelCopies model={model} pieces={pieces} />

@@ -19,6 +19,7 @@ import {
   offerFor,
   offerState,
   offersOf,
+  shortOfCheapest,
   tankShare,
   type Shopper,
 } from './shop-offers.ts';
@@ -136,5 +137,39 @@ describe('offers', () => {
     expect(permits.map((offer) => offer.price)).toEqual([450, 700, 2_800]);
     const ladders = offersOf(NEWCOMER, [SKU_FAMILY.vehicle, SKU_FAMILY.cable]);
     expect(ladders).toHaveLength(5);
+  });
+});
+
+describe('shortOfCheapest', () => {
+  const stall = COSMETICS.filter((cosmetic) => cosmetic.seller === 'streetVendor').map((cosmetic) =>
+    offerFor(NEWCOMER, shopItemBySku(cosmeticSku(cosmetic.id))),
+  );
+
+  it('says how far the 50 starting coins are from the cheapest item of the stall', () => {
+    // The Bucket Hat is the cheapest at 500 coins (PRD 8.18).
+    expect(Math.min(...stall.map((offer) => offer.price))).toBe(500);
+    expect(shortOfCheapest(stall, 50n)).toBe(450n);
+    expect(shortOfCheapest(stall, 499n)).toBe(1n);
+  });
+
+  it('stays quiet once one item is affordable, or while the balance is unknown', () => {
+    expect(shortOfCheapest(stall, 500n)).toBeUndefined();
+    expect(shortOfCheapest(stall, 10_000n)).toBeUndefined();
+    expect(shortOfCheapest(stall, undefined)).toBeUndefined();
+    expect(shortOfCheapest([], 0n)).toBeUndefined();
+  });
+
+  it('leaves out what is owned or locked', () => {
+    const hatOwner: Shopper = { ...NEWCOMER, cosmeticsOwned: 1n << 1n };
+    const offers = COSMETICS.filter((cosmetic) => cosmetic.seller === 'streetVendor').map(
+      (cosmetic) => offerFor(hatOwner, shopItemBySku(cosmeticSku(cosmetic.id))),
+    );
+    // The Bucket Hat (id 1) is owned: the Rubber Boots at 600 are the cheapest left.
+    expect(shortOfCheapest(offers, 50n)).toBe(550n);
+    const paints = offersOf(NEWCOMER, [SKU_FAMILY.cosmetic]).filter(
+      (offer) => offer.state === 'locked',
+    );
+    expect(paints.length).toBeGreaterThan(0);
+    expect(shortOfCheapest(paints, 0n)).toBeUndefined();
   });
 });

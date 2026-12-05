@@ -1115,7 +1115,7 @@ No positions are synced and no confidential value is ever shown for another play
 | Onboarding | Funds check with faucet links, register and session key, permit, tutorial (section 8.19) |
 | HUD | Coins (decrypted), vehicle, fuel gauge, cargo bar with cargo value, time of day, minimap, current zone, detector charges, map count, transaction status chip, session gas indicator |
 | Map and travel | Destinations with distance, fuel needed, allowed vehicles, minimum travel time |
-| Fishing panel | Grid with cooldowns, stuck markers and strain bounds, detector signals with freshness, target cell, tool selector, magnet capacity, cast button, last results |
+| Fishing in the world | At the water's edge: free aim with a marker on the water (zone, cooldown murk, stuck markers and strain bounds, detector signals with freshness, map marks shown on the cells near the aim), the reason a throw cannot go (cable, cooldown, interval, tool), hold to throw with a power arc, magnet selector, detector and maps in a small side card, one line of key hints, the result as a small toast; no separate panel or canvas |
 | Result card | Item model, name, tier color, weight, value; or Empty, Cargo Full, Hazard, Defused; or Stuck with the strain level and the weight bound in kg |
 | Container opening | Shake, light in tier color, lid opens, item reveal, tier jingle |
 | Inventory and cargo | Records per vehicle and cargo epoch, open actions, cargo value, unopened container warning |

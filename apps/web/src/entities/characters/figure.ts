@@ -9,6 +9,9 @@ import type { Part, Triple } from '../../scenes/town/kit.ts';
 
 export type Hat = 'none' | 'cap' | 'bucket' | 'straw' | 'flat';
 
+/** How tall the figure stands at scale 1, in meters. */
+export const FIGURE_HEIGHT_METERS = 1.8;
+
 export interface Look {
   readonly skin: string;
   readonly hair: string;

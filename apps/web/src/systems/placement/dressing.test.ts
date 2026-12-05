@@ -38,6 +38,7 @@ import {
   DRESSING_GAP_METERS,
   DRESSING_ROAD_KEEP_METERS,
   DRESSING_SPREAD_METERS,
+  SIGNPOST_ROAD_KEEP_METERS,
   buildWorldDressing,
   clearOfDressing,
   dressingLand,
@@ -187,7 +188,10 @@ describe('the dressing of the region', () => {
       for (const point of edgePoints(piece.outline)) {
         nearest = Math.min(nearest, roadEdgeDistance(point.x, point.z));
       }
-      expect(nearest, label(piece)).toBeGreaterThanOrEqual(DRESSING_ROAD_KEEP_METERS - 0.05);
+      // A junction's signpost stands on the verge of its corner, past the traffic shoulder.
+      const keep =
+        piece.zone === 'junction' ? SIGNPOST_ROAD_KEEP_METERS : DRESSING_ROAD_KEEP_METERS;
+      expect(nearest, label(piece)).toBeGreaterThanOrEqual(keep - 0.05);
     }
   });
 

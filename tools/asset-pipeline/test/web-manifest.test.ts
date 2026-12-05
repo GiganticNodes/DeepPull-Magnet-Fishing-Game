@@ -28,8 +28,22 @@ describe('the web manifest read as data', () => {
       content: 'contents',
     });
     expect(manifest.wearableCategories).toEqual(['hat', 'vest', 'boots']);
-    // The trees the far band draws as baked impostors, each a named slot.
-    expect(manifest.impostorModels).toEqual(['tree-broadleaf', 'tree-conifer', 'tree-palm']);
+    // The trees and buildings the world draws far away as baked impostors, each a named slot.
+    expect(manifest.impostorModels).toEqual([
+      'tree-broadleaf',
+      'tree-conifer',
+      'tree-palm',
+      'house-1',
+      'house-2',
+      'house-3',
+      'house-4',
+      'workshop-garage',
+      'fuel-station',
+      'scrap-shop',
+      'museum',
+      'lighthouse',
+      'quarry-structures',
+    ]);
   });
 
   it('lists every slot once, with the path rule of the manifest', async () => {

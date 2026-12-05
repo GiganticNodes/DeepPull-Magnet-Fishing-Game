@@ -9,6 +9,7 @@ import { MuseumLayer } from '../scenes/museum/MuseumLayer.tsx';
 import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
+import { fishingBusy, useFishingStore } from '../systems/fishing/fishing-store.ts';
 import { useInputCapture } from '../systems/input/input.ts';
 import { locationOf } from '../systems/travel.ts';
 import { focusOf } from '../systems/world-sync.ts';
@@ -17,8 +18,11 @@ import { TouchControls } from './controls/TouchControls.tsx';
 import { CreditsScreen } from './credits/CreditsScreen.tsx';
 import { DialogueLayer } from './dialogue/DialogueLayer.tsx';
 import { Dock } from './dock/Dock.tsx';
-import { FishingScreen } from './fishing/FishingScreen.tsx';
+import { FishingDirector } from './fishing/FishingDirector.tsx';
+import { FishingHud } from './fishing/FishingHud.tsx';
+import { waitLine } from './fishing/fishing-text.ts';
 import { Hud } from './hud/Hud.tsx';
+import { Speedometer } from './hud/Speedometer.tsx';
 import { InventoryScreen } from './inventory/InventoryScreen.tsx';
 import { JournalScreen } from './journal/JournalScreen.tsx';
 import { MapScreen } from './map/MapScreen.tsx';
@@ -77,16 +81,32 @@ export function GameBoard() {
   const panels = availablePanels(where);
   const open = panel !== undefined && panels.includes(panel) ? panel : undefined;
   const shown = useShownPanel(open);
-  // The fishing panel still draws the lake in a canvas of its own: the world waits meanwhile,
-  // so that two canvases never render at once.
-  const fishingOpen = !onTheRoad && open === 'fishing' && location !== 0;
+  // Fishing happens in the world (`FishingDirector`, `FishingRig`): its dock button and key
+  // take out the magnet at the lake, or put it away.
+  const fishingLake = useFishingStore((store) => store.lakeId);
+  const hereTrip = useWorldStore((store) => store.hereTrip);
   // The museum panel in Town opens inside the museum: its hall replaces the world meanwhile.
   const museumOpen = !onTheRoad && open === 'museum' && location === 0;
   const setFocus = useWorldStore((store) => store.setFocus);
 
   useEffect(() => {
-    setFocus(focusOf(open, onTheRoad));
-  }, [open, onTheRoad, setFocus]);
+    const fishing = fishingLake !== undefined && !onTheRoad;
+    setFocus(fishing ? 'fishing' : focusOf(open === 'fishing' ? undefined : open, onTheRoad));
+  }, [open, onTheRoad, fishingLake, setFocus]);
+
+  // The fishing "panel" is a toggle: it starts fishing at the lake, or ends it.
+  useEffect(() => {
+    if (open !== 'fishing') return;
+    closePanel();
+    const fishing = useFishingStore.getState();
+    const at = performance.now();
+    if (fishing.lakeId !== undefined) {
+      if (fishingBusy(fishing, at)) fishing.say(waitLine(), at);
+      else fishing.leave();
+    } else if (location !== 0) {
+      fishing.requestEntry(location);
+    }
+  }, [open, location]);
 
   // After the season end the results open by themselves, once, unless a panel is open.
   useEffect(() => {
@@ -100,17 +120,20 @@ export function GameBoard() {
 
   return (
     <div className="dp-board">
-      <WorldLayer paused={fishingOpen || museumOpen} />
+      <WorldLayer paused={museumOpen} />
       {museumOpen ? <MuseumLayer /> : null}
       <WorldSync />
-      <DialogueLayer />
+      <DialogueLayer where={where} />
       <CreditsScreen />
       <Hud panelOpen={open !== undefined}>
         {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
-        {onTheRoad ? <TravelProgress remaining={remaining} /> : null}
+        {/* A trip started at the shore shows its "setting up your gear" wait instead. */}
+        {onTheRoad && hereTrip === undefined ? <TravelProgress remaining={remaining} /> : null}
       </Hud>
       <Dock place={placePanels(where)} available={panels} open={open} onToggle={togglePanel} />
-      {fishingOpen ? <FishingScreen lakeId={location} /> : null}
+      <Speedometer />
+      <FishingDirector />
+      <FishingHud />
       {shown === 'merchant' ? <MerchantScreen {...sheet('merchant')} /> : null}
       {shown === 'workshop' ? <WorkshopScreen {...sheet('workshop')} /> : null}
       {shown === 'stall' ? <MarketStall {...sheet('stall')} /> : null}

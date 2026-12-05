@@ -9,6 +9,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { placeOf } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
+import { placedModelHidden } from '../world/impostor/building-far.ts';
 import { WET_PAVING_MATERIAL } from '../sky/wet-surfaces.ts';
 import { CounterScale } from './CounterScale.tsx';
 import { MerchantCounter } from './MerchantCounter.tsx';
@@ -34,6 +35,7 @@ export function TownArea() {
 
   // Hidden beyond the load radius of the quality preset, where the fog hides it anyway.
   const town = useRef<Entity | null>(null);
+  const placed = useRef(new Map<string, Entity>());
   useFrame(({ camera }) => {
     const group = town.current;
     if (group === null) return;
@@ -41,6 +43,13 @@ export function TownArea() {
     const at = camera.getPosition();
     const distance = Math.hypot(at.x - TOWN.x, at.z - TOWN.z);
     group.enabled = !townOutOfSight(distance, radius);
+    // Far away a building's model hands over to its impostor (`BuildingImpostors`).
+    const preset = QUALITY_PRESETS[useWorldStore.getState().quality];
+    for (const { building } of models.buildings) {
+      const entity = placed.current.get(building.id);
+      if (entity === undefined) continue;
+      entity.enabled = !placedModelHidden(building.id, building.pose.x, building.pose.z, preset);
+    }
   });
 
   return (
@@ -55,6 +64,10 @@ export function TownArea() {
         {models.buildings.map(({ building, geometry }) => (
           <Group
             key={building.id}
+            ref={(entity: Entity | null) => {
+              if (entity === null) placed.current.delete(building.id);
+              else placed.current.set(building.id, entity);
+            }}
             name={building.id}
             position={[building.pose.x, 0, building.pose.z]}
             rotation={[0, building.pose.heading, 0]}

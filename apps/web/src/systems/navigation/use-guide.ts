@@ -10,15 +10,10 @@ import {
 import { useWorldStore } from '../../state/world-store.ts';
 import { areaAt, lakeSite, placeOf } from '../world-layout.ts';
 import type { Trip } from '../world-sync.ts';
-import {
-  REROUTE_SECONDS,
-  createProgress,
-  hasArrived,
-  isOffRoute,
-  routeProgress,
-} from './guidance.ts';
-import { createFix, readFix } from './navigator.ts';
-import { findRoute, worldRoadGraph } from './road-graph.ts';
+import { REROUTE_SECONDS, hasArrived, isOffRoute } from './guidance.ts';
+import { createFix, readFix, type NavigatorFix } from './navigator.ts';
+import { findRoute, worldRoadGraph, type Route } from './road-graph.ts';
+import { createTracker, resetTracker, trackRoute } from './route-tracker.ts';
 
 /**
  * The guide: keeps a route from the player to where the player wants to go, like a satnav. It
@@ -26,8 +21,32 @@ import { findRoute, worldRoadGraph } from './road-graph.ts';
  * way. It finds a new route when the player leaves this one and drops the waypoint on arrival.
  */
 
-/** What the minimap's distance reads, written by the guide. NaN without a route. */
-export const guideFeed = { remaining: Number.NaN };
+/**
+ * What the maps read: the tracker of the player along the route, with the meters left
+ * (`tracker.toGo`, NaN without a route). The guide moves it a few times per second and the maps
+ * move it on each frame they draw, so the line ahead starts at the player and the distance counts
+ * down smoothly; progress only goes forward, whoever moves it.
+ */
+export const guideFeed = { tracker: createTracker() };
+
+/** Drops the route from the feed: no line, no distance. */
+function clearFeed(): void {
+  resetTracker(guideFeed.tracker);
+}
+
+/**
+ * Moves the feed's tracker to the player and returns true when the fix places the player for
+ * real: a rig, or the trip under way. Between two rigs (getting in or out, a stand up) the fix
+ * stands in with the area's center for a moment: the tracker keeps its place then, unless the
+ * route is new, and the caller must not route from there.
+ */
+export function trackFix(route: Route, fix: NavigatorFix): boolean {
+  const real = fix.live || useWorldStore.getState().trip !== undefined;
+  if (real || guideFeed.tracker.route !== route) {
+    trackRoute(guideFeed.tracker, route, fix.x, fix.z);
+  }
+  return real;
+}
 
 /** Town and the lake areas are flat and open: a route crosses them straight. */
 const WORLD_ROUTES = { areaOf: areaAt } as const;
@@ -57,7 +76,7 @@ export function guideTargetOf(
 export function useGuide(): void {
   useEffect(() => {
     const fix = createFix();
-    const progress = createProgress();
+    const tracker = guideFeed.tracker;
     let routedAt = Number.NEGATIVE_INFINITY;
 
     const tick = (): void => {
@@ -67,13 +86,13 @@ export function useGuide(): void {
       const target = guideTargetOf(navigation.waypoint, trip);
       if (target === undefined) {
         if (navigation.target !== undefined) navigation.setGuide(undefined, undefined);
-        guideFeed.remaining = Number.NaN;
+        clearFeed();
         return;
       }
       if (target.kind === 'waypoint' && fix.live && hasArrived(target, fix.x, fix.z, fix.driving)) {
         navigation.clearWaypoint();
         navigation.setGuide(undefined, undefined);
-        guideFeed.remaining = Number.NaN;
+        clearFeed();
         return;
       }
       const now = performance.now() / 1_000;
@@ -83,14 +102,13 @@ export function useGuide(): void {
         navigation.setGuide(target, route);
         routedAt = now;
       }
-      routeProgress(route, fix.x, fix.z, progress);
-      if (isOffRoute(progress, fix.driving) && now - routedAt >= REROUTE_SECONDS) {
+      const real = trackFix(route, fix);
+      if (real && isOffRoute(tracker, fix.driving) && now - routedAt >= REROUTE_SECONDS) {
         route = findRoute(worldRoadGraph(), fix, target, WORLD_ROUTES);
         navigation.setGuide(target, route);
         routedAt = now;
-        routeProgress(route, fix.x, fix.z, progress);
+        trackRoute(tracker, route, fix.x, fix.z);
       }
-      guideFeed.remaining = progress.remaining;
     };
 
     tick();
@@ -102,7 +120,7 @@ export function useGuide(): void {
     return () => {
       clearInterval(timer);
       unsubscribe();
-      guideFeed.remaining = Number.NaN;
+      clearFeed();
       useNavigationStore.getState().setGuide(undefined, undefined);
     };
   }, []);

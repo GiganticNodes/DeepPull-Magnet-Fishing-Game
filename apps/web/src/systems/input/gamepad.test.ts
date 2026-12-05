@@ -68,14 +68,20 @@ describe('gamepad sticks', () => {
 });
 
 describe('gamepad buttons', () => {
-  it('map A, B, X, Y, and View to interact, close, inventory, map, and journal', () => {
+  it('map A, B, X, Y, View, and the left bumper to interact, close, inventory, map, journal, and magnet', () => {
     expect([...PAD_ACTIONS.entries()]).toEqual([
       [0, 'interact'],
       [1, 'close'],
       [2, 'inventory'],
       [3, 'map'],
       [8, 'journal'],
+      [4, 'magnet'],
     ]);
+  });
+
+  it('holds the fishing throw while the right bumper is down', () => {
+    expect(PAD_HOLDS.get(5)).toBe('throw');
+    expect([...padHolds(pad([0, 0], { 5: 1 }))]).toEqual(['throw']);
   });
 
   it('fire an action once per press, not while the button stays down', () => {

@@ -34,6 +34,19 @@ export const RIVER_WATER_LEVEL = WATER_LEVEL;
 /** Over this many meters before its end a channel rises to the level of its banks. */
 export const CHANNEL_TAPER_METERS = 40;
 
+/**
+ * The water level of a channel: the level of its location while that is in the scene (Bridge
+ * Creek for the creek, the City River for the river), else the placeholder's. The one source of
+ * a channel's level: `Channels.tsx` draws the water at it and `channelWaters` swims by it.
+ */
+export function channelWaterLevel(
+  id: ChannelCorridor['id'],
+  location: MountedLocation | undefined,
+): number {
+  if (location !== undefined) return location.data.water.level;
+  return id === 'creek' ? PLACEHOLDER_CREEK_WATER_LEVEL : RIVER_WATER_LEVEL;
+}
+
 /** One channel as it is drawn now: its corridor, its cross section per side, and its water. */
 export interface ChannelWater {
   readonly corridor: ChannelCorridor;
@@ -69,7 +82,7 @@ export function channelWaters(
         corridor,
         left: ends?.left ?? PLACEHOLDER_CREEK,
         right: ends?.right ?? PLACEHOLDER_CREEK,
-        level: creek?.data.water.level ?? PLACEHOLDER_CREEK_WATER_LEVEL,
+        level: channelWaterLevel('creek', creek),
         innerRadius: creek === undefined ? 0 : LAKE_AREA_RADIUS_METERS,
       });
       continue;
@@ -81,7 +94,7 @@ export function channelWaters(
       corridor,
       left: section,
       right: section,
-      level: river.data.water.level,
+      level: channelWaterLevel('river', river),
       innerRadius: LAKE_AREA_RADIUS_METERS,
     });
   }

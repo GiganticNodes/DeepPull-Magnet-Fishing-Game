@@ -10,6 +10,7 @@ import {
   type MountedLocation,
 } from '../../state/location-store.ts';
 import { frameOf, frameToWorld, parseLocation } from '../locations/location-data.ts';
+import { CREEK_APRON_METERS } from '../terrain/road-apron.ts';
 import { ROAD_LIFT } from '../terrain/road-mesh.ts';
 import { bridgeOf, pointAlong } from '../world-layout.ts';
 import { bridgeDeckHeight, groundHeight } from './route.ts';
@@ -97,8 +98,8 @@ describe('the bridge deck', () => {
       }
       const bridge = bridgeOf(1);
       if (bridge === undefined) throw new Error('The Village Pond road has a bridge.');
-      const before = pointAlong(1, bridge.start - 5);
-      // On the crown of the asphalt before the span.
+      const before = pointAlong(1, bridge.start - CREEK_APRON_METERS - 5);
+      // On the crown of the asphalt before the span, short of the apron that eases it down.
       expect(groundHeight(before.x, before.z)).toBeCloseTo(ROAD_LIFT + 0.06, 3);
       // The deck is level over the bridge and both ends meet the road.
       expect(bridgeDeckHeight(0, deck.profile)).toBeCloseTo(1.39, 2);

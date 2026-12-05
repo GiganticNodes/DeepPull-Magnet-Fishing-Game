@@ -8,8 +8,10 @@ import {
   CHASE_FOV,
   CHASE_HEADING_DAMPING,
   CHASE_MIN_CLEARANCE,
-  CHASE_POSITION_DAMPING,
+  CHASE_PULL_UP_SHARE,
+  chaseDamping,
   chaseFov,
+  chasePullBack,
   chaseRigOf,
   dampAngle,
 } from '../../systems/driving/chase-camera.ts';
@@ -17,6 +19,8 @@ import { boarding, exitCameraHandoff, takeCameraHandoff } from '../../systems/dr
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
 import { exitFeet, exitViewShare, onFootView } from '../../systems/driving/exit-camera.ts';
 import { groundHeight, headingOfRotation } from '../../systems/driving/route.ts';
+import { trussCeiling } from '../../systems/driving/truss-ceiling.ts';
+import { bridgeCreekDeck } from '../../state/location-store.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { cameraFollows, drivePhase } from '../../systems/driving/trip-machine.ts';
 import type { VehicleSpec } from '../../systems/driving/vehicle-specs.ts';
@@ -24,6 +28,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { forwardOf } from '../../systems/world-layout.ts';
 import { useCameraClearance } from '../../scenes/world/camera-clearance.ts';
+import { cameraOverGround } from '../../systems/collision/camera-floor.ts';
 import { placeWithCrashShake, removeCrashShake } from './crash-reaction.ts';
 
 // Scratch values of the frame loop: one chase camera exists, and nothing here allocates.
@@ -73,12 +78,17 @@ export function ChaseCamera({ anchor, spec }: ChaseCameraProps) {
       ? dampAngle(heading.current, bodyHeading, CHASE_HEADING_DAMPING, delta)
       : bodyHeading;
     const forward = forwardOf(heading.current);
+    // Farther back and a little higher at speed (`chasePullBack`).
+    const pull = chasePullBack(vehicleTelemetry.speed, spec.topSpeed, reducedMotion);
     GOAL.set(
-      VEHICLE.x - forward.x * rig.back,
-      VEHICLE.y + rig.up,
-      VEHICLE.z - forward.z * rig.back,
+      VEHICLE.x - forward.x * (rig.back + pull),
+      VEHICLE.y + rig.up + pull * CHASE_PULL_UP_SHARE,
+      VEHICLE.z - forward.z * (rig.back + pull),
     );
     GOAL.y = Math.max(GOAL.y, groundHeight(GOAL.x, GOAL.z) + CHASE_MIN_CLEARANCE);
+    // Inside the Bridge Creek truss: under its bracing, never riding on top of it.
+    const deck = bridgeCreekDeck();
+    GOAL.y = Math.min(GOAL.y, trussCeiling(deck, GOAL.x, GOAL.z));
     // In front of a building or a rock that stands between the vehicle and the camera.
     clearView(AIM.set(VEHICLE.x, VEHICLE.y + rig.lookUp, VEHICLE.z), GOAL);
     LOOK_GOAL.set(
@@ -112,13 +122,19 @@ export function ChaseCamera({ anchor, spec }: ChaseCameraProps) {
       placed.current = true;
     } else {
       removeCrashShake(AT.copy(view.getPosition()));
-      AT.x = damp(AT.x, GOAL.x, CHASE_POSITION_DAMPING, delta);
-      AT.y = damp(AT.y, GOAL.y, CHASE_POSITION_DAMPING, delta);
-      AT.z = damp(AT.z, GOAL.z, CHASE_POSITION_DAMPING, delta);
-      LOOK.x = damp(LOOK.x, LOOK_GOAL.x, CHASE_POSITION_DAMPING, delta);
-      LOOK.y = damp(LOOK.y, LOOK_GOAL.y, CHASE_POSITION_DAMPING, delta);
-      LOOK.z = damp(LOOK.z, LOOK_GOAL.z, CHASE_POSITION_DAMPING, delta);
+      // Stiffer at speed, so that the camera keeps up (`chaseDamping`).
+      const ease = chaseDamping(vehicleTelemetry.speed);
+      AT.x = damp(AT.x, GOAL.x, ease, delta);
+      AT.y = damp(AT.y, GOAL.y, ease, delta);
+      AT.z = damp(AT.z, GOAL.z, ease, delta);
+      LOOK.x = damp(LOOK.x, LOOK_GOAL.x, ease, delta);
+      LOOK.y = damp(LOOK.y, LOOK_GOAL.y, ease, delta);
+      LOOK.z = damp(LOOK.z, LOOK_GOAL.z, ease, delta);
     }
+    // The eased camera keeps over the ground (easing over a crest runs under it) and under the
+    // truss while it catches up with its goal.
+    AT.y = cameraOverGround(AT.y, groundHeight(AT.x, AT.z));
+    AT.y = Math.min(AT.y, trussCeiling(deck, AT.x, AT.z));
     // A crash shakes the camera (`crash-reaction.ts`); never with reduced motion.
     placeWithCrashShake(view, AT, delta, reducedMotion);
     view.lookAt(LOOK);

@@ -33,6 +33,8 @@ export const PerspectiveCamera = forwardRef<Entity | null, PerspectiveCameraProp
       const created = new Entity('camera', app);
       created.addComponent('camera', { projection: PROJECTION_PERSPECTIVE, enabled: false });
       engine.styleCamera(created);
+      // Where the last frame was drawn from, never the origin (`camera-start.ts`).
+      engine.view.place(created);
       app.root.addChild(created);
       setEntity(created);
       return () => {

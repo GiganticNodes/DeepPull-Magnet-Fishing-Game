@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { AppBase, Entity } from 'playcanvas';
 
+import type { LastView } from './camera-start.ts';
 import type { CameraStack } from './camera-stack.ts';
 import type { FrameCallback, FrameLoop } from './frame-loop.ts';
 
@@ -23,6 +24,8 @@ export interface Engine {
   readonly frames: FrameLoop<FrameState>;
   /** Which camera renders. Use `PerspectiveCamera makeDefault` rather than claiming directly. */
   readonly cameras: CameraStack<Entity>;
+  /** The pose the last frame was drawn from: a new camera starts there (`camera-start.ts`). */
+  readonly view: LastView;
   /** The canvas the engine draws into, for pointer and keyboard handlers. */
   readonly canvas: HTMLCanvasElement;
   /**

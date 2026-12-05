@@ -20,9 +20,11 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { initAssetDecoders } from '../assets/decoders.ts';
 import { installThreeFog } from '../scene/three-fog.ts';
 import { MAX_FRAME_SECONDS } from '../physics/fixed-step.ts';
+import { LastView } from './camera-start.ts';
 import { CameraStack } from './camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from './engine-context.ts';
 import { FrameLoop } from './frame-loop.ts';
+import { runFrame } from './run-frame.ts';
 import { useRetained } from './retained.ts';
 import { WebglUnavailableError, webgl2Available } from './webgl-support.ts';
 
@@ -135,10 +137,13 @@ function startEngine(
     camera: fallback,
     elapsed: 0,
   };
+  // The pose the frame is drawn from, noted once every callback has run: a camera that takes over
+  // the view starts there, never at the origin (`camera-start.ts`).
+  const view = new LastView();
+  view.note(fallback);
   const onUpdate = (delta: number): void => {
-    state.camera = cameras.active;
     state.elapsed = (performance.now() - started) / 1_000;
-    frames.run(state, delta);
+    runFrame({ frames, cameras, view }, state, delta);
   };
   app.on('update', onUpdate);
 
@@ -146,6 +151,7 @@ function startEngine(
     app,
     frames,
     cameras,
+    view,
     canvas,
     get pixelRatio() {
       return pixelRatio;

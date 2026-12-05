@@ -77,9 +77,10 @@ const RUNNING_PHASES: readonly Exclude<TransactionPhase, 'idle' | 'done' | 'fail
 ];
 
 describe('player clips', () => {
-  it('names the twenty-six clips of the player model', () => {
-    expect(PLAYER_CLIPS).toHaveLength(26);
-    expect(new Set(PLAYER_CLIPS).size).toBe(26);
+  it('names the twenty-nine clips of the player model', () => {
+    expect(PLAYER_CLIPS).toHaveLength(29);
+    expect(new Set(PLAYER_CLIPS).size).toBe(29);
+    expect(isPlayerClip('fish_ready')).toBe(true);
     expect(isPlayerClip('swim_fast')).toBe(true);
     expect(isPlayerClip('drive')).toBe(true);
     expect(isPlayerClip('jog')).toBe(true);
@@ -88,7 +89,7 @@ describe('player clips', () => {
     expect(isPlayerClip('run')).toBe(false);
   });
 
-  it('plays the throw, getting in and out, the seat slide, and climbing out once; every other clip loops', () => {
+  it('plays the throw, getting in and out, the seat slide, climbing out, and the lift once; every other clip loops', () => {
     expect(PLAYER_CLIPS.filter(playsOnce)).toEqual([
       'cast',
       'enter_vehicle',
@@ -99,6 +100,7 @@ describe('player clips', () => {
       'exit_truck',
       'shuffle_seat',
       'climb_out',
+      'fish_lift',
     ]);
   });
 });
@@ -313,6 +315,19 @@ describe('clip selection', () => {
   it('stands idle after a failed cast, and before the result is decrypted', () => {
     expect(selectPlayerClip(facts({ cast: action('failed'), castTool: 1 }))).toBe('idle');
     expect(selectPlayerClip(facts({ cast: action('done'), castTool: 1 }))).toBe('idle');
+  });
+
+  it('plays the fishing rig clip while fishing in the world, a scan and walking first', () => {
+    expect(selectPlayerClip(facts({ fishing: 'fish_payout', cast: action('pending') }))).toBe(
+      'fish_payout',
+    );
+    expect(selectPlayerClip(facts({ fishing: 'fish_ready', scan: action('pending') }))).toBe(
+      'detector_sweep',
+    );
+    expect(selectPlayerClip(facts({ fishing: 'fish_ready', scan: action('done') }))).toBe(
+      'fish_ready',
+    );
+    expect(selectPlayerClip(facts({ fishing: 'fish_ready', walking: true }))).toBe('walk');
   });
 });
 

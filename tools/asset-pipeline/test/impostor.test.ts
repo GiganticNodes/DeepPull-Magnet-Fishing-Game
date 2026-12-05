@@ -14,8 +14,10 @@ import {
   type ImpostorContext,
 } from '../src/impostor/impostors.ts';
 import {
+  BUILDING_VIEW_LAYOUT,
   TREE_VIEW_LAYOUT,
   atlasSize,
+  impostorLayoutOf,
   frameBasis,
   projectToView,
   type Vec3,
@@ -44,6 +46,34 @@ describe('impostor layout', () => {
     expectVec(basis.right, [0.86603, 0, -0.5]);
     expectVec(basis.up, [-0.21131, 0.90631, -0.366]);
     expect(() => frameBasis(TREE_VIEW_LAYOUT, 0, 3)).toThrow();
+  });
+
+  it('pins the building views: 16 around, three low rings, a 2048 x 384 atlas', () => {
+    expect(BUILDING_VIEW_LAYOUT).toEqual({ azimuths: 16, elevations: [0, 20, 40], frame: 128 });
+    expect(atlasSize(BUILDING_VIEW_LAYOUT)).toEqual({ width: 2048, height: 384 });
+    // Views 22.5 degrees apart: azimuth 4 looks from +X, azimuth 8 from -Z.
+    expectVec(frameBasis(BUILDING_VIEW_LAYOUT, 4, 0).toward, [1, 0, 0]);
+    expectVec(frameBasis(BUILDING_VIEW_LAYOUT, 8, 0).toward, [0, 0, -1]);
+    // The top ring looks down 40 degrees.
+    expect(frameBasis(BUILDING_VIEW_LAYOUT, 0, 2).toward[1]).toBeCloseTo(
+      Math.sin((40 * Math.PI) / 180),
+      9,
+    );
+    // Views are powers of two, so no mip level box straddles two views.
+    expect(Math.log2(BUILDING_VIEW_LAYOUT.frame) % 1).toBe(0);
+  });
+
+  it('bakes Town and landmark slots with the building views, every other slot with the tree views', () => {
+    const groups = new Map<string, readonly string[]>([
+      ['props', ['tree-broadleaf', 'bush']],
+      ['town', ['house-1', 'museum']],
+      ['landmarks', ['lighthouse']],
+    ]);
+    expect(impostorLayoutOf('house-1', groups)).toBe(BUILDING_VIEW_LAYOUT);
+    expect(impostorLayoutOf('museum', groups)).toBe(BUILDING_VIEW_LAYOUT);
+    expect(impostorLayoutOf('lighthouse', groups)).toBe(BUILDING_VIEW_LAYOUT);
+    expect(impostorLayoutOf('tree-broadleaf', groups)).toBe(TREE_VIEW_LAYOUT);
+    expect(impostorLayoutOf('unknown', groups)).toBe(TREE_VIEW_LAYOUT);
   });
 
   it('projects the sphere center to the middle of a view and its top to the top edge', () => {
@@ -109,6 +139,37 @@ describe('impostor bake', () => {
         expect(Math.hypot(n[0] ?? 0, n[1] ?? 0, n[2] ?? 0)).toBeCloseTo(1, 2);
       }
     }
+  });
+
+  it('bakes no emissive atlas for a model that gives no light', () => {
+    const bake = bakeImpostor(createModelDocument({ slot: 'house-test' }), SMALL, 1);
+    expect(bake.emissive).toBeUndefined();
+  });
+
+  it('bakes the lit windows of an emissive material into their own atlas', () => {
+    const document = createModelDocument({ slot: 'house-test', size: [2, 4, 2] });
+    const glass = document
+      .createTexture('house-test_emissive')
+      .setImage(makePng(8, 8, [255, 200, 120, 255]))
+      .setMimeType('image/png');
+    for (const material of document.getRoot().listMaterials()) {
+      material.setEmissiveFactor([1, 1, 1]).setEmissiveTexture(glass);
+    }
+    const bake = bakeImpostor(document, SMALL, 1);
+    const emissive = bake.emissive;
+    if (emissive === undefined) throw new Error('No emissive atlas.');
+    // The same chain as the albedo, so the shader samples both with one set of coordinates.
+    expect(emissive.map((level) => [level.width, level.height])).toEqual(
+      bake.levels.map((level) => [level.width, level.height]),
+    );
+    const base = emissive[0];
+    if (base === undefined) throw new Error('No base level.');
+    const middle = (8 * base.width + 8) * 4;
+    // The texture's warm color in linear light, with the view's coverage.
+    expect(base.albedo[middle]).toBeCloseTo(1, 2);
+    expect(base.albedo[middle + 1]).toBeCloseTo(0.578, 2);
+    expect(base.albedo[middle + 2]).toBeCloseTo(0.188, 2);
+    expect(base.albedo[middle + 3]).toBeGreaterThan(0.99);
   });
 
   it('bakes the same bytes every time', () => {
@@ -184,6 +245,9 @@ describe('impostor step', () => {
     for (const file of [files.json, files.albedo, files.normal])
       expect(existsSync(file)).toBe(true);
     const json = JSON.parse(await readFile(files.json, 'utf8')) as Record<string, unknown>;
+    // A model without light gets no emissive atlas.
+    expect(json.emissive).toBeUndefined();
+    expect(existsSync(files.emissive)).toBe(false);
     expect(json).toMatchObject({
       version: 1,
       slot: 'tree-test',
@@ -208,6 +272,44 @@ describe('impostor step', () => {
     expect(gone.removed).toHaveLength(3);
     for (const file of [files.json, files.albedo, files.normal])
       expect(existsSync(file)).toBe(false);
+  });
+
+  it('bakes each job with its own views and writes the emissive atlas of a lit model', async () => {
+    const document = createModelDocument({ slot: 'house-test', size: [2, 4, 2] });
+    for (const material of document.getRoot().listMaterials()) {
+      material.setEmissiveFactor([0.5, 0.4, 0.2]);
+    }
+    const source = path.join(directory, 'house-test.glb');
+    await writeFile(source, await createWriterIO().writeBinary(document));
+    const calls: (readonly string[])[] = [];
+    const wide: ViewLayout = { azimuths: 8, elevations: [0, 30], frame: 8 };
+    const step = await runImpostors(
+      [{ slot: 'house-test', source, layout: wide }],
+      context(calls, []),
+    );
+    expect(step.errors).toEqual([]);
+    // Albedo, normal, and emissive.
+    expect(calls).toHaveLength(3);
+    const files = impostorFiles(out, 'house-test');
+    const json = JSON.parse(await readFile(files.json, 'utf8')) as Record<string, unknown>;
+    expect(json).toMatchObject({
+      azimuths: 8,
+      elevations: [0, 30],
+      frame: 8,
+      width: 64,
+      height: 16,
+      emissive: 'house-test-emissive.ktx2',
+    });
+    expect(existsSync(files.emissive)).toBe(true);
+    expect(step.entries[0]?.outputs).toHaveLength(4);
+    expect(step.entries[0]?.outputSha256).toHaveLength(4);
+    // Unchanged, all four are kept.
+    const again = await runImpostors(
+      [{ slot: 'house-test', source, layout: wide }],
+      context(calls, step.entries),
+    );
+    expect(again.written).toBe(0);
+    expect(again.entries).toEqual(step.entries);
   });
 
   it('reports a source it cannot bake without stopping', async () => {

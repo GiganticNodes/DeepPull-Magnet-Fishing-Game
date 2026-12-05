@@ -50,6 +50,14 @@ export interface SkirtMesh {
   readonly index: Uint32Array;
 }
 
+/**
+ * The height the skirt takes on the circle at a point of the ground's plane, given the height
+ * the rim has there. The region terrain ends on the circle at its own drawn height: a skirt that
+ * stayed at the rim's height met it a few centimeters lower (down to 0.25 m around Bridge Creek),
+ * and in grazing views the sky showed through that step as a thin bright line.
+ */
+export type ArcHeight = (x: number, z: number, rimHeight: number) => number;
+
 export const SKIRT_OPTIONS: SkirtOptions = {
   radius: 75,
   tolerance: 0.05,
@@ -117,10 +125,12 @@ export function rimEdges(
 /**
  * The skirt of one ground mesh, or undefined when the mesh has no edge on the circle. Faces
  * point up; the triangles between a rim edge and its arc fan out from the edge's first end.
+ * The arc stands at `arcHeight` (the rim's own height without it), and the skirt sinks from it.
  */
 export function buildGroundSkirt(
   source: SkirtSource,
   options: SkirtOptions = SKIRT_OPTIONS,
+  arcHeight?: ArcHeight,
 ): SkirtMesh | undefined {
   const rim = rimEdges(source, options);
   if (rim.length === 0) return undefined;
@@ -172,10 +182,13 @@ export function buildGroundSkirt(
     for (let step = 0; step <= steps; step += 1) {
       const t = step / steps;
       const angle = start + sweep * t;
-      const height = ay + (by - ay) * t;
+      const rimHeight = ay + (by - ay) * t;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      arc.push(vertex(cos * options.radius, height, sin * options.radius, a, b, t));
+      const x = cos * options.radius;
+      const z = sin * options.radius;
+      const height = arcHeight === undefined ? rimHeight : arcHeight(x, z, rimHeight);
+      arc.push(vertex(x, height, z, a, b, t));
       const far = options.radius + options.outset;
       outer.push(vertex(cos * far, height - options.drop, sin * far, a, b, t));
     }

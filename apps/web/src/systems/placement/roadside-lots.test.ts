@@ -25,7 +25,7 @@ import { TERRACED_SLOTS } from '../collision/solid-rules.ts';
 import type { SolidGeometry } from '../collision/solid-shapes.ts';
 import { QUALITY_PRESETS } from '../quality.ts';
 import { CHUNK_METERS } from '../terrain/chunks.ts';
-import { fencePanels, lampPosts } from '../terrain/furniture.ts';
+import { lampPosts } from '../terrain/furniture.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, scatterChunk } from '../terrain/scatter.ts';
 import {
@@ -39,6 +39,7 @@ import {
   roadLength,
 } from '../world-layout.ts';
 import { outlineGap, type GroundSpot } from './footing.ts';
+import { roadFencePanels } from './road-fences.ts';
 import {
   LOT_NEAR_METERS,
   LOT_REFRESH_RADIANS,
@@ -237,7 +238,7 @@ describe('the roadside lots', () => {
   });
 
   it('stands its props clear of the fences along the roads', () => {
-    const panels = fencePanels();
+    const panels = roadFencePanels();
     for (const piece of pieces) {
       for (const panel of panels) {
         if (Math.hypot(panel.x - piece.x, panel.z - piece.z) > 20) continue;

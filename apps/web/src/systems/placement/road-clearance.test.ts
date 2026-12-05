@@ -19,11 +19,16 @@ import {
   localToWorld,
 } from '../../scenes/town/town-layout.ts';
 import { CHUNK_RANGE } from '../terrain/chunks.ts';
-import { LAMP_SETBACK_METERS, fencePanels, lampPosts, roadSigns } from '../terrain/furniture.ts';
+import { LAMP_SETBACK_METERS, lampPosts, roadSigns } from '../terrain/furniture.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { BODY_RADIUS, SCATTER_KINDS, SCATTER_STRIDE, scatterChunk } from '../terrain/scatter.ts';
 import type { SolidGeometry } from '../collision/solid-shapes.ts';
-import { frameOfSlug, frameToWorld, placementWorldYaw } from '../locations/location-data.ts';
+import {
+  frameOfSlug,
+  frameToWorld,
+  placementWorldYaw,
+  worldToFrame,
+} from '../locations/location-data.ts';
 import {
   bridgeOf,
   forwardOf,
@@ -34,6 +39,7 @@ import {
   type Place,
 } from '../world-layout.ts';
 import { placedTriangles } from './footing.ts';
+import { roadFencePanels } from './road-fences.ts';
 import { roadsidePieces } from './roadside-lots.ts';
 
 /**
@@ -131,7 +137,7 @@ function furnitureFootprints(): Footprint[] {
     ...lampPosts().map((lamp, index) =>
       disc(`road lamp ${index}`, lamp.x, lamp.z, LAMP_PLINTH_RADIUS),
     ),
-    ...fencePanels().map((panel, index) => {
+    ...roadFencePanels().map((panel, index) => {
       const forward = forwardOf(panel.heading);
       const middle = {
         x: panel.x + (forward.x * panel.length) / 2,
@@ -225,6 +231,8 @@ interface ShippedLayout {
   readonly span: {
     readonly middleMeters: number;
     readonly profile: readonly [number, number][];
+    /** The clear roadway through the bridge, measured by the asset pipeline (frame meters). */
+    readonly clearance: { readonly width: number; readonly from: number; readonly to: number };
   } | null;
 }
 
@@ -304,9 +312,6 @@ async function locationFootprints(): Promise<Footprint[]> {
   return footprints;
 }
 
-/** Props of the locations that stand on a verge narrower than the shoulder margin, by name. */
-const NARROW_VERGE: ReadonlySet<string> = new Set(['bridge-creek 1 weight-limit-road-sign']);
-
 /** The region holds thousands of props: the checks over all of them take a few seconds. */
 const WHOLE_REGION_MS = 120_000;
 
@@ -339,23 +344,49 @@ describe('nothing stands on a road', { timeout: WHOLE_REGION_MS }, () => {
 
     it('keeps the props of the locations off the roads that reach them', () => {
       expect(footprints.length).toBeGreaterThan(0);
-      expect(offenders(footprints.filter((item) => !NARROW_VERGE.has(item.name)))).toEqual([]);
+      expect(offenders(footprints)).toEqual([]);
     });
 
-    it("keeps the bridge's own weight limit sign off the ramp it stands beside", () => {
-      // The Bridge Creek location stands its 3 t sign on the ramp's 0.5 m verge (`bridge-creek.py`
-      // in the asset lane: the ramp is the 4.6 m road and a 0.5 m verge each side, so there is no
-      // wider shoulder to stand it on). Its post stands 0.28 m and its plate 0.05 m past the edge
-      // line: inside the shoulder margin, never over the road. Moving it out needs a rebuild of
-      // the location in Blender with a wider verge.
-      for (const name of NARROW_VERGE) {
-        const sign = footprints.find((item) => item.name === name);
-        if (sign === undefined) throw new Error(`No ${name}.`);
-        const depth = intrusion(sign);
-        expect(depth, name).toBeLessThan(SHOULDER_MARGIN_METERS);
-        expect(depth, name).toBeGreaterThan(0);
-      }
-    });
+    it.skipIf(!locationAvailable('bridge-creek'))(
+      "stands the bridge's weight limit sign on the ramp's verge, outside the deck's roadway",
+      async () => {
+        // `bridge-creek.py` stands the 3 t sign on the ramp's 1.6 m verge with its plate inside
+        // the ramp top. The check above holds it off the road by the shoulder margin; here its
+        // whole model stands outside the clear roadway the pipeline measured through the bridge
+        // (`span.clearance`), so it neither narrows the way onto the deck nor stands in the
+        // driver's line through it, and it stands before the deck, where its limit applies.
+        const sign = footprints.find((item) => item.name.endsWith('weight-limit-road-sign'));
+        expect(sign, 'the sign is beside the road').toBeDefined();
+        expect(intrusion(sign ?? { name: '', points: [] })).toBeLessThan(0);
+        const file = path.join(PUBLIC, 'assets', 'locations', 'bridge-creek.json');
+        const layout = JSON.parse(readFileSync(file, 'utf8')) as ShippedLayout;
+        const clearance = layout.span?.clearance;
+        if (clearance === undefined) throw new Error('Bridge Creek has no measured clearance.');
+        const placement = layout.placements.find((item) => item.slug === 'weight-limit-road-sign');
+        if (placement?.model === undefined || placement.model === null) throw new Error('No sign.');
+        const frame = frameOfSlug('bridge-creek');
+        const at = frameToWorld(frame, placement.across, placement.toward);
+        const triangles = placedTriangles(
+          await glbGeometry(readFileSync(path.join(PUBLIC, placement.model))),
+          {
+            x: at.x,
+            y: placement.up,
+            z: at.z,
+            yaw: placementWorldYaw(frame, placement.rotationY),
+            scale: placement.scale,
+          },
+        );
+        let nearest = Infinity;
+        let latest = -Infinity;
+        for (let corner = 0; corner + 2 < triangles.length; corner += 3) {
+          const local = worldToFrame(frame, triangles[corner] ?? 0, triangles[corner + 2] ?? 0);
+          nearest = Math.min(nearest, Math.abs(local.across));
+          latest = Math.max(latest, local.toward);
+        }
+        expect(nearest).toBeGreaterThan(clearance.width / 2);
+        expect(latest).toBeLessThan(clearance.from);
+      },
+    );
   });
 
   it('checks the audit itself: a prop on a bend, at the junction, or by the bridge is caught', () => {

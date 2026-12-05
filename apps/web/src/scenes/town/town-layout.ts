@@ -220,14 +220,28 @@ function streetLamp(lakeId: LakeId, meters: number, side: 1 | -1): Pose {
 }
 
 /**
+ * The corner lamps of the square stand turned this far around its middle from the diagonals, so
+ * the three that sit where a path leaves the square for a counter (`town-models.ts`) stand
+ * beside the path, not on it (`access-audit.test.ts`).
+ */
+const CORNER_LAMP_TURN = 0.12;
+
+/** A lamp at the corner of the square at `(x, z)` on a diagonal, turned off it. */
+function cornerLamp(x: number, z: number): Pose {
+  const cos = Math.cos(CORNER_LAMP_TURN);
+  const sin = Math.sin(CORNER_LAMP_TURN);
+  return facingSquare(x * cos - z * sin, x * sin + z * cos);
+}
+
+/**
  * The street lamps: four on the corners of the square and two along each road, a step off the
  * road, their arms reaching over it.
  */
 export const LAMP_POSES: readonly Pose[] = [
-  facingSquare(14.5, -14.5),
-  facingSquare(14.5, 14.5),
-  facingSquare(-14.5, 14.5),
-  facingSquare(-14.5, -14.5),
+  cornerLamp(14.5, -14.5),
+  cornerLamp(14.5, 14.5),
+  cornerLamp(-14.5, 14.5),
+  cornerLamp(-14.5, -14.5),
   // North road, toward Village Pond.
   streetLamp(1, 34, 1),
   streetLamp(1, 66, -1),

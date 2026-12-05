@@ -15,6 +15,7 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { takeFigureHandoff } from '../../systems/driving/boarding.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
+import { fishingFigureClip } from '../../systems/fishing/figure-clip.ts';
 import {
   BOOT_TUCKS,
   disposeTucks,
@@ -54,6 +55,7 @@ import {
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { poseRunLean } from '../../systems/player/run-lean.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
+import { playerHands } from './hand-anchor.ts';
 import { PlayerAnimator } from './player-animator.ts';
 import { playerState } from './player-state.ts';
 import { setWet, wetMaterialsOf } from './wet-look.ts';
@@ -198,6 +200,8 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
   const worn = useMemo(() => wornWearables(equipped), [equipped]);
   const vest = wearsVest(worn);
   const [model, setModel] = useState<PlayerModelState | undefined>(undefined);
+  // The main figure's hands hold the fishing gear; the driver figure's hold the wheel.
+  const holdsGear = direction === undefined;
 
   // Each mount gets its own entities, made in an effect so StrictMode's second mount builds a
   // fresh set; the loaded container stays untouched for the loader's cache.
@@ -226,14 +230,22 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     };
     parent.addChild(root);
     setModel(state);
+    if (holdsGear) {
+      playerHands.right = boneNamed(bones, 'mixamorig:RightHand');
+      playerHands.left = boneNamed(bones, 'mixamorig:LeftHand');
+    }
     return () => {
+      if (holdsGear) {
+        playerHands.right = undefined;
+        playerHands.left = undefined;
+      }
       setModel(undefined);
       state.disposed = true;
       state.animator.dispose();
       root.destroy();
       disposeTucks(skins);
     };
-  }, [loaded, parent]);
+  }, [loaded, parent, holdsGear]);
 
   const motionRef = useRef<Motion>({
     walking: false,
@@ -264,6 +276,7 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
         castView: current?.view,
         scan: newestAction(activities, SCAN_ACTION),
         now: Date.now(),
+        fishing: fishingFigureClip(performance.now()),
       });
     // In the water the figure wades, swims, and climbs out instead of walking or standing.
     const water =

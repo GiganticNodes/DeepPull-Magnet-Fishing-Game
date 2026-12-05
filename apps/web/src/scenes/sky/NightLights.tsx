@@ -14,16 +14,14 @@ import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
 import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useWorldStore } from '../../state/world-store.ts';
-import type { Quality } from '../../systems/quality.ts';
 import { LAMP_GLASS_MATERIAL } from '../world/RoadFurniture.tsx';
 import { lanternShell, ornateLamps } from './lantern-glow.ts';
+import { MAX_LAMP_LIGHTS, NIGHT_LIGHT_BUDGET } from './light-budget.ts';
 import { lampHeads, nearestLamps, steppedGlow } from './night-lights.ts';
 import { SKY } from './sky-state.ts';
 
 /** How bright the glass of a lamp glows at full night. */
 const LAMP_GLOW_INTENSITY = 2.4;
-/** Real lights at the lamps nearest the camera, per quality preset (ADR 0003: at most a few). */
-const LAMP_LIGHTS: Readonly<Record<Quality, number>> = { low: 0, medium: 2, high: 4 };
 /** The warm light of a lamp. */
 const LAMP_LIGHT_COLOR = '#ffc27a';
 const LAMP_LIGHT_INTENSITY = 2.2;
@@ -33,8 +31,6 @@ const LAMP_LIGHT_RANGE = 15;
 const LAMP_LIGHT_REACH = 70;
 /** How often the lights move to the nearest lamps, in seconds. */
 const PICK_EVERY_SECONDS = 0.3;
-
-const MAX_LIGHTS = 4;
 
 /** The lanterns of the ornate lamps glow this much of the road lamps' glass. */
 const LANTERN_GLOW_SHARE = 0.6;
@@ -91,9 +87,9 @@ function LanternGlow() {
 
 /**
  * The street lamps at night (PRD 5.3): the emissive glass of every road lamp and the lanterns
- * of Town's ornate lamps glow from dusk to dawn, and a few real point lights (none on low) sit in the lamps nearest
- * the camera so the street under them is lit. With clustered lighting, lights coming and going
- * change no shader.
+ * of Town's ornate lamps glow from dusk to dawn, and a few real point lights sit in the lamps
+ * nearest the camera so the street under them is lit, on every preset (`light-budget.ts`).
+ * With clustered lighting, lights coming and going change no shader.
  */
 export function NightLights() {
   const { app } = useEngine();
@@ -101,15 +97,15 @@ export function NightLights() {
   const lights = useRef<LightComponent[]>([]);
   const picked = useRef({ at: -Infinity, glow: -1 });
   const scratch = useRef({
-    indices: new Int32Array(MAX_LIGHTS),
-    distances: new Float32Array(MAX_LIGHTS),
+    indices: new Int32Array(MAX_LAMP_LIGHTS),
+    distances: new Float32Array(MAX_LAMP_LIGHTS),
   });
 
   useLayoutEffect(() => {
     const color = new Color().fromString(LAMP_LIGHT_COLOR);
     const made: Entity[] = [];
     const components: LightComponent[] = [];
-    for (let index = 0; index < MAX_LIGHTS; index += 1) {
+    for (let index = 0; index < MAX_LAMP_LIGHTS; index += 1) {
       const entity = new Entity(`lamp-light-${index}`, app);
       const light = entity.addComponent('light', {
         type: 'omni',
@@ -144,7 +140,7 @@ export function NightLights() {
     // The real lights, at the lamps nearest the camera, a few times a second.
     if (elapsed - picked.current.at < PICK_EVERY_SECONDS) return;
     picked.current.at = elapsed;
-    const wanted = glow > 0 ? LAMP_LIGHTS[useWorldStore.getState().quality] : 0;
+    const wanted = glow > 0 ? NIGHT_LIGHT_BUDGET[useWorldStore.getState().quality].lampLights : 0;
     const at = camera.getPosition();
     const heads = lampHeads();
     const { indices, distances } = scratch.current;

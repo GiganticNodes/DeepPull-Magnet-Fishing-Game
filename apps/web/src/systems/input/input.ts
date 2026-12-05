@@ -30,8 +30,11 @@ export interface MoveAxes {
   readonly y: number;
 }
 
-/** Actions that count while their key is down: the four directions, and run on foot. */
-export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'run';
+/**
+ * Actions that count while their key is down: the four directions, run on foot, and the throw
+ * of fishing, which winds up while it is held and throws when it is let go.
+ */
+export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'run' | 'throw';
 
 /** Actions that fire once per press. */
 export type DiscreteAction = Exclude<InputAction, HeldAction>;
@@ -42,6 +45,7 @@ const HELD_ACTIONS: ReadonlySet<InputAction> = new Set<HeldAction>([
   'left',
   'right',
   'run',
+  'throw',
 ]);
 
 /** Devices that move with an analog value: a gamepad and the touch joystick. */

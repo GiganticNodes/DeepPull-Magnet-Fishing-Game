@@ -6,6 +6,7 @@ import {
   EXIT_CLIP_SECONDS,
   boardingFrame,
   cameraHandoff,
+  clearOfBody,
   createBoardingFrame,
   exitCameraHandoff,
   exitEnd,
@@ -19,19 +20,23 @@ import { exitArrival, type ExitSpot } from './exit-placement.ts';
 
 const PICKUP = CAB_LAYOUTS[2];
 const PASSENGER = { x: -PICKUP.stand.x, z: PICKUP.stand.z };
+/** Where the player stands up at each door: the clip's stand point, clear of the hull (bug 39). */
+const DRIVER_OUT = clearOfBody(PICKUP, PICKUP.stand);
+const PASSENGER_OUT = clearOfBody(PICKUP, PASSENGER);
 
 describe('getting out never walks around the vehicle', () => {
   it('stands up at the driver door', () => {
     const plan = planExit(PICKUP, 'driver');
     expect(plan.walkSeconds).toBe(0);
     expect(plan.seconds).toBe(EXIT_CLIP_SECONDS);
-    expect(exitEnd(plan)).toEqual({ x: PICKUP.stand.x, z: PICKUP.stand.z, heading: 0 });
+    expect(exitEnd(plan)).toEqual({ x: DRIVER_OUT.x, z: DRIVER_OUT.z, heading: 0 });
+    expect(DRIVER_OUT.x).toBeGreaterThan(PICKUP.stand.x);
     expect(exitEnd(planExit(PICKUP))).toEqual(exitEnd(plan));
   });
 
   it('stands up at the passenger door after the slide, the root never outside that door', () => {
     const plan = planExit(PICKUP, 'passenger');
-    expect(exitEnd(plan)).toEqual({ x: PASSENGER.x, z: PASSENGER.z, heading: 0 });
+    expect(exitEnd(plan)).toEqual({ x: PASSENGER_OUT.x, z: PASSENGER_OUT.z, heading: 0 });
     const frame = createBoardingFrame();
     for (let time = 0; time <= plan.seconds; time += 0.02) {
       boardingFrame(plan, time, frame);
@@ -55,8 +60,8 @@ describe('where the player stands up', () => {
     const end = exitEnd(plan);
     const arrival = exitArrival(spot, then, now, end);
     const local = toVehicleFrame(now, arrival.x, arrival.z);
-    expect(local.x).toBeCloseTo(PASSENGER.x, 6);
-    expect(local.z).toBeCloseTo(PASSENGER.z, 6);
+    expect(local.x).toBeCloseTo(PASSENGER_OUT.x, 6);
+    expect(local.z).toBeCloseTo(PASSENGER_OUT.z, 6);
     expect(arrival.y).toBeCloseTo(2.15, 6);
     expect(arrival.heading).toBeCloseTo(now.heading + end.heading, 6);
     expect(arrival.side).toBe('passenger');
@@ -93,7 +98,7 @@ describe('exit camera', () => {
     const vehicle = { x: 3, y: 1, z: 7, heading: -0.4 };
     const feet = exitFeet(plan, vehicle);
     const local = toVehicleFrame(vehicle, feet.x, feet.z);
-    expect(local.x).toBeCloseTo(PASSENGER.x, 6);
+    expect(local.x).toBeCloseTo(PASSENGER_OUT.x, 6);
     expect(feet.y).toBeCloseTo(vehicle.y + 0.1, 9);
     const position = { x: 0, y: 0, z: 0 };
     const look = { x: 0, y: 0, z: 0 };

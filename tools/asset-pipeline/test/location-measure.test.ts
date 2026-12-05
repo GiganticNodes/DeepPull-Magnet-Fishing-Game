@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MeasureError,
+  OPEN_SKY_METERS,
   acrossOnCircle,
   crossSectionAt,
+  deckTopAt,
   finestTriangles,
   placeTriangles,
   roadProfile,
+  spanClearance,
   surfacesAt,
   type Triangle,
   type Vec3,
@@ -37,6 +40,21 @@ function ramp(minX: number, maxX: number, z0: number, y0: number, z1: number, y1
     [a, c, d],
   ] as Triangle[];
 }
+
+/** Two triangles of a vertical wall at `x`, from `y0` to `y1` up and `z0` to `z1` along. */
+function wall(x: number, y0: number, y1: number, z0: number, z1: number): Triangle[] {
+  const a: Vec3 = [x, y0, z0];
+  const b: Vec3 = [x, y0, z1];
+  const c: Vec3 = [x, y1, z1];
+  const d: Vec3 = [x, y1, z0];
+  return [
+    [a, b, c],
+    [a, c, d],
+  ];
+}
+
+/** A placement 5 m up, unturned (the layout turns by rotationY + PI). */
+const PLACE_HIGH = { across: 0, up: 5, toward: 0, rotationY: -Math.PI, scale: 1 };
 
 describe('location measurements', () => {
   it('read the finest level of a model with its node transforms', () => {
@@ -144,5 +162,64 @@ describe('location measurements', () => {
     expect(section.map(([toward]) => toward)).toEqual([-4, 0, 4]);
     expect(section[1]?.[1]).toBeCloseTo(-0.499, 3);
     expect(section[0]?.[1]).toBeCloseTo(-(Math.sqrt(75 ** 2 - 16) - 0.01 - 70) / 10, 3);
+  });
+
+  it('take the deck top from the surfaces that face up, also under a mirroring node', () => {
+    // A 3.5 x 1.39 x 12 m slab standing on y = 0 with no ramp onto it: the road profile runs at
+    // its underside (0), yet the deck is its top.
+    const slab = createModelDocument({ slot: 'slab', lods: 1, size: [3.5, 1.39, 12] });
+    const rounded = (heights: number[]) =>
+      heights.map((height) => Math.round(height * 1000) / 1000);
+    expect(rounded(surfacesAt(finestTriangles(slab), 0, 1))).toEqual([0, 1.39]);
+    expect(rounded(surfacesAt(finestTriangles(slab), 0, 1, 'up'))).toEqual([1.39]);
+    expect(deckTopAt(finestTriangles(slab), 1, 0)).toBeCloseTo(1.39, 6);
+    expect(deckTopAt(finestTriangles(slab), 1, 1.39)).toBeCloseTo(1.39, 6);
+    // Mirrored by its node (glTF reverses the winding there), the top still faces up.
+    for (const node of slab.getRoot().listNodes()) {
+      if (node.getMesh() !== null) node.setScale([-1, 1, 1]);
+    }
+    expect(rounded(surfacesAt(finestTriangles(slab), 0, 1, 'up'))).toEqual([1.39]);
+    // Of two decks facing up, the one nearest the road.
+    const upper = createModelDocument({ slot: 'upper', lods: 1, size: [3.5, 0.2, 12] });
+    const both = [...finestTriangles(slab), ...placeTriangles(finestTriangles(upper), PLACE_HIGH)];
+    expect(deckTopAt(both, 1, 1.3)).toBeCloseTo(1.39, 6);
+    expect(deckTopAt(both, 1, 6)).toBeCloseTo(5.2, 6);
+    // Off the decks along the road: no deck at all.
+    expect(() => deckTopAt(both, 30, 1.39)).toThrow(MeasureError);
+  });
+
+  it('measure the roadway through a truss bridge: deck, clear width, clear height', () => {
+    // A 5 m deck at 1.4 over 10 m, trusses at +-2.6 with guardrails at +-2.42 from 0.15 m over
+    // the deck, a portal girder from 5.7 up, and a sloped knee plate lower than the girder but
+    // outside the guardrails.
+    const truss: Triangle[] = [
+      ...flat(-2.5, 2.5, -5, 5, 1.4),
+      ...wall(-2.6, 0.9, 6.3, -4.9, 4.9),
+      ...wall(2.6, 0.9, 6.3, -4.9, 4.9),
+      ...wall(-2.42, 1.55, 2.1, -4.8, 4.8),
+      ...wall(2.42, 1.55, 2.1, -4.8, 4.8),
+      ...flat(-2.6, 2.6, -4.9, -4.7, 5.7),
+      ...flat(-2.6, 2.6, 4.7, 4.9, 5.7),
+      ...ramp(2.45, 2.6, -4.8, 5.2, -4.8, 5.9),
+    ];
+    expect(spanClearance(truss, 1.4)).toEqual({
+      deckTop: 1.4,
+      width: 4.84,
+      height: 4.3,
+      from: -5,
+      to: 5,
+    });
+    // A sign post standing on the deck narrows the roadway to the post.
+    const post = wall(1.5, 1.4, 3, -4.5, -4.4);
+    expect(spanClearance([...truss, ...post], 1.4).width).toBeCloseTo(2.42 + 1.5, 9);
+    // A slab with nothing over it: as wide as the deck, open to the sky.
+    expect(spanClearance(flat(-1.75, 1.75, -6, 6, 1.39), 1.39)).toEqual({
+      deckTop: 1.39,
+      width: 3.5,
+      height: OPEN_SKY_METERS,
+      from: -6,
+      to: 6,
+    });
+    expect(() => spanClearance(truss, 2)).toThrow(MeasureError);
   });
 });

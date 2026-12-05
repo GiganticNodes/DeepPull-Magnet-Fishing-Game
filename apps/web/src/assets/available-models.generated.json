@@ -185,5 +185,19 @@
     "workshop-garage"
   ],
   "locations": ["bridge-creek", "city-river", "forest-lake", "quarry-lake", "village-pond"],
-  "impostors": ["tree-broadleaf", "tree-conifer", "tree-palm"]
+  "impostors": [
+    "fuel-station",
+    "house-1",
+    "house-2",
+    "house-3",
+    "house-4",
+    "lighthouse",
+    "museum",
+    "quarry-structures",
+    "scrap-shop",
+    "tree-broadleaf",
+    "tree-conifer",
+    "tree-palm",
+    "workshop-garage"
+  ]
 }

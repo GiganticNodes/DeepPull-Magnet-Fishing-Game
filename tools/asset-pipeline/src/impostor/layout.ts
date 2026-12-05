@@ -1,5 +1,5 @@
 /**
- * The view layout of a tree impostor (the far trees of the game, `apps/web/src/scenes/world/
+ * The view layout of an impostor (the far trees and buildings, `apps/web/src/scenes/world/
  * impostor/`): the model is drawn from a ring of directions around its vertical axis at a few
  * elevations, each view an orthographic picture of the model's bounding sphere, and the pictures
  * sit in one atlas: a column per azimuth, a row per elevation, the lowest elevation on top.
@@ -34,6 +34,38 @@ export const TREE_VIEW_LAYOUT: ViewLayout = {
   elevations: [0, 25, 50],
   frame: 256,
 };
+
+/**
+ * The views every building impostor is baked with (houses, Town's buildings, the landmarks):
+ * buildings never turn and are seen from the ground or a hill, so 16 views around (22.5 degrees
+ * apart, enough for facades that differ on every side) at the horizon and two raised rings. The
+ * game swaps a building for its impostor from 2.4 times the first LOD distance (120 m on
+ * medium), where a 128 texel view of a house's sphere (7 to 10 texels per meter) matches the
+ * screen's own density on a 1080 pixel high view. The atlas is 2048 x 384 texels.
+ */
+export const BUILDING_VIEW_LAYOUT: ViewLayout = {
+  azimuths: 16,
+  elevations: [0, 20, 40],
+  frame: 128,
+};
+
+/** The groups of the web manifest whose impostors use the building views. */
+const BUILDING_GROUPS: ReadonlySet<string> = new Set(['town', 'landmarks']);
+
+/**
+ * The views a slot's impostor is baked with: the building views for a slot of the manifest's
+ * `town` or `landmarks` group, the tree views for every other one.
+ */
+export function impostorLayoutOf(
+  slot: string,
+  namedModels: ReadonlyMap<string, readonly string[]>,
+): ViewLayout {
+  for (const [group, ids] of namedModels) {
+    if (ids.includes(slot))
+      return BUILDING_GROUPS.has(group) ? BUILDING_VIEW_LAYOUT : TREE_VIEW_LAYOUT;
+  }
+  return TREE_VIEW_LAYOUT;
+}
 
 export interface ViewBasis {
   readonly toward: Vec3;

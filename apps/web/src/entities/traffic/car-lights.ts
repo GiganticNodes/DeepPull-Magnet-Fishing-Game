@@ -28,7 +28,7 @@ const DISC_SIDES = 14;
  * A disc of radius 1, bright in the middle and black at the rim, in the XY or the XZ plane, two
  * sided.
  */
-function discMesh(device: GraphicsDevice, flat: boolean): Mesh {
+export function discMesh(device: GraphicsDevice, flat: boolean): Mesh {
   const positions = new Float32Array((DISC_SIDES + 1) * 3);
   const colors = new Float32Array((DISC_SIDES + 1) * 3);
   colors.set([1, 1, 1], 0);
@@ -55,7 +55,7 @@ function discMesh(device: GraphicsDevice, flat: boolean): Mesh {
  * `blendPasses` draws it as it is (no solid cutout pass, no cloned face passes that would miss
  * the intensity set each frame).
  */
-function glowMaterial(color: string): StandardMaterial {
+export function glowMaterial(color: string): StandardMaterial {
   const material = new StandardMaterial();
   material.name = 'traffic-lamp-glow';
   material.diffuse = new Color(0, 0, 0);

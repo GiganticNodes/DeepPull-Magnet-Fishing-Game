@@ -1,6 +1,6 @@
 import { LAKE_IDS } from '@deeppull/game-data';
 import { Vec3, type Entity } from 'playcanvas';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, lazy, useRef, useState } from 'react';
 
 import { EngineCanvas } from '../engine/host/EngineCanvas.tsx';
 import { PerspectiveCamera } from '../engine/host/PerspectiveCamera.tsx';
@@ -21,6 +21,7 @@ import { DPR_STEPS } from '../systems/quality.ts';
 import { useReducedMotion } from '../systems/use-reduced-motion.ts';
 import { forwardOf, lakeSite, type Pose } from '../systems/world-layout.ts';
 import { tripPose } from '../systems/world-sync.ts';
+import { FishingRig } from './fishing/FishingRig.tsx';
 import { LakeArea } from './lake/LakeArea.tsx';
 import { AdaptiveBudget } from './AdaptiveBudget.tsx';
 import { WORLD_COLORS } from './shared/materials.ts';
@@ -30,6 +31,14 @@ import { TownArea } from './town/TownArea.tsx';
 import { FoliageRig } from './world/FoliageRig.tsx';
 import { Region } from './world/Region.tsx';
 import { WorldMounted, WorldReadiness } from './WorldReadiness.tsx';
+
+/**
+ * The development debug API (`scenes/DevDebug.tsx`, `docs/dev-debug.md`): loaded in
+ * development builds only, so a production build holds none of it (`production-guard.ts`).
+ */
+const DevDebug = import.meta.env.DEV
+  ? lazy(() => import('./DevDebug.tsx').then((module) => ({ default: module.DevDebug })))
+  : undefined;
 
 /** How the overview camera looks at a place: meters behind it and above it. */
 const VIEW_OFFSETS = {
@@ -118,6 +127,7 @@ export interface WorldCanvasProps {
  * | `Animals` | `entities/animals/Animals.tsx` |
  * | `AudioRig` | `systems/audio/AudioRig.tsx` |
  * | `DebugProbe` | `screens/debug/DebugProbe.tsx` |
+ * | `DevDebug` (development builds only) | `scenes/DevDebug.tsx` |
  * | `WorldReadiness`, `WorldMounted` | `scenes/WorldReadiness.tsx` (the loading screen's gate) |
  */
 export function WorldCanvas({ paused }: WorldCanvasProps) {
@@ -151,6 +161,9 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
 
           <PlayerRig />
 
+          {/* Fishing in the world: the aim, the magnet on its rope, and the catch. */}
+          <FishingRig />
+
           {/* Inside the physics world: the animals find their ground with rays. */}
           <Animals />
 
@@ -173,6 +186,12 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       <DebugProbe />
 
       <MapProbe />
+
+      {DevDebug === undefined ? null : (
+        <Suspense fallback={null}>
+          <DevDebug />
+        </Suspense>
+      )}
     </EngineCanvas>
   );
 }

@@ -15,8 +15,8 @@ import { encodePng, type RgbaImage } from './png.ts';
 
 /**
  * The impostor step of the pipeline: for every model slot the game draws far away as a picture
- * (`IMPOSTOR_MODELS` in `apps/web/src/assets/manifest.ts`, the trees of the region scatter),
- * bakes the atlas of its finest level from its Blender export and writes, below the public
+ * (`IMPOSTOR_MODELS` in `apps/web/src/assets/manifest.ts`: the trees of the region scatter with
+ * the tree views, the buildings with the building views, `impostorLayoutOf`), bakes the atlas of its finest level from its Blender export and writes, below the public
  * asset folder:
  *
  * - `impostors/<slot>.json`: the view layout, the sphere and box of the model, and the file
@@ -25,6 +25,8 @@ import { encodePng, type RgbaImage } from './png.ts';
  *   texture of the pipeline).
  * - `impostors/<slot>-normal.ktx2`: the normal in the model's frame with the occlusion in alpha
  *   (UASTC, like every data texture).
+ * - `impostors/<slot>-emissive.ktx2`, only for a model whose material emits light (lit windows):
+ *   the emitted light as sRGB color with coverage in alpha (ETC1S). Named in the JSON when written.
  *
  * Both textures carry the bake's own mipmap chain (`atlas.ts`). The atlases are KTX2 only: the
  * game never builds mipmaps of its own for them, so without toktx the step writes nothing and
@@ -41,18 +43,22 @@ export interface ImpostorFile extends ImpostorMeta {
   /** File names next to the JSON. */
   readonly albedo: string;
   readonly normal: string;
+  /** The emitted light's atlas, only when the model emits any. */
+  readonly emissive?: string;
 }
 
 export interface ImpostorJob {
   readonly slot: string;
   readonly source: string;
+  /** The views of this slot (`impostorLayoutOf`); the context's or the tree views without. */
+  readonly layout?: ViewLayout;
 }
 
 /** One impostor in the report. */
 export interface ImpostorEntry {
   readonly slot: string;
   readonly source: string;
-  /** The JSON, then the albedo and normal textures, as display paths. */
+  /** The JSON, then the albedo, normal, and (when written) emissive textures, as display paths. */
   readonly outputs: readonly string[];
   readonly url: string;
   readonly bytes: number;
@@ -88,12 +94,18 @@ export interface ImpostorContext {
 export function impostorFiles(
   out: string,
   slot: string,
-): { readonly json: string; readonly albedo: string; readonly normal: string } {
+): {
+  readonly json: string;
+  readonly albedo: string;
+  readonly normal: string;
+  readonly emissive: string;
+} {
   const folder = path.join(out, 'impostors');
   return {
     json: path.join(folder, `${slot}.json`),
     albedo: path.join(folder, `${slot}-albedo.ktx2`),
     normal: path.join(folder, `${slot}-normal.ktx2`),
+    emissive: path.join(folder, `${slot}-emissive.ktx2`),
   };
 }
 
@@ -137,7 +149,6 @@ export async function runImpostors(
   jobs: readonly ImpostorJob[],
   context: ImpostorContext,
 ): Promise<ImpostorStep> {
-  const layout = context.layout ?? TREE_VIEW_LAYOUT;
   const entries: ImpostorEntry[] = [];
   const errors: string[] = [];
   const previousBySlot = new Map(context.previous.map((entry) => [entry.slot, entry]));
@@ -150,6 +161,7 @@ export async function runImpostors(
     return true;
   };
   for (const job of jobs) {
+    const layout = job.layout ?? context.layout ?? TREE_VIEW_LAYOUT;
     try {
       if (context.toktx === undefined) {
         keep(job.slot);
@@ -161,10 +173,10 @@ export async function runImpostors(
         `impostor|${IMPOSTOR_VERSION}|${context.toktx.version}|${JSON.stringify(layout)}|${sourceSha256}`,
       );
       const files = impostorFiles(context.out, job.slot);
-      const outputs = [files.json, files.albedo, files.normal];
       const cached = previousBySlot.get(job.slot);
       if (!context.force && cached?.cacheKey === cacheKey) {
-        const hashes = await Promise.all(outputs.map((file) => fileSha256(file)));
+        const kept = cached.outputs.map((output) => context.resolve(output));
+        const hashes = await Promise.all(kept.map((file) => fileSha256(file)));
         if (hashes.every((hash, index) => hash === cached.outputSha256[index])) {
           entries.push({ ...cached, source: context.shown(job.source) });
           continue;
@@ -186,31 +198,48 @@ export async function runImpostors(
         bake.levels.map((level: AtlasLevel) => normalImage(level)),
         files.normal,
       );
+      const emissive =
+        bake.emissive === undefined
+          ? undefined
+          : await encodeAtlas(
+              context.toktx,
+              context.runner,
+              'color',
+              bake.emissive.map((level: AtlasLevel) => albedoImage(level)),
+              files.emissive,
+            );
       const file: ImpostorFile = {
         version: IMPOSTOR_VERSION,
         slot: job.slot,
         ...bake.meta,
         albedo: path.basename(files.albedo),
         normal: path.basename(files.normal),
+        ...(emissive === undefined ? {} : { emissive: path.basename(files.emissive) }),
       };
       const json = await formatJson(file);
       await writeIfChanged(files.json, json);
       await writeIfChanged(files.albedo, albedo);
       await writeIfChanged(files.normal, normal);
+      if (emissive === undefined) await rm(files.emissive, { force: true });
+      else await writeIfChanged(files.emissive, emissive);
       written += 1;
+      const textures = emissive === undefined ? [albedo, normal] : [albedo, normal, emissive];
+      const outputs = [files.json, files.albedo, files.normal];
+      if (emissive !== undefined) outputs.push(files.emissive);
+      const textureBytes = textures.reduce((sum, texture) => sum + texture.byteLength, 0);
       entries.push({
         slot: job.slot,
         source: context.shown(job.source),
         outputs: outputs.map((output) => context.shown(output)),
         url: publicUrl(context.out, files.json),
-        bytes: Buffer.byteLength(json) + albedo.byteLength + normal.byteLength,
+        bytes: Buffer.byteLength(json) + textureBytes,
         atlas: `${bake.meta.width} x ${bake.meta.height}, ${layout.azimuths} x ${layout.elevations.length} views of ${layout.frame}`,
         sourceSha256,
-        outputSha256: [sha256(json), sha256(albedo), sha256(normal)],
+        outputSha256: [sha256(json), ...textures.map((texture) => sha256(texture))],
         cacheKey,
       });
       context.log(
-        `impostor ${job.slot.padEnd(16)} ${((albedo.byteLength + normal.byteLength) / 1e6).toFixed(2)} MB in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+        `impostor ${job.slot.padEnd(16)} ${(textureBytes / 1e6).toFixed(2)} MB in ${((Date.now() - started) / 1000).toFixed(1)} s`,
       );
     } catch (error) {
       errors.push(

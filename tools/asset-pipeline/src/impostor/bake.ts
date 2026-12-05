@@ -42,7 +42,16 @@ export interface ImpostorBake {
   readonly meta: ImpostorMeta;
   /** The atlas levels, full size first, down to 1 x 1. */
   readonly levels: readonly AtlasLevel[];
+  /**
+   * The emitted light's atlas levels (its `albedo` plane: linear RGB with the same coverage), or
+   * undefined when no texel of any view emits more than `EMISSIVE_FLOOR`: the game then lights
+   * nothing at night and no texture is written.
+   */
+  readonly emissive: readonly AtlasLevel[] | undefined;
 }
+
+/** Emission below this (linear, per channel) counts as none: 1 step of an 8 bit texel. */
+export const EMISSIVE_FLOOR = 1 / 255;
 
 function round(value: number, digits = 4): number {
   const scale = 10 ** digits;
@@ -64,6 +73,13 @@ export function bakeImpostor(
     albedo: new Float32Array(width * height * 4),
     normal: new Float32Array(width * height * 4),
   };
+  const glow: AtlasLevel = {
+    width,
+    height,
+    albedo: new Float32Array(width * height * 4),
+    normal: new Float32Array(width * height * 4),
+  };
+  let emits = false;
   let roughSum = 0;
   let roughSamples = 0;
   for (let row = 0; row < layout.elevations.length; row += 1) {
@@ -83,6 +99,10 @@ export function bakeImpostor(
         const to = ((row * layout.frame + y) * width + azimuth * layout.frame) * 4;
         base.albedo.set(view.albedo.subarray(from, from + layout.frame * 4), to);
         base.normal.set(view.normal.subarray(from, from + layout.frame * 4), to);
+        glow.albedo.set(view.emissive.subarray(from, from + layout.frame * 4), to);
+      }
+      if (!emits) {
+        emits = view.emissive.some((value, index) => index % 4 !== 3 && value > EMISSIVE_FLOOR);
       }
     }
   }
@@ -101,5 +121,6 @@ export function bakeImpostor(
       alphaCutoff: CUTOFF,
     },
     levels: mipChain(base, layout.frame),
+    emissive: emits ? mipChain(glow, layout.frame) : undefined,
   };
 }

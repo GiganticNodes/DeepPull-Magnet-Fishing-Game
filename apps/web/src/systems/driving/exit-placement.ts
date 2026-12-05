@@ -1,6 +1,6 @@
 import { STEP_METERS } from '../locations/location-data.ts';
 import type { Pose } from '../world-layout.ts';
-import { WALK_CLEARANCE, toWorld, type CabLayout } from './boarding.ts';
+import { WALK_CLEARANCE, clearOfBody, toWorld, type CabLayout } from './boarding.ts';
 
 /**
  * Where the player stands after getting out of the vehicle, the way GTA does it: beside the
@@ -121,9 +121,11 @@ interface Candidate {
 export function exitCandidates(layout: CabLayout, upright: number): readonly Candidate[] {
   const driverSide = upright < 0 ? -1 : 1;
   const end = layout.halfLength + WALK_CLEARANCE;
+  // At the door, clear of the body: the walk never starts inside the vehicle's hull.
+  const door = clearOfBody(layout, layout.stand);
   return [
-    { side: 'driver', x: driverSide * layout.stand.x, z: layout.stand.z },
-    { side: 'passenger', x: -driverSide * layout.stand.x, z: layout.stand.z },
+    { side: 'driver', x: driverSide * door.x, z: door.z },
+    { side: 'passenger', x: -driverSide * door.x, z: door.z },
     { side: 'behind', x: 0, z: -end },
     { side: 'front', x: 0, z: end },
   ];

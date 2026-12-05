@@ -16,8 +16,9 @@ import { decodePng, type RgbaImage } from './png.ts';
  * of the base color, the normal map in the tangent frame, normals turned toward the eye on the
  * back of double-sided cards). It writes surface properties, not lit colors: the albedo with
  * the vertex colors multiplied in (the game multiplies diffuse by `COLOR_0`), the normal in the
- * model's frame, the occlusion and the roughness of the ORM map. The game lights them with its
- * own sun, sky, and fog, so the bake holds no lighting and no view transform. Pure.
+ * model's frame, the occlusion and the roughness of the ORM map, and the light it emits (the
+ * night windows of a building). The game lights them with its own sun, sky, and fog, so the
+ * bake holds no lighting and no view transform. Pure.
  */
 
 /** One material as the bake samples it. */
@@ -32,6 +33,10 @@ export interface BakeMaterial {
   /** The metallic-roughness texture (roughness in G), or undefined. */
   readonly metalRough: SampledTexture | undefined;
   readonly roughness: number;
+  /** Emissive factor (linear RGB): zero for a material that gives no light. */
+  readonly emissive: readonly [number, number, number];
+  /** The emissive texture (linear RGB), or undefined. */
+  readonly emission: SampledTexture | undefined;
   /** `alphaCutoff` for MASK materials; 0 for OPAQUE ones (BLEND is drawn as a cutout at 0.5). */
   readonly cutoff: number;
   readonly doubleSided: boolean;
@@ -131,6 +136,8 @@ function bakeMaterial(material: Material | null): BakeMaterial {
       occlusion: undefined,
       metalRough: undefined,
       roughness: 1,
+      emissive: [0, 0, 0],
+      emission: undefined,
       cutoff: 0,
       doubleSided: false,
     };
@@ -139,6 +146,10 @@ function bakeMaterial(material: Material | null): BakeMaterial {
   const normal = textureImage(material.getNormalTexture());
   const occlusion = textureImage(material.getOcclusionTexture());
   const metalRough = textureImage(material.getMetallicRoughnessTexture());
+  const [er, eg, eb] = material.getEmissiveFactor();
+  // A texture without a factor gives no light (glTF multiplies them): it is not even decoded.
+  const lit = er > 0 || eg > 0 || eb > 0;
+  const emission = lit ? textureImage(material.getEmissiveTexture()) : undefined;
   const [r, g, b, a] = material.getBaseColorFactor();
   const mode = material.getAlphaMode();
   return {
@@ -148,6 +159,8 @@ function bakeMaterial(material: Material | null): BakeMaterial {
     occlusion: occlusion === undefined ? undefined : sampledTexture(occlusion, 'data'),
     metalRough: metalRough === undefined ? undefined : sampledTexture(metalRough, 'data'),
     roughness: material.getRoughnessFactor(),
+    emissive: [er, eg, eb],
+    emission: emission === undefined ? undefined : sampledTexture(emission, 'color'),
     cutoff: mode === 'MASK' ? material.getAlphaCutoff() : mode === 'BLEND' ? 0.5 : 0,
     doubleSided: material.getDoubleSided(),
   };
@@ -296,6 +309,11 @@ export interface ViewPixels {
   readonly albedo: Float32Array;
   /** Normal in the model's frame (unit, or zero where nothing covers) and occlusion per pixel. */
   readonly normal: Float32Array;
+  /**
+   * Emitted light (linear RGB, the material's emissive factor times its emissive texture) and
+   * coverage per pixel: the windows that light up at night.
+   */
+  readonly emissive: Float32Array;
   /** Sum of the roughness and the number of samples it was taken from. */
   readonly roughness: { readonly sum: number; readonly samples: number };
 }
@@ -325,6 +343,7 @@ export function renderView(
   const normal = new Float32Array(side * side * 3);
   const occlusion = new Float32Array(side * side);
   const rough = new Float32Array(side * side);
+  const glow = new Float32Array(side * side * 3);
   const { positions, normals, tangents, uvs, colors, materialOf, materials } = mesh;
   const triangles = positions.length / 9;
   const sx = new Float64Array(3);
@@ -436,6 +455,18 @@ export function renderView(
         normal[pixel * 3 + 2] = nz * sign;
         occlusion[pixel] = 1;
         rough[pixel] = material.roughness;
+        let gr = material.emissive[0];
+        let gg = material.emissive[1];
+        let gb = material.emissive[2];
+        if (material.emission !== undefined && gr + gg + gb > 0) {
+          sampleBilinear(material.emission, u, v, texel);
+          gr *= texel[0] ?? 0;
+          gg *= texel[1] ?? 0;
+          gb *= texel[2] ?? 0;
+        }
+        glow[pixel * 3] = gr;
+        glow[pixel * 3 + 1] = gg;
+        glow[pixel * 3 + 2] = gb;
         if (material.occlusion !== undefined) {
           sampleBilinear(material.occlusion, u, v, texel);
           occlusion[pixel] = texel[0] ?? 1;
@@ -450,6 +481,7 @@ export function renderView(
   // Average the samples of each pixel.
   const outAlbedo = new Float32Array(size * size * 4);
   const outNormal = new Float32Array(size * size * 4);
+  const outEmissive = new Float32Array(size * size * 4);
   let roughSum = 0;
   let roughSamples = 0;
   for (let y = 0; y < size; y += 1) {
@@ -462,6 +494,9 @@ export function renderView(
       let ny = 0;
       let nz = 0;
       let ao = 0;
+      let er = 0;
+      let eg = 0;
+      let eb = 0;
       for (let j = 0; j < samples; j += 1) {
         for (let i = 0; i < samples; i += 1) {
           const sample = (y * samples + j) * side + x * samples + i;
@@ -474,6 +509,9 @@ export function renderView(
           ny += normal[sample * 3 + 1] ?? 0;
           nz += normal[sample * 3 + 2] ?? 0;
           ao += occlusion[sample] ?? 1;
+          er += glow[sample * 3] ?? 0;
+          eg += glow[sample * 3 + 1] ?? 0;
+          eb += glow[sample * 3 + 2] ?? 0;
           roughSum += rough[sample] ?? 1;
           roughSamples += 1;
         }
@@ -489,12 +527,17 @@ export function renderView(
       outNormal[out + 1] = n[1] ?? 1;
       outNormal[out + 2] = n[2] ?? 0;
       outNormal[out + 3] = ao / covered;
+      outEmissive[out] = er / covered;
+      outEmissive[out + 1] = eg / covered;
+      outEmissive[out + 2] = eb / covered;
+      outEmissive[out + 3] = covered / (samples * samples);
     }
   }
   return {
     size,
     albedo: outAlbedo,
     normal: outNormal,
+    emissive: outEmissive,
     roughness: { sum: roughSum, samples: roughSamples },
   };
 }

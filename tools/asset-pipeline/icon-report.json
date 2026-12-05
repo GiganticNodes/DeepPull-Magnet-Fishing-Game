@@ -64,19 +64,19 @@
       "id": "cat",
       "group": "animals",
       "kind": "model",
-      "key": "d78fe0ca5d958e1958432b970e17ffb3acd31de97b541c9e6e8e42f8a0d2f672",
+      "key": "6eb8a99b7c449ff9a351c22ebf97bb41036042b91cafd5ebe00d788a18672b2a",
       "files": [
         {
           "file": "apps/web/public/assets/icons/animals/cat-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 7104
+          "bytes": 7100
         },
         {
           "file": "apps/web/public/assets/icons/animals/cat-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 3904
+          "bytes": 3892
         }
       ]
     },
@@ -2762,6 +2762,6 @@
     }
   ],
   "missing": [],
-  "totalBytes": 1507000,
-  "largestBytes": 1012512
+  "totalBytes": 1506984,
+  "largestBytes": 1012508
 }
