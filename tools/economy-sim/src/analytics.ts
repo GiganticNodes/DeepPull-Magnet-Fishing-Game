@@ -1,6 +1,5 @@
 import {
   CAST_CYCLE_TARGET_SECONDS,
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   ROLL_SLOTS,
   ZONE_IDS,
@@ -147,10 +146,9 @@ export interface FishingBlend {
 }
 
 /**
- * Steady state fishing at a lake: the player casts as fast as the tool allows
- * and works the zones in value order. Because of the cell cooldown a zone
- * supplies only `cells / cooldown` casts per minute, so the best zone runs out
- * and the rest of the casts go to the next one.
+ * Steady state fishing at a lake: the player casts as fast as the tool allows,
+ * all in the reachable zone with the highest expected coins per cast. A cell has
+ * no cooldown (ADR 0015), so the best zone never runs out.
  */
 export function fishingBlend(
   lakeId: LakeId,
@@ -158,18 +156,14 @@ export function fishingBlend(
   capacityGrams: number,
   cableLevel: CableLevel,
 ): FishingBlend {
-  let castsLeft = 60 / forClass(CAST_CYCLE_TARGET_SECONDS, toolClass);
-  let coinsPerMinute = 0;
-  let gramsPerMinute = 0;
-  for (const zone of zonesByValue(lakeId, cableLevel, capacityGrams)) {
-    const supply = ZONE_CELLS[zone].length / (CELL_COOLDOWN_SECONDS / 60);
-    const casts = Math.min(castsLeft, supply);
-    const outcome = castOutcome(lakeId, zone, capacityGrams);
-    coinsPerMinute += casts * outcome.coins;
-    gramsPerMinute += casts * outcome.cargoGrams;
-    castsLeft -= casts;
-  }
-  return { coinsPerMinute, gramsPerMinute };
+  const castsPerMinute = 60 / forClass(CAST_CYCLE_TARGET_SECONDS, toolClass);
+  const [best] = zonesByValue(lakeId, cableLevel, capacityGrams);
+  if (best === undefined) return { coinsPerMinute: 0, gramsPerMinute: 0 };
+  const outcome = castOutcome(lakeId, best, capacityGrams);
+  return {
+    coinsPerMinute: castsPerMinute * outcome.coins,
+    gramsPerMinute: castsPerMinute * outcome.cargoGrams,
+  };
 }
 
 /** What a round trip from Town to a lake costs besides the fishing itself. */

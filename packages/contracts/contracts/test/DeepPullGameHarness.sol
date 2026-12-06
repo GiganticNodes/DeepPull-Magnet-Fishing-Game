@@ -54,7 +54,7 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.players[player].bombKit = owned;
     }
 
-    /// @notice Puts a chosen roll into a lakebed cell and clears its cooldown.
+    /// @notice Puts a chosen roll into a lakebed cell: the object lying there.
     /// @param owner The player for a private lake, the zero address for the shared lake.
     /// @param lakeId Lake, 1 to 4.
     /// @param cellIndex Cell, `y * 12 + x`.
@@ -63,7 +63,6 @@ contract DeepPullGameHarness is DeepPullGame {
         euint16 roll = FHE.asEuint16(plainRoll);
         _s.cells[owner][lakeId][cellIndex].roll = roll;
         _s.cells[owner][lakeId][cellIndex].generated = true;
-        _s.cells[owner][lakeId][cellIndex].lastCastAt = 0;
         FHE.allowThis(roll);
     }
 

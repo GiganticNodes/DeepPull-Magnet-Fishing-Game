@@ -26,6 +26,7 @@ function ownRecord(
     opened: false,
     exhibitState: 0,
     result,
+    hooked: true,
     outcome: 0n,
     contentCode: 0,
     handles: { outcome: HANDLE, contentCode: HANDLE },
@@ -66,6 +67,20 @@ describe('stuckCells', () => {
       ownRecord(1n, 7, CAST_RESULT.caught, { capacityGrams: 25_000 }),
     ];
     expect(stuckCells(records, 1, 25_000, []).has(7)).toBe(false);
+  });
+
+  it('keeps the object through later drifters: they say nothing about the cell (ADR 0015)', () => {
+    const records = [
+      ownRecord(0n, 7, CAST_RESULT.stuckHeavy),
+      ownRecord(1n, 7, CAST_RESULT.caught, { hooked: false }),
+      ownRecord(2n, 7, CAST_RESULT.empty, { hooked: false }),
+    ];
+    expect(stuckCells(records, 1, 2_000, []).get(7)).toMatchObject({ strain: 'heavy', at: 1_000 });
+  });
+
+  it('never marks a cell stuck for a drifter that stuck on the magnet', () => {
+    const records = [ownRecord(0n, 7, CAST_RESULT.stuckAlmost, { hooked: false })];
+    expect(stuckCells(records, 1, 2_000, []).has(7)).toBe(false);
   });
 
   it('keeps the lakes apart', () => {

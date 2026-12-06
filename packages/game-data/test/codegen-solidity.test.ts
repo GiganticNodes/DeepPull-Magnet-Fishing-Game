@@ -133,7 +133,9 @@ describe('Catalog.sol', () => {
 
   it('embeds the rule constants of the core loop', () => {
     const source = sourceOf('Catalog.sol');
-    expect(source).toContain('uint64 internal constant CELL_COOLDOWN_SECONDS = 900;');
+    expect(source).not.toContain('CELL_COOLDOWN_SECONDS');
+    expect(source).toContain('uint8 internal constant RESIDENT_HOOK_WEIGHT = 128;');
+    expect(source).toContain('uint8 internal constant HOOKED_RESULT_FLAG = 8;');
     expect(source).toContain('uint64 internal constant TRAVEL_SECONDS_PER_KM = 45;');
     expect(source).toContain('uint64 internal constant STARTING_COINS = 50;');
     expect(source).toContain('uint8 internal constant FIRST_HAZARD_CODE = 58;');

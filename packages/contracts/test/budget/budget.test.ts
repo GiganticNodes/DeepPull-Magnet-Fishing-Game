@@ -44,7 +44,7 @@ import {
   SHOP_LOGIC_LIBRARY,
   TOWN_LOGIC_LIBRARY,
 } from '../helpers/game.ts';
-import { entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
+import { castUntil, entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
 import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
 
 const VAULT_SAFE = 57;
@@ -61,7 +61,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 376, containerOpenings: 46, roundTrips: 23 } as const;
+const PROGRESSION = { casts: 359, containerOpenings: 47, roundTrips: 22 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [
@@ -282,11 +282,15 @@ void describe('HCU and gas budgets', async function () {
       await sample(await game.write.cast([0, 1], asKey)),
     );
 
-    /** Puts `code` into a Village Pond Shore cell and casts there with the rope. */
-    const castAt = async (cell: number, code: number): Promise<Sample> => {
+    /**
+     * Puts `code` into a Village Pond Shore cell and casts there with the rope until the magnet
+     * hooks it, or until it meets a drifter instead (ADR 0015). Misses are undone.
+     */
+    const castAt = async (cell: number, code: number, hooked = true): Promise<Sample> => {
       await game.write.setCellRoll([player, 1, cell, entryOf(1, 0, code).lowerBound]);
       await networkHelpers.time.increase(20);
-      return sample(await game.write.cast([cell, 1], asKey));
+      const attempt = { connection, game, player, sender: aliceKey, cell, toolClass: 1 };
+      return sample((await castUntil(attempt, hooked)).hash);
     };
     const results = [
       await castAt(1, CODE.empty),
@@ -298,9 +302,11 @@ void describe('HCU and gas budgets', async function () {
     ];
     await game.write.setCargo([player, 1, 14_990, 100n]);
     results.push(await castAt(7, CODE.bottleCaps));
+    await game.write.setCargo([player, 1, 0, 0n]);
+    results.push(await castAt(8, CODE.bottleCaps, false));
     record(
       'castTouched',
-      'Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full)',
+      'Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter',
       ...results,
     );
 

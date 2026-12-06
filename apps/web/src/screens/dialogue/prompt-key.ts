@@ -63,3 +63,10 @@ export function useFishPrompt(): string | undefined {
   if (focus === undefined || !walking) return undefined;
   return label ?? FISH_LABEL;
 }
+
+/** True while the fish prompt of the shore the player stands at only counts down. */
+export function useFishPromptWaiting(): boolean {
+  return useShoreStore((state) =>
+    state.focus === undefined ? false : (state.waiting[state.focus.lakeId] ?? false),
+  );
+}

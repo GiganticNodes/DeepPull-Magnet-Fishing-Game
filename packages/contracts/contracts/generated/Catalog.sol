@@ -3,7 +3,7 @@
 pragma solidity ^0.8.24;
 
 /// @title Game numbers of Deep Pull
-/// @notice Capacities, distances, fuel, masks, cooldowns, and prices, generated from the game data
+/// @notice Capacities, distances, fuel, masks, intervals, and prices, generated from the game data
 /// package, the single source of truth. Weights are grams, distances are meters.
 /// @dev An internal library: the compiler inlines what a contract uses.
 library Catalog {
@@ -18,7 +18,6 @@ library Catalog {
     uint16 internal constant GRID_SIZE = 12;
     uint16 internal constant CELL_COUNT = 144;
 
-    uint64 internal constant CELL_COOLDOWN_SECONDS = 900;
     uint64 internal constant TRAVEL_SECONDS_PER_KM = 45;
     uint64 internal constant TOW_TIME_FACTOR = 2;
     uint64 internal constant STARTING_COINS = 50;
@@ -28,6 +27,11 @@ library Catalog {
 
     uint32 internal constant STRAIN_ALMOST_FACTOR = 2;
     uint32 internal constant STRAIN_HEAVY_FACTOR = 8;
+
+    /// @notice Out of 256: the chance that a cast hooks the object lying in the cell.
+    uint8 internal constant RESIDENT_HOOK_WEIGHT = 128;
+    /// @notice Added to the result code of a cast that hooked the object lying in the cell.
+    uint8 internal constant HOOKED_RESULT_FLAG = 8;
 
     uint8 internal constant LAST_ITEM_CODE = 48;
     uint8 internal constant FIRST_CONTAINER_CODE = 49;

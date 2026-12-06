@@ -22,8 +22,6 @@ export function blockerLine(blocker: ThrowBlocker, now: number): string {
       return 'Aim at the open water';
     case 'cable':
       return `${blocker.zone.name} zone: needs cable level ${blocker.zone.cableLevel}`;
-    case 'cooldown':
-      return `Murky here for ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
     case 'interval':
       return `Line settling: ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
     case 'busy':
@@ -43,8 +41,6 @@ export function refusalLine(blocker: ThrowBlocker, now: number): string {
       return 'Aim at the open water';
     case 'cable':
       return `${blocker.zone.name} zone needs cable level ${blocker.zone.cableLevel}: aim nearer`;
-    case 'cooldown':
-      return `Murky here for ${formatDuration(secondsUntil(blocker.readyAt, now))}: aim at clear water`;
     case 'interval':
       return `Line settling: throw again in ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
     case 'busy':
@@ -52,15 +48,16 @@ export function refusalLine(blocker: ThrowBlocker, now: number): string {
   }
 }
 
-/** What a fishing spot says when it is used and fishing cannot start at once. */
+/**
+ * What a fishing spot says when it is used and fishing cannot start at once. A trip started at
+ * the shore says nothing here: the fish prompt itself counts down to the arrival (bug 132).
+ */
 export function offerLine(offer: SpotOffer, lakeName: string): string {
   switch (offer.kind) {
     case 'fish':
-      return '';
     case 'trip':
-      return `Setting up at ${lakeName}: the trip starts here`;
     case 'setup':
-      return 'Setting up your gear';
+      return '';
     case 'blocked':
       switch (offer.reason) {
         case 'vehicle':

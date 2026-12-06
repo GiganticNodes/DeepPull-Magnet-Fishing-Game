@@ -52,10 +52,10 @@ library GameTypes {
         euint8 mapCount;
     }
 
-    /// @notice One lakebed cell. Nobody may ever decrypt the roll.
+    /// @notice One lakebed cell: the roll of the object lying in it. Nobody may ever decrypt it.
+    /// A cell has no cooldown (ADR 0015).
     struct Cell {
         bool generated;
-        uint64 lastCastAt;
         euint16 roll;
     }
 
@@ -71,7 +71,7 @@ library GameTypes {
         bool opened;
         uint8 exhibitState; // one of the EXHIBIT constants
         euint16 roll; // the roll this cast used; contract only until the season reveal
-        euint8 result; // 0 to 6
+        euint8 result; // 0 to 6, plus 8 when the cast hooked the object of the cell
         euint64 outcome; // zero unless Caught or Hazard
         euint16 contentCode; // zero unless an opened container
     }

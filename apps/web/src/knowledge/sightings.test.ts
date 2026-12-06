@@ -1,3 +1,4 @@
+import { CAST_RESULT, type CastResult } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,7 +7,9 @@ import {
   castAfter,
   castSince,
   castsToTime,
+  clearingCasts,
   timedSightings,
+  unrecordedCasts,
   type CastLog,
   type CastSighting,
 } from './sightings.ts';
@@ -61,6 +64,12 @@ describe('castsToTime', () => {
     expect(picked.filter((cast) => cast.player === ME)).toEqual([castLog(1, 29n, ME)]);
   });
 
+  it('keeps the newest foreign cast of a cell behind a newer own one', () => {
+    const picked = castsToTime([castLog(5, 10n), castLog(5, 20n, ME)], ME);
+    expect(picked).toContainEqual(castLog(5, 10n));
+    expect(picked).toContainEqual(castLog(5, 20n, ME));
+  });
+
   it('picks every cast once even when it is both the newest of its cell and a ripple', () => {
     const picked = castsToTime([castLog(3, 1n), castLog(4, 2n)], ME);
     expect(picked).toHaveLength(2);
@@ -79,5 +88,38 @@ describe('timedSightings', () => {
   it('makes knowledge stale while the time of a newer cast is still unread', () => {
     const sightings = timedSightings([castLog(3, 9n)], ME, new Map());
     expect(castSince(sightings, 4, 3, 1_000)).toBe(true);
+  });
+});
+
+describe('own casts and their cells (ADR 0015)', () => {
+  const own = (cell: number, timestamp: number, result: CastResult, hooked: boolean) => ({
+    lakeId: 4,
+    cell,
+    timestamp,
+    result,
+    hooked,
+  });
+
+  it('counts an own cast as a change only when it hooked the object and took it away', () => {
+    const records = [
+      own(1, 100, CAST_RESULT.caught, true),
+      own(2, 110, CAST_RESULT.caught, false),
+      own(3, 120, CAST_RESULT.stuckHeavy, true),
+      own(4, 130, CAST_RESULT.empty, true),
+      own(5, 140, CAST_RESULT.hazard, true),
+      own(6, 150, CAST_RESULT.cargoFull, true),
+    ];
+    expect(clearingCasts(records, ME).map((cast) => cast.cell)).toEqual([1, 4, 5]);
+    expect(clearingCasts(records, ME)[0]).toEqual({ lakeId: 4, cell: 1, at: 100, player: ME });
+  });
+
+  it('drops own sightings the record book holds, and keeps the others', () => {
+    const records = [own(2, 110, CAST_RESULT.caught, false)];
+    const sightings: CastSighting[] = [
+      { lakeId: 4, cell: 2, at: 110, player: ME.toLowerCase() },
+      { lakeId: 4, cell: 2, at: 200, player: ME },
+      { lakeId: 4, cell: 2, at: 110, player: RIVAL },
+    ];
+    expect(unrecordedCasts(sightings, records, ME)).toEqual(sightings.slice(1));
   });
 });

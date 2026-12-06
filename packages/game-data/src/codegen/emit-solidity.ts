@@ -18,7 +18,8 @@ import {
   MISSION_REWARD_BY_CLASS,
 } from '../missions.ts';
 import { museumEntryPoints } from '../museum.ts';
-import { ROLL_SLOTS, WEIGHT_DENOMINATOR } from '../odds.ts';
+import { RESIDENT_HOOK_WEIGHT, ROLL_SLOTS, WEIGHT_DENOMINATOR } from '../odds.ts';
+import { HOOKED_RESULT_FLAG } from '../results.ts';
 import {
   LIVE_SEASON_SECONDS,
   RECORD_REVEAL_BATCH_MAX,
@@ -47,7 +48,6 @@ import {
 } from '../types.ts';
 import { CARGO_CAPACITY_GRAMS, VEHICLES } from '../vehicles.ts';
 import {
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   GRID_SIZE,
   LAKES,
@@ -293,7 +293,7 @@ function buildCatalogSource(): string {
 
   return `${HEADER}
 /// @title Game numbers of Deep Pull
-/// @notice Capacities, distances, fuel, masks, cooldowns, and prices, generated from the game data
+/// @notice Capacities, distances, fuel, masks, intervals, and prices, generated from the game data
 /// package, the single source of truth. Weights are grams, distances are meters.
 /// @dev An internal library: the compiler inlines what a contract uses.
 library Catalog {
@@ -308,7 +308,6 @@ library Catalog {
     uint16 internal constant GRID_SIZE = ${GRID_SIZE};
     uint16 internal constant CELL_COUNT = ${CELL_COUNT};
 
-    uint64 internal constant CELL_COOLDOWN_SECONDS = ${CELL_COOLDOWN_SECONDS};
     uint64 internal constant TRAVEL_SECONDS_PER_KM = ${TRAVEL_SECONDS_PER_KM};
     uint64 internal constant TOW_TIME_FACTOR = ${TOW_TIME_FACTOR};
     uint64 internal constant STARTING_COINS = ${STARTING_COINS};
@@ -318,6 +317,11 @@ library Catalog {
 
     uint32 internal constant STRAIN_ALMOST_FACTOR = ${STRAIN_ALMOST_FACTOR};
     uint32 internal constant STRAIN_HEAVY_FACTOR = ${STRAIN_HEAVY_FACTOR};
+
+    /// @notice Out of 256: the chance that a cast hooks the object lying in the cell.
+    uint8 internal constant RESIDENT_HOOK_WEIGHT = ${RESIDENT_HOOK_WEIGHT};
+    /// @notice Added to the result code of a cast that hooked the object lying in the cell.
+    uint8 internal constant HOOKED_RESULT_FLAG = ${HOOKED_RESULT_FLAG};
 
     uint8 internal constant LAST_ITEM_CODE = ${CODE_RANGES.item.last};
     uint8 internal constant FIRST_CONTAINER_CODE = ${CODE_RANGES.container.first};

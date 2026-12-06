@@ -32,6 +32,8 @@ export interface DecryptedCatch {
   readonly cell: number;
   readonly toolClass: ToolClass;
   readonly view: CastView;
+  /** True when the magnet hooked the object lying in the cell, false for a drifter (ADR 0015). */
+  readonly hooked: boolean;
 }
 
 /**

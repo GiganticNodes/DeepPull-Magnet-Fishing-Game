@@ -162,7 +162,7 @@ describe.each(LAKE_IDS)('aiming at lake %i', (lakeId) => {
     const angler = { vehicleClass: 1, cableLevel: 1, magnetLevel: [1, 0, 0, 0], lastCastAt: 0n };
     const middle = frameToWorld(site.frame, 0.5, 0.5);
     const deep = cellAtPoint(site.frame, middle.x, middle.z) ?? -1;
-    expect(castBlocker(angler, deep, 1, undefined, 1_000)).toEqual({
+    expect(castBlocker(angler, deep, 1, 1_000)).toEqual({
       kind: 'cable',
       zone: ZONES[2],
     });

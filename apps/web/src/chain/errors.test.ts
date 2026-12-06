@@ -18,10 +18,10 @@ function revert(errorName: string, args: readonly unknown[] = []): Error {
 
 describe('describeFailure', () => {
   it('explains a contract error in words and says what to do', () => {
-    const failure = describeFailure(revert('CellCoolingDown', [1_800_000_000n]));
-    expect(failure.code).toBe('CellCoolingDown');
-    expect(failure.message).toBe('The water at this spot is still murky.');
-    expect(failure.hint).toBe('Cast at another cell, or wait for the cooldown.');
+    const failure = describeFailure(revert('CableTooShort', [1]));
+    expect(failure.code).toBe('CableTooShort');
+    expect(failure.message).toBe('Your cable does not reach this part of the lake.');
+    expect(failure.hint).toBe('Buy a longer cable at the workshop.');
   });
 
   it('knows the contract errors of the core loop', () => {

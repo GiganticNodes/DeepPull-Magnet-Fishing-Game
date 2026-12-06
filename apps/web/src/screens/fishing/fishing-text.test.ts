@@ -19,7 +19,6 @@ describe('the words of fishing in the world', () => {
     expect(blockerLine({ kind: 'noTool' }, 0)).toBe('None of your magnets works here');
     expect(blockerLine({ kind: 'offGrid' }, 0)).toBe('Aim at the open water');
     expect(blockerLine({ kind: 'cable', zone: ZONES[1] }, 0)).toBe('Mid zone: needs cable level 2');
-    expect(blockerLine({ kind: 'cooldown', readyAt: 600 }, 0)).toMatch(/^Murky here for /);
     expect(blockerLine({ kind: 'interval', readyAt: 20 }, 0)).toMatch(/^Line settling: /);
     expect(blockerLine({ kind: 'busy' }, 0)).toBe('');
   });
@@ -43,9 +42,6 @@ describe('the words of fishing in the world', () => {
   });
 
   it('says why a throw was refused and what to do about it', () => {
-    expect(refusalLine({ kind: 'cooldown', readyAt: 600 }, 0)).toMatch(
-      /^Murky here for .+: aim at clear water$/,
-    );
     expect(refusalLine({ kind: 'cable', zone: ZONES[1] }, 0)).toBe(
       'Mid zone needs cable level 2: aim nearer',
     );
@@ -65,10 +61,9 @@ describe('the words of fishing in the world', () => {
 
   it('says what a spot offers when fishing cannot start at once', () => {
     expect(offerLine({ kind: 'fish' }, 'Village Pond')).toBe('');
-    expect(offerLine({ kind: 'trip', seconds: 36 }, 'Village Pond')).toContain('Village Pond');
-    expect(offerLine({ kind: 'setup', arrivalTime: 9 }, 'Village Pond')).toBe(
-      'Setting up your gear',
-    );
+    // A trip started at the shore raises no banner: the fish prompt counts down (bug 132).
+    expect(offerLine({ kind: 'trip', seconds: 36 }, 'Village Pond')).toBe('');
+    expect(offerLine({ kind: 'setup', arrivalTime: 9 }, 'Village Pond')).toBe('');
     expect(offerLine({ kind: 'blocked', reason: 'vehicle' }, 'Forest Lake')).toBe(
       'Forest Lake is closed to your vehicle',
     );

@@ -1,6 +1,5 @@
 import {
   CAST_CYCLE_TARGET_SECONDS,
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   CODE_RANGES,
   CONTENT_VARIANTS,
@@ -10,11 +9,13 @@ import {
   GRID_SIZE,
   LAKE_IDS,
   MAIN_PROGRESSION,
+  RESIDENT_HOOK_WEIGHT,
   ROLL_SLOTS,
   STARTING_COINS,
   STRAIN_ALMOST_FACTOR,
   STRAIN_HEAVY_FACTOR,
   TOOL_CLASSES,
+  WEIGHT_DENOMINATOR,
   cableSku,
   cargoCapacityGrams,
   cellZone,
@@ -58,8 +59,6 @@ export const ASSUMPTIONS = {
   purchaseSeconds: 20,
   /** Seconds per detector scan. */
   scanSeconds: 20,
-  /** The player leaves the lake when no cell comes off cooldown within this many seconds. */
-  maxWaitSeconds: 240,
   /** A fishing session is rated as at most this many minutes long. */
   maxFillMinutes: 25,
   /** A player who is not done after this much simulated time counts as not finished. */
@@ -146,18 +145,24 @@ export const STEP_COUNT = STEPS.length;
 /** A cell the player knows to be liftable is always cast first. */
 const KNOWN_LIFTABLE_VALUE = 1e9;
 
+/** The chance that a cast hooks the object lying in the cell (ADR 0015). */
+const HOOK_CHANCE = RESIDENT_HOOK_WEIGHT / WEIGHT_DENOMINATOR;
+
 /** The 8 bit tier roll of a container. */
 const TIER_ROLL_VALUES = 256;
 
 type CellContent = LakebedEntry | 'empty' | 'unknown';
 
 interface CellState {
-  /** `unknown` until first contact, like a cell that was never generated on chain. */
-  content: CellContent;
-  lastCastAt: number;
   /**
-   * What the player learned from a Stuck or Cargo Full result: the capacity in
-   * grams that is enough to lift the item. Null when nothing is known.
+   * The object lying in the cell. `unknown` until first contact, like a cell
+   * that was never generated on chain.
+   */
+  content: CellContent;
+  /**
+   * What the player learned from a hooked Stuck or Cargo Full result: the
+   * capacity in grams that is enough to lift the object lying there. Null when
+   * nothing is known.
    */
   liftableFrom: number | null;
 }
@@ -172,7 +177,6 @@ const ZONE_OF_CELL: readonly ZoneId[] = Array.from({ length: CELL_COUNT }, (_, c
 function newCells(): CellState[] {
   return Array.from({ length: CELL_COUNT }, () => ({
     content: 'unknown',
-    lastCastAt: Number.NEGATIVE_INFINITY,
     liftableFrom: null,
   }));
 }
@@ -216,9 +220,12 @@ function windowCells(center: number, radius: number): number[] {
  * One player following the baseline policy of the Python reference
  * (`tools/economy-sim/reference/economy_sim_reference.py`): buy the main
  * progression in order, fish the lake with the best estimated income with the
- * strongest tool allowed there, cast the best cell that is off cooldown, return
- * to stuck cells once the tool is strong enough, open containers at once, and
- * drive back to sell when the cargo is full or the next purchase is affordable.
+ * strongest tool allowed there, cast the best cell (cells have no cooldown, ADR
+ * 0015), return to stuck cells once the tool is strong enough, open containers at
+ * once, and drive back to sell when the cargo is full or the next purchase is
+ * affordable. Each cast hooks the object lying in the cell with `HOOK_CHANCE`,
+ * else an object drifting through, drawn from the same table; the player learns
+ * which one from the result.
  */
 class PlayerSimulation {
   private readonly random: Random;
@@ -370,9 +377,17 @@ class PlayerSimulation {
     return entry.kind === 'empty' ? 'empty' : lakebedEntryByCode(entry.code);
   }
 
-  /** Expected coins of casting a cell, given what the detector said about it. */
+  /**
+   * Expected coins of casting a cell, given what the detector said about the
+   * object lying there: it is met with `HOOK_CHANCE`, a drifter otherwise.
+   */
   private signalValue(lakeId: LakeId, zone: ZoneId, capacityGrams: number, signal: Signal): number {
     const outcome = castOutcome(lakeId, zone, capacityGrams);
+    return HOOK_CHANCE * this.residentValue(outcome, signal) + (1 - HOOK_CHANCE) * outcome.coins;
+  }
+
+  /** Expected coins of the object lying in a cell, given its signal. */
+  private residentValue(outcome: ReturnType<typeof castOutcome>, signal: Signal): number {
     if (signal === undefined) return outcome.coins;
     if (signal === 0) return 0;
     if (signal === 2) return outcome.valuableCoins / outcome.valuableChance;
@@ -382,7 +397,7 @@ class PlayerSimulation {
     return outcome.coins / (1 - outcome.empty);
   }
 
-  /** The best cell that is off cooldown and not known to be too heavy, or undefined. */
+  /** The best cell that is not known to be too heavy, or undefined. */
   private pickCell(lakeId: LakeId, capacityGrams: number): number | undefined {
     const cells = this.cells[lakeId];
     const signals = this.signals[lakeId];
@@ -393,7 +408,6 @@ class PlayerSimulation {
       const unscannedValue = this.signalValue(lakeId, zone, capacityGrams, undefined);
       for (const index of ZONE_CELLS[zone]) {
         const cell = cellAt(cells, index);
-        if (this.time - cell.lastCastAt < CELL_COOLDOWN_SECONDS) continue;
         if (cell.liftableFrom !== null && cell.liftableFrom > capacityGrams) continue;
         const signal = signals[index];
         let value = unscannedValue;
@@ -412,21 +426,6 @@ class PlayerSimulation {
     }
     if (best.length === 0 || bestValue <= 0) return undefined;
     return this.random.pick(best);
-  }
-
-  /** When the next castable cell comes off cooldown, or undefined when none ever will. */
-  private nextReady(lakeId: LakeId, capacityGrams: number): number | undefined {
-    const cells = this.cells[lakeId];
-    let earliest: number | undefined;
-    for (const zone of reachableZones(this.cableLevel)) {
-      for (const index of ZONE_CELLS[zone]) {
-        const cell = cellAt(cells, index);
-        if (cell.liftableFrom !== null && cell.liftableFrom > capacityGrams) continue;
-        const ready = cell.lastCastAt + CELL_COOLDOWN_SECONDS;
-        if (earliest === undefined || ready < earliest) earliest = ready;
-      }
-    }
-    return earliest;
   }
 
   private tryScan(lakeId: LakeId, capacityGrams: number): void {
@@ -515,79 +514,75 @@ class PlayerSimulation {
 
       this.tryScan(lakeId, capacityGrams);
       const index = this.pickCell(lakeId, capacityGrams);
-      if (index === undefined) {
-        const ready = this.nextReady(lakeId, capacityGrams);
-        // Leave when nothing comes back soon, or when waiting would not move the clock.
-        if (
-          ready === undefined ||
-          ready <= this.time ||
-          ready - this.time > ASSUMPTIONS.maxWaitSeconds
-        ) {
-          break;
-        }
-        this.time = ready;
-        continue;
-      }
+      // Without a cooldown a cell is always free; only a lake of known heavy cells ends the stay.
+      if (index === undefined) break;
 
       const cell = cellAt(cells, index);
       const zone = cellZone(index);
+      // The cell is generated on first contact, whichever object the magnet meets.
       if (cell.content === 'unknown') cell.content = this.sample(lakeId, zone);
-      const { content } = cell;
+      const hooked = this.random.int(WEIGHT_DENOMINATOR) < RESIDENT_HOOK_WEIGHT;
+      const met = hooked ? cell.content : this.sample(lakeId, zone);
       this.time += cycleSeconds;
       this.casts += 1;
-      cell.lastCastAt = this.time;
 
-      if (content === 'empty' || content === 'unknown') {
-        signals[index] = undefined;
-        this.results.empty += 1;
+      /** The object of the cell left the lakebed: a fresh one takes its place. */
+      const refill = (): void => {
+        if (!hooked) return;
         cell.content = this.sample(lakeId, zone);
+        cell.liftableFrom = null;
+        signals[index] = undefined;
+      };
+
+      if (met === 'empty' || met === 'unknown') {
+        this.results.empty += 1;
+        refill();
         continue;
       }
 
-      if (content.grams > capacityGrams) {
-        // Stuck. The strain level bounds the weight; the signal stays valid.
+      if (met.grams > capacityGrams) {
+        // Stuck. A drifter slips away; the strain of the object lying there bounds its weight,
+        // and its signal stays valid.
         this.results.stuck += 1;
-        if (content.grams <= STRAIN_ALMOST_FACTOR * capacityGrams) {
+        if (!hooked) continue;
+        if (met.grams <= STRAIN_ALMOST_FACTOR * capacityGrams) {
           cell.liftableFrom = STRAIN_ALMOST_FACTOR * capacityGrams;
-        } else if (content.grams <= STRAIN_HEAVY_FACTOR * capacityGrams) {
+        } else if (met.grams <= STRAIN_HEAVY_FACTOR * capacityGrams) {
           cell.liftableFrom = STRAIN_HEAVY_FACTOR * capacityGrams;
         } else {
           cell.liftableFrom = strongestCapacity;
         }
         continue;
       }
-      signals[index] = undefined;
 
-      if (content.kind === 'hazard') {
+      if (met.kind === 'hazard') {
         this.results.hazard += 1;
-        this.coins = Math.max(0, this.coins - entryWordValue(content));
-        cell.content = this.sample(lakeId, zone);
-        cell.liftableFrom = null;
+        this.coins = Math.max(0, this.coins - entryWordValue(met));
+        refill();
         continue;
       }
 
-      if (cargoGrams + content.grams > cargoCapacity) {
-        // Cargo Full: the item stays, and the player now knows the tool lifts it.
+      if (cargoGrams + met.grams > cargoCapacity) {
+        // Cargo Full: the object stays. When it lies in the cell, the tool is known to lift it.
         this.results.cargoFull += 1;
-        cell.liftableFrom = capacityGrams;
+        if (hooked) cell.liftableFrom = capacityGrams;
         break;
       }
 
       this.results.caught += 1;
-      cargoGrams += content.grams;
-      if (content.kind === 'container') {
+      cargoGrams += met.grams;
+      if (met.kind === 'container') {
         this.time += ASSUMPTIONS.openSeconds;
         this.opens += 1;
         const tier = containerTierForRoll(
-          containerTableByCode(content.code),
+          containerTableByCode(met.code),
           this.random.int(TIER_ROLL_VALUES),
         );
         cargoValue += contentValue(contentCode(tier, this.random.pick(CONTENT_VARIANTS)));
       } else {
-        cargoValue += itemSellPrice(content);
+        cargoValue += itemSellPrice(met);
       }
-      cell.content = this.sample(lakeId, zone);
-      cell.liftableFrom = null;
+      refill();
     }
 
     this.time += this.driveSeconds(lakeId) + ASSUMPTIONS.shopSeconds;

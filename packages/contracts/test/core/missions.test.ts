@@ -5,6 +5,7 @@ import { cableSku, missionsForDay } from '@deeppull/game-data';
 import { network } from 'hardhat';
 
 import { DAY, deployGame, latestTime, namedWallets, purchase } from '../helpers/game.ts';
+import { castUntil } from '../helpers/lakebed.ts';
 
 void describe('daily missions', async function () {
   const connection = await network.create();
@@ -41,7 +42,8 @@ void describe('daily missions', async function () {
     for (const cell of cells) {
       await game.write.setCellRoll([player, lakeId, cell, 0]);
       await networkHelpers.time.increase(20);
-      await game.write.cast([cell, 1], { account: aliceKey.account });
+      // Only a hooked cast surely meets the empty cell; misses are undone.
+      await castUntil({ connection, game, player, sender: aliceKey, cell, toolClass: 1 }, true);
     }
   };
   const range = (from: number, count: number): number[] =>

@@ -126,11 +126,12 @@ describe('tutorial script', () => {
     expect(tutorialCue('museum').speaker).toBe('curator');
   });
 
-  it('explains the grid, the zones, the cooldown, and the three strain levels', () => {
+  it('explains the grid, the zones, and the three strain levels, and no murky cells', () => {
     const firstCasts = tutorialCue('firstCasts').lines.join(' ');
     expect(firstCasts).toMatch(/grid/);
     expect(firstCasts).toMatch(/Shore/);
-    expect(firstCasts).toMatch(/15 minutes/);
+    expect(firstCasts).not.toMatch(/murky|minutes/);
+    expect(DIALOGUE.angler.tips.find((tip) => tip.id === 'drift')?.text).toMatch(/same spot/i);
     expect(tutorialCue('strain').lines.join(' ')).toMatch(/Almost, Heavy, Immovable/);
   });
 

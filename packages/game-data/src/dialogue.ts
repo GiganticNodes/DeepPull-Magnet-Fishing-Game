@@ -1,7 +1,7 @@
 import { MISSIONS } from './missions.ts';
 import { SKU_FAMILY, shopItemBySku, type SkuFamily } from './shop.ts';
 import type { PerTier } from './types.ts';
-import { CELL_COOLDOWN_SECONDS, ZONES } from './world.ts';
+import { ZONES } from './world.ts';
 
 /**
  * The people of Town and the pond, and everything they say (PRD 5.4 and 8.19). Characters speak
@@ -89,7 +89,7 @@ export interface KidLines extends CharacterLines {
 }
 
 /** The angler's contextual tips (PRD 5.4): what each one is about. */
-export const TIP_IDS = ['zones', 'strain', 'cooldown', 'cargo', 'containers', 'hazards'] as const;
+export const TIP_IDS = ['zones', 'strain', 'drift', 'cargo', 'containers', 'hazards'] as const;
 
 export type TipId = (typeof TIP_IDS)[number];
 
@@ -112,7 +112,6 @@ export interface Dialogue {
   readonly angler: AnglerLines;
 }
 
-const COOLDOWN_MINUTES = CELL_COOLDOWN_SECONDS / 60;
 const [SHORE, MID, DEEP] = ZONES;
 
 export const DIALOGUE: Dialogue = {
@@ -203,10 +202,7 @@ export const DIALOGUE: Dialogue = {
         text: `${SHORE.name}, ${MID.name}, ${DEEP.name}. A longer cable reaches farther out.`,
       },
       { id: 'strain', text: 'Stuck means too heavy. The strain says how much stronger to go.' },
-      {
-        id: 'cooldown',
-        text: `A cast stirs the mud. That cell stays murky for ${COOLDOWN_MINUTES} minutes.`,
-      },
+      { id: 'drift', text: 'Same spot, new luck: you hook what lies there or a drifter.' },
       { id: 'cargo', text: 'When the hold is full, catches slip back. Sell in Town.' },
       { id: 'containers', text: 'Open chests before you sell. Closed ones are worth nothing.' },
       { id: 'hazards', text: 'Old shells lurk down there. A bomb kit turns them into a bounty.' },
@@ -281,7 +277,6 @@ export const TUTORIAL_SCRIPT: readonly TutorialCue[] = [
     lines: [
       'Pick a cell on the grid and cast.',
       `${SHORE.name} is close. ${MID.name} and ${DEEP.name} need a longer cable.`,
-      `A cast cell stays murky for ${COOLDOWN_MINUTES} minutes, so move around.`,
     ],
   },
   {

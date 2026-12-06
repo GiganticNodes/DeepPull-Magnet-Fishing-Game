@@ -36,6 +36,7 @@ function record(
     opened: false,
     exhibitState: 0,
     result,
+    hooked: true,
     outcome: result === CAST_RESULT.caught ? wordOf(code) : 0n,
     contentCode: 0,
     handles: { outcome: HANDLE, contentCode: HANDLE },

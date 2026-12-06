@@ -240,9 +240,8 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
         address owner,
         uint8 lakeId,
         uint16 cellIndex
-    ) external view returns (bool generated, uint64 lastCastAt) {
-        GameTypes.Cell storage cell = _s.cells[owner][lakeId][cellIndex];
-        return (cell.generated, cell.lastCastAt);
+    ) external view returns (bool generated) {
+        return _s.cells[owner][lakeId][cellIndex].generated;
     }
 
     /// @inheritdoc IDeepPullGame

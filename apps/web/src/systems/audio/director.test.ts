@@ -53,6 +53,7 @@ function record(id: bigint, opened: boolean): OwnRecord {
     opened,
     exhibitState: 0,
     result: 1,
+    hooked: true,
     outcome: packOutcomeWord({ code: 55, grams: 80_000, value: 0 }),
     contentCode: opened ? contentCode(4, 2) : 0,
     handles: { outcome: '0x01', contentCode: '0x02' },
@@ -139,6 +140,7 @@ describe('audio director', () => {
       cell: 3,
       toolClass: 1,
       view: { kind: 'empty' },
+      hooked: true,
     });
     expect(played()).toEqual(['magnet-empty', 'player-sigh']);
   });
@@ -151,6 +153,7 @@ describe('audio director', () => {
       cell: 3,
       toolClass: 1,
       view: { kind: 'empty' },
+      hooked: true,
     });
     expect(played()).toEqual([]);
     useFishingStore.setState({ cast: undefined });

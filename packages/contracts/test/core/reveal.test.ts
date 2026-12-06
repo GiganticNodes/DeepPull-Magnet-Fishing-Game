@@ -1,18 +1,27 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { HOOKED_RESULT_FLAG } from '@deeppull/game-data';
 import { network } from 'hardhat';
 import { encodeAbiParameters } from 'viem';
 
 import { DAY, deployGame, latestTime, namedWallets, publicProof } from '../helpers/game.ts';
-import { entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
+import { castUntil, entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
 
 const TIN_COIN_BOX = 49;
 /** The rope at level 1 lifts 2 kg. */
 const ROPE_CAPACITY = 2_000;
 
 /** Cast results, as the contract numbers them. */
-const RESULT = { empty: 0, caught: 1, hazard: 2, cargoFull: 3, almost: 4, heavy: 5 } as const;
+const RESULT = {
+  empty: 0,
+  caught: 1,
+  hazard: 2,
+  cargoFull: 3,
+  almost: 4,
+  heavy: 5,
+  immovable: 6,
+} as const;
 
 void describe('season reveal and verification', async function () {
   const connection = await network.create();
@@ -56,7 +65,7 @@ void describe('season reveal and verification', async function () {
     const castAt = async (cell: number, code: number): Promise<void> => {
       await game.write.setCellRoll([player, 1, cell, rollOf(code)]);
       await networkHelpers.time.increase(20);
-      await game.write.cast([cell, 1], { account: aliceKey.account });
+      await castUntil({ connection, game, player, sender: aliceKey, cell, toolClass: 1 }, true);
     };
     await castAt(0, CODE.empty);
     await castAt(1, CODE.bottleCaps);
@@ -207,6 +216,34 @@ void describe('season reveal and verification', async function () {
         result: RESULT.cargoFull,
         word: 0n,
         consistent: true,
+      },
+      {
+        name: 'a hooked catch',
+        roll: rollOf(CODE.bottleCaps),
+        result: RESULT.caught + HOOKED_RESULT_FLAG,
+        word: caps,
+        consistent: true,
+      },
+      {
+        name: 'a hooked strain that the table allows',
+        roll: rollOf(CODE.sewingMachine),
+        result: RESULT.immovable + HOOKED_RESULT_FLAG,
+        word: 0n,
+        consistent: true,
+      },
+      {
+        name: 'a result code between the results and the hooked ones',
+        roll: rollOf(CODE.empty),
+        result: 7,
+        word: 0n,
+        consistent: false,
+      },
+      {
+        name: 'a result code past the hooked ones',
+        roll: rollOf(CODE.empty),
+        result: HOOKED_RESULT_FLAG + 7,
+        word: 0n,
+        consistent: false,
       },
       {
         name: 'a possible content',

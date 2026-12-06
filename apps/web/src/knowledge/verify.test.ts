@@ -1,5 +1,6 @@
 import {
   CAST_RESULT,
+  HOOKED_RESULT_FLAG,
   cellIndex,
   getLakeZoneTable,
   lookupInTable,
@@ -7,7 +8,7 @@ import {
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
-import { checkRecord, resultName, type CheckedRecord } from './verify.ts';
+import { checkRecord, magnetMet, resultName, type CheckedRecord } from './verify.ts';
 
 /**
  * The cases of `RevealLogic._castConsistent` and `_contentPossible`, and of the contract test
@@ -268,8 +269,16 @@ describe('checkRecord', () => {
   });
 
   it('finds a result code outside the seven results inconsistent', () => {
-    const check = checkRecord(record(), { roll: rollOf(CODE.empty), result: 9, outcome: 0n });
-    expect(check.consistent).toBe(false);
+    for (const result of [7, 15, 16]) {
+      const check = checkRecord(record(), { roll: rollOf(CODE.empty), result, outcome: 0n });
+      expect(check.consistent).toBe(false);
+    }
+  });
+
+  it('reads a hooked result code as its result (ADR 0015)', () => {
+    const hooked = CAST_RESULT.empty + HOOKED_RESULT_FLAG;
+    const check = checkRecord(record(), { roll: rollOf(CODE.empty), result: hooked, outcome: 0n });
+    expect(check.consistent).toBe(true);
   });
 });
 
@@ -282,6 +291,13 @@ describe('resultName', () => {
     expect(resultName(CAST_RESULT.stuckAlmost)).toBe('Stuck: almost');
     expect(resultName(CAST_RESULT.stuckHeavy)).toBe('Stuck: heavy');
     expect(resultName(CAST_RESULT.stuckImmovable)).toBe('Stuck: immovable');
-    expect(resultName(9)).toBe('Unknown result 9');
+    expect(resultName(7)).toBe('Unknown result 7');
+    expect(resultName(CAST_RESULT.stuckHeavy + HOOKED_RESULT_FLAG)).toBe('Stuck: heavy');
+  });
+
+  it('names what the magnet met', () => {
+    expect(magnetMet(CAST_RESULT.caught + HOOKED_RESULT_FLAG)).toBe('The object lying in the cell');
+    expect(magnetMet(CAST_RESULT.caught)).toBe('A drifter');
+    expect(magnetMet(16)).toBe('Unknown');
   });
 });

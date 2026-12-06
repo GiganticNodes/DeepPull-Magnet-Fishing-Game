@@ -12,10 +12,10 @@ import {
 } from '../src/index.ts';
 
 describe('VOICE_LINES', () => {
-  it('speaks every dialogue and tutorial line once (71 lines, runbook section 3.2)', () => {
-    expect(VOICE_LINES).toHaveLength(71);
+  it('speaks every dialogue and tutorial line once (70 lines, runbook section 3.2)', () => {
+    expect(VOICE_LINES).toHaveLength(70);
     const tutorialLines = TUTORIAL_SCRIPT.reduce((sum, cue) => sum + cue.lines.length, 0);
-    expect(tutorialLines).toBe(12);
+    expect(tutorialLines).toBe(11);
   });
 
   it('has unique ids and unique speaker and text pairs', () => {
@@ -35,14 +35,14 @@ describe('VOICE_LINES', () => {
     expect(ids).toContain('vo-ven-idle-3');
     expect(ids).toContain('vo-kid-mission-5');
     expect(ids).toContain(tipVoiceId('hazards'));
-    expect(ids).toContain(tutorialVoiceId('firstCasts', 2));
-    expect(tutorialVoiceId('firstCasts', 2)).toBe('vo-tut-first-casts-3');
+    expect(ids).toContain(tutorialVoiceId('strain', 2));
+    expect(tutorialVoiceId('strain', 2)).toBe('vo-tut-strain-3');
   });
 
   it('counts the lines per voice as the runbook does', () => {
     const count = (speaker: string) =>
       VOICE_LINES.filter((line) => line.speaker === speaker).length;
-    expect(count('angler')).toBe(18);
+    expect(count('angler')).toBe(17);
     expect(count('merchant')).toBe(12);
     expect(count('mechanic')).toBe(13);
     expect(count('kid')).toBe(10);
@@ -52,9 +52,12 @@ describe('VOICE_LINES', () => {
     expect(CHARACTER_IDS.every((id) => count(id) > 0)).toBe(true);
   });
 
-  it('never gives a retired id to another line (the permit line, ADR 0014)', () => {
+  it('never gives a retired id to another line (the permit line, ADR 0014; murky, ADR 0015)', () => {
     const ids = VOICE_LINES.map((line) => line.id);
     expect(RETIRED_VOICE_IDS.has('vo-mer-idle-3')).toBe(true);
+    expect(RETIRED_VOICE_IDS.has('vo-ang-tip-cooldown')).toBe(true);
+    expect(RETIRED_VOICE_IDS.has('vo-tut-first-casts-3')).toBe(true);
+    expect(VOICE_LINES.some((line) => /murky|cooldown/i.test(line.text))).toBe(false);
     for (const retired of RETIRED_VOICE_IDS) expect(ids).not.toContain(retired);
     expect(voiceLineFor('merchant', DIALOGUE.merchant.idle[2] ?? '')?.id).toBe('vo-mer-idle-4');
     expect(voiceLineFor('merchant', DIALOGUE.merchant.idle[3] ?? '')?.id).toBe('vo-mer-idle-5');

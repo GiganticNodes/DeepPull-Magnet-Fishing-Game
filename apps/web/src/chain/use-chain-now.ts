@@ -30,7 +30,7 @@ export function useLocalSeconds(): number {
 
 /**
  * The current time of the chain in seconds, as well as the client can tell, refreshed every
- * second. Arrival times, cooldowns, and the session expiry are measured against it.
+ * second. Arrival times, cast intervals, and the session expiry are measured against it.
  */
 export function useChainNow(): number {
   const { client, instance } = useGame();

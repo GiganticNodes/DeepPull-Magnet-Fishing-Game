@@ -51,16 +51,24 @@ describe('toOwnRecord', () => {
       capacityGrams: 2_000,
       timestamp: 1_794_378_514,
       result: 1,
+      hooked: false,
       outcome: 12_850n,
       contentCode: 0,
       handles: { outcome: HANDLE },
     });
   });
 
+  it('splits the hooked flag off the result code (ADR 0015)', () => {
+    const own = toOwnRecord(4n, RAW, { result: 13n, outcome: 0n, contentCode: 0n });
+    expect(own).toMatchObject({ result: 5, hooked: true });
+  });
+
   it('refuses a record that names no valid result, lake, or tool, without its values', () => {
-    expect(() => toOwnRecord(4n, RAW, { result: 9n, outcome: 0n, contentCode: 0n })).toThrow(
-      'Record 4 holds no valid result.',
-    );
+    for (const result of [7n, 15n, 16n]) {
+      expect(() => toOwnRecord(4n, RAW, { result, outcome: 0n, contentCode: 0n })).toThrow(
+        'Record 4 holds no valid result.',
+      );
+    }
     expect(() =>
       toOwnRecord(5n, { ...RAW, lakeId: 7 }, { result: 0n, outcome: 0n, contentCode: 0n }),
     ).toThrow('Record 5 names no lake.');

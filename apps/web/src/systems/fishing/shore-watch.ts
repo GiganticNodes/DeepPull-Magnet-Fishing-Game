@@ -29,22 +29,47 @@ interface ShoreState {
   readonly focus: ShoreFocus | undefined;
   /** The fish prompt of each lake, as the fishing director words its offer (`spotLabel`). */
   readonly labels: Partial<Readonly<Record<LakeId, string | undefined>>>;
+  /**
+   * The lakes whose prompt only counts down (`spotWaits`): the chain's minimum travel time of a
+   * trip started at that shore runs. The prompt shows dimmed there.
+   */
+  readonly waiting: Partial<Readonly<Record<LakeId, boolean>>>;
+  /** When a press at a waiting prompt last nudged it (`performance.now()`), if ever. */
+  readonly nudgedAt: number | undefined;
   readonly setFocus: (focus: ShoreFocus | undefined) => void;
-  readonly setLabel: (lakeId: LakeId, label: string | undefined) => void;
+  readonly setLabel: (lakeId: LakeId, label: string | undefined, waiting?: boolean) => void;
+  /** A press came too early: the prompt gives a small nudge instead of a banner. */
+  readonly nudge: (at: number) => void;
+  /** The nudge made at `at` has played out. */
+  readonly endNudge: (at: number) => void;
 }
+
+/** How long the nudge of a waiting fish prompt lasts, in milliseconds. */
+export const NUDGE_MS = 420;
 
 export const useShoreStore = create<ShoreState>()((set, get) => ({
   focus: undefined,
   labels: {},
+  waiting: {},
+  nudgedAt: undefined,
   setFocus(focus) {
     const before = get().focus;
     if (before?.lakeId === focus?.lakeId && before?.atSpot === focus?.atSpot) return;
     set({ focus });
   },
-  setLabel(lakeId, label) {
-    const { labels } = get();
-    if (labels[lakeId] === label) return;
-    set({ labels: { ...labels, [lakeId]: label } });
+  setLabel(lakeId, label, waiting = false) {
+    const state = get();
+    if (state.labels[lakeId] === label && (state.waiting[lakeId] ?? false) === waiting) return;
+    set({
+      labels: { ...state.labels, [lakeId]: label },
+      waiting: { ...state.waiting, [lakeId]: waiting },
+    });
+  },
+  nudge(at) {
+    set({ nudgedAt: at });
+  },
+  endNudge(at) {
+    if (get().nudgedAt === at) set({ nudgedAt: undefined });
   },
 }));
 

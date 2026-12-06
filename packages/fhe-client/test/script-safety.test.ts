@@ -87,10 +87,10 @@ describe('contractError', () => {
     const error = {
       cause: {
         name: 'ContractFunctionRevertedError',
-        data: { errorName: 'CellCoolingDown', args: [1_800_000_900n] },
+        data: { errorName: 'CastTooSoon', args: [1_800_000_015n] },
       },
     };
-    expect(contractError(error)).toEqual({ name: 'CellCoolingDown', args: [1_800_000_900n] });
+    expect(contractError(error)).toEqual({ name: 'CastTooSoon', args: [1_800_000_015n] });
     expect(contractError(new Error('network down'))).toBeUndefined();
   });
 });

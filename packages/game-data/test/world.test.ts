@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   GRID_SIZE,
   LAKE_CLASS_WEIGHTS,
@@ -70,8 +69,9 @@ describe('lake grid', () => {
     expect(() => cellIndex(0, -1)).toThrow(RangeError);
   });
 
-  it('cools a cell down for 15 minutes after a cast', () => {
-    expect(CELL_COOLDOWN_SECONDS).toBe(900);
+  it('has no cell cooldown anymore (ADR 0015)', async () => {
+    const data: Record<string, unknown> = await import('../src/index.ts');
+    expect('CELL_COOLDOWN_SECONDS' in data).toBe(false);
   });
 });
 

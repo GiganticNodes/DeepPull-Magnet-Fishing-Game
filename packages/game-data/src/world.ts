@@ -14,9 +14,6 @@ import { vehicleByClass } from './vehicles.ts';
 export const GRID_SIZE = 12;
 export const CELL_COUNT = GRID_SIZE * GRID_SIZE;
 
-/** Seconds a cell cannot be cast again after any cast (PRD 5.2). */
-export const CELL_COOLDOWN_SECONDS = 900;
-
 /** Minimum travel time enforced on chain, per km of road (PRD 8.3). */
 export const TRAVEL_SECONDS_PER_KM = 45;
 

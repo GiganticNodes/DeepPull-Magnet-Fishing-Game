@@ -4,8 +4,10 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
+import { HOOKED_RESULT_FLAG } from '@deeppull/game-data';
+
 import { DAY, deployGame, latestTime, namedWallets } from '../helpers/game.ts';
-import { entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
+import { castUntil, entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
 
 void describe('cast', async function () {
   const connection = await network.create();
@@ -21,13 +23,14 @@ void describe('cast', async function () {
   await game.write.travel([1, 1], { account: alice.account });
   await networkHelpers.time.increase(60);
 
-  /** Puts `code` into a Village Pond Shore cell of the player and casts there with the rope. */
-  async function castAt(cell: number, code: number) {
+  /**
+   * Puts `code` into a Village Pond Shore cell of the player and casts there with the rope until
+   * the magnet hooks it (misses are undone).
+   */
+  async function castAt(cell: number, code: number, hooked = true) {
     await game.write.setCellRoll([player, 1, cell, entryOf(1, 0, code).lowerBound]);
     await networkHelpers.time.increase(20);
-    const hash = await game.write.cast([cell, 1], { account: aliceKey.account });
-    const recordId = (await game.read.recordCount([player])) - 1n;
-    return { hash, recordId, record: await game.read.getRecord([player, recordId]) };
+    return castUntil({ connection, game, player, sender: aliceKey, cell, toolClass: 1 }, hooked);
   }
 
   const asPlayer = { contractAddress: game.address, userAddress: player };
@@ -53,15 +56,13 @@ void describe('cast', async function () {
 
   void it('reports Empty and refills the cell', async function () {
     const { record } = await castAt(1, CODE.empty);
-    assert.equal(await resultOf(record.result), 0);
+    assert.equal(await resultOf(record.result), 0 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), 0n);
     assert.equal(record.lakeId, 1);
     assert.equal(record.cellIndex, 1);
     assert.equal(record.toolClass, 1);
     assert.equal(record.capacityGrams, 2_000);
-    const [generated, lastCastAt] = await game.read.cellStatus([player, 1, 1]);
-    assert.equal(generated, true);
-    assert.equal(lastCastAt, await latestTime(connection));
+    assert.equal(await game.read.cellStatus([player, 1, 1]), true);
   });
 
   void it('stores the roll it used in the record', async function () {
@@ -74,7 +75,7 @@ void describe('cast', async function () {
 
   void it('reports Caught, loads the cargo, and discloses the outcome word to the player', async function () {
     const { record } = await castAt(3, CODE.bottleCaps);
-    assert.equal(await resultOf(record.result), 1);
+    assert.equal(await resultOf(record.result), 1 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), entryOf(1, 0, CODE.bottleCaps).word);
     assert.deepEqual(await cargo(), { grams: 50, value: 2n });
     assert.equal(await coins(), 50n);
@@ -82,7 +83,7 @@ void describe('cast', async function () {
 
   void it('reports Hazard and takes the penalty from the coins', async function () {
     const { record } = await castAt(4, CODE.oldGrenade);
-    assert.equal(await resultOf(record.result), 2);
+    assert.equal(await resultOf(record.result), 2 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), entryOf(1, 0, CODE.oldGrenade).word);
     assert.equal(await coins(), 35n);
     assert.deepEqual(await cargo(), { grams: 50, value: 2n });
@@ -95,7 +96,7 @@ void describe('cast', async function () {
       [7, CODE.sewingMachine, 6],
     ] as const) {
       const { record } = await castAt(cell, code);
-      assert.equal(await resultOf(record.result), expected, `code ${code}`);
+      assert.equal(await resultOf(record.result), expected + HOOKED_RESULT_FLAG, `code ${code}`);
       assert.equal(await outcomeOf(record.outcome), 0n);
       // A stuck item stays where it is.
       assert.equal(await cellRoll(cell), entryOf(1, 0, code).lowerBound);
@@ -106,7 +107,7 @@ void describe('cast', async function () {
   void it('reports Cargo Full and leaves the item in the cell', async function () {
     await game.write.setCargo([player, 1, 14_990, 100n]);
     const { record } = await castAt(8, CODE.bottleCaps);
-    assert.equal(await resultOf(record.result), 3);
+    assert.equal(await resultOf(record.result), 3 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), 0n);
     assert.deepEqual(await cargo(), { grams: 14_990, value: 100n });
     assert.equal(await cellRoll(8), entryOf(1, 0, CODE.bottleCaps).lowerBound);
@@ -116,7 +117,7 @@ void describe('cast', async function () {
   void it('pays the hazard as a bounty into the cargo value with the Bomb Disposal Kit', async function () {
     await game.write.setBombKit([player, true]);
     const { record } = await castAt(9, CODE.oldGrenade);
-    assert.equal(await resultOf(record.result), 2);
+    assert.equal(await resultOf(record.result), 2 + HOOKED_RESULT_FLAG);
     assert.equal(await coins(), 35n);
     assert.deepEqual(await cargo(), { grams: 50, value: 17n });
     await game.write.setBombKit([player, false]);
@@ -148,25 +149,76 @@ void describe('cast', async function () {
     }
   });
 
-  void it('rejects a cell that is cooling down and a second cast inside the minimum interval', async function () {
+  void it('casts the same cell again as soon as the interval allows: no cell cooldown', async function () {
     await networkHelpers.time.increase(20);
-    await viem.assertions.revertWithCustomError(
-      game.write.cast([1, 1], { account: alice.account }),
-      game,
-      'CellCoolingDown',
-    );
     await game.write.cast([10, 1], { account: alice.account });
     await viem.assertions.revertWithCustomError(
-      game.write.cast([11, 1], { account: alice.account }),
+      game.write.cast([10, 1], { account: alice.account }),
       game,
       'CastTooSoon',
     );
+    // The rope's interval is 15 s: the same cell takes the next cast right after it.
+    await networkHelpers.time.increase(15);
+    await game.write.cast([10, 1], { account: alice.account });
+    await networkHelpers.time.increase(15);
+    await game.write.cast([10, 1], { account: alice.account });
+    const abi: string[] = game.abi.map((entry) => ('name' in entry ? entry.name : ''));
+    assert.ok(!abi.includes('CellCoolingDown'), 'the cooldown error is gone from the ABI');
     await networkHelpers.time.increase(20);
   });
 
-  void it('allows the cell again after 15 minutes', async function () {
-    await networkHelpers.time.increase(900);
-    await game.write.cast([1, 1], { account: alice.account });
+  void it('leaves the object of the cell in place when the magnet meets a drifter', async function () {
+    // A sewing machine (30 kg) lies in the cell: a drifting cast never moves it.
+    const roll = entryOf(1, 0, CODE.sewingMachine).lowerBound;
+    await game.write.setCellRoll([player, 1, 19, roll]);
+    await networkHelpers.time.increase(20);
+    const drift = await castUntil(
+      { connection, game, player, sender: aliceKey, cell: 19, toolClass: 1 },
+      false,
+    );
+    assert.equal(drift.hooked, false);
+    assert.ok(drift.code < HOOKED_RESULT_FLAG);
+    // Whatever drifted by (caught, stuck, or nothing), the sewing machine still lies there.
+    assert.equal(await cellRoll(19), roll);
+  });
+
+  void it('replaces a hooked catch with the drifting roll it did not use', async function () {
+    const roll = entryOf(1, 0, CODE.bottleCaps).lowerBound;
+    await game.write.setCellRoll([player, 1, 20, roll]);
+    await networkHelpers.time.increase(20);
+    const hooked = await castUntil(
+      { connection, game, player, sender: aliceKey, cell: 20, toolClass: 1 },
+      true,
+    );
+    assert.equal(hooked.result, 1);
+    assert.equal(await fhevm.cleartextDb.readUint16({ euint16: hooked.record.roll }), roll);
+    // The cell holds a fresh roll (equal to the old one with a chance of 1 in 65,536).
+    assert.notEqual(await cellRoll(20), roll);
+  });
+
+  void it('gives different results on repeated casts at one cell', async function () {
+    // A sewing machine (30 kg) lies in the cell: every hooked cast with the 2 kg rope is
+    // Immovable, so any other result proves the magnet met something else there.
+    const roll = entryOf(1, 0, CODE.sewingMachine).lowerBound;
+    await game.write.setCellRoll([player, 1, 21, roll]);
+    const seen = new Set<number>();
+    const hooks = new Set<boolean>();
+    for (let cast = 0; cast < 24 && (seen.size < 2 || hooks.size < 2); cast += 1) {
+      await networkHelpers.time.increase(15);
+      await game.write.cast([21, 1], { account: aliceKey.account });
+      const recordId = (await game.read.recordCount([player])) - 1n;
+      const record = await game.read.getRecord([player, recordId]);
+      const code = await resultOf(record.result);
+      seen.add(code);
+      hooks.add(code >= HOOKED_RESULT_FLAG);
+      if (code >= HOOKED_RESULT_FLAG) assert.equal(code, 6 + HOOKED_RESULT_FLAG);
+    }
+    assert.ok(seen.size >= 2, `results ${[...seen].join(', ')}`);
+    assert.deepEqual([...hooks].sort(), [false, true]);
+    // Only the hooked casts touch the sewing machine, and none of them can lift it.
+    assert.equal(await cellRoll(21), roll);
+    await game.write.setCargo([player, 1, 50, 2n]);
+    await game.write.setCoins([player, 35n]);
   });
 
   void it('rejects a cell the cable does not reach, an unknown cell, and a tool that is not usable', async function () {
@@ -216,21 +268,20 @@ void describe('cast', async function () {
     assert.equal(await game.read.recordCount([bob.account.address]), 1n);
   });
 
-  void it('shares Quarry Lake: a cell cools down for every player', async function () {
+  void it('shares Quarry Lake: two players cast one cell back to back', async function () {
     for (const wallet of [alice, bob]) {
       await game.write.travel([4, 1], { account: wallet.account });
     }
     await networkHelpers.time.increase(600);
     await game.write.cast([3, 1], { account: alice.account });
-    await viem.assertions.revertWithCustomError(
-      game.write.cast([3, 1], { account: bob.account }),
-      game,
-      'CellCoolingDown',
+    await game.write.cast([3, 1], { account: bob.account });
+    assert.equal(
+      await game.read.cellStatus(['0x0000000000000000000000000000000000000000', 4, 3]),
+      true,
     );
-    await game.write.cast([4, 1], { account: bob.account });
   });
 
-  void it('does the same FHE work for all seven results, below half of the HCU limits', async function () {
+  void it('does the same FHE work for all seven results, hooked or drifting, below half of the HCU limits', async function () {
     // Back to the private pond, with every storage slot of a cast already written once.
     await networkHelpers.time.increase(600);
     await game.write.travel([1, 1], { account: alice.account });
@@ -259,6 +310,25 @@ void describe('cast', async function () {
     await measure('Immovable', 17, CODE.sewingMachine);
     await game.write.setCargo([player, 1, 14_990, 100n]);
     await measure('Cargo Full', 18, CODE.bottleCaps);
+    await game.write.setCargo([player, 1, 50, 2n]);
+    // A cast whose magnet meets a drifter instead of the planted object.
+    {
+      await game.write.setCellRoll([player, 1, 22, entryOf(1, 0, CODE.bottleCaps).lowerBound]);
+      await networkHelpers.time.increase(20);
+      const { hash } = await castUntil(
+        { connection, game, player, sender: aliceKey, cell: 22, toolClass: 1 },
+        false,
+      );
+      const receipt = await publicClient.getTransactionReceipt({ hash });
+      const hcu = await fhevm.computeTransactionHCU(hash);
+      measured.push({
+        name: 'Drifter',
+        gas: receipt.gasUsed,
+        hcu: hcu.globalHCU,
+        depth: hcu.maxHCUDepth,
+        events: receipt.logs.length,
+      });
+    }
 
     const summary = measured
       .map((m) => `${m.name}: gas ${m.gas}, HCU ${m.hcu}, depth ${m.depth}, events ${m.events}`)

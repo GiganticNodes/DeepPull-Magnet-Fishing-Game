@@ -1,6 +1,5 @@
 import { seasonPhase, useGameDecryption } from '@deeppull/fhe-client';
 import { LAKE_IDS, lakeById, vehicleByClass, type LakeId } from '@deeppull/game-data';
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -9,7 +8,6 @@ import { castAndReveal } from '../../chain/cast.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useChainNow } from '../../chain/use-chain-now.ts';
-import { COOLDOWNS_QUERY_KEY, useCooldowns } from '../../chain/use-cooldowns.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { useCellKnowledge } from '../../knowledge/use-cell-knowledge.ts';
@@ -24,7 +22,12 @@ import { keepPlayerOnShoreArrival } from '../../systems/fishing/here-arrival.ts'
 import { activeTool, nextTool } from '../../systems/fishing/magnet-choice.ts';
 import { shoreSpotNow, useShoreStore, watchShore } from '../../systems/fishing/shore-watch.ts';
 import { throwBlocker } from '../../systems/fishing/throw-check.ts';
-import { spotLabel, spotOffer, type SpotOffer } from '../../systems/fishing/trip-here.ts';
+import {
+  spotLabel,
+  spotOffer,
+  spotWaits,
+  type SpotOffer,
+} from '../../systems/fishing/trip-here.ts';
 import { usableTools } from '../../systems/fishing-flow.ts';
 import { onAction, useAction } from '../../systems/input/input.ts';
 import type { FishingStance } from '../../systems/locations/location-data.ts';
@@ -66,10 +69,13 @@ export function FishingDirector() {
   const fishingLake = useFishingStore((state) => state.lakeId);
   const area = useWorldStore((state) => state.area);
   const hereTrip = useWorldStore((state) => state.hereTrip);
+  const hereRequest = useWorldStore((state) => state.hereRequest);
   const travelTx = useTransactionMachine();
   const arrivalTime = Number(profile.arrivalTime);
 
-  // What each lake's spot offers, and its prompt.
+  // What each lake's spot offers, and its prompt. While the chain's minimum travel time of a
+  // trip started at the shore runs, the prompt counts down from the chain's own `arrivalTime`
+  // every second and shows dimmed; at the arrival it says "Fish" again (bug 132: no banner).
   const offers = useMemo(() => {
     const facts = { traveler: profile, arrivalTime, now, ended };
     return new Map<LakeId, SpotOffer>(LAKE_IDS.map((lakeId) => [lakeId, spotOffer(lakeId, facts)]));
@@ -77,9 +83,16 @@ export function FishingDirector() {
   const vehicleName = vehicleByClass(vehicleOf(profile)).name;
   useEffect(() => {
     for (const [lakeId, offer] of offers) {
-      useShoreStore.getState().setLabel(lakeId, spotLabel(offer, { vehicle: vehicleName }));
+      const starting = hereRequest === lakeId;
+      useShoreStore
+        .getState()
+        .setLabel(
+          lakeId,
+          spotLabel(offer, { vehicle: vehicleName, now, starting }),
+          spotWaits(offer, starting),
+        );
     }
-  }, [offers, vehicleName]);
+  }, [offers, vehicleName, now, hereRequest]);
   useEffect(
     () => () => {
       for (const lakeId of LAKE_IDS) useShoreStore.getState().setLabel(lakeId, undefined);
@@ -93,19 +106,17 @@ export function FishingDirector() {
   // A player who arrives at the shore it set off from stays where it stands.
   useEffect(() => keepPlayerOnShoreArrival(), []);
 
-  /** The lake whose fishing starts by itself once its shore trip arrives, and where from. */
-  const autoEnter = useRef<
-    { readonly lakeId: LakeId; readonly stance: FishingStance | undefined } | undefined
-  >(undefined);
+  /** The lake whose fishing starts by itself once its shore trip arrives. */
+  const autoEnter = useRef<LakeId | undefined>(undefined);
   const latest = useRef({ offers, profile });
   latest.current = { offers, profile };
 
   const startTrip = useCallback(
-    async (lakeId: LakeId, stance: FishingStance | undefined): Promise<void> => {
+    async (lakeId: LakeId): Promise<void> => {
       if (isBusy(travelTx.machine.getState())) return;
       const vehicleClass = vehicleOf(latest.current.profile);
       useWorldStore.getState().setHereRequest(lakeId);
-      autoEnter.current = { lakeId, stance };
+      autoEnter.current = lakeId;
       const outcome = await runTransaction(travelTx.machine, {
         action: 'travel',
         submit: () => client.write(account, 'travel', [lakeId, vehicleClass]),
@@ -146,22 +157,29 @@ export function FishingDirector() {
           store.enter(lakeId, at, stance);
           return;
         }
-        store.say(offerLine(offer, lakeById(lakeId).name), at);
-        if (offer.kind === 'trip') void startTrip(lakeId, stance);
+        // Too early (the trip runs, or its transaction is on its way): the counting prompt
+        // gives a small nudge, never a banner.
+        if (spotWaits(offer, useWorldStore.getState().hereRequest === lakeId)) {
+          useShoreStore.getState().nudge(at);
+          return;
+        }
+        const line = offerLine(offer, lakeById(lakeId).name);
+        if (line !== '') store.say(line, at);
+        if (offer.kind === 'trip') void startTrip(lakeId);
       }),
     [startTrip],
   );
 
-  // The shore trip arrived: fishing starts where the player stands.
+  // The shore trip arrived: fishing starts where the player stands, if it still stands at that
+  // lake's shore. A player who walked or drove off meanwhile is never pulled back: the prompt
+  // says "Fish" when it comes back.
   useEffect(() => {
-    const pending = autoEnter.current;
-    if (pending === undefined || hereTrip !== undefined) return;
-    const { lakeId } = pending;
+    const lakeId = autoEnter.current;
+    if (lakeId === undefined || hereTrip !== undefined) return;
     if (area === lakeId && offers.get(lakeId)?.kind === 'fish') {
       autoEnter.current = undefined;
-      // From the shore the player stands at now, else from where it asked for the trip.
-      const stance = shoreStanceAt(lakeId) ?? pending.stance;
-      useFishingStore.getState().enter(lakeId, performance.now(), stance);
+      const stance = shoreStanceAt(lakeId);
+      if (stance !== undefined) useFishingStore.getState().enter(lakeId, performance.now(), stance);
     }
   }, [area, hereTrip, offers]);
 
@@ -222,10 +240,8 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
   const { client, instance } = useGame();
   const { wallet, account, profile } = usePlay();
   const decryption = useGameDecryption(instance.game);
-  const queryClient = useQueryClient();
   const refresh = usePlayerRefresh();
   const now = useChainNow();
-  const cooldowns = useCooldowns(lakeId, wallet);
   const knowledge = useCellKnowledge(lakeId, now);
   const chosen = useFishingStore((state) => state.tool);
   const aimedCell = useFishingStore((state) => state.aimedCell);
@@ -262,34 +278,29 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
         angler: profile,
         cell: aimedCell,
         tool,
-        cellLastCastAt: aimedCell === undefined ? undefined : cooldowns.get(aimedCell),
         now,
         busy: sending || toolBusy || fishingBusy(useFishingStore.getState(), performance.now()),
       }),
     );
-  }, [profile, aimedCell, tool, cooldowns, now, sending, toolBusy, cast]);
+  }, [profile, aimedCell, tool, now, sending, toolBusy, cast]);
 
   // What the water shows near the aim.
   useEffect(() => {
     const store = useFishingStore.getState();
     store.setOverlay({
       ...store.overlay,
-      cooldowns,
       knowledge: knowledge.cells,
       ripples: knowledge.ripples.map((sighting) => sighting.cell),
       cableLevel: profile.cableLevel,
-      now,
       behind: knowledge.behind,
       treasureConsistent: knowledge.treasureConsistent,
     });
   }, [
-    cooldowns,
     knowledge.cells,
     knowledge.ripples,
     knowledge.behind,
     knowledge.treasureConsistent,
     profile.cableLevel,
-    now,
   ]);
 
   // A throw the player let go: checked again with the newest facts, then sent.
@@ -301,7 +312,6 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
       angler: profile,
       cell: request.cell,
       tool,
-      cellLastCastAt: request.cell === undefined ? undefined : cooldowns.get(request.cell),
       now,
       busy: isBusy(castTx.machine.getState()) || store.toolBusy || fishingBusy(store, request.at),
     });
@@ -352,22 +362,19 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
         describeFailure,
       });
       if (outcome.ok && outcome.value !== undefined) {
-        const { view, recordId } = outcome.value;
+        const { view, recordId, hooked } = outcome.value;
         usePlayerStore
           .getState()
-          .rememberCatch({ recordId, view, lakeId, cell: target, toolClass });
+          .rememberCatch({ recordId, view, hooked, lakeId, cell: target, toolClass });
         const current = useFishingStore.getState().cast;
         if (current?.startedAt === started.startedAt) {
-          useFishingStore.getState().setCast({ ...current, view });
+          useFishingStore.getState().setCast({ ...current, view, hooked });
         }
       }
     } finally {
       follow();
     }
-    await Promise.all([
-      refresh(),
-      queryClient.invalidateQueries({ queryKey: [COOLDOWNS_QUERY_KEY] }),
-    ]);
+    await refresh();
   };
 
   const sendRef = useRef(sendCast);

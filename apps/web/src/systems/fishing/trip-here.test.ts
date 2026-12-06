@@ -2,7 +2,7 @@ import { travelSeconds } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import type { Traveler } from '../travel.ts';
-import { spotActs, spotLabel, spotOffer, type SpotFacts } from './trip-here.ts';
+import { spotActs, spotLabel, spotOffer, spotWaits, type SpotFacts } from './trip-here.ts';
 
 function traveler(overrides: Partial<Traveler> = {}): Traveler {
   return {
@@ -18,7 +18,7 @@ function facts(overrides: Partial<SpotFacts> = {}): SpotFacts {
   return { traveler: traveler(), arrivalTime: 0, now: 1_000, ended: false, ...overrides };
 }
 
-const NAMES = { vehicle: 'Bicycle' };
+const NAMES = { vehicle: 'Bicycle', now: 1_000 };
 
 describe('what a fishing spot offers', () => {
   it('fishes where the chain has the player arrived', () => {
@@ -31,18 +31,39 @@ describe('what a fishing spot offers', () => {
   it('starts the trip at the shore when the chain has the player elsewhere', () => {
     const offer = spotOffer(1, facts());
     expect(offer).toEqual({ kind: 'trip', seconds: travelSeconds(0, 1) });
-    expect(spotLabel(offer, NAMES)).toMatch(/^Fish here \(.+ to set up\)$/);
+    expect(spotLabel(offer, NAMES)).toBe(`Fish here (ready in ${String(travelSeconds(0, 1))} s)`);
     expect(spotActs(offer)).toBe(true);
+    expect(spotWaits(offer, false)).toBe(false);
+    // While its transaction is on its way the prompt waits, dimmed.
+    expect(spotLabel(offer, { ...NAMES, starting: true })).toBe('Starting your trip');
+    expect(spotWaits(offer, true)).toBe(true);
   });
 
-  it('sets up the gear until the minimum travel time has passed', () => {
-    const offer = spotOffer(
-      1,
-      facts({ traveler: traveler({ location: 1 }), arrivalTime: 1_060, now: 1_000 }),
-    );
+  it('counts down on the prompt until the chain arrival, then fishes (bug 132)', () => {
+    const at = (now: number) =>
+      spotOffer(1, facts({ traveler: traveler({ location: 1 }), arrivalTime: 1_060, now }));
+    const offer = at(1_030);
     expect(offer).toEqual({ kind: 'setup', arrivalTime: 1_060 });
-    expect(spotLabel(offer, NAMES)).toBe('Setting up');
     expect(spotActs(offer)).toBe(false);
+    expect(spotWaits(offer, false)).toBe(true);
+    // The countdown is the chain's arrival time less the chain time, one step a second.
+    expect(spotLabel(offer, { ...NAMES, now: 1_030 })).toBe('Fish in 30 s');
+    expect(spotLabel(at(1_031), { ...NAMES, now: 1_031 })).toBe('Fish in 29 s');
+    expect(spotLabel(at(1_059), { ...NAMES, now: 1_059 })).toBe('Fish in 1 s');
+    expect(spotLabel(at(1_000), { ...NAMES, now: 1_000 })).toBe('Fish in 1 min');
+    // At the arrival the wait is over: the prompt says Fish and acts, with no refresh.
+    const arrived = at(1_060);
+    expect(arrived).toEqual({ kind: 'fish' });
+    expect(spotLabel(arrived, { ...NAMES, now: 1_060 })).toBe('Fish');
+    expect(spotWaits(arrived, false)).toBe(false);
+    expect(spotActs(arrived)).toBe(true);
+  });
+
+  it('waits exactly as long as the contract: 45 s per km through the town junction', () => {
+    // Town to Forest Lake is 1.5 km: travel sets arrivalTime 67 s after the block.
+    const offer = spotOffer(2, facts());
+    expect(offer).toEqual({ kind: 'trip', seconds: 67 });
+    expect(travelSeconds(0, 2)).toBe(67);
   });
 
   it('starts a trip to any lake without a permit (ADR 0014)', () => {
@@ -71,7 +92,7 @@ describe('what a fishing spot offers', () => {
     );
     const closed = offers.find((offer) => offer.kind === 'blocked' && offer.reason === 'vehicle');
     if (closed !== undefined)
-      expect(spotLabel(closed, { vehicle: 'Crane truck' })).toMatch(/Closed/);
+      expect(spotLabel(closed, { ...NAMES, vehicle: 'Crane truck' })).toMatch(/Closed/);
   });
 
   it('does nothing while another trip runs or after the season', () => {

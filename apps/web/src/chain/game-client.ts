@@ -102,7 +102,7 @@ export function createGameClient(instance: SeasonInstance, network: GameNetwork)
     },
 
     /**
-     * What the chain says about its time: travel, cooldowns, and intervals are measured in
+     * What the chain says about its time: travel, recharges, and intervals are measured in
      * it. A local node may run ahead of every clock, and it reports the timestamp its next
      * block would carry through its pending block.
      */

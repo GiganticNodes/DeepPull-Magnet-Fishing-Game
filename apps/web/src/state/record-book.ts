@@ -1,5 +1,6 @@
 import {
-  isCastResult,
+  decodeCastResult,
+  isCastResultCode,
   isLakeId,
   isToolClass,
   type CastResult,
@@ -32,6 +33,11 @@ export interface OwnRecord {
   /** 0 none, 1 requested, 2 requested with the content, 3 registered. */
   readonly exhibitState: number;
   readonly result: CastResult;
+  /**
+   * True when the cast hooked the object lying in the cell, false for a drifter (ADR 0015). Only
+   * a hooked cast tells what the cell holds.
+   */
+  readonly hooked: boolean;
   /** The outcome word: zero unless the item left the lakebed. */
   readonly outcome: bigint;
   /** Content code of an opened container, 0 otherwise. */
@@ -76,8 +82,9 @@ export interface ClearRecord {
 
 /** A record of the contract with its decrypted fields. Errors never repeat a decrypted value. */
 export function toOwnRecord(id: bigint, raw: RawRecord, clear: ClearRecord): OwnRecord {
-  const result = Number(clear.result);
-  if (!isCastResult(result)) throw new RangeError(`Record ${id} holds no valid result.`);
+  const code = Number(clear.result);
+  if (!isCastResultCode(code)) throw new RangeError(`Record ${id} holds no valid result.`);
+  const { result, hooked } = decodeCastResult(code);
   if (!isLakeId(raw.lakeId)) throw new RangeError(`Record ${id} names no lake.`);
   if (!isToolClass(raw.toolClass) || !isToolClass(raw.vehicleClass)) {
     throw new RangeError(`Record ${id} names no tool or vehicle class.`);
@@ -94,6 +101,7 @@ export function toOwnRecord(id: bigint, raw: RawRecord, clear: ClearRecord): Own
     opened: raw.opened,
     exhibitState: raw.exhibitState,
     result,
+    hooked,
     outcome: clear.outcome,
     contentCode: Number(clear.contentCode),
     handles: { outcome: raw.outcome, contentCode: raw.contentCode },

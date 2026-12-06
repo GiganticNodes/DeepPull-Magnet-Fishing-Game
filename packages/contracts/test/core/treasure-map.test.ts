@@ -90,15 +90,15 @@ void describe('treasure maps', async function () {
   });
 
   void it('generates a cell that was never touched, map or not', async function () {
-    assert.deepEqual(await game.read.cellStatus([player, 1, 5]), [false, 0n]);
+    assert.equal(await game.read.cellStatus([player, 1, 5]), false);
     await useMap(5);
-    assert.deepEqual(await game.read.cellStatus([player, 1, 5]), [true, 0n]);
+    assert.equal(await game.read.cellStatus([player, 1, 5]), true);
 
     // Bob never held a map: his counter was never written.
     await game.write.travel([1, 1], { account: bobKey.account });
     await arrive(bob.account.address);
     await useMap(5, bobKey.account);
-    assert.deepEqual(await game.read.cellStatus([bob.account.address, 1, 5]), [true, 0n]);
+    assert.equal(await game.read.cellStatus([bob.account.address, 1, 5]), true);
     assert.equal(await maps(bob.account.address), 0);
   });
 

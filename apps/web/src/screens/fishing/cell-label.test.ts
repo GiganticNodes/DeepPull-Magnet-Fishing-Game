@@ -13,34 +13,26 @@ describe('cellLabel', () => {
         cell: 0,
         zone: SHORE,
         reachable: true,
-        murkySeconds: 0,
         knowledge: undefined,
         now: NOW,
       }),
     ).toBe('A1, Shore');
   });
 
-  it('says when the cable does not reach and when the water is murky', () => {
+  it('says when the cable does not reach, and never that the water is murky', () => {
     expect(
       cellLabel({
         cell: 26,
         zone: ZONES[1],
         reachable: false,
-        murkySeconds: 0,
         knowledge: undefined,
         now: NOW,
       }),
     ).toBe('C3, Mid, out of reach');
+    // A cell just cast shows no wait (ADR 0015).
     expect(
-      cellLabel({
-        cell: 1,
-        zone: SHORE,
-        reachable: true,
-        murkySeconds: 125,
-        knowledge: undefined,
-        now: NOW,
-      }),
-    ).toBe('B1, Shore, murky for 2 min 5 s');
+      cellLabel({ cell: 1, zone: SHORE, reachable: true, knowledge: undefined, now: NOW }),
+    ).toBe('B1, Shore');
   });
 });
 

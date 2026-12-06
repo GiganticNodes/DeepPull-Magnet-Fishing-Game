@@ -43,7 +43,7 @@ describe('revertOf', () => {
   it('names the custom error of a refused call and its public arguments', () => {
     const data = encodeErrorResult({
       abi: deepPullGameAbi,
-      errorName: 'CellCoolingDown',
+      errorName: 'CastTooSoon',
       args: [1_800_000_900n],
     });
     const reverted = new ContractFunctionRevertedError({
@@ -56,7 +56,7 @@ describe('revertOf', () => {
       functionName: 'cast',
       args: [13, 1],
     });
-    expect(revertOf(error)).toEqual({ name: 'CellCoolingDown', args: [1_800_000_900n] });
+    expect(revertOf(error)).toEqual({ name: 'CastTooSoon', args: [1_800_000_900n] });
   });
 
   it('knows nothing of other failures', () => {

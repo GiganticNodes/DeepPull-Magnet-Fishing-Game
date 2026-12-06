@@ -120,8 +120,6 @@ const ROPE_SEGMENTS = 16;
 const ROPE_RADIUS = 0.006;
 /** The magnet's eye sits this far above the model's origin. */
 const MAGNET_EYE = 0.06;
-/** How long the player's own cast counts as murky before the chain's cooldowns show it, in ms. */
-const FRESH_CAST_MS = 60_000;
 /** How long the marker flashes after a refused throw, in milliseconds. */
 const REFUSED_MS = 900;
 /** Marker colors per tone (linear sRGB hex): clear water, a wait, a throw that cannot go. */
@@ -137,7 +135,6 @@ const MARK_COLORS: Readonly<Record<CellMark, readonly [number, number, number, n
   signalValuable: [1, 0.85, 0.35, 0.36],
   signalMetal: [0.55, 0.78, 0.95, 0.32],
   signalNothing: [0.75, 0.75, 0.72, 0.2],
-  murky: [0.36, 0.28, 0.16, 0.42],
   outOfReach: [0.75, 0.25, 0.2, 0.22],
   open: [0.85, 0.95, 0.95, 0.08],
   scan: [0.6, 0.95, 0.85, 0.3],
@@ -181,7 +178,6 @@ interface RigMemory {
   handAimed: boolean;
   /** What the marker was last checked for fresh water against (the overlay, the cast). */
   freshOverlay: FishingOverlay | undefined;
-  freshCast: number;
   stage: RigStage | 'rest' | undefined;
   castAt: number;
   beatAt: number;
@@ -225,7 +221,6 @@ function RigAt({
     gate: new ThrowGate(isHeld('throw')),
     handAimed: false,
     freshOverlay: undefined,
-    freshCast: -1,
     stage: undefined,
     castAt: -1,
     beatAt: 0,
@@ -382,26 +377,12 @@ function RigAt({
     );
     state.controls = step.state;
     // Fresh water: until the player aims by hand, the marker rests on the nearest cell a throw
-    // can go to (not murky, reached by the cable), at the start and again after each cast.
-    const lastCast = store.cast?.lakeId === lakeId ? store.cast : undefined;
-    if (lastCast !== undefined && !busy && state.freshCast !== lastCast.startedAt) {
-      state.freshCast = lastCast.startedAt;
-      state.handAimed = false;
-      state.freshOverlay = undefined;
-    }
+    // can go to (reached by the cable). After a cast it stays put: the same cell takes the next
+    // throw at once (ADR 0015).
     if (!busy && !step.state.charging && !state.handAimed) {
       if (state.freshOverlay !== store.overlay) {
         state.freshOverlay = store.overlay;
-        const facts = {
-          cooldowns: store.overlay.cooldowns,
-          cableLevel: store.overlay.cableLevel,
-          now: store.overlay.now,
-          // The chain's cooldowns catch up with the player's own cast a moment later.
-          castCell:
-            lastCast?.phase === 'done' && now - lastCast.startedAt < FRESH_CAST_MS
-              ? lastCast.cell
-              : undefined,
-        };
+        const facts = { cableLevel: store.overlay.cableLevel };
         const point = landingPoint(site, step.state.aim);
         const here = cellAtPoint(site.frame, point.x, point.z);
         if (here === undefined || !cellOpen(here, facts)) {

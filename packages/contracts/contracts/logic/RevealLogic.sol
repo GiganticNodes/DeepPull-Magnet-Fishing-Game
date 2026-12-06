@@ -170,7 +170,12 @@ library RevealLogic {
             (roll, result, outcome) = abi.decode(abiEncodedCleartexts, (uint16, uint8, uint64));
         }
 
-        // What the public table says lay in the cell.
+        // The hooked flag tells which object the magnet met (ADR 0015). The coin behind it is not
+        // stored, so any result may carry it; the roll the record keeps decides the rest.
+        if (result >= Catalog.HOOKED_RESULT_FLAG) result -= Catalog.HOOKED_RESULT_FLAG;
+        if (result > RESULT_IMMOVABLE) return false;
+
+        // What the public table says the magnet met.
         uint64 word = LakeTables.lookupPlain(record.lakeId, Catalog.zoneOfCell(record.cellIndex), roll);
         if (!_castConsistent(word, record.capacityGrams, result, outcome)) return false;
         if (!opened) return true;

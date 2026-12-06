@@ -49,7 +49,7 @@ pnpm --filter @deeppull/contracts test:sepolia --game <address of the smoke seas
 | `--casts <n>`     | Cast budget, 1 to 80. Default 30. Casting stops earlier once all seven results appeared. |
 | `--until <stage>` | Stops after `register`, `cast`, `sell`, or `buy` (the default, the whole flow).          |
 
-The wrapper asks for the keystore password. The test prints the wallet and session key addresses, the HCU limits, and one line per move with its hash and gas, and per cast its result and the three phases of the cycle. It waits for the travel time, the minimum cast interval, and cell cooldowns like a player.
+The wrapper asks for the keystore password. The test prints the wallet and session key addresses, the HCU limits, and one line per move with its hash and gas, and per cast its result and the three phases of the cycle. It waits for the travel time and the minimum cast interval like a player, and casts the Shore cells in turn (a cell has no cooldown, ADR 0015). A result that met a drifter is marked "(drifter)".
 
 A run that fails prints what it measured so far and writes no file. Run the same command again: it finds the registration and the session key of the earlier run and finishes a purchase left pending, then plays the stages again from the start with a fresh cast budget and tally, so a rerun can spend up to the whole cast budget again.
 

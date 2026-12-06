@@ -1,6 +1,5 @@
 import {
   CAST_RESULTS,
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   CODE_RANGES,
   LAKE,
@@ -8,7 +7,7 @@ import {
   TOWN,
   cargoSku,
   cellZone,
-  isCastResult,
+  decodeCastResult,
   shopItemBySku,
   type CastResult,
   type ToolClass,
@@ -31,44 +30,26 @@ export const SHORE_CELLS: readonly number[] = Array.from(
   (_, cell) => cell,
 ).filter((cell) => cellZone(cell) === 0);
 
-/** What the chain says about a cell of the player's lakebed. */
-export interface CellState {
-  readonly cell: number;
-  readonly generated: boolean;
-  /** Timestamp of the last cast at the cell. */
-  readonly lastCastAt: number;
-}
-
-/** When a cell can be cast at again. */
-export function cellReadyAt(state: CellState): number {
-  return state.generated ? state.lastCastAt + CELL_COOLDOWN_SECONDS : 0;
-}
-
 /**
- * The cell to cast at next: the first one that is ready at `now`, else the one that is ready
- * first, with the time to wait for it.
+ * The cell of a cast: the shore cells in turn. A cell can be cast at again at once (ADR 0015),
+ * so the turn only spreads the casts over the lakebed: one stuck object does not hold every cast.
+ *
+ * @param cast The number of the cast, from 1.
  */
-export function pickCell(
-  cells: readonly CellState[],
-  now: number,
-): { readonly cell: number; readonly readyAt: number } {
-  let best: { cell: number; readyAt: number } | undefined;
-  for (const state of cells) {
-    const readyAt = cellReadyAt(state);
-    if (readyAt <= now) return { cell: state.cell, readyAt };
-    if (best === undefined || readyAt < best.readyAt) best = { cell: state.cell, readyAt };
-  }
-  if (best === undefined) throw new RangeError('There is no cell to cast at.');
-  return best;
+export function cellForCast(cast: number): number {
+  if (!Number.isInteger(cast) || cast < 1) throw new RangeError('A cast number starts at 1.');
+  return SHORE_CELLS[(cast - 1) % SHORE_CELLS.length] ?? 0;
 }
 
 /** How often each result appeared. */
 export type ResultTally = ReadonlyMap<CastResult, number>;
 
-/** Adds one decrypted result code to a tally. */
+/**
+ * Adds one decrypted result code to a tally. The code carries the hooked flag (ADR 0015); the
+ * tally counts the result alone.
+ */
 export function tallyResult(tally: ResultTally, code: bigint): Map<CastResult, number> {
-  const result = Number(code);
-  if (!isCastResult(result)) throw new RangeError('A decrypted result is not a result code.');
+  const { result } = decodeCastResult(Number(code));
   const next = new Map(tally);
   next.set(result, (tally.get(result) ?? 0) + 1);
   return next;

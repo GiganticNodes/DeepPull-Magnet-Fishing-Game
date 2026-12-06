@@ -1,4 +1,4 @@
-import { CELL_COOLDOWN_SECONDS, GRID_SIZE, ZONES, cellRing, cellZone } from '@deeppull/game-data';
+import { GRID_SIZE, ZONES, cellRing, cellZone } from '@deeppull/game-data';
 
 import {
   aimAt,
@@ -12,34 +12,22 @@ import {
 } from './aim.ts';
 
 /**
- * Fresh water for the marker (bug 51). Every visit used to rest the aim on the same Shore cell,
- * the nearest one of the second ring; once that cell was cast (by this tab, or by another tab of
- * the same wallet) it stayed murky for `CELL_COOLDOWN_SECONDS`, and every throw from a fresh
- * visit was refused there. While the player has not aimed by hand, the marker moves to the
- * nearest cell a throw can go to: on the grid, reached by the cable, and not murky. The same
- * happens once a cast is over, since its own cell has just turned murky.
+ * Fresh water for the marker (bug 51). While the player has not aimed by hand, the marker rests on
+ * the nearest cell a throw can go to: on the grid and reached by the cable. A cell takes a new
+ * throw right after a cast (ADR 0015), so the marker stays where the last cast went.
  *
  * Pure presentation: it only chooses where the marker rests. The contract checks every rule.
  */
 
-/** The public facts that say whether a cell can take a throw now. */
+/** The public facts that say whether a cell can take a throw. */
 export interface WaterFacts {
-  /** When each cell was last cast, by anyone who shares its lakebed (chain seconds). */
-  readonly cooldowns: ReadonlyMap<number, number>;
   readonly cableLevel: number;
-  /** The chain time now, in seconds. */
-  readonly now: number;
-  /** The cell of the player's own cast that just went through: murky before the chain says so. */
-  readonly castCell?: number | undefined;
 }
 
-/** True when a throw at `cell` meets neither the cable rule nor the murk of a recent cast. */
+/** True when a throw at `cell` stays on the grid and the cable reaches its zone. */
 export function cellOpen(cell: number, facts: WaterFacts): boolean {
   if (!Number.isInteger(cell) || cell < 0 || cell >= GRID_SIZE * GRID_SIZE) return false;
-  if (cell === facts.castCell) return false;
-  if (ZONES[cellZone(cell)].cableLevel > facts.cableLevel) return false;
-  const lastCastAt = facts.cooldowns.get(cell);
-  return lastCastAt === undefined || facts.now >= lastCastAt + CELL_COOLDOWN_SECONDS;
+  return ZONES[cellZone(cell)].cableLevel <= facts.cableLevel;
 }
 
 /**

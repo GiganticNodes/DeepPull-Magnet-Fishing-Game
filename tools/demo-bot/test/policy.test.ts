@@ -1,7 +1,7 @@
 import { ZONE_CELLS, castOutcome } from '@deeppull/economy-sim';
 import {
   CAST_RESULT,
-  CELL_COOLDOWN_SECONDS,
+  HOOKED_RESULT_FLAG,
   CODE_RANGES,
   MIN_CAST_INTERVAL_SECONDS,
   cellZone,
@@ -317,19 +317,28 @@ describe('decide: at a lake', () => {
     expect(decide(situation({ player: quarry, secret: maps }))).toMatchObject({ kind: 'cast' });
   });
 
-  it('waits for the first murky cell to clear when the hold is empty', () => {
+  it('casts the same cell again at once: cells have no cooldown (ADR 0015)', () => {
+    const first = decide(situation({ player: atLake(1) }));
+    expect(first).toMatchObject({ kind: 'cast' });
+    const again = atLake(1, { lastCastAt: NOW - forClass(MIN_CAST_INTERVAL_SECONDS, 1) });
+    expect(decide(situation({ player: again }))).toEqual(first);
+  });
+
+  it('drives home when every reachable cell holds something known to be too heavy', () => {
     const knowledge = new Knowledge();
-    ZONE_CELLS[0].forEach((cell, index) => {
-      knowledge.noteCast(1, cell, NOW - CELL_COOLDOWN_SECONDS + 600 + index);
-    });
-    expect(decide(situation({ player: atLake(1), knowledge }))).toEqual({
-      kind: 'wait',
-      until: NOW + 600,
-      reason: 'cooldown',
-    });
-    // With coins in the hold, ten minutes is too long: the bot drives back and sells.
-    const loaded = secret({ cargoValue: [5n, 0n, 0n, 0n] });
-    expect(decide(situation({ player: atLake(1), knowledge, secret: loaded }))).toMatchObject({
+    for (const cell of ZONE_CELLS[0]) {
+      knowledge.learnCast({
+        lakeId: 1,
+        cell,
+        at: NOW,
+        recordId: 1n,
+        vehicleClass: 1,
+        capacityGrams: 2_000,
+        result: CAST_RESULT.stuckImmovable + HOOKED_RESULT_FLAG,
+        outcomeWord: 0n,
+      });
+    }
+    expect(decide(situation({ player: atLake(1), knowledge }))).toMatchObject({
       kind: 'travel',
       destination: 0,
     });
@@ -357,7 +366,7 @@ describe('pickCell', () => {
 
   it('only picks cells the cable reaches', () => {
     for (const salt of [0, 1, 5, 99]) {
-      const pick = pickCell(1, capacity, 1, new Knowledge().lake(1), NOW, salt);
+      const pick = pickCell(1, capacity, 1, new Knowledge().lake(1), salt);
       if (pick.kind !== 'cell') throw new Error('Expected a cell.');
       expect(cellZone(pick.cell)).toBe(0);
     }
@@ -365,28 +374,26 @@ describe('pickCell', () => {
 
   it('spreads wallets over equally good cells', () => {
     const lake = new Knowledge().lake(1);
-    const first = pickCell(1, capacity, 1, lake, NOW, 0);
-    const second = pickCell(1, capacity, 1, lake, NOW, 1);
+    const first = pickCell(1, capacity, 1, lake, 0);
+    const second = pickCell(1, capacity, 1, lake, 1);
     expect(first).not.toEqual(second);
   });
 
-  it('skips murky cells and cells known to hold something too heavy', () => {
+  it('skips cells known to hold something too heavy, never a cell just cast', () => {
     const knowledge = new Knowledge();
-    const [murky, heavy, next] = ZONE_CELLS[0];
-    if (murky === undefined || heavy === undefined || next === undefined)
-      throw new Error('No cells.');
-    knowledge.noteCast(1, murky, NOW - 10);
+    const [heavy, next] = ZONE_CELLS[0];
+    if (heavy === undefined || next === undefined) throw new Error('No cells.');
     knowledge.learnCast({
       lakeId: 1,
       cell: heavy,
-      at: NOW - CELL_COOLDOWN_SECONDS,
+      at: NOW,
       recordId: 1n,
       vehicleClass: 1,
       capacityGrams: capacity,
-      result: CAST_RESULT.stuckHeavy,
+      result: CAST_RESULT.stuckHeavy + HOOKED_RESULT_FLAG,
       outcomeWord: 0n,
     });
-    expect(pickCell(1, capacity, 1, knowledge.lake(1), NOW, 0)).toEqual({
+    expect(pickCell(1, capacity, 1, knowledge.lake(1), 0)).toEqual({
       kind: 'cell',
       cell: next,
     });
@@ -398,19 +405,19 @@ describe('pickCell', () => {
     knowledge.learnCast({
       lakeId: 1,
       cell: stuckCell,
-      at: NOW - CELL_COOLDOWN_SECONDS,
+      at: NOW,
       recordId: 1n,
       vehicleClass: 1,
       capacityGrams: magnetCapacityGrams(1, 2),
-      result: CAST_RESULT.stuckAlmost,
+      result: CAST_RESULT.stuckAlmost + HOOKED_RESULT_FLAG,
       outcomeWord: 0n,
     });
     // Almost with 3.5 kg means at most 7 kg: the 5 kg rope is not enough, the 10 kg winch is.
-    expect(pickCell(1, capacity, 1, knowledge.lake(1), NOW, 0)).not.toEqual({
+    expect(pickCell(1, capacity, 1, knowledge.lake(1), 0)).not.toEqual({
       kind: 'cell',
       cell: stuckCell,
     });
-    expect(pickCell(1, magnetCapacityGrams(2, 1), 1, knowledge.lake(1), NOW, 0)).toEqual({
+    expect(pickCell(1, magnetCapacityGrams(2, 1), 1, knowledge.lake(1), 0)).toEqual({
       kind: 'cell',
       cell: stuckCell,
     });
@@ -418,18 +425,26 @@ describe('pickCell', () => {
     const treasure = new Knowledge();
     const deepCell = ZONE_CELLS[2][3] ?? 0;
     treasure.mapPlaced(1, deepCell);
-    expect(pickCell(1, capacity, 3, treasure.lake(1), NOW, 0)).toEqual({
+    expect(pickCell(1, capacity, 3, treasure.lake(1), 0)).toEqual({
       kind: 'cell',
       cell: deepCell,
     });
   });
 
-  it('tells when the next cell clears once every cell is murky', () => {
+  it('picks nothing once every reachable cell is known to be too heavy', () => {
     const knowledge = new Knowledge();
-    for (const cell of ZONE_CELLS[0]) knowledge.noteCast(1, cell, NOW - 100);
-    expect(pickCell(1, capacity, 1, knowledge.lake(1), NOW, 0)).toEqual({
-      kind: 'none',
-      readyAt: NOW - 100 + CELL_COOLDOWN_SECONDS,
-    });
+    for (const cell of ZONE_CELLS[0]) {
+      knowledge.learnCast({
+        lakeId: 1,
+        cell,
+        at: NOW,
+        recordId: 1n,
+        vehicleClass: 1,
+        capacityGrams: capacity,
+        result: CAST_RESULT.stuckImmovable + HOOKED_RESULT_FLAG,
+        outcomeWord: 0n,
+      });
+    }
+    expect(pickCell(1, capacity, 1, knowledge.lake(1), 0)).toEqual({ kind: 'none' });
   });
 });

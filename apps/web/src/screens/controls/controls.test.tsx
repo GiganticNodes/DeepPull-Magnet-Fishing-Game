@@ -103,10 +103,10 @@ describe('TouchControls', () => {
 
     useShoreStore.setState({
       focus: { lakeId: 2, atSpot: false },
-      labels: { 2: 'Fish here (36 s to set up)' },
+      labels: { 2: 'Fish here (ready in 36 s)' },
     });
     render(<TouchControls />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fish here (36 s to set up)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fish here (ready in 36 s)' }));
     handleKeyDown(new KeyboardEvent('keydown', { code: 'KeyT' }), DEFAULT_BINDINGS);
     expect(fired).toEqual(['ready', 'ready']);
     cleanup();

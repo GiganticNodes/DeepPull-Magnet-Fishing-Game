@@ -1,6 +1,5 @@
 import { isEmptyHandle, type HandleDecryption } from '@deeppull/fhe-client/node';
 import {
-  CELL_COOLDOWN_SECONDS,
   isLakeId,
   isToolClass,
   lakeById,
@@ -75,7 +74,7 @@ const NO_SECRET: SecretFacts = {
 };
 
 /** Reverts that only say the bot came a moment too early: it waits and decides again. */
-const TIMING_REVERTS = new Set(['NotArrived', 'CastTooSoon', 'CellCoolingDown', 'NoScanCharge']);
+const TIMING_REVERTS = new Set(['NotArrived', 'CastTooSoon', 'NoScanCharge']);
 
 /** Reverts of an opening that mean the record is not in a hold or not openable any more. */
 const UNOPENABLE_REVERTS = new Set(['RecordSold', 'AlreadyOpened', 'UnknownRecord']);
@@ -321,7 +320,7 @@ export class WalletBot {
         return;
       }
       case 'cast':
-        await this.cast(action.cell, action.toolClass, player, situation.now);
+        await this.cast(action.cell, action.toolClass, player);
         return;
       case 'open': {
         const receipt = await this.game.send('openContainer', [action.recordId]);
@@ -364,22 +363,9 @@ export class WalletBot {
     await this.options.clock.waitUntil(until, signal);
   }
 
-  private async cast(
-    cell: number,
-    toolClass: PlayerFacts['vehicleClass'],
-    player: PlayerFacts,
-    now: number,
-  ) {
+  private async cast(cell: number, toolClass: PlayerFacts['vehicleClass'], player: PlayerFacts) {
     const lakeId = this.lakeOf(player);
     const lake = lakeById(lakeId);
-    // The bot's memory of the cooldowns can be old: in the shared lake anyone may have cast
-    // here, and after a restart the memory is empty. The chain has the last word.
-    const lastCastAt = await this.game.cellLastCastAt(lakeId, cell, lake.shared);
-    if (lastCastAt !== undefined) {
-      this.knowledge.noteCast(lakeId, cell, lastCastAt);
-      if (now < lastCastAt + CELL_COOLDOWN_SECONDS) return;
-    }
-
     const receipt = await this.game.send('cast', [cell, toolClass]);
     const recordId = castRecordId(receipt);
     const record = await this.readRecord(recordId);
@@ -523,13 +509,6 @@ export class WalletBot {
     }
     if (TIMING_REVERTS.has(revert.name)) {
       const readyAt = Number(revert.args[0] ?? 0n);
-      if (revert.name === 'CellCoolingDown' && action?.kind === 'cast') {
-        const player = parsePlayer(await this.game.player());
-        if (player !== undefined && isLakeId(player.location)) {
-          this.knowledge.noteCooling(player.location, action.cell, readyAt);
-        }
-        return undefined;
-      }
       const now = await this.options.clock.now();
       if (readyAt > now) await this.wait(readyAt, 'interval', now, signal);
       return undefined;

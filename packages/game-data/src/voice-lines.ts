@@ -31,9 +31,14 @@ const SPEAKER_PREFIX: Readonly<Record<CharacterId, string>> = {
 /**
  * Ids of lines that were cut from the dialogue. They are never given to another line, so an old
  * recording can never play under a new subtitle. `vo-mer-idle-3` spoke about lake permits, retired
- * with them (ADR 0014).
+ * with them (ADR 0014). `vo-ang-tip-cooldown` and `vo-tut-first-casts-3` spoke about murky cells,
+ * retired with the cell cooldown (ADR 0015).
  */
-export const RETIRED_VOICE_IDS: ReadonlySet<string> = new Set(['vo-mer-idle-3']);
+export const RETIRED_VOICE_IDS: ReadonlySet<string> = new Set([
+  'vo-mer-idle-3',
+  'vo-ang-tip-cooldown',
+  'vo-tut-first-casts-3',
+]);
 
 /** The family names in voice ids (`bombKit` becomes `bomb-kit`). */
 function kebab(name: string): string {

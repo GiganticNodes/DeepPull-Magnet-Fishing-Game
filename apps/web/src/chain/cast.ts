@@ -1,3 +1,4 @@
+import { decodeCastResult, isCastResultCode } from '@deeppull/game-data';
 import { zeroHash, type Hex, type TransactionReceipt } from 'viem';
 
 import { CAST_ACTION, castView, type CastView } from '../systems/fishing-flow.ts';
@@ -47,6 +48,8 @@ export interface CastSteps {
 export interface CastReveal {
   readonly recordId: bigint;
   readonly view: CastView;
+  /** True when the magnet hooked the object lying in the cell, false for a drifter (ADR 0015). */
+  readonly hooked: boolean;
 }
 
 export function castAndReveal(
@@ -75,8 +78,11 @@ export function castAndReveal(
       if (result === undefined || outcome === undefined) {
         throw new Error('The cast record could not be decrypted.');
       }
-      const view = castView(Number(result), outcome, record.capacityGrams, steps.bombKit);
-      return { recordId, view };
+      const code = Number(result);
+      if (!isCastResultCode(code)) throw new RangeError('The cast result is not a result code.');
+      const { result: decoded, hooked } = decodeCastResult(code);
+      const view = castView(decoded, outcome, record.capacityGrams, steps.bombKit);
+      return { recordId, view, hooked };
     },
     describeFailure: steps.describeFailure,
   });

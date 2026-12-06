@@ -111,14 +111,14 @@ void describe('metal detector', async function () {
   });
 
   void it('clips the window at the grid edge and generates the cells it reads', async function () {
-    assert.deepEqual(await game.read.cellStatus([player, 1, 13]), [false, 0n]);
+    assert.equal(await game.read.cellStatus([player, 1, 13]), false);
     await scan(0);
     const { record } = await lastScan();
     // Corner cell (0, 0): the cells 0, 1, 12, and 13.
     assert.equal(record.signals.length, 4);
     const rolls: number[] = [];
     for (const cellIndex of [0, 1, 12, 13]) {
-      assert.deepEqual(await game.read.cellStatus([player, 1, cellIndex]), [true, 0n]);
+      assert.equal(await game.read.cellStatus([player, 1, cellIndex]), true);
       const handle = await game.read.cellRollOf([player, 1, cellIndex]);
       // Nobody may decrypt a cell roll, the scanning player included.
       await assert.rejects(fhevm.helpers.decryptUint16({ euint16: handle, ...asPlayer }));
@@ -205,8 +205,8 @@ void describe('metal detector', async function () {
     await scan(0);
     const { record } = await lastScan();
     assert.equal((await signalsOf(record.signals))[0], 2);
-    assert.deepEqual(await game.read.cellStatus([zeroAddress, 4, 13]), [true, 0n]);
-    assert.deepEqual(await game.read.cellStatus([player, 4, 13]), [false, 0n]);
+    assert.equal(await game.read.cellStatus([zeroAddress, 4, 13]), true);
+    assert.equal(await game.read.cellStatus([player, 4, 13]), false);
   });
 
   void it('is blocked while the game is paused', async function () {

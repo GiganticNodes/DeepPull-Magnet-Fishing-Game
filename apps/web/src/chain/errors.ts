@@ -49,10 +49,6 @@ const REVERT_WORDING: Readonly<Record<string, Wording>> = {
     message: 'Your cable does not reach this part of the lake.',
     hint: 'Buy a longer cable at the workshop.',
   },
-  CellCoolingDown: {
-    message: 'The water at this spot is still murky.',
-    hint: 'Cast at another cell, or wait for the cooldown.',
-  },
   CastTooSoon: { message: 'The line is still coming in.', hint: 'Cast again in a moment.' },
   NotInTown: { message: 'You have to be in Town for this.' },
   PurchasePending: { message: 'Your last purchase is still being checked.' },

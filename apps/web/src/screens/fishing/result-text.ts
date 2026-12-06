@@ -21,11 +21,20 @@ const STRAIN_TITLE = {
   immovable: 'Stuck: immovable',
 } as const;
 
-/** What a decrypted cast says to the player who made it. */
-export function resultText(view: CastView): ResultText {
+/**
+ * What a decrypted cast says to the player who made it.
+ *
+ * @param hooked False when the magnet met a drifter rather than the object lying in the cell
+ *   (ADR 0015). An empty or stuck drifter reads differently: it tells nothing about the cell.
+ */
+export function resultText(view: CastView, hooked: boolean): ResultText {
   switch (view.kind) {
     case 'empty':
-      return { title: 'Nothing here', detail: 'The magnet came up empty.', tier: undefined };
+      return {
+        title: hooked ? 'Nothing here' : 'Nothing this time',
+        detail: 'The magnet came up empty.',
+        tier: undefined,
+      };
     case 'cargoFull':
       return {
         title: 'Cargo full',
@@ -59,6 +68,17 @@ export function resultText(view: CastView): ResultText {
           };
     case 'stuck': {
       const above = formatWeight(view.bound.aboveGrams);
+      if (!hooked) {
+        const weight =
+          view.bound.atMostGrams === undefined
+            ? `more than ${above}`
+            : `${above} to ${formatWeight(view.bound.atMostGrams)}`;
+        return {
+          title: 'It drifted off',
+          detail: `Something drifting past, ${weight}, slipped off the magnet.`,
+          tier: undefined,
+        };
+      }
       return {
         title: STRAIN_TITLE[view.strain],
         detail:

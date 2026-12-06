@@ -1,13 +1,11 @@
-import { CELL_COOLDOWN_SECONDS, GRID_SIZE } from '@deeppull/game-data';
+import { GRID_SIZE } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
 import { MARK_REACH, cellMark, marksAround, withScanWindow, type MarkFacts } from './aim-marks.ts';
 
-const NOW = 50_000;
-
 function facts(overrides: Partial<MarkFacts> = {}): MarkFacts {
-  return { cooldowns: new Map(), knowledge: new Map(), cableLevel: 1, now: NOW, ...overrides };
+  return { knowledge: new Map(), cableLevel: 1, ...overrides };
 }
 
 const stuck: CellKnowledge = {
@@ -55,12 +53,8 @@ describe('the marks near the aim', () => {
     expect(cellMark(6, known)).toBe('open');
   });
 
-  it('shows murk and the zones the cable does not reach', () => {
-    const cooldowns = new Map([[0, NOW - 10]]);
-    expect(cellMark(0, facts({ cooldowns }))).toBe('murky');
-    expect(cellMark(0, facts({ cooldowns: new Map([[0, NOW - CELL_COOLDOWN_SECONDS]]) }))).toBe(
-      'open',
-    );
+  it('shows the zones the cable does not reach, and no murk after a cast (ADR 0015)', () => {
+    expect(cellMark(0, facts())).toBe('open');
     expect(cellMark(5 * GRID_SIZE + 5, facts())).toBe('outOfReach');
     expect(cellMark(5 * GRID_SIZE + 5, facts({ cableLevel: 3 }))).toBe('open');
   });

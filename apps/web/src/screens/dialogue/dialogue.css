@@ -115,6 +115,45 @@
   text-align: center;
 }
 
+/*
+ * The fish prompt while the chain's minimum travel time runs (bug 132): dimmed, with its
+ * countdown, and a short sideways nudge when pressed too early.
+ */
+.dp-prompt--waiting {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.dp-prompt--nudged {
+  animation: dp-prompt-nudge 420ms var(--dp-ease-out);
+}
+
+@keyframes dp-prompt-nudge {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+
+  25% {
+    translate: -4px 0;
+  }
+
+  50% {
+    translate: 4px 0;
+  }
+
+  75% {
+    translate: -2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-prompt--nudged {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
 /* A gamepad button (A, LB): a rounded cap, so it never reads as a keyboard key. */
 .dp-prompt__key--pad {
   border-radius: 999px;

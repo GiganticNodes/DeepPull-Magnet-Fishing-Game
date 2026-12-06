@@ -192,7 +192,9 @@ interface Tally {
 
 function tallyOf(input: BadgeInput): Tally {
   const readings = readingsOf(input.scans);
-  const lastCast = new Map<string, OwnRecord>();
+  // The latest own cast at each cell that hooked the object lying there. A drifter neither ends
+  // nor starts the story of a cell (ADR 0015).
+  const lastHooked = new Map<string, OwnRecord>();
   let caught = 0;
   let junk = 0;
   let safesOpened = 0;
@@ -209,8 +211,8 @@ function tallyOf(input: BadgeInput): Tally {
     if (!nightCast && isNightAt(record.timestamp)) nightCast = true;
     if (!rainCast && isRainingAt(record.timestamp)) rainCast = true;
     const key = cellKey(record.lakeId, record.cell);
-    const previous = lastCast.get(key);
-    lastCast.set(key, record);
+    const previous = lastHooked.get(key);
+    if (record.hooked) lastHooked.set(key, record);
 
     if (record.result === CAST_RESULT.hazard) {
       if (input.bombKitSince !== undefined && record.timestamp >= input.bombKitSince) defused += 1;
@@ -229,10 +231,13 @@ function tallyOf(input: BadgeInput): Tally {
       if (held.content?.tier === TIER.legendary) legendary = true;
     }
 
+    // A drifter is not the object of the cell: a stuck one or a signal never pointed at it.
+    if (!record.hooked) continue;
+
     // The previous own cast at this cell was stuck: the object came up on a later try.
     if (previous !== undefined && isStuckResult(previous.result)) secondTry = true;
 
-    // A Valuable reading counts for the first own cast at the cell after the scan only.
+    // A Valuable reading counts for the first own hooked cast at the cell after the scan only.
     const reading = readingAt(readings.get(key), record.timestamp);
     if (
       reading?.value === DETECTOR_SIGNAL.valuable &&

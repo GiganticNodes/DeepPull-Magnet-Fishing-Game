@@ -1,6 +1,5 @@
 import { ZONE_CELLS, castOutcome, reachableZones, roundTripRate } from '@deeppull/economy-sim';
 import {
-  CELL_COOLDOWN_SECONDS,
   FUEL_PRICE_PER_UNIT,
   LAKE_IDS,
   MIN_CAST_INTERVAL_SECONDS,
@@ -34,13 +33,13 @@ import { nextPurchase, priceOf } from './targets.ts';
  * The policy of the demo bot: given everything the wallet knows, the next move along its plan.
  * It plays like the simulated player of `tools/economy-sim` (PRD 9.2): buy the plan in order,
  * fish the lake with the best estimated income with the strongest tool allowed there, cast the
- * best cell off cooldown, come back to stuck cells once the tool is strong enough, open caught
- * containers at once, and drive back to sell when the hold is full or the next purchase is
- * affordable.
+ * best cell (cells have no cooldown, ADR 0015), come back to stuck cells once the tool is strong
+ * enough, open caught containers at once, and drive back to sell when the hold is full or the
+ * next purchase is affordable.
  *
- * It obeys the public rules of the contract like a player: it waits for the arrival, for the
- * minimum interval between casts, and for the cell cooldown instead of sending a transaction
- * that would revert, and it never sets off without the fuel for the way back. The contract
+ * It obeys the public rules of the contract like a player: it waits for the arrival and for the
+ * minimum interval between casts instead of sending a transaction that would revert, and it
+ * never sets off without the fuel for the way back. The contract
  * enforces every rule; the policy only keeps the bot from asking for what the contract refuses.
  */
 
@@ -50,14 +49,12 @@ export const BOT_ASSUMPTIONS = {
   townSeconds: 30,
   /** A fishing session is rated as at most this many minutes long. */
   maxFillMinutes: 25,
-  /** With coins in the hold, the bot leaves when no cell comes off cooldown within this. */
-  maxWaitSeconds: 240,
   /** The bot looks again after this many seconds while the game is paused. */
   pausePollSeconds: 60,
 } as const;
 
 /** Why the bot waits. Every reason is a public rule of the contract or of the season. */
-export type WaitReason = 'seasonStart' | 'paused' | 'arrival' | 'interval' | 'cooldown';
+export type WaitReason = 'seasonStart' | 'paused' | 'arrival' | 'interval';
 
 /** One move of the bot. */
 export type BotAction =
@@ -127,37 +124,27 @@ export function bestTool(player: PlayerFacts, lakeId: LakeId): ToolClass | undef
 }
 
 /** The best cell to cast, or when none is castable now, when the next one will be. */
-export type CellPick =
-  | { readonly kind: 'cell'; readonly cell: number }
-  | { readonly kind: 'none'; readonly readyAt: number | undefined };
+export type CellPick = { readonly kind: 'cell'; readonly cell: number } | { readonly kind: 'none' };
 
 /**
- * The cell with the highest expected coins that the cable reaches and that is off cooldown.
- * Cells known to hold something the tool lifts (a stuck object that fits now, a treasure map
- * find) come first; cells known to hold something too heavy are skipped.
+ * The cell with the highest expected coins that the cable reaches. Cells known to hold something
+ * the tool lifts (a stuck object that fits now, a treasure map find) come first; cells known to
+ * hold something too heavy are skipped. A cell has no cooldown (ADR 0015).
  */
 export function pickCell(
   lakeId: LakeId,
   capacityGrams: number,
   cableLevel: PlayerFacts['cableLevel'],
   lake: LakeView,
-  now: number,
   salt: number,
 ): CellPick {
   let best: number[] = [];
   let bestValue = 0;
-  let readyAt: number | undefined;
   for (const zone of reachableZones(cableLevel)) {
     const zoneValue = castOutcome(lakeId, zone, capacityGrams).coins;
     for (const cell of ZONE_CELLS[zone]) {
       const note = lake.notes.get(cell);
       if (note?.liftableFrom !== undefined && note.liftableFrom > capacityGrams) continue;
-      const lastCastAt = lake.lastCastAt.get(cell);
-      if (lastCastAt !== undefined && now < lastCastAt + CELL_COOLDOWN_SECONDS) {
-        const ready = lastCastAt + CELL_COOLDOWN_SECONDS;
-        if (readyAt === undefined || ready < readyAt) readyAt = ready;
-        continue;
-      }
       const known = note?.treasure === true || note?.liftableFrom !== undefined;
       const value = known ? KNOWN_FIND_VALUE : zoneValue;
       if (value > bestValue) {
@@ -169,7 +156,7 @@ export function pickCell(
     }
   }
   const cell = best[salt % Math.max(1, best.length)];
-  return cell === undefined ? { kind: 'none', readyAt } : { kind: 'cell', cell };
+  return cell === undefined ? { kind: 'none' } : { kind: 'cell', cell };
 }
 
 /** A trip from Town to a lake, and the fuel to buy before it. */
@@ -218,18 +205,14 @@ export function chooseTrip(player: PlayerFacts, coins: bigint): TripChoice {
 }
 
 /**
- * Where to use a treasure map: the best cell of the deepest zone the cable reaches that is off
- * cooldown and holds nothing the bot knows of, so the find can be cast right after.
+ * Where to use a treasure map: the first cell of the deepest zone the cable reaches that holds
+ * nothing the bot knows of, so the find can be cast right after.
  */
-function treasureCell(lake: LakeView, cableLevel: PlayerFacts['cableLevel'], now: number) {
+function treasureCell(lake: LakeView, cableLevel: PlayerFacts['cableLevel']) {
   const zones = reachableZones(cableLevel);
   const deepest = zones.at(-1);
   if (deepest === undefined) return undefined;
-  return ZONE_CELLS[deepest].find((cell) => {
-    const lastCastAt = lake.lastCastAt.get(cell);
-    const cooling = lastCastAt !== undefined && now < lastCastAt + CELL_COOLDOWN_SECONDS;
-    return !cooling && !lake.notes.has(cell);
-  });
+  return ZONE_CELLS[deepest].find((cell) => !lake.notes.has(cell));
 }
 
 function inTown(situation: Situation, player: PlayerFacts): BotAction {
@@ -272,7 +255,7 @@ function atLake(situation: Situation, player: PlayerFacts, lakeId: LakeId): BotA
   const lake = situation.knowledge.lake(lakeId);
 
   if (secret.maps > 0n && !lakeById(lakeId).shared) {
-    const cell = treasureCell(lake, player.cableLevel, now);
+    const cell = treasureCell(lake, player.cableLevel);
     if (cell !== undefined) return { kind: 'useMap', cell };
   }
 
@@ -281,7 +264,6 @@ function atLake(situation: Situation, player: PlayerFacts, lakeId: LakeId): BotA
     capacityOf(player, toolClass),
     player.cableLevel,
     lake,
-    now,
     situation.salt,
   );
   if (pick.kind === 'cell') {
@@ -291,13 +273,7 @@ function atLake(situation: Situation, player: PlayerFacts, lakeId: LakeId): BotA
     }
     return { kind: 'cast', cell: pick.cell, toolClass };
   }
-  // Every cell is murky. Wait when it clears soon, or when there is nothing to sell anyway.
-  if (
-    pick.readyAt !== undefined &&
-    (cargoValue === 0n || pick.readyAt - now <= BOT_ASSUMPTIONS.maxWaitSeconds)
-  ) {
-    return wait(pick.readyAt, 'cooldown');
-  }
+  // Every reachable cell holds something known to be too heavy: sell and upgrade.
   return home;
 }
 

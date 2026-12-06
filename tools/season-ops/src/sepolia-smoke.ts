@@ -17,7 +17,7 @@ import {
   LOCATIONS,
   MIN_CAST_INTERVAL_SECONDS,
   forClass,
-  isCastResult,
+  decodeCastResult,
   shopItemBySku,
   unpackOutcomeWord,
 } from '@deeppull/game-data';
@@ -44,18 +44,16 @@ import {
 } from './options.ts';
 import { count, describeError, runScript } from './output.ts';
 import {
-  SHORE_CELLS,
   SMOKE_LAKE,
   SMOKE_TOOL,
   SMOKE_VEHICLE,
   TOWN_ID,
   gasMoney,
+  cellForCast,
   isContainerCode,
   missingResults,
-  pickCell,
   purchaseCandidates,
   tallyResult,
-  type CellState,
   type ResultTally,
 } from './smoke-plan.ts';
 import {
@@ -99,7 +97,7 @@ const SESSION_RENEW_MARGIN_SECONDS = 60 * 60;
 const GAS_MONEY_TRANSACTIONS = 4;
 
 /** Contract errors that only mean "not yet": the script waits a moment and asks again. */
-const WAIT_ERRORS = new Set(['NotArrived', 'CastTooSoon', 'CellCoolingDown']);
+const WAIT_ERRORS = new Set(['NotArrived', 'CastTooSoon']);
 const WAIT_ATTEMPTS = 20;
 const WAIT_SECONDS = 3;
 
@@ -327,24 +325,9 @@ class SmokeRun {
     await this.waitUntil(arrival);
   }
 
-  /** The state of every shore cell of the player's Village Pond lakebed. */
-  async shoreCells(): Promise<CellState[]> {
-    const cells: CellState[] = [];
-    for (const cell of SHORE_CELLS) {
-      const [generated, lastCastAt] = await this.season.read('cellStatus', [
-        this.wallet.address,
-        SMOKE_LAKE,
-        cell,
-      ]);
-      cells.push({ cell, generated, lastCastAt: Number(lastCastAt) });
-    }
-    return cells;
-  }
-
   /** Casts until every result appeared or the budget is spent; then opens one record. */
   async castAndOpen(): Promise<void> {
     await this.goTo(SMOKE_LAKE);
-    const cells = await this.shoreCells();
     const interval = forClass(MIN_CAST_INTERVAL_SECONDS, SMOKE_TOOL);
     let lastCastAt = Number((await this.profile()).lastCastAt);
     let container: bigint | undefined;
@@ -353,13 +336,12 @@ class SmokeRun {
 
     for (let cast = 1; cast <= this.options.casts; cast += 1) {
       if (missingResults(this.results).length === 0) break;
-      const pick = pickCell(cells, await this.season.nextBlockTime());
-      const intervalEnd = lastCastAt === 0 ? 0 : lastCastAt + interval;
-      await this.waitUntil(Math.max(pick.readyAt, intervalEnd));
+      const cell = cellForCast(cast);
+      await this.waitUntil(lastCastAt === 0 ? 0 : lastCastAt + interval);
       await this.ensureGasMoney();
 
       const started = performance.now();
-      const prepared = await this.prepareMove('cast', [pick.cell, SMOKE_TOOL]);
+      const prepared = await this.prepareMove('cast', [cell, SMOKE_TOOL]);
       const hash = await this.season.send(prepared);
       const sent = performance.now();
       const receipt = await this.season.mined(hash);
@@ -385,19 +367,17 @@ class SmokeRun {
         decryptMs: decrypted - minedAt,
       });
       this.results = tallyResult(this.results, resultCode);
-      const result = Number(resultCode);
+      const { result, hooked } = decodeCastResult(Number(resultCode));
       lastCastAt = Number(record.timestamp);
-      const index = cells.findIndex((state) => state.cell === pick.cell);
-      cells[index] = { cell: pick.cell, generated: true, lastCastAt };
 
       first ??= recordId;
       if (result === CAST_RESULT.caught) {
         caught ??= recordId;
         if (isContainerCode(unpackOutcomeWord(outcome).code)) container ??= recordId;
       }
-      const label = isCastResult(result) ? RESULT_LABEL[result] : 'unknown';
+      const label = `${RESULT_LABEL[result]}${hooked ? '' : ' (drifter)'}`;
       this.log(
-        `Cast ${cast} of ${this.options.casts} at cell ${pick.cell}: ${label}. ${hash}, gas ${count(receipt.gasUsed)}. Send ${seconds(sent - started)}, mine ${seconds(minedAt - sent)}, decrypt ${seconds(decrypted - minedAt)}.`,
+        `Cast ${cast} of ${this.options.casts} at cell ${cell}: ${label}. ${hash}, gas ${count(receipt.gasUsed)}. Send ${seconds(sent - started)}, mine ${seconds(minedAt - sent)}, decrypt ${seconds(decrypted - minedAt)}.`,
       );
     }
 

@@ -8,8 +8,6 @@ export interface CellFacts {
   readonly cell: number;
   readonly zone: Zone;
   readonly reachable: boolean;
-  /** Seconds the cell stays murky. 0 when it is clear. */
-  readonly murkySeconds: number;
   readonly knowledge: CellKnowledge | undefined;
   /** The current chain time, for the age of a signal. */
   readonly now: number;
@@ -41,11 +39,10 @@ export function knowledgeText(knowledge: CellKnowledge | undefined, now: number)
   return parts;
 }
 
-/** The full label of a cell: name, zone, reach, murk, and what the player knows. */
+/** The full label of a cell: name, zone, reach, and what the player knows. */
 export function cellLabel(facts: CellFacts): string {
   const parts = [formatCell(facts.cell), facts.zone.name];
   if (!facts.reachable) parts.push('out of reach');
-  else if (facts.murkySeconds > 0) parts.push(`murky for ${formatDuration(facts.murkySeconds)}`);
   parts.push(...knowledgeText(facts.knowledge, facts.now));
   return parts.join(', ');
 }

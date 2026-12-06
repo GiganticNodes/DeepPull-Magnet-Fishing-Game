@@ -11,7 +11,7 @@ import { forwardOf, headingOf, type Place, type Pose } from '../world-layout.ts'
  * on the near side. The cell index is `row * GRID_SIZE + column` (`cellIndex(column, row)`).
  *
  * Pure presentation: the landing point only chooses the cell the `cast` transaction names. The
- * contract checks the cell's zone against the cable, its cooldown, and the interval; nothing
+ * contract checks the cell's zone against the cable, and the interval; nothing
  * here decides an outcome.
  */
 

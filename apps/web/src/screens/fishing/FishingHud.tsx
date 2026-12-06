@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
 import { useChainNow } from '../../chain/use-chain-now.ts';
-import { formatDuration } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -39,39 +38,33 @@ const RESULT_MS = 6_000;
 const TICK_MS = 200;
 
 /**
- * The few words and marks of fishing in the world (a minimal HUD): the "setting up your gear"
- * wait of a trip started at the shore, then while fishing one line of key hints, one line about
- * the aimed water, the throw's power arc, the magnets to choose from, the detector and maps
- * behind a small button, and the result of a cast as a small toast. The water stays in view.
+ * The few words and marks of fishing in the world (a minimal HUD): the wait of a trip to Town
+ * started at a counter, then while fishing one line of key hints, one line about the aimed
+ * water, the throw's power arc, the magnets to choose from, the detector and maps behind a small
+ * button, and the result of a cast as a small toast. The water stays in view.
  */
 export function FishingHud() {
   const lakeId = useFishingStore((state) => state.lakeId);
   return (
     <>
-      <SetupWait />
+      <TownWait />
       <Notice />
       {lakeId === undefined ? null : <FishingLines />}
     </>
   );
 }
 
-/** The wait while the gear is set up after a trip started at the shore, or a trip to Town. */
-function SetupWait() {
+/**
+ * The wait of a trip to Town started at a counter: the counters open on arrival. A trip started
+ * at a lake's shore shows no banner: its fish prompt counts down instead (bug 132).
+ */
+function TownWait() {
   const hereTrip = useWorldStore((state) => state.hereTrip);
   const now = useChainNow();
-  if (hereTrip === undefined) return null;
-  const left = secondsUntil(hereTrip.arrivalTime, now);
-  // A trip to Town started at a counter: the counters open on arrival.
-  if (hereTrip.to === 0) {
-    return (
-      <p className="dp-fishing-hud__setup" role="status">
-        {townSetupLine(left)}
-      </p>
-    );
-  }
+  if (hereTrip?.to !== 0) return null;
   return (
     <p className="dp-fishing-hud__setup" role="status">
-      {left > 0 ? `Setting up your gear: ${formatDuration(left)}` : 'Setting up your gear'}
+      {townSetupLine(secondsUntil(hereTrip.arrivalTime, now))}
     </p>
   );
 }
@@ -165,7 +158,7 @@ function FishingLines() {
   return (
     <>
       <div className="dp-fishing-hud" aria-label="Fishing">
-        {showResult ? <ResultToast view={cast.view} /> : null}
+        {showResult ? <ResultToast view={cast.view} hooked={cast.hooked ?? true} /> : null}
         {failure === undefined ? null : (
           <p className="dp-fishing-hud__line dp-fishing-hud__line--error" role="alert">
             {failure.message}
@@ -299,8 +292,8 @@ function PowerArc() {
 }
 
 /** What came up, as a small toast with its picture: the player's own decrypted result. */
-function ResultToast({ view }: { readonly view: CastView }) {
-  const text = resultText(view);
+function ResultToast({ view, hooked }: { readonly view: CastView; readonly hooked: boolean }) {
+  const text = resultText(view, hooked);
   const entry = view.kind === 'caught' || view.kind === 'hazard' ? view.entry : undefined;
   return (
     <div className="dp-fishing-hud__toast" role="status" data-tier={text.tier}>

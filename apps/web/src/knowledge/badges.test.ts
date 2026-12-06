@@ -56,6 +56,7 @@ function record(
     opened: false,
     exhibitState: 0,
     result,
+    hooked: true,
     outcome: lifted ? wordOf(code) : 0n,
     contentCode: 0,
     handles: { outcome: HANDLE, contentCode: HANDLE },
@@ -324,6 +325,28 @@ describe('badgesOf', () => {
       expect(badge('secondTry', { records }).earned).toBe(false);
     });
 
+    it('looks past drifters to the object of the cell (ADR 0015)', () => {
+      const records = [
+        record(0, 0, { cell: 7 }, CAST_RESULT.stuckAlmost),
+        record(1, 0, { cell: 7, hooked: false }, CAST_RESULT.empty),
+        record(2, 16, { cell: 7 }),
+      ];
+      expect(badge('secondTry', { records }).earned).toBe(true);
+    });
+
+    it('is not earned by a drifter, nor after a drifter that stuck', () => {
+      const drifterCatch = [
+        record(0, 0, { cell: 7 }, CAST_RESULT.stuckAlmost),
+        record(1, 16, { cell: 7, hooked: false }),
+      ];
+      expect(badge('secondTry', { records: drifterCatch }).earned).toBe(false);
+      const drifterStuck = [
+        record(0, 0, { cell: 7, hooked: false }, CAST_RESULT.stuckAlmost),
+        record(1, 16, { cell: 7 }),
+      ];
+      expect(badge('secondTry', { records: drifterStuck }).earned).toBe(false);
+    });
+
     it('keeps cells of different lakes apart', () => {
       const records = [
         record(0, 0, { cell: 7, lakeId: 2 }, CAST_RESULT.stuckAlmost),
@@ -366,6 +389,14 @@ describe('badgesOf', () => {
       expect(
         badge('signalReader', { scans: [valuable], records: catchesInWindow(10) }).earned,
       ).toBe(true);
+    });
+
+    it('counts no drifter: the signal read the object lying in the cell (ADR 0015)', () => {
+      const drifters = catchesInWindow(10).map((own) => ({ ...own, hooked: false }));
+      expect(badge('signalReader', { scans: [valuable], records: drifters })).toMatchObject({
+        earned: false,
+        progress: { current: 0 },
+      });
     });
 
     it('counts no catch made before the scan', () => {

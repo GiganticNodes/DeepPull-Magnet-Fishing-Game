@@ -12,9 +12,13 @@ import {GameTypes} from "../libraries/GameTypes.sol";
 /// @title Cast resolution
 /// @notice Resolves one cast on an encrypted lakebed cell (PRD 8.4). Runs through delegatecall from
 /// `DeepPullGame`, so storage and ACL ownership stay there.
-/// @dev Constant work: for a given public state (lake, zone, tool, whether the cell exists, whether
-/// the player owns the Bomb Disposal Kit) the same FHE operations run whatever the cell holds.
-/// Every condition on an encrypted value is a select, never a branch.
+/// @dev Every cast draws an encrypted coin: the magnet hooks the object lying in the cell (the
+/// cell roll), or an object drifting through, drawn fresh from the same lake zone table (ADR
+/// 0015). A cell has no cooldown, so casting twice at one cell need not give the same result.
+/// Constant work: for a given public state (lake, zone, tool, whether the cell exists, whether
+/// the player owns the Bomb Disposal Kit) the same FHE operations run whatever the cell holds and
+/// whichever object the magnet meets. Every condition on an encrypted value is a select, never a
+/// branch.
 library CastLogic {
     /// @dev Public facts of the cast, fixed by the checks.
     struct Context {
@@ -27,6 +31,15 @@ library CastLogic {
         uint32 capacity;
         uint32 cargoCapacity;
         bool bombKit;
+    }
+
+    /// @dev The two objects a cast may meet and the coin between them. None of them is stored as
+    /// such: the cell keeps or replaces its roll in `_refill`, the record keeps the roll it used.
+    struct Draw {
+        euint16 resident;
+        euint16 drifter;
+        ebool hooked;
+        euint16 roll;
     }
 
     /// @dev Encrypted values of one resolution. They reach storage only through `_settle`,
@@ -49,16 +62,16 @@ library CastLogic {
     function cast(GameTypes.State storage s, address wallet, uint16 cellIndex, uint8 toolClass) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         Context memory c = _checkPublicRules(player, wallet, cellIndex, toolClass);
-        GameTypes.Cell storage cell = _readyCell(s, c);
+        GameTypes.Cell storage cell = _cellOf(s, c);
         // The cast counters are about to change: keep what they were at the start of the day.
         DayCounters.touch(s, wallet);
 
-        // A cell is generated on first contact. Whether it exists is public.
-        euint16 roll = cell.generated ? cell.roll : FHE.randEuint16();
-        Outcome memory o = _resolve(s, c, roll);
+        Draw memory d = _draw(cell);
+        Outcome memory o = _resolve(s, c, d.roll);
+        o.result = FHE.select(d.hooked, FHE.add(o.result, Catalog.HOOKED_RESULT_FLAG), o.result);
         _settle(s, c, o);
-        _refill(cell, roll, o.removed);
-        _record(s, player, c, roll, o);
+        _refill(cell, d, o.removed);
+        _record(s, player, c, d.roll, o);
     }
 
     /// @dev Public rules of PRD 8.4, steps 2 to 5. They read public state only.
@@ -99,15 +112,22 @@ library CastLogic {
         c.bombKit = player.bombKit;
     }
 
-    /// @dev The target cell, once its cooldown has passed. Private lakes have one lakebed per
-    /// player; the shared lake has one for everybody.
-    function _readyCell(GameTypes.State storage s, Context memory c) private view returns (GameTypes.Cell storage cell) {
+    /// @dev The target cell. Private lakes have one lakebed per player; the shared lake has one for
+    /// everybody. A cell can be cast again at once: only the player's own interval applies.
+    function _cellOf(GameTypes.State storage s, Context memory c) private view returns (GameTypes.Cell storage) {
         address owner = Catalog.isSharedLake(c.lakeId) ? address(0) : c.wallet;
-        cell = s.cells[owner][c.lakeId][c.cellIndex];
-        if (cell.generated) {
-            uint64 readyAt = cell.lastCastAt + Catalog.CELL_COOLDOWN_SECONDS;
-            if (block.timestamp < readyAt) revert IDeepPullGame.CellCoolingDown(readyAt);
-        }
+        return s.cells[owner][c.lakeId][c.cellIndex];
+    }
+
+    /// @dev The object lying in the cell (generated on first contact; whether the cell exists is
+    /// public), a drifting object drawn fresh, and the coin that picks the one the magnet meets.
+    /// All three random values are always drawn. The two rolls come from the same table, so the
+    /// coin never favors a cell: only knowledge of the cell (a scan, a map, a stuck result) does.
+    function _draw(GameTypes.Cell storage cell) private returns (Draw memory d) {
+        d.resident = cell.generated ? cell.roll : FHE.randEuint16();
+        d.drifter = FHE.randEuint16();
+        d.hooked = FHE.lt(FHE.randEuint8(), Catalog.RESIDENT_HOOK_WEIGHT);
+        d.roll = FHE.select(d.hooked, d.resident, d.drifter);
     }
 
     /// @dev Lookup, unpacking, flags, and the result code (PRD 8.4, steps 7 to 10).
@@ -174,13 +194,14 @@ library CastLogic {
         }
     }
 
-    /// @dev Eager refill: the second random value is always drawn, and a select decides whether
-    /// the cell keeps its content. No roll value is reserved to mean anything.
-    function _refill(GameTypes.Cell storage cell, euint16 roll, ebool removed) private {
-        euint16 nextRoll = FHE.select(removed, FHE.randEuint16(), roll);
+    /// @dev Eager refill. When the magnet hooked the object of the cell and it left the lakebed,
+    /// the drifting roll takes its place: it was drawn fresh and this cast did not use it. Any
+    /// other cast leaves the cell as it was: a drifting object that stays down (stuck, or the
+    /// cargo was full) slips away. No roll value is reserved to mean anything.
+    function _refill(GameTypes.Cell storage cell, Draw memory d, ebool removed) private {
+        euint16 nextRoll = FHE.select(FHE.and(d.hooked, removed), d.drifter, d.resident);
         cell.roll = nextRoll;
         cell.generated = true;
-        cell.lastCastAt = uint64(block.timestamp);
         // ACL matrix: a cell roll belongs to the contract and to nobody else, ever.
         FHE.allowThis(nextRoll);
     }
@@ -210,7 +231,8 @@ library CastLogic {
         record.result = o.result;
         record.outcome = outcome;
 
-        // ACL matrix: the roll stays with the contract; result and outcome go to the wallet.
+        // ACL matrix: the roll stays with the contract; result and outcome go to the wallet. The
+        // coin is not stored: the hooked flag in the result is all the player learns of it.
         FHE.allowThis(roll);
         FHE.allowThis(o.result);
         FHE.allow(o.result, c.wallet);

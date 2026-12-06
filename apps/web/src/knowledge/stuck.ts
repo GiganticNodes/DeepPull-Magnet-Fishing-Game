@@ -19,8 +19,9 @@ export interface StuckKnowledge {
 const STRAIN_OF = { 4: 'almost', 5: 'heavy', 6: 'immovable' } as const;
 
 /**
- * The stuck cells of a lake. The latest own cast at a cell decides: a stuck result is kept with
- * its weight bound, any other result clears what was known.
+ * The stuck cells of a lake. The latest own cast that hooked the object lying in a cell decides:
+ * a stuck result is kept with its weight bound, any other result clears what was known. A drifter
+ * says nothing about the cell and leaves its object in place (ADR 0015), so it is skipped.
  *
  * @param liftCapacity The capacity of the strongest magnet the player can use at the lake.
  * @param changes What else changes a cell: casts of other players on the shared lake (they may
@@ -34,7 +35,7 @@ export function stuckCells(
 ): Map<number, StuckKnowledge> {
   const latest = new Map<number, OwnRecord>();
   for (const record of records) {
-    if (record.lakeId === lakeId) latest.set(record.cell, record);
+    if (record.lakeId === lakeId && record.hooked) latest.set(record.cell, record);
   }
 
   const stuck = new Map<number, StuckKnowledge>();

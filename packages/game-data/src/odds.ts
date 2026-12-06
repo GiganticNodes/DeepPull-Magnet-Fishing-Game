@@ -6,6 +6,13 @@ export const WEIGHT_DENOMINATOR = 256;
 /** Number of values of a 16 bit cell roll. Generated tables apportion this many slots. */
 export const ROLL_SLOTS = 65_536;
 
+/**
+ * Chance, out of 256, that a cast hooks the object lying in the cell (PRD 8.4, ADR 0015).
+ * Otherwise the magnet meets an object drifting through, drawn fresh from the same lake zone
+ * table: casting twice at one cell does not have to give the same result.
+ */
+export const RESIDENT_HOOK_WEIGHT = 128;
+
 export interface CategoryWeights {
   readonly empty: number;
   readonly item: number;

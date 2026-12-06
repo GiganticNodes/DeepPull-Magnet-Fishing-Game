@@ -1,6 +1,5 @@
 import {
   CAST_RESULT,
-  CELL_COOLDOWN_SECONDS,
   MIN_CAST_INTERVAL_SECONDS,
   TOOL_CLASSES,
   ZONES,
@@ -74,30 +73,23 @@ export function toolCapacityGrams(
 export type CastBlocker =
   /** The cable does not reach the zone of the cell. */
   | { readonly kind: 'cable'; readonly zone: Zone }
-  /** The cell was cast recently and is still murky. */
-  | { readonly kind: 'cooldown'; readonly readyAt: number }
   /** The line of the last cast is still coming in. */
   | { readonly kind: 'interval'; readonly readyAt: number };
 
 /**
- * The first rule that stops a cast, in the order the contract checks them.
+ * The first rule that stops a cast, in the order the contract checks them. A cell has no wait of
+ * its own: the same cell takes the next cast once the line has settled (ADR 0015).
  *
- * @param cellLastCastAt When the cell was last cast, by anyone who shares its lakebed.
  * @param now The current chain time in seconds.
  */
 export function castBlocker(
   angler: Angler,
   cell: number,
   toolClass: ToolClass,
-  cellLastCastAt: number | undefined,
   now: number,
 ): CastBlocker | undefined {
   const zone = ZONES[cellZone(cell)];
   if (angler.cableLevel < zone.cableLevel) return { kind: 'cable', zone };
-  if (cellLastCastAt !== undefined) {
-    const readyAt = cellLastCastAt + CELL_COOLDOWN_SECONDS;
-    if (now < readyAt) return { kind: 'cooldown', readyAt };
-  }
   if (angler.lastCastAt !== 0n) {
     const readyAt = Number(angler.lastCastAt) + forClass(MIN_CAST_INTERVAL_SECONDS, toolClass);
     if (now < readyAt) return { kind: 'interval', readyAt };
@@ -130,7 +122,7 @@ export type CastView =
 /**
  * Reads a decrypted cast record. The messages of the errors hold no decrypted value.
  *
- * @param result The decrypted result code, 0 to 6.
+ * @param result The decrypted result, 0 to 6, without the hooked flag (`decodeCastResult`).
  * @param outcomeWord The decrypted outcome word: zero unless something left the lakebed.
  * @param capacityGrams The magnet capacity the cast was made with (public in the record).
  * @param bombKit Whether the player owned the Bomb Disposal Kit at the cast.

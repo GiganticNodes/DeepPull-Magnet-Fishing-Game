@@ -19,18 +19,18 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 | `travel` | Starter car, which burns no fuel, to a lake and back | 48,897 to 73,444 | 0.4% |
 | `travel` | Pickup, which burns fuel, to Quarry Lake | 47,268 | 0.3% |
 | `towToTown` | Pickup at Quarry Lake with an empty tank | 366,084 | 2.2% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,281,804 | 49.4% |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 7,626,511 to 8,239,249 | 49.1% |
-| `openContainer` | A caught container, another catch, and a record without an outcome | 3,997,481 to 4,273,973 | 25.5% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,855,413 | 52.8% |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 8,067,128 to 8,620,238 | 51.4% |
+| `openContainer` | A caught container, another catch, and a record without an outcome | 3,917,890 to 4,254,091 | 25.4% |
 | `sellCargo` | Loaded hold, two cargo values | 374,442 | 2.2% |
 | `sellCargo` | Hold not loaded since the last sale | 425,176 | 2.5% |
 | `requestPurchase` | Magnet upgrade, with and without enough coins | 448,185 to 485,147 | 2.9% |
-| `finalizePurchase` | Proof of a paid magnet upgrade | 270,881 | 1.6% |
+| `finalizePurchase` | Proof of a paid magnet upgrade | 270,869 | 1.6% |
 | `finalizePurchase` | Proof of a purchase the coins did not cover | 257,369 | 1.5% |
-| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,360,457 | 26.0% |
-| `scan` | 3 x 3 window over cells touched before | 3,241,579 | 19.3% |
-| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,655,904 | 69.5% |
-| `scan` | 5 x 5 window over cells touched before | 8,602,979 | 51.3% |
+| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,418,148 | 26.3% |
+| `scan` | 3 x 3 window over cells touched before | 3,299,270 | 19.7% |
+| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,456,976 | 68.3% |
+| `scan` | 5 x 5 window over cells touched before | 8,404,051 | 50.1% |
 | `useTreasureMap` | Cell touched before, with and without a map | 603,403 to 621,294 | 3.7% |
 | `claimMission` | A completed mission of the day | 250,788 | 1.5% |
 | `equipCosmetic` | An owned hat into its slot | 42,207 | 0.3% |
@@ -39,7 +39,7 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 | `revealScores` | Two players who sold | 145,439 | 0.9% |
 | `publishScores` | The proven scores of two players | 319,734 | 1.9% |
 | `revealRecords` | A full batch of 40 records | 4,172,875 | 24.9% |
-| `verifyRecord` | A caught item, not opened | 283,319 | 1.7% |
+| `verifyRecord` | A caught item, not opened | 283,356 | 1.7% |
 
 ## Contracts
 
@@ -49,16 +49,16 @@ A deployed contract may hold at most 24,576 bytes of code (EIP-170).
 | --- | --- | --- | --- |
 | `LakeTables` | 4,783 | 19.5% | 1,079,341 |
 | `PlayerLogic` | 6,209 | 25.3% | 1,392,810 |
-| `CastLogic` | 10,379 | 42.2% | 2,295,410 |
+| `CastLogic` | 10,609 | 43.2% | 2,345,049 |
 | `ShopLogic` | 10,040 | 40.9% | 2,222,498 |
-| `ContainerLogic` | 5,464 | 22.2% | 1,234,290 |
+| `ContainerLogic` | 5,464 | 22.2% | 1,234,302 |
 | `LakebedLogic` | 6,051 | 24.6% | 1,361,566 |
 | `TownLogic` | 4,847 | 19.7% | 1,099,591 |
 | `MuseumLogic` | 5,066 | 20.6% | 1,145,933 |
-| `RevealLogic` | 6,364 | 25.9% | 1,428,851 |
-| `DeepPullGame` | 13,179 | 53.6% | 5,758,530 |
+| `RevealLogic` | 6,413 | 26.1% | 1,439,412 |
+| `DeepPullGame` | 13,127 | 53.4% | 5,747,312 |
 
-Deploying one season costs 72,520,571 gas: 19,018,820 for the contracts above and 53,501,751 for the 12 `initLakeZone` transactions.
+Deploying one season costs 72,569,565 gas: 19,067,814 for the contracts above and 53,501,751 for the 12 `initLakeZone` transactions.
 
 ## Gas of a full progression
 
@@ -67,12 +67,12 @@ An estimate for funding session keys and judge wallets. The counts are the media
 | Transaction | Count | Gas each | Gas |
 | --- | --- | --- | --- |
 | `register` | 1 | 390,258 | 390,258 |
-| `cast` | 376 | 8,239,249 | 3,097,957,624 |
-| `openContainer` | 46 | 4,273,973 | 196,602,758 |
-| `travel`, 23 round trips | 46 | 73,444 | 3,378,424 |
-| `sellCargo` | 23 | 374,442 | 8,612,166 |
-| `requestPurchase`, 13 upgrades and 23 fuel purchases | 36 | 485,147 | 17,465,292 |
-| `finalizePurchase` | 36 | 270,881 | 9,751,716 |
-| Total | 564 |  | 3,334,158,238 |
+| `cast` | 359 | 8,620,238 | 3,094,665,442 |
+| `openContainer` | 47 | 4,254,091 | 199,942,277 |
+| `travel`, 22 round trips | 44 | 73,444 | 3,231,536 |
+| `sellCargo` | 22 | 374,442 | 8,237,724 |
+| `requestPurchase`, 13 upgrades and 22 fuel purchases | 35 | 485,147 | 16,980,145 |
+| `finalizePurchase` | 35 | 270,869 | 9,480,415 |
+| Total | 543 |  | 3,332,927,797 |
 
 At a gas price of 1 gwei this is 3.33 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.

@@ -10,7 +10,8 @@ import {
   WEIGHT_DENOMINATOR,
   cellZone,
   containerTableByCode,
-  isCastResult,
+  decodeCastResult,
+  isCastResultCode,
   lookupPlain,
   unpackOutcomeWord,
   type CastResult,
@@ -39,7 +40,7 @@ export interface CheckedRecord {
 export interface RevealedValues {
   /** The 16 bit roll the cast used. */
   readonly roll: number;
-  /** The result code, 0 to 6. */
+  /** The stored result code: 0 to 6, plus 8 when the cast hooked the object in the cell. */
   readonly result: number;
   /** The outcome word: zero unless the cast caught an item or hit a hazard. */
   readonly outcome: bigint;
@@ -66,9 +67,20 @@ const RESULT_NAMES: Readonly<Record<CastResult, string>> = {
   [CAST_RESULT.stuckImmovable]: 'Stuck: immovable',
 };
 
-/** A result code in words. A code the contract never writes is named as unknown. */
-export function resultName(result: number): string {
-  return isCastResult(result) ? RESULT_NAMES[result] : `Unknown result ${result}`;
+/**
+ * A result code in words, without the hooked flag (`magnetMet` names it). A code the contract
+ * never writes is named as unknown.
+ */
+export function resultName(code: number): string {
+  return isCastResultCode(code)
+    ? RESULT_NAMES[decodeCastResult(code).result]
+    : `Unknown result ${code}`;
+}
+
+/** What the magnet met, from the hooked flag of a result code (ADR 0015). */
+export function magnetMet(code: number): string {
+  if (!isCastResultCode(code)) return 'Unknown';
+  return decodeCastResult(code).hooked ? 'The object lying in the cell' : 'A drifter';
 }
 
 /** One result the table allows, with the outcome word that has to go with it. */
@@ -139,14 +151,16 @@ export function checkRecord(record: CheckedRecord, clear: RevealedValues): Recor
   const entry = lookupPlain(record.lakeId, cellZone(record.cell), clear.roll);
   const allowed = allowedResults(entry.word, record.capacityGrams);
   const results = allowed.map((option) => resultName(option.result)).join(' or ');
+  // The hooked flag only says which of the two drawn rolls the cast used; the roll is that one.
+  const result = isCastResultCode(clear.result) ? decodeCastResult(clear.result).result : -1;
   const castConsistent = allowed.some(
-    (option) => option.result === clear.result && option.outcome === clear.outcome,
+    (option) => option.result === result && option.outcome === clear.outcome,
   );
   if (!record.opened) return { entry, expected: results, consistent: castConsistent };
 
   // A content exists only for a caught container, and only of a tier that container holds.
   const code = unpackOutcomeWord(entry.word).code;
-  const caughtContainer = clear.result === CAST_RESULT.caught && isContainerCode(code);
+  const caughtContainer = result === CAST_RESULT.caught && isContainerCode(code);
   const content = clear.content;
   const contentConsistent =
     content !== undefined && (caughtContainer ? contentPossible(code, content) : content === 0);

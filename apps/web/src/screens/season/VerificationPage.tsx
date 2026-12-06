@@ -13,7 +13,7 @@ import {
   useRevealedValues,
 } from '../../chain/use-reveal.ts';
 import { useRoster } from '../../chain/use-roster.ts';
-import { checkRecord, resultName } from '../../knowledge/verify.ts';
+import { checkRecord, magnetMet, resultName } from '../../knowledge/verify.ts';
 import { formatCell, formatWeight } from '../../lib/format.ts';
 import { anglerLabel, sameAddress } from './angler-label.ts';
 import { contentWords, entryName, outcomeWords, rollRange } from './record-words.ts';
@@ -137,6 +137,7 @@ function RecordVerification({
       <RowList label="What the contract stored">
         <Row label="Roll" value={clear.roll.toLocaleString('en-US')} />
         <Row label="Result" value={resultName(clear.result)} />
+        <Row label="Magnet met" value={magnetMet(clear.result)} />
         <Row label="Catch" value={outcomeWords(clear.outcome)} />
         {clear.content === undefined ? null : (
           <Row label="Content" value={<ContentValue content={clear.content} />} />

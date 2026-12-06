@@ -10,8 +10,10 @@ import { toolCapacityGrams, usableTools } from '../systems/fishing-flow.ts';
 import { markStale, mergeKnowledge, type CellKnowledge } from './cell-knowledge.ts';
 import {
   castsToTime,
+  clearingCasts,
   recentForeignCasts,
   timedSightings,
+  unrecordedCasts,
   type CastLog,
   type CastSighting,
 } from './sightings.ts';
@@ -74,15 +76,19 @@ export function useCellKnowledge(lakeId: LakeId, now: number): LakeKnowledge {
   const mapsUnknown = mapsUsed.logs === undefined;
 
   const known = useMemo(() => {
-    const ownCasts: CastSighting[] = records.map((record) => ({
-      lakeId: record.lakeId,
-      cell: record.cell,
-      at: record.timestamp,
-      player: wallet,
-    }));
+    // Own casts change a cell only when they cleared it (ADR 0015): a drifter leaves it be.
+    const ownCasts = clearingCasts(records, wallet);
     // The record book can be a poll behind the event log and the other way round: both count.
+    // An own cast the book holds counts through `ownCasts` alone.
     const everyCast: CastSighting[] = shared
-      ? [...timedSightings(lakeCasts, wallet, castTimes.times ?? new Map()), ...ownCasts]
+      ? [
+          ...unrecordedCasts(
+            timedSightings(lakeCasts, wallet, castTimes.times ?? new Map()),
+            records,
+            wallet,
+          ),
+          ...ownCasts,
+        ]
       : ownCasts;
     const self = wallet.toLowerCase();
     const foreignCasts = everyCast.filter((cast) => cast.player.toLowerCase() !== self);

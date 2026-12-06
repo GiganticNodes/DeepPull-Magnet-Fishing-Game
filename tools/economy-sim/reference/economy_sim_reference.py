@@ -5,8 +5,9 @@ Run: python economy_sim_reference.py [players] [--detector 1|2|3]   or   python 
 The TypeScript simulator in tools/economy-sim must reproduce these medians within 5 percent while reading packages/game-data.
 
 Baseline policy: follows the main purchase path in order, always uses the strongest tool allowed at the lake, fishes the best
-reachable zone that has a cell off cooldown, opens containers at once, and drives back to sell when the cargo is full or when
-coins plus cargo value cover the next purchase. Quarry Lake is simulated without other players. Treasure maps, missions,
+reachable cell (cells have no cooldown, ADR 0015), opens containers at once, and drives back to sell when the cargo is full or
+when coins plus cargo value cover the next purchase. Each cast hooks the object lying in the cell with HOOK_CHANCE, else an
+object drifting through, drawn from the same zone table; the player learns which one from the result. Quarry Lake is simulated without other players. Treasure maps, missions,
 the museum and the Bomb Disposal Kit are not modeled. The detector is off in the baseline; --detector N gives the player
 that detector level from the first minute and scans whenever a charge is available.
 """
@@ -136,7 +137,7 @@ OPEN_SECONDS = 20
 SHOP_SECONDS = 30
 PURCHASE_SECONDS = 20
 DRIVE_S_PER_KM = 72
-CELL_COOLDOWN = 900
+HOOK_CHANCE = 128 / 256                         # a cast hooks the object lying in the cell (ADR 0015)
 FUEL_PER_KM = {1: 0, 2: 10, 3: 30, 4: 80}
 CARGO_KG = {1: 15, 2: 150, 3: 600, 4: 2000}
 DETECTOR_LEVEL = 0                              # optional: 1 pinpointer, 2 coil detector, 3 deep seeker
@@ -227,7 +228,7 @@ class Player:
         self.mag = {1: 1, 2: 0, 3: 0, 4: 0}
         self.cable = 1
         self.step = 0
-        self.cells = {l: [dict(content="new", last=-1e9, block=None) for _ in range(144)] for l in LAKES}
+        self.cells = {l: [dict(content="new", block=None) for _ in range(144)] for l in LAKES}
         self.reached = []
         self.casts = self.opens = self.trips = self.sales = 0
         self.fuel_spent = 0.0
@@ -247,13 +248,10 @@ class Player:
         c, cap = self.tool(lake)
         casts_per_min = 60 / CYCLE[c]
         left, ev, kg = casts_per_min, 0.0, 0.0
-        zones = sorted(CABLE_ZONES[self.cable], key=lambda z: -zone_ev(lake, z, cap))
-        for z in zones:
-            supply = len(ZONE_CELLS[z]) / (CELL_COOLDOWN / 60)
-            use = min(left, supply)
-            ev += use * zone_ev(lake, z, cap)
-            kg += use * zone_kg(lake, z, cap)
-            left -= use
+        # No cooldown: every cast goes to the zone with the best expected value.
+        z = max(CABLE_ZONES[self.cable], key=lambda z: zone_ev(lake, z, cap))
+        ev += left * zone_ev(lake, z, cap)
+        kg += left * zone_kg(lake, z, cap)
         fill_min = CARGO_KG[c] / kg if kg > 0 else 1e9
         fill_min = min(fill_min, 25)
         trip_min = 2 * DIST_KM[lake] * DRIVE_S_PER_KM / 60 + SHOP_SECONDS / 60
@@ -283,9 +281,12 @@ class Player:
         for z in CABLE_ZONES[self.cable]:
             for i in ZONE_CELLS[z]:
                 c = cells[i]
-                if self.t - c["last"] < CELL_COOLDOWN or (c["block"] is not None and c["block"] > cap):
+                if c["block"] is not None and c["block"] > cap:
                     continue
-                ev = 1e9 if c["block"] is not None else signal_ev(lake, z, cap, self.detector, sig[i])
+                if c["block"] is not None:
+                    ev = 1e9
+                else:
+                    ev = HOOK_CHANCE * signal_ev(lake, z, cap, self.detector, sig[i]) + (1 - HOOK_CHANCE) * zone_ev(lake, z, cap)
                 if ev > best_ev:
                     best, best_ev = [i], ev
                 elif ev == best_ev:
@@ -335,11 +336,6 @@ class Player:
                 x_ = cells[i]["content"]
                 sig[i] = 0 if x_ is None else (2 if self.detector >= VALUABLE_SIGNAL_LEVEL and 34 <= x_["code"] <= 57 else 1)
 
-    def next_ready(self, lake, cap):
-        cells = self.cells[lake]
-        ts = [cells[i]["last"] + CELL_COOLDOWN for z in CABLE_ZONES[self.cable] for i in ZONE_CELLS[z] if cells[i]["block"] is None or cells[i]["block"] <= cap]
-        return min(ts) if ts else None
-
     def session(self):
         lake = max(LAKES, key=self.lake_rate)
         c, cap = self.tool(lake)
@@ -354,25 +350,30 @@ class Player:
             self.try_scan(lake, cap)
             i = self.pick_cell(lake, cap)
             if i is None:
-                nr = self.next_ready(lake, cap)
-                if nr is None or nr - self.t > 240:
-                    break
-                self.t = max(self.t, nr)
-                continue
+                break
             cell = self.cells[lake][i]
             if cell["content"] == "new":
                 cell["content"] = sample(lake, ZONE_OF[i], self.rng)
-            x = cell["content"]
+            hooked = self.rng.random() < HOOK_CHANCE
+            x = cell["content"] if hooked else sample(lake, ZONE_OF[i], self.rng)
             self.t += CYCLE[c]
             self.casts += 1
-            cell["last"] = self.t
-            self.signals[lake][i] = None if (x is None or x["kg"] <= cap) else self.signals[lake][i]
+
+            def refill():
+                # the object of the cell left the lakebed: a fresh one takes its place
+                if hooked:
+                    cell["content"] = sample(lake, ZONE_OF[i], self.rng)
+                    cell["block"] = None
+                    self.signals[lake][i] = None
+
             if x is None:
                 self.results["empty"] += 1
-                cell["content"] = sample(lake, ZONE_OF[i], self.rng)
+                refill()
                 continue
             if x["kg"] > cap:
                 self.results["stuck"] += 1
+                if not hooked:
+                    continue  # a drifter slips away
                 # strain hint: almost (<= 2x), heavy (<= 8x), immovable
                 if x["kg"] <= 2 * cap:
                     cell["block"] = 2 * cap
@@ -384,12 +385,12 @@ class Player:
             if x["kind"] == "haz":
                 self.results["hazard"] += 1
                 self.coins = max(0.0, self.coins + x["val"])
-                cell["content"] = sample(lake, ZONE_OF[i], self.rng)
-                cell["block"] = None
+                refill()
                 continue
             if cargo_kg + x["kg"] > cap_kg:
                 self.results["cargofull"] += 1
-                cell["block"] = cap  # known liftable next time
+                if hooked:
+                    cell["block"] = cap  # known liftable next time
                 break
             self.results["caught"] += 1
             cargo_kg += x["kg"]
@@ -408,8 +409,7 @@ class Player:
                 cargo_val += v
             else:
                 cargo_val += x["val"]
-            cell["content"] = sample(lake, ZONE_OF[i], self.rng)
-            cell["block"] = None
+            refill()
         self.t += DIST_KM[lake] * DRIVE_S_PER_KM + SHOP_SECONDS
         self.sales += 1
         fuel = 2 * DIST_KM[lake] * FUEL_PER_KM[c]
@@ -429,12 +429,8 @@ def fmt(s):
 
 
 def blended_fishing_income(lake, cap, cls, cable):
-    left, ev = 60 / CYCLE[cls], 0.0
-    for z in sorted(CABLE_ZONES[cable], key=lambda z: -zone_ev(lake, z, cap)):
-        use = min(left, len(ZONE_CELLS[z]) / (CELL_COOLDOWN / 60))
-        ev += use * zone_ev(lake, z, cap)
-        left -= use
-    return ev
+    # No cooldown: every cast goes to the zone with the best expected value.
+    return 60 / CYCLE[cls] * max(zone_ev(lake, z, cap) for z in CABLE_ZONES[cable])
 
 
 def print_tables():

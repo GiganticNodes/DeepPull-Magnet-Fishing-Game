@@ -131,7 +131,7 @@ export function GameBoard() {
       <CreditsScreen />
       <Hud panelOpen={open !== undefined}>
         {phase === 'upcoming' ? <SeasonStartNotice now={now} /> : null}
-        {/* A trip started at the shore shows its "setting up your gear" wait instead. */}
+        {/* A trip started at the shore counts down on its fish prompt instead. */}
         {onTheRoad && hereTrip === undefined ? <TravelProgress remaining={remaining} /> : null}
       </Hud>
       <Dock place={placePanels(where)} available={panels} open={open} onToggle={togglePanel} />

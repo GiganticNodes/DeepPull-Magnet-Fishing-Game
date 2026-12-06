@@ -250,9 +250,9 @@ describe('sound wiring', () => {
 
 describe('spoken lines', () => {
   it('map every line of the dialogue data to its recording', () => {
-    expect(VOICE_LINES).toHaveLength(71);
+    expect(VOICE_LINES).toHaveLength(70);
     // A line written after the last recording run stays silent until `voice:generate` speaks it.
-    const unrecorded = new Set(['vo-mer-idle-5']);
+    const unrecorded = new Set(['vo-mer-idle-5', 'vo-ang-tip-drift']);
     for (const line of VOICE_LINES) {
       expect(spokenFileOf(line.speaker, line.text)).toEqual(
         unrecorded.has(line.id) ? undefined : { lineId: line.id, path: voiceLineFile(line.id) },

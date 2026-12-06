@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   CAST_RESULT,
   CAST_RESULTS,
+  HOOKED_RESULT_FLAG,
+  RESIDENT_HOOK_WEIGHT,
+  WEIGHT_DENOMINATOR,
+  clearsCell,
+  decodeCastResult,
+  encodeCastResult,
   isCastResult,
+  isCastResultCode,
   isStuckResult,
   magnetCapacityGrams,
   strainBound,
@@ -24,6 +31,39 @@ describe('cast results', () => {
     expect(isCastResult(7)).toBe(false);
     expect(isCastResult(-1)).toBe(false);
     expect(CAST_RESULTS.filter(isStuckResult)).toEqual([4, 5, 6]);
+  });
+});
+
+describe('hooked result codes (ADR 0015)', () => {
+  it('adds the hooked flag above every result, without overlapping a result', () => {
+    expect(HOOKED_RESULT_FLAG).toBe(8);
+    expect(Math.max(...CAST_RESULTS)).toBeLessThan(HOOKED_RESULT_FLAG);
+    for (const result of CAST_RESULTS) {
+      expect(decodeCastResult(result)).toEqual({ result, hooked: false });
+      expect(decodeCastResult(encodeCastResult(result, true))).toEqual({ result, hooked: true });
+    }
+  });
+
+  it('refuses a value that is no stored result code', () => {
+    for (const value of [-1, 7, 15, 16, 1.5]) {
+      expect(isCastResultCode(value)).toBe(false);
+      expect(() => decodeCastResult(value)).toThrow(RangeError);
+    }
+    expect(isCastResultCode(14)).toBe(true);
+  });
+
+  it('never repeats the refused value in the error', () => {
+    expect(() => decodeCastResult(9_999)).toThrow(/^The value is not a cast result code\.$/);
+  });
+
+  it('clears a cell only when the cast hooked its object and took it away', () => {
+    const clearing = CAST_RESULTS.filter((result) => clearsCell({ result, hooked: true }));
+    expect(clearing).toEqual([CAST_RESULT.empty, CAST_RESULT.caught, CAST_RESULT.hazard]);
+    expect(CAST_RESULTS.some((result) => clearsCell({ result, hooked: false }))).toBe(false);
+  });
+
+  it('hooks the object lying in the cell half of the time', () => {
+    expect(RESIDENT_HOOK_WEIGHT / WEIGHT_DENOMINATOR).toBe(0.5);
   });
 });
 

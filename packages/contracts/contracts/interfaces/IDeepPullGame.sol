@@ -113,8 +113,6 @@ interface IDeepPullGame {
     error UnknownCell(uint16 cellIndex);
     /// @notice The cable does not reach this zone.
     error CableTooShort(uint8 zone);
-    /// @notice The cell was cast recently and is still murky.
-    error CellCoolingDown(uint64 readyAt);
     /// @notice The minimum interval between two casts has not passed.
     error CastTooSoon(uint64 readyAt);
     /// @notice The player has no cast record with this id.
@@ -200,8 +198,10 @@ interface IDeepPullGame {
     /// @notice Tows the vehicle back to Town when the tank cannot cover the way, for a fee.
     function towToTown() external;
 
-    /// @notice Casts at a cell of the lake the player is at. The result, and the outcome word when
-    /// something left the lakebed, become decryptable by the player's wallet.
+    /// @notice Casts at a cell of the lake the player is at. The magnet hooks the object lying in
+    /// the cell or one drifting through, by an encrypted coin (ADR 0015). The result, flagged when
+    /// it hooked the object of the cell, and the outcome word when something left the lakebed,
+    /// become decryptable by the player's wallet.
     /// @param cellIndex Target cell, `y * 12 + x`.
     /// @param toolClass Tool to use, 1 to 4.
     function cast(uint16 cellIndex, uint8 toolClass) external;
@@ -222,12 +222,11 @@ interface IDeepPullGame {
     /// @param lakeId Lake, 1 to 4.
     /// @param cellIndex Cell, `y * 12 + x`.
     /// @return generated Whether the cell has been touched.
-    /// @return lastCastAt Timestamp of the last cast at the cell.
     function cellStatus(
         address owner,
         uint8 lakeId,
         uint16 cellIndex
-    ) external view returns (bool generated, uint64 lastCastAt);
+    ) external view returns (bool generated);
 
     /// @notice Opens a cast record that is still in the cargo. A container adds the value of its
     /// content to the cargo, or a Torn Treasure Map to the map counter; any other record produces

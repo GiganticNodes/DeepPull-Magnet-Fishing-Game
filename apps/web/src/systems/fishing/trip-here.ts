@@ -1,14 +1,16 @@
 import type { LakeId, LocationId } from '@deeppull/game-data';
 
 import { formatDuration } from '../../lib/format.ts';
+import { secondsUntil } from '../../lib/time.ts';
 import { travelOptions, vehicleOf, type TravelBlocker, type Traveler } from '../travel.ts';
 
 /**
  * What the fishing spot of a lake offers (open world plan ruling 4), as a pure decision. The chain
  * is the authority on where the player is: casting needs the player at that lake and arrived
  * (PRD 8.4, check 2). A player who walked or drove to a lake without the map's trip gets the trip
- * started right there, at the shore: one `travel` transaction, then a short wait while the gear
- * is set up, until the chain's minimum travel time has passed. The location is never faked.
+ * started right there, at the shore: one `travel` transaction, then the fish prompt counts down
+ * until the chain's minimum travel time has passed (the player walks or drives freely meanwhile).
+ * The location is never faked.
  */
 
 /** What pressing the interact key at a lake's fishing spot does. */
@@ -17,7 +19,7 @@ export type SpotOffer =
   | { readonly kind: 'fish' }
   /** The chain has the player elsewhere: the trip to this lake starts here. */
   | { readonly kind: 'trip'; readonly seconds: number }
-  /** The trip to this lake is under way: the gear is being set up until `arrivalTime`. */
+  /** The trip to this lake is under way: the chain lets the player cast from `arrivalTime`. */
   | { readonly kind: 'setup'; readonly arrivalTime: number }
   /** The trip cannot start: the vehicle is not allowed there, or not enough fuel. */
   | { readonly kind: 'blocked'; readonly reason: TravelBlocker }
@@ -52,20 +54,36 @@ export function spotOffer(lakeId: LakeId, facts: SpotFacts): SpotOffer {
   return { kind: 'trip', seconds: option.seconds };
 }
 
-/** The prompt at the fishing spot for an offer: one short line. */
-export function spotLabel(offer: SpotOffer, names: { readonly vehicle: string }): string {
+/** What the prompt at the fishing spot is worded from, besides the offer. */
+export interface SpotLabelContext {
+  /** The name of the player's vehicle, for a lake closed to it. */
+  readonly vehicle: string;
+  /** The chain time now, for the countdown of a trip under way. */
+  readonly now: number;
+  /** True while the `travel` transaction of a trip started at this shore is on its way. */
+  readonly starting?: boolean;
+}
+
+/**
+ * The prompt at the fishing spot for an offer: one short line. While the chain's minimum travel
+ * time of a trip started at the shore runs, the prompt itself counts down to the arrival (no
+ * standing banner): the wait is the contract's rule (`NotArrived` until `arrivalTime`).
+ */
+export function spotLabel(offer: SpotOffer, context: SpotLabelContext): string {
   switch (offer.kind) {
     case 'fish':
       return 'Fish';
     case 'trip':
-      // The trip starts at the shore: the gear takes the chain's minimum travel time to set up.
-      return `Fish here (${formatDuration(offer.seconds)} to set up)`;
+      // One press starts the trip right here; the chain lets the player cast once it arrives.
+      return context.starting === true
+        ? 'Starting your trip'
+        : `Fish here (ready in ${formatDuration(offer.seconds)})`;
     case 'setup':
-      return 'Setting up';
+      return `Fish in ${formatDuration(secondsUntil(offer.arrivalTime, context.now))}`;
     case 'blocked':
       switch (offer.reason) {
         case 'vehicle':
-          return `Closed to the ${names.vehicle}`;
+          return `Closed to the ${context.vehicle}`;
         case 'fuel':
           return 'Not enough fuel to come here';
       }
@@ -79,4 +97,12 @@ export function spotLabel(offer: SpotOffer, names: { readonly vehicle: string })
 /** True when pressing the interact key at the spot does something: fish or start the trip. */
 export function spotActs(offer: SpotOffer): boolean {
   return offer.kind === 'fish' || offer.kind === 'trip';
+}
+
+/**
+ * True while the spot's prompt only counts down: the trip started at the shore runs, or its
+ * transaction is on its way. The prompt shows dimmed, and a press only nudges it.
+ */
+export function spotWaits(offer: SpotOffer, starting: boolean): boolean {
+  return offer.kind === 'setup' || (offer.kind === 'trip' && starting);
 }

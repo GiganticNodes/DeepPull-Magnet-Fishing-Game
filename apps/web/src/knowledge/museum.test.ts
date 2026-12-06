@@ -69,6 +69,7 @@ function record(
     opened: false,
     exhibitState: 0,
     result,
+    hooked: true,
     outcome: lifted ? wordOf(code) : 0n,
     contentCode: 0,
     handles: { outcome: HANDLE, contentCode: HANDLE },

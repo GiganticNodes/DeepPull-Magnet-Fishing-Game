@@ -1,6 +1,6 @@
 import {
   CAST_RESULT,
-  CELL_COOLDOWN_SECONDS,
+  HOOKED_RESULT_FLAG,
   MAIN_PROGRESSION,
   cargoSku,
   cellZone,
@@ -14,7 +14,7 @@ import {
   gasMoney,
   isContainerCode,
   missingResults,
-  pickCell,
+  cellForCast,
   purchaseCandidates,
   summarize,
   tallyResult,
@@ -29,42 +29,19 @@ describe('shore cells', () => {
   });
 });
 
-describe('pickCell', () => {
-  const now = 10_000;
-
-  it('takes the first cell that is ready', () => {
-    expect(
-      pickCell(
-        [
-          { cell: 0, generated: true, lastCastAt: now - 10 },
-          { cell: 1, generated: false, lastCastAt: 0 },
-          { cell: 2, generated: false, lastCastAt: 0 },
-        ],
-        now,
-      ),
-    ).toEqual({ cell: 1, readyAt: 0 });
+describe('cellForCast', () => {
+  it('takes the shore cells in turn and starts over after the last', () => {
+    expect(cellForCast(1)).toBe(SHORE_CELLS[0]);
+    expect(cellForCast(2)).toBe(SHORE_CELLS[1]);
+    expect(cellForCast(SHORE_CELLS.length + 1)).toBe(SHORE_CELLS[0]);
+    expect(new Set(Array.from({ length: 200 }, (_, cast) => cellForCast(cast + 1))).size).toBe(
+      SHORE_CELLS.length,
+    );
   });
 
-  it('takes a cell whose cooldown is over', () => {
-    expect(
-      pickCell([{ cell: 5, generated: true, lastCastAt: now - CELL_COOLDOWN_SECONDS }], now),
-    ).toEqual({ cell: 5, readyAt: now });
-  });
-
-  it('waits for the cell that is ready first when every cell is cooling down', () => {
-    expect(
-      pickCell(
-        [
-          { cell: 0, generated: true, lastCastAt: now - 10 },
-          { cell: 1, generated: true, lastCastAt: now - 500 },
-        ],
-        now,
-      ),
-    ).toEqual({ cell: 1, readyAt: now - 500 + CELL_COOLDOWN_SECONDS });
-  });
-
-  it('refuses an empty list', () => {
-    expect(() => pickCell([], now)).toThrow(RangeError);
+  it('refuses a cast number below 1', () => {
+    expect(() => cellForCast(0)).toThrow(RangeError);
+    expect(() => cellForCast(1.5)).toThrow(RangeError);
   });
 });
 
@@ -87,8 +64,15 @@ describe('result tally', () => {
     expect(tally.size).toBe(0);
   });
 
+  it('counts a hooked result as its result', () => {
+    const tally = tallyResult(new Map(), BigInt(CAST_RESULT.stuckHeavy + HOOKED_RESULT_FLAG));
+    expect(tally.get(CAST_RESULT.stuckHeavy)).toBe(1);
+    expect(tally.size).toBe(1);
+  });
+
   it('refuses a value that is no result code', () => {
     expect(() => tallyResult(new Map(), 7n)).toThrow(RangeError);
+    expect(() => tallyResult(new Map(), 15n)).toThrow(RangeError);
   });
 });
 

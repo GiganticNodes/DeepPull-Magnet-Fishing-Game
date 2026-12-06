@@ -11,7 +11,6 @@ import {
   createWalletClient,
   http,
   parseEventLogs,
-  zeroAddress,
   type ContractFunctionArgs,
   type ContractFunctionName,
   type EstimateContractGasParameters,
@@ -177,25 +176,6 @@ export function createGame(
         result: record.result,
         outcome: record.outcome,
       };
-    },
-
-    /**
-     * When a cell was last cast, by anyone sharing its lakebed. A private lake belongs to the
-     * player; the shared lake is stored under the zero address.
-     *
-     * @returns The time, or undefined when the cell was never touched.
-     */
-    async cellLastCastAt(
-      lakeId: number,
-      cell: number,
-      shared: boolean,
-    ): Promise<number | undefined> {
-      const [generated, lastCastAt] = await publicClient.readContract({
-        ...contract,
-        functionName: 'cellStatus',
-        args: [shared ? zeroAddress : player, lakeId, cell],
-      });
-      return generated ? Number(lastCastAt) : undefined;
     },
 
     async balance(): Promise<bigint> {

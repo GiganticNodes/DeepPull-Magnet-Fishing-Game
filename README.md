@@ -233,7 +233,7 @@ pnpm test
 
 ## Demo bot
 
-`@deeppull/demo-bot` plays the demo and judge wallets of PRD section 18.3 to a target stage (`rope`, `heavyTruck`, `craneDetector3`) through the same contract functions as any player. It waits for arrival, the minimum cast interval, and the cell cooldown like a player, decrypts only its own wallet's values, and logs addresses and transaction hashes, never a key or a decrypted value. Its policy reuses the lake rating of `@deeppull/economy-sim`.
+`@deeppull/demo-bot` plays the demo and judge wallets of PRD section 18.3 to a target stage (`rope`, `heavyTruck`, `craneDetector3`) through the same contract functions as any player. It waits for arrival and the minimum cast interval like a player, decrypts only its own wallet's values, and logs addresses and transaction hashes, never a key or a decrypted value. Its policy reuses the lake rating of `@deeppull/economy-sim`.
 
 ```powershell
 # fill in BOT_PRIVATE_KEYS and BOT_TARGETS in the root .env first

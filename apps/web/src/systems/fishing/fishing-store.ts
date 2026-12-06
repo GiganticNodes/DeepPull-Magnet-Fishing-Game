@@ -27,6 +27,11 @@ export interface FishingCast extends CastProgress {
   readonly landing: Place;
   /** Why the transaction failed, once it did. */
   readonly failure: TransactionFailure | undefined;
+  /**
+   * Set with the decrypted `view`: true when the magnet hooked the object lying in the cell,
+   * false for a drifter (ADR 0015).
+   */
+  readonly hooked?: boolean | undefined;
 }
 
 /** A throw the player let go, waiting for the director to check and send it. */
@@ -40,8 +45,6 @@ export interface ThrowRequest {
 
 /** What the water shows near the aim. */
 export interface FishingOverlay {
-  /** When each cell was last cast, by anyone who shares its lakebed (chain seconds). */
-  readonly cooldowns: ReadonlyMap<number, number>;
   /** What the player privately knows, by cell. */
   readonly knowledge: ReadonlyMap<number, CellKnowledge>;
   /** Cells other anglers cast in just now at the shared lake (public events). */
@@ -50,8 +53,6 @@ export interface FishingOverlay {
   readonly scanWindow: readonly number[];
   /** The cable level: cells of zones it does not reach are tinted. */
   readonly cableLevel: number;
-  /** The chain time the overlay was made at. */
-  readonly now: number;
   /** True while some casts could not be read yet: every note may be out of date. */
   readonly behind: boolean;
   /** False while the treasure map notes could not be confirmed: they are hidden. */
@@ -59,12 +60,10 @@ export interface FishingOverlay {
 }
 
 const EMPTY_OVERLAY: FishingOverlay = {
-  cooldowns: new Map(),
   knowledge: new Map(),
   ripples: [],
   scanWindow: [],
   cableLevel: 1,
-  now: 0,
   behind: false,
   treasureConsistent: true,
 };

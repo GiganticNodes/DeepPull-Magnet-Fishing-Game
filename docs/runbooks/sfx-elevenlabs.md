@@ -103,9 +103,11 @@ The seven characters of `apps/web/src/entities/characters/roster.ts` (PRD 5.4). 
 
 ### 3.2 Lines to voice
 
-Every line of `DIALOGUE` and `TUTORIAL_SCRIPT` in `packages/game-data/src/dialogue.ts`, with the values the code fills in (zone names, the 15 minute cooldown). **71 lines** in all: Merchant 12, Mechanic 12, Fuel attendant 6, Curator 7, Street vendor 4, Kid 10, Angler 8, and the tutorial 12 (Angler 10, Mechanic 1, Curator 1). By voice: Angler 18, Merchant 12, Mechanic 13, Kid 10, Curator 8, Fuel attendant 6, Street vendor 4. The generator reads them from `VOICE_LINES` of `@deeppull/game-data`, not from this table, and regenerates a line whose text, voice, or settings changed.
+Every line of `DIALOGUE` and `TUTORIAL_SCRIPT` in `packages/game-data/src/dialogue.ts`, with the values the code fills in (zone names). **70 lines** in all: Merchant 12, Mechanic 12, Fuel attendant 6, Curator 7, Street vendor 4, Kid 10, Angler 8, and the tutorial 11 (Angler 9, Mechanic 1, Curator 1). By voice: Angler 17, Merchant 12, Mechanic 13, Kid 10, Curator 8, Fuel attendant 6, Street vendor 4. The generator reads them from `VOICE_LINES` of `@deeppull/game-data`, not from this table, and regenerates a line whose text, voice, or settings changed.
 
 Retired ids (`RETIRED_VOICE_IDS` in `voice-lines.ts`) are never given to another line, so an old recording can never play under a new subtitle. `vo-mer-idle-3` ("Permits for the other lakes are on my shelf.") was retired on 2026-12-06 with the lake permits (ADR 0014): its file may stay on disk, but no line, manifest, or code refers to it. Its place in the merchant's idle lines went to `vo-mer-idle-5`, which has no recording yet: run `voice:generate --only vo-mer-idle-5`, then `audio:build`, to voice it (about 60 characters). Until then its subtitle shows without a voice.
+
+The cell cooldown was removed on 2026-12-06 (ADR 0015), so its two lines were retired the same way: `vo-ang-tip-cooldown` ("A cast stirs the mud. That cell stays murky for 15 minutes.") and `vo-tut-first-casts-3` ("A cast cell stays murky for 15 minutes, so move around."). The angler's tip about the rule that replaced it is `vo-ang-tip-drift`, not yet recorded: run `voice:generate --only vo-ang-tip-drift`, then `audio:build` (about 60 characters).
 
 | ID                        | Character      | When                        | Text                                                                |
 | ------------------------- | -------------- | --------------------------- | ------------------------------------------------------------------- |
@@ -164,14 +166,13 @@ Retired ids (`RETIRED_VOICE_IDS` in `voice-lines.ts`) are never given to another
 | `vo-ang-idle-1`           | Angler         | Idle line                   | Patience. The good stuff sits in the deep cells.                    |
 | `vo-ang-tip-zones`        | Angler         | Tip: zones                  | Shore, Mid, Deep. A longer cable reaches farther out.               |
 | `vo-ang-tip-strain`       | Angler         | Tip: strain                 | Stuck means too heavy. The strain says how much stronger to go.     |
-| `vo-ang-tip-cooldown`     | Angler         | Tip: cooldown               | A cast stirs the mud. That cell stays murky for 15 minutes.         |
+| `vo-ang-tip-drift`        | Angler         | Tip: drift                  | Same spot, new luck: you hook what lies there or a drifter.         |
 | `vo-ang-tip-cargo`        | Angler         | Tip: cargo                  | When the hold is full, catches slip back. Sell in Town.             |
 | `vo-ang-tip-containers`   | Angler         | Tip: containers             | Open chests before you sell. Closed ones are worth nothing.         |
 | `vo-ang-tip-hazards`      | Angler         | Tip: hazards                | Old shells lurk down there. A bomb kit turns them into a bounty.    |
 | `vo-tut-drive-1`          | Angler         | Tutorial step 5, drive      | Over here at Village Pond! Open the map and drive down.             |
 | `vo-tut-first-casts-1`    | Angler         | Tutorial step 6, firstCasts | Pick a cell on the grid and cast.                                   |
 | `vo-tut-first-casts-2`    | Angler         | Tutorial step 6, firstCasts | Shore is close. Mid and Deep need a longer cable.                   |
-| `vo-tut-first-casts-3`    | Angler         | Tutorial step 6, firstCasts | A cast cell stays murky for 15 minutes, so move around.             |
 | `vo-tut-caught-1`         | Angler         | Tutorial step 6, caught     | A catch! It rides in your hold until you sell it.                   |
 | `vo-tut-empty-1`          | Angler         | Tutorial step 6, empty      | Empty. Happens to all of us. Try another cell.                      |
 | `vo-tut-strain-1`         | Angler         | Tutorial step 7, strain     | Stuck! Something down there is too heavy.                           |

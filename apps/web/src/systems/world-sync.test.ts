@@ -119,7 +119,7 @@ describe('syncWorld', () => {
 });
 
 describe('a trip started at the shore of its lake', () => {
-  it('keeps the player on foot where it stands until the gear is set up', () => {
+  it('keeps the player on foot where it stands until the trip arrives', () => {
     const before = standingAt(0, 1_000);
     const arrival = 1_003 + travelSeconds(0, 1);
     const view = syncWorld(before, facts(1, arrival, 1_004), 'chain', undefined, 1);

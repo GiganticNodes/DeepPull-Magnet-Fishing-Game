@@ -20,8 +20,8 @@ Homomorphic Complexity Units (HCU) are the FHE cost that the Zama Protocol charg
 | `initLakeZone` | Largest table, 48 entries | 1,536 | 0.0% | 32 | 0.0% | Below 5% of both limits |
 | `register` | With a session key and gas money for it | 32 | 0.0% | 32 | 0.0% | Constant, below 5% of both limits |
 | `towToTown` | Pickup at Quarry Lake with an empty tank | 304,000 | 1.5% | 188,000 | 3.8% | Constant, below 5% of both limits |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 6,656,162 | 33.3% | 950,032 | 19.0% | Below 50% of both limits |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) | 6,633,066 | 33.2% | 927,032 | 18.5% | Below 50% of both limits |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 6,950,162 | 34.8% | 1,149,032 | 23.0% | Below 50% of both limits |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 6,927,066 | 34.6% | 1,149,032 | 23.0% | Below 50% of both limits |
 | `openContainer` | A caught container, another catch, and a record without an outcome | 2,631,352 | 13.2% | 996,128 | 19.9% | Below 30% of both limits |
 | `sellCargo` | Loaded hold, two cargo values | 324,000 | 1.6% | 162,000 | 3.2% | Constant, below 5% of both limits |
 | `sellCargo` | Hold not loaded since the last sale | 324,064 | 1.6% | 162,032 | 3.2% | Constant, below 5% of both limits |
@@ -41,7 +41,7 @@ Functions that perform no FHE operation: `setSession`, `travel`, `finalizePurcha
 
 For a given public state, a function does the same FHE work whatever the encrypted values are. These rows were measured with several encrypted outcomes, and every transaction of a row produced the same total and the same depth:
 
-- `cast`: Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) (7 transactions).
+- `cast`: Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter (8 transactions).
 - `openContainer`: A caught container, another catch, and a record without an outcome (3 transactions).
 - `sellCargo`: Loaded hold, two cargo values (2 transactions).
 - `requestPurchase`: Magnet upgrade, with and without enough coins (2 transactions).

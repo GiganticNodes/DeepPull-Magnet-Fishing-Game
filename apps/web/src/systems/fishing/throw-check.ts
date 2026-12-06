@@ -25,8 +25,6 @@ export interface ThrowFacts {
   readonly cell: number | undefined;
   /** The chosen magnet, undefined when none is usable here. */
   readonly tool: ToolClass | undefined;
-  /** When the aimed cell was last cast, by anyone who shares its lakebed. */
-  readonly cellLastCastAt: number | undefined;
   /** The chain time now, in seconds. */
   readonly now: number;
   /** True while another action of the player runs. */
@@ -41,7 +39,7 @@ export interface ThrowFacts {
 export function throwBlocker(facts: ThrowFacts): ThrowBlocker | undefined {
   if (facts.tool === undefined) return { kind: 'noTool' };
   if (facts.cell === undefined) return { kind: 'offGrid' };
-  const rule = castBlocker(facts.angler, facts.cell, facts.tool, facts.cellLastCastAt, facts.now);
+  const rule = castBlocker(facts.angler, facts.cell, facts.tool, facts.now);
   if (rule !== undefined) return rule;
   return facts.busy ? { kind: 'busy' } : undefined;
 }
@@ -53,7 +51,6 @@ export type MarkerTone = 'clear' | 'wait' | 'blocked';
 export function markerTone(blocker: ThrowBlocker | undefined): MarkerTone {
   if (blocker === undefined) return 'clear';
   switch (blocker.kind) {
-    case 'cooldown':
     case 'interval':
     case 'busy':
       return 'wait';

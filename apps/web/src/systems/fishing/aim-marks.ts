@@ -1,4 +1,4 @@
-import { CELL_COOLDOWN_SECONDS, GRID_SIZE, ZONES, cellZone } from '@deeppull/game-data';
+import { GRID_SIZE, ZONES, cellZone } from '@deeppull/game-data';
 
 import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
 
@@ -6,7 +6,7 @@ import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
  * The quiet marks on the water near the aim (PRD 13.2, the lake's cell overlay): only the cells
  * around the marker show, fading out with their distance from it, so the lake reads as water and
  * not as a board. Each cell shows one mark, the most useful one: a treasure map's find, a stuck
- * object, a detector signal, the murk of a recent cast, or a zone the cable does not reach.
+ * object, a detector signal, or a zone the cable does not reach.
  * Pure; the rig draws the result.
  */
 
@@ -20,7 +20,6 @@ export type CellMark =
   | 'signalValuable'
   | 'signalMetal'
   | 'signalNothing'
-  | 'murky'
   | 'outOfReach'
   | 'open'
   /** A cell a detector scan around the aimed cell would read. */
@@ -37,11 +36,8 @@ export interface MarkedCell {
 
 /** What the marks read. */
 export interface MarkFacts {
-  readonly cooldowns: ReadonlyMap<number, number>;
   readonly knowledge: ReadonlyMap<number, CellKnowledge>;
   readonly cableLevel: number;
-  /** The chain time now, seconds. */
-  readonly now: number;
 }
 
 /** The mark of one cell. */
@@ -53,8 +49,6 @@ export function cellMark(cell: number, facts: MarkFacts): CellMark {
     if (known.signal.value >= 2) return 'signalValuable';
     return known.signal.value === 1 ? 'signalMetal' : 'signalNothing';
   }
-  const lastCastAt = facts.cooldowns.get(cell);
-  if (lastCastAt !== undefined && facts.now < lastCastAt + CELL_COOLDOWN_SECONDS) return 'murky';
   if (ZONES[cellZone(cell)].cableLevel > facts.cableLevel) return 'outOfReach';
   return 'open';
 }

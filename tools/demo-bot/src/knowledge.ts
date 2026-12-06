@@ -1,7 +1,7 @@
 import {
   CAST_RESULT,
-  CELL_COOLDOWN_SECONDS,
-  isCastResult,
+  decodeCastResult,
+  isCastResultCode,
   isStuckResult,
   lakeById,
   lakebedEntryByCode,
@@ -13,10 +13,10 @@ import {
 } from '@deeppull/game-data';
 
 /**
- * The private knowledge of one wallet, like the knowledge layer of the client (PRD 8.4): when
- * cells were last cast, which cells hold something too heavy and how heavy at most, where a
- * treasure map placed a find, which caught containers wait to be opened, and whether a hold
- * reported Cargo Full. It lives in memory only and is rebuilt from the chain after a restart.
+ * The private knowledge of one wallet, like the knowledge layer of the client (PRD 8.4): which
+ * cells hold something too heavy and how heavy at most, where a treasure map placed a find,
+ * which caught containers wait to be opened, and whether a hold reported Cargo Full. Cells have
+ * no cooldown (ADR 0015). It lives in memory only and is rebuilt from the chain after a restart.
  */
 
 /** What the bot learned about one cell. */
@@ -29,8 +29,6 @@ export interface CellNote {
 
 /** What the bot knows about one lakebed. */
 export interface LakeView {
-  /** When each cell was last cast, as far as the bot knows, in seconds of chain time. */
-  readonly lastCastAt: ReadonlyMap<number, number>;
   readonly notes: ReadonlyMap<number, CellNote>;
 }
 
@@ -59,14 +57,13 @@ export interface CastLearning {
   readonly vehicleClass: ToolClass;
   /** The magnet capacity the cast was made with: a public snapshot of the record. */
   readonly capacityGrams: number;
-  /** The decrypted result code, 0 to 6. */
+  /** The decrypted result code: 0 to 6, plus 8 when the cast hooked the object of the cell. */
   readonly result: number;
   /** The decrypted outcome word: zero unless something left the lakebed. */
   readonly outcomeWord: bigint;
 }
 
 interface LakeMemory {
-  readonly lastCastAt: Map<number, number>;
   readonly notes: Map<number, CellNote>;
 }
 
@@ -88,7 +85,7 @@ export class Knowledge implements KnowledgeView {
   private memory(lakeId: LakeId): LakeMemory {
     let memory = this.lakes.get(lakeId);
     if (memory === undefined) {
-      memory = { lastCastAt: new Map(), notes: new Map() };
+      memory = { notes: new Map() };
       this.lakes.set(lakeId, memory);
     }
     return memory;
@@ -106,50 +103,43 @@ export class Knowledge implements KnowledgeView {
     return this.full.has(vehicleClass);
   }
 
-  /** A cell was cast at this time, by the bot or by anyone sharing the lakebed. */
-  noteCast(lakeId: LakeId, cell: number, at: number): void {
-    const times = this.memory(lakeId).lastCastAt;
-    if (at > (times.get(cell) ?? Number.NEGATIVE_INFINITY)) times.set(cell, at);
-  }
-
-  /** The contract reported a cell as murky until `readyAt`. */
-  noteCooling(lakeId: LakeId, cell: number, readyAt: number): void {
-    this.noteCast(lakeId, cell, readyAt - CELL_COOLDOWN_SECONDS);
-  }
-
   /**
-   * Learns from one decrypted cast. Whatever left the lakebed was replaced by a fresh roll, so
-   * the note of the cell is dropped; a stuck object stays, and its strain bound is noted.
+   * Learns from one decrypted cast (ADR 0015). A cast that met an object drifting through
+   * changes nothing the bot knows about the cell. A cast that hooked the object of the cell
+   * either took it out (the cell got a fresh roll, so its note is dropped) or left it there: a
+   * stuck object with its strain bound, or one that fits but found the hold full.
    *
-   * @throws RangeError when the result is outside 0 to 6. The message holds no decrypted value.
+   * @throws RangeError when the code is no result code. The message holds no decrypted value.
    */
   learnCast(cast: CastLearning): void {
-    if (!isCastResult(cast.result)) throw new RangeError('A cast result is outside 0 to 6.');
-    this.noteCast(cast.lakeId, cast.cell, cast.at);
+    if (!isCastResultCode(cast.result)) throw new RangeError('A cast result code is invalid.');
+    const { result, hooked } = decodeCastResult(cast.result);
     const notes = this.memory(cast.lakeId).notes;
     const previous = notes.get(cast.cell);
 
-    if (isStuckResult(cast.result)) {
-      const bound = strainBound(cast.result, cast.capacityGrams);
+    if (result === CAST_RESULT.cargoFull) this.full.add(cast.vehicleClass);
+    if (result === CAST_RESULT.caught) {
+      const { code } = unpackOutcomeWord(cast.outcomeWord);
+      if (lakebedEntryByCode(code).kind === 'container') {
+        this.hold.push({ recordId: cast.recordId, vehicleClass: cast.vehicleClass });
+      }
+    }
+    if (!hooked) return;
+
+    if (isStuckResult(result)) {
+      const bound = strainBound(result, cast.capacityGrams);
       notes.set(cast.cell, {
         ...previous,
         liftableFrom: bound.atMostGrams ?? Math.max(heaviestAt(cast.lakeId), bound.aboveGrams + 1),
       });
       return;
     }
-    if (cast.result === CAST_RESULT.cargoFull) {
+    if (result === CAST_RESULT.cargoFull) {
       // The object fits the magnet; only the hold was too full. It waits for the next trip.
       notes.set(cast.cell, { ...previous, liftableFrom: cast.capacityGrams });
-      this.full.add(cast.vehicleClass);
       return;
     }
     notes.delete(cast.cell);
-    if (cast.result === CAST_RESULT.caught) {
-      const { code } = unpackOutcomeWord(cast.outcomeWord);
-      if (lakebedEntryByCode(code).kind === 'container') {
-        this.hold.push({ recordId: cast.recordId, vehicleClass: cast.vehicleClass });
-      }
-    }
   }
 
   /** A record left the list of containers to open: opened, sold, or not openable. */

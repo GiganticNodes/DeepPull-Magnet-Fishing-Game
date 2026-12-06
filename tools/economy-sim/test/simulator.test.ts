@@ -1,3 +1,4 @@
+import { CAST_CYCLE_TARGET_SECONDS, forClass } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { median } from '../src/report.ts';
@@ -6,23 +7,23 @@ import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../s
 /**
  * Numbers of tools/economy-sim/reference/economy_sim_reference.py, captured on
  * December 6, 2026, after every lake opened without a permit and the permit coins moved into the
- * vehicles (ADR 0014). Times are seconds.
+ * vehicles (ADR 0014) and the cell cooldown gave way to drifters (ADR 0015). Times are seconds.
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 17_501.3,
+  prdRunFinalMedian: 16_765.7,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    325.2, 830.4, 1_335.6, 2_991.2, 3_780.4, 4_698.8, 5_609.9, 7_060.3, 8_351.9, 9_738.7, 12_522.7,
-    14_717.0, 17_296.5,
+    325.2, 830.4, 1_340.8, 2_953.8, 3_757.2, 4_654.2, 5_570.6, 7_009.7, 8_199.2, 9_437.7, 11_920.6,
+    14_059.6, 16_550.4,
   ],
-  casts: 379,
-  opens: 47,
-  trips: 23,
-  fuel: 2_470,
-  share: { empty: 0.1812, stuck: 0.1017, hazard: 0.0395, caught: 0.6632, cargoFull: 0.0144 },
+  casts: 357,
+  opens: 48,
+  trips: 22,
+  fuel: 2_384,
+  share: { empty: 0.1778, stuck: 0.1032, hazard: 0.0407, caught: 0.6647, cargoFull: 0.0137 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.085, 0.159, 0.253],
+  detectorSpeedup: [0.08, 0.177, 0.243],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -33,6 +34,15 @@ const stepMedian = (runs: readonly PlayerRun[], step: number): number =>
 const finalMedian = (runs: readonly PlayerRun[]): number => stepMedian(runs, STEP_COUNT - 1);
 
 const relativeError = (value: number, reference: number): number => Math.abs(value / reference - 1);
+
+/**
+ * A step median moves in whole cast cycles. The first step takes about 16 rope casts, so one
+ * cycle alone is 6% of it: the step check grants one rope cycle before it applies the 5%.
+ */
+const ROPE_CYCLE_SECONDS = forClass(CAST_CYCLE_TARGET_SECONDS, 1);
+
+const stepError = (value: number, reference: number): number =>
+  Math.max(0, Math.abs(value - reference) - ROPE_CYCLE_SECONDS) / reference;
 
 const baseline = runSimulation({ players: 2_000, seed: 20_261_111 });
 
@@ -84,9 +94,9 @@ describe('baseline run', () => {
 });
 
 describe('agreement with the Python reference', () => {
-  it('reaches every step within 5 percent of the reference median', () => {
+  it('reaches every step within 5 percent of the reference median, give or take one cast', () => {
     const errors = REFERENCE.stepMedians.map((reference, step) =>
-      relativeError(stepMedian(baseline, step), reference),
+      stepError(stepMedian(baseline, step), reference),
     );
     expect(
       Math.max(...errors),
@@ -94,7 +104,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 4 h 51 min', () => {
+  it('finishes within 5 percent of the PRD median of 4 h 39 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );

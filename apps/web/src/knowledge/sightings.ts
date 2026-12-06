@@ -1,6 +1,9 @@
+import { clearsCell, type CastResult } from '@deeppull/game-data';
+
 /**
  * Casts as public events tell them: who cast at which cell of which lake, and when. Nothing
- * here knows what a cast brought up.
+ * here knows what a cast brought up, except `clearingCasts`, which reads the player's own
+ * decrypted records.
  */
 
 export interface CastSighting {
@@ -34,19 +37,71 @@ export const UNREAD_TIME = Number.MAX_SAFE_INTEGER;
 
 /**
  * The casts of a shared lake that its knowledge needs a time for. Only the newest cast of a
- * cell can make what is known there stale, and only the newest casts of other anglers can be
- * ripples, so a season of casts costs one block read per cell and a few more.
+ * cell by another angler, and the newest own one, can make what is known there stale (an own
+ * cast the record book holds counts only when it cleared the cell: `unrecordedCasts`), and only
+ * the newest casts of other anglers can be ripples, so a season of casts costs two block reads
+ * per cell and a few more.
  *
  * @param casts Casts of the lake, oldest first.
  */
 export function castsToTime(casts: readonly CastLog[], wallet: string): CastLog[] {
   const self = wallet.toLowerCase();
-  const newestByCell = new Map<number, CastLog>();
-  for (const cast of casts) newestByCell.set(cast.cell, cast);
+  const newestForeignByCell = new Map<number, CastLog>();
+  const newestOwnByCell = new Map<number, CastLog>();
+  for (const cast of casts) {
+    const own = cast.player.toLowerCase() === self;
+    (own ? newestOwnByCell : newestForeignByCell).set(cast.cell, cast);
+  }
   const newestForeign = casts
     .filter((cast) => cast.player.toLowerCase() !== self)
     .slice(-RIPPLE_CANDIDATES);
-  return [...new Set([...newestByCell.values(), ...newestForeign])];
+  return [
+    ...new Set([...newestForeignByCell.values(), ...newestOwnByCell.values(), ...newestForeign]),
+  ];
+}
+
+/** The fields of an own decrypted cast record that tell whether it changed its cell. */
+export interface OwnCast {
+  readonly lakeId: number;
+  readonly cell: number;
+  readonly timestamp: number;
+  readonly result: CastResult;
+  readonly hooked: boolean;
+}
+
+/**
+ * The player's own casts that changed their cell: they hooked the object lying there and took it
+ * away (`clearsCell`, ADR 0015). A drifter, a stuck object, or a full cargo left the cell as it
+ * was, so what the player knows about it still holds.
+ */
+export function clearingCasts(records: readonly OwnCast[], wallet: string): CastSighting[] {
+  return records
+    .filter((record) => clearsCell(record))
+    .map((record) => ({
+      lakeId: record.lakeId,
+      cell: record.cell,
+      at: record.timestamp,
+      player: wallet,
+    }));
+}
+
+/**
+ * The sightings without the player's own casts that the record book already holds: those count
+ * through `clearingCasts`. An own cast the book does not hold yet still counts, to be safe.
+ */
+export function unrecordedCasts(
+  sightings: readonly CastSighting[],
+  records: readonly OwnCast[],
+  wallet: string,
+): CastSighting[] {
+  const self = wallet.toLowerCase();
+  const held = new Set(
+    records.map((record) => `${record.lakeId}:${record.cell}:${record.timestamp}`),
+  );
+  return sightings.filter(
+    (cast) =>
+      cast.player.toLowerCase() !== self || !held.has(`${cast.lakeId}:${cast.cell}:${cast.at}`),
+  );
 }
 
 /**

@@ -1,11 +1,4 @@
-import {
-  CELL_COOLDOWN_SECONDS,
-  CELL_COUNT,
-  ZONES,
-  cellRing,
-  cellZone,
-  LAKE_IDS,
-} from '@deeppull/game-data';
+import { CELL_COUNT, ZONES, cellRing, cellZone, LAKE_IDS } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { frameToWorld, lakeFrame } from '../locations/location-data.ts';
@@ -23,11 +16,10 @@ function siteOf(lakeId: (typeof LAKE_IDS)[number]): AimSite {
   };
 }
 
-const NOW = 10_000;
-const CLEAR: WaterFacts = { cooldowns: new Map(), cableLevel: 1, now: NOW };
+const CLEAR: WaterFacts = { cableLevel: 1 };
 
 describe('fresh water for the marker', () => {
-  it('opens a cell the cable reaches that no recent cast made murky', () => {
+  it('opens a cell on the grid that the cable reaches', () => {
     const shore = [...Array(CELL_COUNT).keys()].find((cell) => cellZone(cell) === 0) ?? -1;
     const deep = [...Array(CELL_COUNT).keys()].find(
       (cell) => ZONES[cellZone(cell)].cableLevel === 3,
@@ -40,14 +32,11 @@ describe('fresh water for the marker', () => {
     expect(cellOpen(1.5, CLEAR)).toBe(false);
   });
 
-  it('keeps a cell murky for the cooldown after its last cast, and the own cast at once', () => {
+  it('opens a cell again right after a cast at it (ADR 0015)', () => {
     const cell = 13;
-    const cast = (at: number): WaterFacts => ({ ...CLEAR, cooldowns: new Map([[cell, at]]) });
-    expect(cellOpen(cell, cast(NOW - 10))).toBe(false);
-    expect(cellOpen(cell, cast(NOW - CELL_COOLDOWN_SECONDS + 1))).toBe(false);
-    expect(cellOpen(cell, cast(NOW - CELL_COOLDOWN_SECONDS))).toBe(true);
-    expect(cellOpen(cell, { ...CLEAR, castCell: cell })).toBe(false);
-    expect(cellOpen(cell + 1, { ...CLEAR, castCell: cell })).toBe(true);
+    expect(cellZone(cell)).toBe(0);
+    expect(cellOpen(cell, CLEAR)).toBe(true);
+    expect(Object.keys(CLEAR)).toEqual(['cableLevel']);
   });
 
   for (const lakeId of LAKE_IDS) {
@@ -57,13 +46,13 @@ describe('fresh water for the marker', () => {
       const resting = restingAim(site);
       const restingCell = aimedCell(site, resting) ?? -1;
 
-      it('moves the resting aim off a murky cell to the nearest open one', () => {
-        const facts: WaterFacts = { ...CLEAR, cooldowns: new Map([[restingCell, NOW - 60]]) };
-        const fresh = openAimNear(site, limits, resting, (cell) => cellOpen(cell, facts));
+      it('moves the resting aim off a closed cell to the nearest open one', () => {
+        const open = (cell: number) => cell !== restingCell && cellOpen(cell, CLEAR);
+        const fresh = openAimNear(site, limits, resting, open);
         expect(fresh).toBeDefined();
         const cell = aimedCell(site, fresh ?? resting) ?? -1;
         expect(cell).not.toBe(restingCell);
-        expect(cellOpen(cell, facts)).toBe(true);
+        expect(open(cell)).toBe(true);
         // A neighbour of the old cell: the marker moves a little, not across the lake.
         const from = landingPoint(site, resting);
         const to = landingPoint(site, fresh ?? resting);

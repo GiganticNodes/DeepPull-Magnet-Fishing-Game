@@ -1,4 +1,4 @@
-import { CELL_COOLDOWN_SECONDS, MIN_CAST_INTERVAL_SECONDS, ZONES } from '@deeppull/game-data';
+import { MIN_CAST_INTERVAL_SECONDS, ZONES } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { markerTone, throwBlocker, type ThrowFacts } from './throw-check.ts';
@@ -12,7 +12,6 @@ function facts(overrides: Partial<ThrowFacts> = {}): ThrowFacts {
     angler: { vehicleClass: 1, cableLevel: 1, magnetLevel: [1, 0, 0, 0], lastCastAt: 0n },
     cell: SHORE_CELL,
     tool: 1,
-    cellLastCastAt: undefined,
     now: 10_000,
     busy: false,
     ...overrides,
@@ -40,12 +39,10 @@ describe('the throw check before a throw', () => {
     expect(markerTone({ kind: 'cable', zone: ZONES[2] })).toBe('blocked');
   });
 
-  it('waits on a murky cell until its cooldown is over', () => {
-    const lastCastAt = 10_000 - 60;
-    const blocker = throwBlocker(facts({ cellLastCastAt: lastCastAt }));
-    expect(blocker).toEqual({ kind: 'cooldown', readyAt: lastCastAt + CELL_COOLDOWN_SECONDS });
-    expect(markerTone(blocker)).toBe('wait');
-    expect(throwBlocker(facts({ cellLastCastAt: 10_000 - CELL_COOLDOWN_SECONDS }))).toBeUndefined();
+  it('lets a throw go at the cell of the last cast once the line settled (ADR 0015)', () => {
+    const lastCastAt = 10_000 - MIN_CAST_INTERVAL_SECONDS[0];
+    const angler = { ...facts().angler, lastCastAt: BigInt(lastCastAt) };
+    expect(throwBlocker(facts({ angler, cell: SHORE_CELL }))).toBeUndefined();
   });
 
   it('waits out the interval between two casts of the tool', () => {
@@ -58,7 +55,7 @@ describe('the throw check before a throw', () => {
   it('checks the rules in the contract order, and a running action last', () => {
     const angler = { ...facts().angler, lastCastAt: 9_995n };
     expect(throwBlocker(facts({ angler, cell: MID_CELL, busy: true }))?.kind).toBe('cable');
-    expect(throwBlocker(facts({ angler, cellLastCastAt: 9_990 }))?.kind).toBe('cooldown');
+    expect(throwBlocker(facts({ angler, busy: true }))?.kind).toBe('interval');
     expect(throwBlocker(facts({ busy: true }))).toEqual({ kind: 'busy' });
     expect(markerTone({ kind: 'busy' })).toBe('wait');
   });

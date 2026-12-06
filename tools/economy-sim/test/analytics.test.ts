@@ -167,8 +167,9 @@ describe('fishingIncomePerMinute', () => {
     expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('28.9');
   });
 
-  it('earns 552.0 coins per minute with the level 3 crane at Quarry Lake', () => {
-    expect(fishingIncomePerMinute(4, 4, 1_500_000, 3).toFixed(1)).toBe('552.0');
+  it('earns 603.6 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {
+    // Every cast goes to the Deep zone: no cell cooldown spreads casts over the lake (ADR 0015).
+    expect(fishingIncomePerMinute(4, 4, 1_500_000, 3).toFixed(1)).toBe('603.6');
   });
 });
 

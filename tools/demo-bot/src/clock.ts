@@ -8,9 +8,9 @@ import {
 import type { PublicClient } from 'viem';
 
 /**
- * The time the bot plays by. Arrival, the minimum interval between casts, and the cell cooldown
- * are checked by the contract against the timestamp of the block a transaction lands in, so the
- * bot measures them in chain time too, never in the time of its own machine.
+ * The time the bot plays by. Arrival and the minimum interval between casts are checked by the
+ * contract against the timestamp of the block a transaction lands in, so the bot measures them in
+ * chain time too, never in the time of its own machine.
  */
 export interface ChainClock {
   /** The chain time the next transaction is checked against, in seconds. */

@@ -1,9 +1,10 @@
 import {
   CAST_RESULT,
-  CELL_COOLDOWN_SECONDS,
   CODE_RANGES,
+  encodeCastResult,
   magnetCapacityGrams,
   packOutcomeWord,
+  type CastResult,
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +12,14 @@ import { Knowledge, type CastLearning } from '../src/knowledge.ts';
 
 const NOW = 1_800_000_000;
 
-function cast(overrides: Partial<CastLearning> = {}): CastLearning {
+/** A decrypted cast; it hooked the object of the cell unless `hooked` is false. */
+function cast(
+  overrides: Partial<Omit<CastLearning, 'result'>> & {
+    readonly result?: CastResult;
+    readonly hooked?: boolean;
+  } = {},
+): CastLearning {
+  const { result = CAST_RESULT.empty, hooked = true, ...rest } = overrides;
   return {
     lakeId: 1,
     cell: 13,
@@ -19,9 +27,9 @@ function cast(overrides: Partial<CastLearning> = {}): CastLearning {
     recordId: 1n,
     vehicleClass: 1,
     capacityGrams: 2_000,
-    result: CAST_RESULT.empty,
     outcomeWord: 0n,
-    ...overrides,
+    ...rest,
+    result: encodeCastResult(result, hooked),
   };
 }
 
@@ -33,20 +41,34 @@ const CONTAINER_WORD = packOutcomeWord({
 const ITEM_WORD = packOutcomeWord({ code: 1, grams: 500, value: 2 });
 
 describe('Knowledge', () => {
-  it('remembers the latest cast of a cell per lake', () => {
+  it('keeps what it knows of a cell when the magnet met a drifter (ADR 0015)', () => {
     const knowledge = new Knowledge();
-    knowledge.noteCast(1, 13, NOW);
-    knowledge.noteCast(1, 13, NOW - 50);
-    knowledge.noteCast(4, 13, NOW - 70);
-    expect(knowledge.lake(1).lastCastAt.get(13)).toBe(NOW);
-    expect(knowledge.lake(4).lastCastAt.get(13)).toBe(NOW - 70);
-    expect(knowledge.lake(2).lastCastAt.size).toBe(0);
+    knowledge.learnCast(cast({ result: CAST_RESULT.stuckAlmost }));
+    knowledge.learnCast(
+      cast({ hooked: false, result: CAST_RESULT.caught, outcomeWord: ITEM_WORD }),
+    );
+    knowledge.learnCast(cast({ hooked: false, result: CAST_RESULT.stuckImmovable }));
+    expect(knowledge.lake(1).notes.get(13)?.liftableFrom).toBe(4_000);
+    knowledge.mapPlaced(1, 14);
+    knowledge.learnCast(cast({ cell: 14, hooked: false, result: CAST_RESULT.empty }));
+    expect(knowledge.lake(1).notes.get(14)).toEqual({ treasure: true });
   });
 
-  it('turns a cooldown revert into the time of the last cast', () => {
+  it('still lists a drifting container and a full hold', () => {
     const knowledge = new Knowledge();
-    knowledge.noteCooling(4, 20, NOW + 300);
-    expect(knowledge.lake(4).lastCastAt.get(20)).toBe(NOW + 300 - CELL_COOLDOWN_SECONDS);
+    knowledge.learnCast(
+      cast({
+        hooked: false,
+        recordId: 7n,
+        result: CAST_RESULT.caught,
+        outcomeWord: CONTAINER_WORD,
+      }),
+    );
+    knowledge.learnCast(cast({ hooked: false, cell: 15, result: CAST_RESULT.cargoFull }));
+    expect(knowledge.toOpen).toEqual([{ recordId: 7n, vehicleClass: 1 }]);
+    expect(knowledge.cargoFull(1)).toBe(true);
+    // The object that did not fit the hold drifted on: the cell holds nothing known.
+    expect(knowledge.lake(1).notes.has(15)).toBe(false);
   });
 
   it('notes the strain bound of a stuck object', () => {
@@ -124,10 +146,12 @@ describe('Knowledge', () => {
     expect(knowledge.toOpen).toEqual([{ recordId: 2n, vehicleClass: 2 }]);
   });
 
-  it('refuses a result outside the seven codes without naming the value', () => {
+  it('refuses a code that is no result code without naming the value', () => {
     const knowledge = new Knowledge();
-    expect(() => {
-      knowledge.learnCast(cast({ result: 9 }));
-    }).toThrow('A cast result is outside 0 to 6.');
+    for (const code of [7, 15]) {
+      expect(() => {
+        knowledge.learnCast({ ...cast(), result: code });
+      }).toThrow('A cast result code is invalid.');
+    }
   });
 });

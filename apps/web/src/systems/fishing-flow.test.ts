@@ -68,44 +68,37 @@ describe('usableTools', () => {
 
 describe('castBlocker', () => {
   it('lets a newcomer cast at the shore', () => {
-    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, undefined, 1_000)).toBeUndefined();
+    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000)).toBeUndefined();
   });
 
   it('stops a cable that does not reach the zone', () => {
-    expect(castBlocker(NEWCOMER, MID_CELL, 1, undefined, 1_000)).toMatchObject({
+    expect(castBlocker(NEWCOMER, MID_CELL, 1, 1_000)).toMatchObject({
       kind: 'cable',
       zone: { name: 'Mid', cableLevel: 2 },
     });
-    expect(
-      castBlocker({ ...NEWCOMER, cableLevel: 2 }, DEEP_CELL, 1, undefined, 1_000),
-    ).toMatchObject({ kind: 'cable', zone: { name: 'Deep' } });
-    expect(castBlocker(CRANE_DRIVER, DEEP_CELL, 4, undefined, 1_000)).toBeUndefined();
+    expect(castBlocker({ ...NEWCOMER, cableLevel: 2 }, DEEP_CELL, 1, 1_000)).toMatchObject({
+      kind: 'cable',
+      zone: { name: 'Deep' },
+    });
+    expect(castBlocker(CRANE_DRIVER, DEEP_CELL, 4, 1_000)).toBeUndefined();
   });
 
-  it('keeps a cell murky for 15 minutes after any cast', () => {
-    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000, 1_899)).toEqual({
-      kind: 'cooldown',
-      readyAt: 1_900,
-    });
-    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000, 1_900)).toBeUndefined();
+  it('lets the same cell take the next cast once the line settled (ADR 0015)', () => {
+    const angler = { ...NEWCOMER, lastCastAt: 1_000n };
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_015)).toBeUndefined();
   });
 
   it('waits for the interval of the tool after the last cast', () => {
     const angler = { ...CRANE_DRIVER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, undefined, 1_014)).toEqual({
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_014)).toEqual({
       kind: 'interval',
       readyAt: 1_015,
     });
-    expect(castBlocker(angler, SHORE_CELL, 1, undefined, 1_015)).toBeUndefined();
-    expect(castBlocker(angler, SHORE_CELL, 4, undefined, 1_034)).toEqual({
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_015)).toBeUndefined();
+    expect(castBlocker(angler, SHORE_CELL, 4, 1_034)).toEqual({
       kind: 'interval',
       readyAt: 1_035,
     });
-  });
-
-  it('reports the cooldown before the interval, like the contract', () => {
-    const angler = { ...NEWCOMER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_000, 1_005)?.kind).toBe('cooldown');
   });
 });
 

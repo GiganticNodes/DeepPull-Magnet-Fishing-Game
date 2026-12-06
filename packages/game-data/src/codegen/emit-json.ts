@@ -24,6 +24,7 @@ import {
 } from '../museum.ts';
 import {
   LAKE_CLASS_WEIGHTS,
+  RESIDENT_HOOK_WEIGHT,
   ROLL_SLOTS,
   WEIGHT_DENOMINATOR,
   ZONE_CATEGORY_WEIGHTS,
@@ -61,7 +62,6 @@ import {
 import type { LakeId, ZoneId } from '../types.ts';
 import { CARGO_CAPACITY_GRAMS, CARGO_LEVEL_PRICES, VEHICLES } from '../vehicles.ts';
 import {
-  CELL_COOLDOWN_SECONDS,
   CELL_COUNT,
   DRIVE_SECONDS_PER_KM,
   GRID_SIZE,
@@ -185,7 +185,6 @@ function buildCatalogDocument() {
     world: {
       gridSize: GRID_SIZE,
       cellCount: CELL_COUNT,
-      cellCooldownSeconds: CELL_COOLDOWN_SECONDS,
       travelSecondsPerKm: TRAVEL_SECONDS_PER_KM,
       driveSecondsPerKm: DRIVE_SECONDS_PER_KM,
       towTimeFactor: TOW_TIME_FACTOR,
@@ -198,6 +197,7 @@ function buildCatalogDocument() {
     odds: {
       weightDenominator: WEIGHT_DENOMINATOR,
       rollSlots: ROLL_SLOTS,
+      residentHookWeight: RESIDENT_HOOK_WEIGHT,
       zoneCategoryWeights: ZONE_CATEGORY_WEIGHTS,
       zoneTierWeights: ZONE_TIER_WEIGHTS,
       lakeClassWeights: LAKE_CLASS_WEIGHTS,
