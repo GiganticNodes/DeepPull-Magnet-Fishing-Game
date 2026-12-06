@@ -32,7 +32,6 @@ import {
   lookupPlain,
   magnetCapacityGrams,
   magnetSku,
-  permitSku,
   shopItemBySku,
   vehicleSku,
   type CableLevel,
@@ -104,8 +103,7 @@ export interface SimulationOptions {
 type PurchaseEffect =
   | { readonly kind: 'magnet'; readonly toolClass: ToolClass; readonly level: MagnetLevel }
   | { readonly kind: 'vehicle'; readonly toolClass: ToolClass }
-  | { readonly kind: 'cable'; readonly level: CableLevel }
-  | { readonly kind: 'permit'; readonly lakeId: LakeId };
+  | { readonly kind: 'cable'; readonly level: CableLevel };
 
 interface Step {
   readonly price: number;
@@ -126,9 +124,6 @@ function buildEffects(): ReadonlyMap<number, PurchaseEffect> {
   for (const level of [2, 3] as const) {
     effects.set(cableSku(level), { kind: 'cable', level });
   }
-  for (const lakeId of [2, 3, 4] as const) {
-    effects.set(permitSku(lakeId), { kind: 'permit', lakeId });
-  }
   return effects;
 }
 
@@ -137,7 +132,7 @@ function buildSteps(): readonly Step[] {
   return MAIN_PROGRESSION.map((sku) => {
     const effect = effects.get(sku);
     if (effect === undefined) {
-      throw new Error(`Main progression SKU ${sku} is not a magnet, vehicle, cable, or permit.`);
+      throw new Error(`Main progression SKU ${sku} is not a magnet, vehicle, or cable.`);
     }
     return { price: shopItemBySku(sku).price, effect };
   });
@@ -233,7 +228,6 @@ class PlayerSimulation {
   private coins: number = STARTING_COINS;
   private readonly magnetLevel: Record<ToolClass, 0 | MagnetLevel> = { 1: 1, 2: 0, 3: 0, 4: 0 };
   private cableLevel: CableLevel = 1;
-  private readonly permits = new Set<LakeId>([1]);
   private step = 0;
 
   private readonly cells: Record<LakeId, CellState[]> = {
@@ -325,7 +319,6 @@ class PlayerSimulation {
     let best: LakeId = 1;
     let bestRate = Number.NEGATIVE_INFINITY;
     for (const lakeId of LAKE_IDS) {
-      if (!this.permits.has(lakeId)) continue;
       const rate = this.lakeRate(lakeId);
       if (rate > bestRate) {
         best = lakeId;
@@ -365,9 +358,6 @@ class PlayerSimulation {
           break;
         case 'cable':
           this.cableLevel = effect.level;
-          break;
-        case 'permit':
-          this.permits.add(effect.lakeId);
           break;
       }
       this.reached.push(this.time);

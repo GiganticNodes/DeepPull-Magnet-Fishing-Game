@@ -1,6 +1,5 @@
 import {
   DETECTOR_LEVELS,
-  LAKE_IDS,
   TOWN,
   forLevel,
   isLevel,
@@ -9,7 +8,7 @@ import {
   type LocationId,
 } from '@deeppull/game-data';
 
-import { forVehicle, hasPermit, ownedVehicles, type PlayerFacts } from './facts.ts';
+import { forVehicle, ownedVehicles, type PlayerFacts } from './facts.ts';
 import { purchasesMade, type TargetStage } from './targets.ts';
 
 /**
@@ -21,19 +20,16 @@ export function locationName(location: LocationId): string {
   return location === 0 ? TOWN.name : lakeById(location).name;
 }
 
-/** The tools the player owns with their levels, the cable, the permits, and the detector. */
+/** The tools the player owns with their levels, the cable, and the detector. */
 export function describeKit(player: PlayerFacts): string {
   const tools = ownedVehicles(player).map(
     (vehicleClass) =>
       `${vehicleByClass(vehicleClass).toolName} L${forVehicle(player.magnetLevel, vehicleClass, 0)}`,
   );
-  const permits = LAKE_IDS.filter((lakeId) => hasPermit(player, lakeId)).map(
-    (lakeId) => lakeById(lakeId).name,
-  );
   const detector = isLevel(player.detectorLevel)
     ? forLevel(DETECTOR_LEVELS, player.detectorLevel).name
     : 'no detector';
-  return `${tools.join(', ')}; cable L${player.cableLevel}; permits ${permits.join(', ')}; ${detector}`;
+  return `${tools.join(', ')}; cable L${player.cableLevel}; ${detector}`;
 }
 
 /** Where the player is and with which vehicle. */

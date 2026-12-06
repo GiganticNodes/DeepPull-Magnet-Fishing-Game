@@ -5,6 +5,7 @@ import {
   BOMB_KIT_SKU,
   FUEL_PRICE_PER_UNIT,
   MAIN_PROGRESSION,
+  RETIRED_SKU_FAMILIES,
   SHOP_ITEMS,
   SKU_FAMILY,
   VEHICLES,
@@ -14,7 +15,6 @@ import {
   detectorSku,
   fuelSku,
   magnetSku,
-  permitSku,
   shopItemBySku,
   skuFamily,
   skuIndex,
@@ -48,10 +48,9 @@ describe('SKU encoding', () => {
     expect(cargoSku(2, 3)).toBe(5 * 256 + 7);
   });
 
-  it('indexes vehicles and fuel by class, cable and detector by level, permits by lake', () => {
+  it('indexes vehicles and fuel by class, cable and detector by level', () => {
     expect(vehicleSku(2)).toBe(2 * 256 + 2);
     expect(cableSku(3)).toBe(3 * 256 + 3);
-    expect(permitSku(4)).toBe(4 * 256 + 4);
     expect(detectorSku(1)).toBe(6 * 256 + 1);
     expect(BOMB_KIT_SKU).toBe(7 * 256);
     expect(fuelSku(4)).toBe(8 * 256 + 4);
@@ -65,8 +64,15 @@ describe('SKU encoding', () => {
     expect(Math.min(...skus)).toBeGreaterThan(0);
   });
 
-  it('lists 61 shop items', () => {
-    expect(SHOP_ITEMS).toHaveLength(61);
+  it('lists 58 shop items', () => {
+    expect(SHOP_ITEMS).toHaveLength(58);
+  });
+
+  it('never reuses the retired permit family 4 (ADR 0014)', () => {
+    expect(RETIRED_SKU_FAMILIES).toEqual([4]);
+    expect(Object.values(SKU_FAMILY)).not.toContain(4);
+    expect(SHOP_ITEMS.some((item) => skuFamily(item.sku) === 4)).toBe(false);
+    expect(SHOP_ITEMS.some((item) => /permit/i.test(item.label))).toBe(false);
   });
 
   it('rejects an unknown SKU', () => {
@@ -78,7 +84,7 @@ describe('SKU encoding', () => {
 describe('prices', () => {
   it('follows the main progression of PRD 9.2 in order', () => {
     expect(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price)).toEqual([
-      80, 160, 240, 650, 450, 550, 700, 850, 1_000, 1_800, 2_200, 2_600, 2_800, 4_800, 6_400, 9_000,
+      80, 160, 240, 1_100, 550, 850, 1_000, 2_500, 2_200, 2_600, 7_600, 6_400, 9_000,
     ]);
   });
 
@@ -88,22 +94,19 @@ describe('prices', () => {
       'Rope magnet level 3',
       'Cable level 2',
       'Pickup',
-      'Forest Lake permit',
       'Winch magnet level 2',
-      'City River permit',
       'Winch magnet level 3',
       'Cable level 3',
       'Heavy truck',
       'Large winch magnet level 2',
       'Large winch magnet level 3',
-      'Quarry Lake permit',
       'Crane truck',
       'Electromagnet level 2',
       'Electromagnet level 3',
     ]);
   });
 
-  it('sums the main progression to 34,280 coins', () => {
+  it('sums the main progression to 34,280 coins (the permits moved into the vehicles, ADR 0014)', () => {
     expect(sum(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price))).toBe(34_280);
   });
 
@@ -144,8 +147,8 @@ describe('prices', () => {
 });
 
 describe('sellers', () => {
-  it('sells lake permits at the merchant', () => {
-    expect(shopItemBySku(permitSku(2)).seller).toBe('merchant');
+  it('sells nothing at the merchant, who only buys cargo', () => {
+    expect(SHOP_ITEMS.some((item) => item.seller === 'merchant')).toBe(false);
   });
 
   it('sells fuel at the fuel station', () => {
@@ -161,7 +164,6 @@ describe('sellers', () => {
   it('sells everything else at the workshop', () => {
     const others = SHOP_ITEMS.filter(
       (item) =>
-        item.family !== SKU_FAMILY.permit &&
         item.family !== SKU_FAMILY.fuel &&
         !(item.family === SKU_FAMILY.cosmetic && item.index <= 6),
     );

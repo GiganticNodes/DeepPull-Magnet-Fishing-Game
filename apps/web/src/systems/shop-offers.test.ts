@@ -8,7 +8,6 @@ import {
   detectorSku,
   fuelSku,
   magnetSku,
-  permitSku,
   shopItemBySku,
   vehicleSku,
 } from '@deeppull/game-data';
@@ -30,7 +29,6 @@ const NEWCOMER: Shopper = {
   cargoLevel: [1, 1, 1, 1],
   fuel: [0, 0, 0, 0],
   cableLevel: 1,
-  lakePermits: 0b0001,
   detectorLevel: 0,
   bombKit: false,
   cosmeticsOwned: 0n,
@@ -62,12 +60,6 @@ describe('offerState', () => {
     expect(stateOf(NEWCOMER, cableSku(2))).toBe('available');
     expect(stateOf(NEWCOMER, cableSku(3))).toBe('locked');
     expect(stateOf({ ...NEWCOMER, cableLevel: 3 }, cableSku(3))).toBe('owned');
-  });
-
-  it('sells every permit the player does not hold', () => {
-    expect(stateOf(NEWCOMER, permitSku(2))).toBe('available');
-    expect(stateOf(NEWCOMER, permitSku(4))).toBe('available');
-    expect(stateOf({ ...NEWCOMER, lakePermits: 0b1001 }, permitSku(4))).toBe('owned');
   });
 
   it('sells cargo levels in order, for owned vehicles only', () => {
@@ -128,13 +120,13 @@ describe('offers', () => {
   });
 
   it('lists the families of a counter in catalog order', () => {
-    const permits = offersOf(NEWCOMER, [SKU_FAMILY.permit]);
-    expect(permits.map((offer) => offer.item.label)).toEqual([
-      'Forest Lake permit',
-      'City River permit',
-      'Quarry Lake permit',
+    const vehicles = offersOf(NEWCOMER, [SKU_FAMILY.vehicle]);
+    expect(vehicles.map((offer) => offer.item.label)).toEqual([
+      'Pickup',
+      'Heavy truck',
+      'Crane truck',
     ]);
-    expect(permits.map((offer) => offer.price)).toEqual([450, 700, 2_800]);
+    expect(vehicles.map((offer) => offer.price)).toEqual([1_100, 2_500, 7_600]);
     const ladders = offersOf(NEWCOMER, [SKU_FAMILY.vehicle, SKU_FAMILY.cable]);
     expect(ladders).toHaveLength(5);
   });

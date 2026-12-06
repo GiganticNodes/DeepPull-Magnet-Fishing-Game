@@ -5,10 +5,19 @@ import { describe, expect, it } from 'vitest';
 
 import type { SourceAsset } from '../src/catalog.ts';
 import { parseIconCommand } from '../src/icons/cli.ts';
-import { findBlender, jobKey, reportKey } from '../src/icons/run.ts';
+import {
+  DECAL_SCRIPT,
+  RENDER_SCRIPT,
+  findBlender,
+  jobKey,
+  reportKey,
+  scriptOf,
+} from '../src/icons/run.ts';
 import {
   GROUP_CAMERAS,
   LAKE_CAMERAS,
+  STICKER_CAMERA,
+  STICKER_SHEET,
   iconFile,
   jobInputs,
   jobSizes,
@@ -16,7 +25,9 @@ import {
   paintIconId,
   planIcons,
   skinIconId,
+  stickerIconId,
   type IconJob,
+  type StickerCell,
 } from '../src/icons/subjects.ts';
 import { webpSize } from '../src/icons/webp.ts';
 import type { ModelSlotRef } from '../src/web-manifest.ts';
@@ -59,6 +70,17 @@ const SOURCE_OF_SLOT = new Map([
   ['tree-broadleaf', 'A-008'],
 ]);
 
+/** The sticker sheet's layout: every design but the duck. */
+const STICKER_CELLS: StickerCell[] = [
+  'anchor-ring',
+  'magnet-sparks',
+  'rusty-key',
+  'treasure-chest',
+  'crane-hook',
+  'lake-wave',
+  'gold-star-magnet',
+].map((name, index) => ({ name, uv: [index / 8, 0, (index + 1) / 8, 0.5], aspect: 0.8 }));
+
 function plan(missingFiles: readonly string[] = []) {
   return planIcons({
     source: SOURCE,
@@ -68,6 +90,7 @@ function plan(missingFiles: readonly string[] = []) {
     gameData,
     exists: (file) => !missingFiles.some((missing) => file.includes(missing)),
     placedAssets: () => ['B-075', 'Z-999'],
+    stickerCells: () => STICKER_CELLS,
   });
 }
 
@@ -106,19 +129,43 @@ describe('planIcons', () => {
     expect(missing.map((entry) => entry.id)).toContain('item-001');
   });
 
-  it('draws one picture per paint finish on the starter car and per skin on its magnet', () => {
-    const { jobs } = plan();
+  it('draws every paint finish on the vehicle it is sold for and every skin on its magnet', () => {
+    // The finishes were authored on the starter car: its sets lie at the top of the folder.
+    const { jobs, missing } = plan([path.join('vehicle-paint-finish-metallic', 'starter-car')]);
     const paints = jobs.filter((job) => job.id.startsWith('paint-')).map((job) => job.id);
-    expect(paints).toEqual(['paint-solid-color', 'paint-metallic', 'paint-pattern']);
-    const metallic = byId(jobs, 'paint-metallic');
-    expect(metallic.kind === 'model' && metallic.source).toBe(
+    expect(paints).toEqual([
+      'paint-solid-color-starter-car',
+      'paint-metallic-starter-car',
+      'paint-pattern-starter-car',
+      'paint-solid-color-pickup',
+      'paint-metallic-pickup',
+      'paint-pattern-pickup',
+    ]);
+    // The test catalog has no heavy truck or crane truck model.
+    expect(missing.map((entry) => entry.id)).toContain('paint-metallic-crane-truck');
+    const onCar = byId(jobs, 'paint-metallic-starter-car');
+    expect(onCar.kind === 'model' && onCar.source).toBe(
       path.join(SOURCE, 'vehicles', 'starter-car', 'starter-car.glb'),
     );
-    expect(metallic.kind === 'model' && metallic.textures?.albedo).toBe(
+    expect(onCar.kind === 'model' && onCar.camera).toEqual(GROUP_CAMERAS.vehicles);
+    expect(onCar.kind === 'model' && onCar.textures?.albedo).toBe(
       path.join(
         SOURCE,
         'cosmetics',
         'vehicle-paint-finish-metallic',
+        'vehicle-paint-finish-metallic_albedo.png',
+      ),
+    );
+    const onPickup = byId(jobs, 'paint-metallic-pickup');
+    expect(onPickup.kind === 'model' && onPickup.source).toBe(
+      path.join(SOURCE, 'vehicles', 'pickup', 'pickup.glb'),
+    );
+    expect(onPickup.kind === 'model' && onPickup.textures?.albedo).toBe(
+      path.join(
+        SOURCE,
+        'cosmetics',
+        'vehicle-paint-finish-metallic',
+        'pickup',
         'vehicle-paint-finish-metallic_albedo.png',
       ),
     );
@@ -129,6 +176,40 @@ describe('planIcons', () => {
       'skin-diamond-plate',
       'skin-golden-magnet',
     ]);
+  });
+
+  it('draws every sticker from its own cell of the sticker sheet', () => {
+    const { jobs, missing } = plan();
+    const stickers = jobs.filter((job) => job.kind === 'decal');
+    expect(stickers.map((job) => job.id)).toEqual([
+      'sticker-anchor-ring',
+      'sticker-magnet-sparks',
+      'sticker-rusty-key',
+      'sticker-treasure-chest',
+      'sticker-crane-hook',
+      'sticker-lake-wave',
+      'sticker-gold-star-magnet',
+    ]);
+    const wave = byId(jobs, 'sticker-lake-wave');
+    if (wave.kind !== 'decal') throw new Error('A decal job was expected.');
+    expect(wave.uv).toEqual([5 / 8, 0, 6 / 8, 0.5]);
+    expect(wave.camera).toEqual(STICKER_CAMERA);
+    expect(wave.textures.albedo).toBe(
+      path.join(SOURCE, 'cosmetics', STICKER_SHEET, `${STICKER_SHEET}_albedo.png`),
+    );
+    expect(jobInputs(wave)).toEqual([
+      wave.textures.albedo,
+      wave.textures.normal,
+      wave.textures.orm,
+    ]);
+    // A design the sheet does not print is missing, never drawn from another cell.
+    expect(missing.map((entry) => entry.id)).toContain('sticker-cheerful-duck');
+  });
+
+  it('reports every sticker as missing without the sheet', () => {
+    const { jobs, missing } = plan([`${STICKER_SHEET}_layout.json`]);
+    expect(jobs.some((job) => job.kind === 'decal')).toBe(false);
+    expect(missing.filter((entry) => entry.id.startsWith('sticker-'))).toHaveLength(8);
   });
 
   it('draws every lake as a wide view with the parts its layout places', () => {
@@ -154,9 +235,11 @@ describe('planIcons', () => {
 
 describe('icon ids', () => {
   it('names finishes and skins from the game data names', () => {
-    expect(paintIconId('Solid color paint (Heavy truck)')).toBe('paint-solid-color');
-    expect(paintIconId('Anchor sticker')).toBeUndefined();
+    expect(paintIconId('Solid color paint (Heavy truck)')).toBe('paint-solid-color-heavy-truck');
+    expect(paintIconId('Anchor Ring sticker')).toBeUndefined();
     expect(skinIconId('Diamond Plate')).toBe('skin-diamond-plate');
+    expect(stickerIconId('Gold Star Magnet sticker')).toBe('sticker-gold-star-magnet');
+    expect(stickerIconId('Neon')).toBeUndefined();
     expect(iconFile('icons', { group: 'items', id: 'item-007' }, 128)).toBe(
       path.join('icons', 'items', 'item-007-128.webp'),
     );
@@ -174,6 +257,15 @@ describe('jobKey', () => {
     expect(await jobKey(turned, 'script')).not.toBe(await jobKey(job, 'script'));
     expect(await jobKey(job, 'other script')).not.toBe(await jobKey(job, 'script'));
     expect(jobInputs(job)).toEqual([job.source]);
+  });
+
+  it('keys a sticker on its cell and on the decal script', async () => {
+    const job = byId(plan().jobs, 'sticker-rusty-key');
+    if (job.kind !== 'decal') throw new Error('A decal job was expected.');
+    const moved = { ...job, uv: [0, 0, 0.1, 0.1] as const };
+    expect(await jobKey(moved, 'script')).not.toBe(await jobKey(job, 'script'));
+    expect(scriptOf(job)).toBe(DECAL_SCRIPT);
+    expect(scriptOf(byId(plan().jobs, 'starter-car'))).toBe(RENDER_SCRIPT);
   });
 });
 

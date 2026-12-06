@@ -37,11 +37,12 @@ import {
   treeKindOfSlot,
   treePlacements,
 } from '../../systems/terrain/tree-sources.ts';
-import { WET_PAVING_MATERIAL } from '../sky/wet-surfaces.ts';
-import { mergeParts } from '../town/kit.ts';
 import { foliageMaterial, plantShapeOf } from './foliage-bend.ts';
 import { FarFade } from './impostor/building-far.ts';
-import { lotPavingParts } from './roadside-paving.ts';
+import { openGround } from './paving-exposure.ts';
+import { attachPavingTextures, PAVING_MATERIALS } from './paving-material.ts';
+import { buildPavingMeshes } from './paving-mesh.ts';
+import { lotPaving } from './roadside-paving.ts';
 import { useSlotMesh, type SlotMesh } from './slot-mesh.ts';
 
 /** The batches of one model: one per level of detail, refilled as the camera moves. */
@@ -254,7 +255,12 @@ export function RoadsideLots() {
     }
     return groups;
   }, []);
-  const paving = useMemo(() => mergeParts(lotPavingParts(roadsideLots())), []);
+  // The driveways, footpaths, forecourts, and farmyards, one draw per kind (`paving-mesh.ts`).
+  const paving = useMemo(() => [...buildPavingMeshes(lotPaving(roadsideLots()), openGround)], []);
+  const { app } = useEngine();
+  useLayoutEffect(() => {
+    attachPavingTextures(app);
+  }, [app]);
   // The garden trees join the region's trees, which draw them with the same tiers, pictures,
   // and dissolves as the scattered ones (`scenes/world/tree-layer.ts`).
   useLayoutEffect(() => {
@@ -271,7 +277,15 @@ export function RoadsideLots() {
 
   return (
     <>
-      <MeshEntity name="lot-paving" mesh={paving} material={WET_PAVING_MATERIAL} receiveShadows />
+      {paving.map(([kind, mesh]) => (
+        <MeshEntity
+          key={kind}
+          name={`lot-paving-${kind}`}
+          mesh={mesh}
+          material={PAVING_MATERIALS[kind]}
+          receiveShadows
+        />
+      ))}
       {LOT_MODELS.map((model) => {
         const pieces = byModel.get(model);
         if (pieces === undefined || !modelSlotOf(model).available) return null;

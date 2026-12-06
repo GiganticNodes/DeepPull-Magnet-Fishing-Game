@@ -281,37 +281,33 @@ describe('curatorBoard', () => {
 });
 
 describe('progressBoard', () => {
-  function entry(
-    order: number,
-    magnetLevel: readonly number[],
-    lakePermits: number,
-    casts: number,
-  ) {
-    return { player: ALICE, order, profile: { magnetLevel, lakePermits, casts } };
+  function entry(order: number, magnetLevel: readonly number[], casts: number) {
+    return { player: ALICE, order, profile: { magnetLevel, casts } };
   }
 
-  it('ranks by the highest vehicle, then magnet levels, permits, casts, and registration', () => {
+  it('ranks by the highest vehicle, then magnet levels, casts, and registration', () => {
     const board = progressBoard([
-      entry(0, [3, 0, 0, 0], 0b1111, 400),
-      entry(1, [1, 1, 0, 0], 0b0001, 3),
-      entry(2, [2, 1, 0, 0], 0b0001, 3),
-      entry(3, [2, 1, 0, 0], 0b0011, 1),
-      entry(4, [2, 1, 0, 0], 0b0011, 9),
-      entry(5, [2, 1, 0, 0], 0b0011, 9),
+      entry(0, [3, 0, 0, 0], 400),
+      entry(1, [1, 1, 0, 0], 3),
+      entry(2, [2, 1, 0, 0], 3),
+      entry(3, [2, 1, 0, 0], 1),
+      entry(4, [2, 1, 0, 0], 9),
+      entry(5, [2, 1, 0, 0], 9),
     ]);
-    expect(board.map((row) => row.order)).toEqual([4, 5, 3, 2, 1, 0]);
+    expect(board.map((row) => row.order)).toEqual([4, 5, 2, 3, 1, 0]);
     expect(board[0]).toMatchObject({
       rank: 1,
       vehicleClass: 2,
       magnetLevels: [2, 1, 0, 0],
-      permits: 2,
       casts: 9,
     });
+    // Every lake is open to everyone (ADR 0014): permits no longer rank anyone.
+    expect(board[0]).not.toHaveProperty('permits');
   });
 
   it('reads a crane owner without a pickup as a class 4 vehicle', () => {
-    const [row] = progressBoard([entry(0, [3, 0, 0, 1], 0b1001, 0)]);
-    expect(row).toMatchObject({ vehicleClass: 4, permits: 2 });
+    const [row] = progressBoard([entry(0, [3, 0, 0, 1], 0)]);
+    expect(row).toMatchObject({ vehicleClass: 4 });
   });
 });
 

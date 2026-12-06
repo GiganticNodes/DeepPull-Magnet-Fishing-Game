@@ -29,7 +29,6 @@ describe('describeFailure', () => {
       'NotArrived',
       'CastTooSoon',
       'NotEnoughFuel',
-      'PermitMissing',
       'CableTooShort',
       'ToolNotOwned',
       'NotInTown',

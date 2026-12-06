@@ -238,6 +238,15 @@
   font: var(--dp-weight-text) var(--dp-text-xs) / var(--dp-leading) var(--dp-font);
 }
 
+/* Most finds of this lake are too heavy for the magnet in hand: one quiet line names the tool. */
+.dp-fishing-hud__note--lift {
+  padding: var(--dp-space-1) var(--dp-space-2);
+  border-radius: var(--dp-radius);
+  background: rgb(22 48 47 / 72%);
+  color: var(--dp-brass);
+  text-align: right;
+}
+
 .dp-fishing-tools {
   display: flex;
   flex-direction: column;

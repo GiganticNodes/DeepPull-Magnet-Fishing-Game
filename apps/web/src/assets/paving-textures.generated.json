@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "layers": [
+    {
+      "layer": "stone",
+      "source": "PavingStones070",
+      "tileMeters": 1.15,
+      "mean": [0.2757, 0.2677, 0.243],
+      "albedo": "paving-stone-albedo.ktx2",
+      "normal": "paving-stone-normal.ktx2",
+      "cacheKey": "84617ba8be4e14f03032ab10c4e710707c98aeea9a78efacbd398ffd55b93cf0"
+    },
+    {
+      "layer": "gravel",
+      "source": "Ground062S",
+      "tileMeters": 1.6,
+      "mean": [0.3814, 0.2755, 0.1575],
+      "albedo": "paving-gravel-albedo.ktx2",
+      "normal": "paving-gravel-normal.ktx2",
+      "cacheKey": "188a4e3ae6fdb17855194240fa6d2af982aa0a62574dc99c1f2f735eaffdad9f"
+    },
+    {
+      "layer": "concrete",
+      "source": "Concrete047A",
+      "tileMeters": 2.4,
+      "mean": [0.2865, 0.248, 0.1755],
+      "albedo": "paving-concrete-albedo.ktx2",
+      "normal": "paving-concrete-normal.ktx2",
+      "cacheKey": "290f8eeb300e42a00d8797d2bfa1b85a8788cb45bd9c89df49a798a139cde1fa"
+    },
+    {
+      "layer": "asphalt",
+      "source": "Asphalt031",
+      "tileMeters": 2,
+      "mean": [0.1952, 0.1951, 0.1951],
+      "albedo": "paving-asphalt-albedo.ktx2",
+      "normal": "paving-asphalt-normal.ktx2",
+      "cacheKey": "c2c6a822788ddde47ca46ddde1dd777dffaa9c92faef1b2962e985c66405982f"
+    }
+  ]
+}

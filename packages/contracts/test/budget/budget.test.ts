@@ -61,7 +61,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 374, containerOpenings: 47, roundTrips: 25 } as const;
+const PROGRESSION = { casts: 376, containerOpenings: 46, roundTrips: 23 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [
@@ -360,7 +360,6 @@ void describe('HCU and gas budgets', async function () {
 
   void it('measures a trip that burns fuel and the tow home', async function () {
     await game.write.setMagnetLevel([player, 2, 1]);
-    await game.write.grantPermit([player, 4]);
     await game.write.setFuel([player, 2, fuelUnits(0, 4, 2)]);
     await game.write.setCoins([player, 1_000n]);
     record(

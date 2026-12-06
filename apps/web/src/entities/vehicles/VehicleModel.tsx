@@ -8,6 +8,7 @@ import { useEngine } from '../../engine/host/engine-context.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
+import { useVehicleDressing } from '../cosmetics/use-cosmetics.ts';
 import { VERTEX_COLOR_MATERIAL } from '../../scenes/shared/materials.ts';
 import { wheelPlacements, type VehicleShape } from '../../systems/driving/vehicle-specs.ts';
 import { wheelPose, type WheelPose, type WheelSource } from '../../systems/driving/wheel-pose.ts';
@@ -128,8 +129,11 @@ export interface VehicleModelProps {
 export function VehicleModel({ kind, parts }: VehicleModelProps) {
   const shape = shapeOf(kind);
   const { app } = useEngine();
+  // The player's paint and sticker (PRD 8.18); the tow truck wears none.
+  const dress = useVehicleDressing(kind === 'tow' ? undefined : kind);
   const place = useCallback(
     (root: Entity) => {
+      const undress = dress(root);
       const placed: VehicleParts = {
         wheels: new ModelWheels(root, shape),
         door: NodeHinge.find(root, 'door_driver'),
@@ -140,9 +144,10 @@ export function VehicleModel({ kind, parts }: VehicleModelProps) {
       return () => {
         if (parts.current === placed) parts.current = null;
         placed.lamps?.dispose();
+        undress();
       };
     },
-    [app, shape, parts],
+    [app, shape, parts, dress],
   );
 
   return (

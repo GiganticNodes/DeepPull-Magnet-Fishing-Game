@@ -6,7 +6,16 @@ import {
   type TownBuildingId,
 } from '../../scenes/town/town-layout.ts';
 import { TRAFFIC_SHOULDER_METERS } from '../traffic/corridors.ts';
-import { headingOf, placeOf, pointAlong, roadOf, type Place, type Pose } from '../world-layout.ts';
+import {
+  forwardOf,
+  headingOf,
+  placeOf,
+  pointAlong,
+  roadOf,
+  type Place,
+  type Pose,
+} from '../world-layout.ts';
+import { entranceOf } from './entrances.ts';
 import type { GroundSpot } from './footing.ts';
 import { roadJunctions, type Junction } from './junctions.ts';
 import type { LotPaving, RoadsideLot } from './roadside-lots.ts';
@@ -62,9 +71,24 @@ export function stripOutline(middle: Pose, width: number, length: number): Groun
   ];
 }
 
-/** The ground a strip of a lot's paving covers. */
+/** The ground a strip of a lot's paving covers, as drawn. */
 export function pavingOutline(paving: LotPaving): GroundSpot[] {
   return stripOutline(paving, paving.width, paving.length);
+}
+
+/**
+ * The way in a strip of a lot's paving opens: the strip and its mouth, the open ground from its
+ * road end (+Z) across the shoulder to the road (a footpath stops at the shoulder's outer edge).
+ */
+export function wayOutline(paving: LotPaving): GroundSpot[] {
+  if (paving.mouth <= 0) return pavingOutline(paving);
+  const ahead = forwardOf(paving.heading);
+  const middle = {
+    x: paving.x + (ahead.x * paving.mouth) / 2,
+    z: paving.z + (ahead.z * paving.mouth) / 2,
+    heading: paving.heading,
+  };
+  return stripOutline(middle, paving.width, paving.length + paving.mouth);
 }
 
 /** The ways in of one lot: its paving, each serving the house and the car parked on it. */
@@ -73,7 +97,7 @@ export function lotAccessZones(lot: RoadsideLot): AccessZone[] {
   return lot.paving.map((paving, index) => ({
     kind: paving.kind,
     id: `${lot.id}:${paving.kind}${index}`,
-    outline: pavingOutline(paving),
+    outline: wayOutline(paving),
     serves: [lot.building.outline, ...cars.map((car) => car.outline)],
   }));
 }
@@ -148,9 +172,13 @@ export function fixedAccessZones(): readonly AccessZone[] {
   const town = placeOf(0);
   for (const id of TOWN_PATHS) {
     const building = townBuilding(id);
-    // As `town-models.ts` lays it: from the rim of the square to the counter's front, here
-    // stopping a step short of the wall it leads to, so the counter is never in its own way in.
-    const front = localToWorld(building.pose, 0, building.depth / 2 + TOWN_PATH_SHORT_METERS);
+    // As `town-models.ts` lays it: from the rim of the square to the building's entrance, here
+    // stopping a step short of it or of the building's footprint, whichever reaches out farther
+    // (the footprint is the layout's box, which may stand past the model's front wall), so the
+    // building is never in its own way in.
+    const entrance = entranceOf(id) ?? { x: 0, z: building.depth / 2 };
+    const reach = Math.max(entrance.z, building.depth / 2) + TOWN_PATH_SHORT_METERS;
+    const front = localToWorld(building.pose, entrance.x, reach);
     const dx = front.x - town.x;
     const dz = front.z - town.z;
     const distance = Math.hypot(dx, dz);

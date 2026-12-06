@@ -33,15 +33,21 @@ const PAINT_FINISHES = [
   ['Pattern', 8_000],
 ] as const;
 
+/**
+ * The eight designs of the sticker sheet (asset C-191 `vehicle-stickers-8-designs`), in id order
+ * 19 to 26. Each name is the design the sheet prints, and its slug names the design's cell in
+ * the sheet's layout (`Anchor Ring` is `anchor-ring`), so the shop's picture of a sticker is the
+ * sticker itself. Ids never move: a renamed design keeps its id.
+ */
 const STICKER_DESIGNS = [
-  'Anchor',
-  'Lucky Horseshoe',
-  'Flames',
-  'Lightning Bolt',
-  'Fish Bones',
-  'Racing Stripes',
-  'Crossed Wrenches',
-  'Gold Star',
+  'Anchor Ring',
+  'Magnet Sparks',
+  'Rusty Key',
+  'Treasure Chest',
+  'Crane Hook',
+  'Lake Wave',
+  'Cheerful Duck',
+  'Gold Star Magnet',
 ] as const;
 
 const STICKER_PRICE = 500;

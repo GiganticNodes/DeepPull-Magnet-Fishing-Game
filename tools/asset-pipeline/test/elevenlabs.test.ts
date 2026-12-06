@@ -91,10 +91,10 @@ function firstJob(id: string): AudioJob {
 }
 
 describe('the sound inventory', () => {
-  it('holds the 242 rows of the runbook with unique ids (431 files)', () => {
-    expect(SFX_INVENTORY).toHaveLength(242);
-    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(242);
-    expect(sfxJobs()).toHaveLength(431);
+  it('holds the 278 rows of the runbook with unique ids (506 files)', () => {
+    expect(SFX_INVENTORY).toHaveLength(278);
+    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(278);
+    expect(sfxJobs()).toHaveLength(506);
   });
 
   it('ends every prompt with the style suffix of its kind (the old one only on kept rows)', () => {
@@ -395,7 +395,7 @@ describe('the dry-run estimate', () => {
         sum + Math.ceil(requestSeconds(entry.seconds) * SFX_CREDITS_PER_SECOND) * entry.variations,
       0,
     );
-    expect(sfx).toMatchObject({ toGenerate: 431, skipped: 0, credits: expected });
+    expect(sfx).toMatchObject({ toGenerate: 506, skipped: 0, credits: expected });
     expect([...sfx.byGroup.values()].reduce((sum, group) => sum + group.credits, 0)).toBe(expected);
     expect(sfx.byGroup.get('engine')?.files).toBe(24);
     const voice = estimate(voiceJobs(), emptyReport(), () => 'missing', false);

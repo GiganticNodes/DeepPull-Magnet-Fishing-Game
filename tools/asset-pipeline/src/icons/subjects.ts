@@ -7,8 +7,9 @@ import type { ModelSlotRef } from '../web-manifest.ts';
  * What the UI thumbnails show and how each one is framed (the "icon rendering" of the asset
  * pipeline, CLAUDE.md section 3.4). The game's lists name public catalog things: vehicles,
  * magnets, cables, tools, catch items, containers, hazards, container contents, wearable
- * cosmetics, paint finishes, magnet skins, animals, and the lakes. Each gets one picture,
- * rendered in Blender by `render-icons.py` from the same source the model ships from. The web
+ * cosmetics, paint finishes, magnet skins, stickers, animals, and the lakes. Each gets one
+ * picture, rendered in Blender from the same source the model ships from: `render-icons.py`
+ * draws models and lakes, `render-decals.py` draws a design of the sticker sheet. The web
  * reads the list the pipeline writes (`apps/web/src/assets/icons.generated.json`) and decides
  * which picture a row shows (`apps/web/src/assets/icons.ts`).
  */
@@ -69,7 +70,36 @@ export interface LakeIconJob {
   readonly size: readonly [number, number];
 }
 
-export type IconJob = ModelIconJob | LakeIconJob;
+/** The texture set of a decal sheet: the albedo's alpha is the die cut. */
+export interface DecalTextures {
+  readonly albedo: string;
+  readonly normal: string;
+  readonly orm: string;
+}
+
+/** One design of a decal sheet (the stickers), drawn as a flat die-cut decal in the studio. */
+export interface DecalIconJob {
+  readonly kind: 'decal';
+  readonly id: string;
+  readonly group: 'cosmetics';
+  readonly textures: DecalTextures;
+  /** The design's rectangle in the sheet: `[u0, v0, u1, v1]`, origin bottom left. */
+  readonly uv: readonly [number, number, number, number];
+  /** Width over height of the design. */
+  readonly aspect: number;
+  readonly camera: StudioCamera;
+  readonly size: readonly [number, number];
+}
+
+export type IconJob = ModelIconJob | LakeIconJob | DecalIconJob;
+
+/** One design of the sticker sheet, as its layout file lists it. */
+export interface StickerCell {
+  /** The design's slug: `anchor-ring`. */
+  readonly name: string;
+  readonly uv: readonly [number, number, number, number];
+  readonly aspect: number;
+}
 
 /** Pixel sizes: the largest is rendered, the others are scaled from it (2x and 1x density). */
 export const ICON_SQUARE: readonly [number, number] = [256, 256];
@@ -83,6 +113,8 @@ export const ICON_QUALITY = 80;
 const OBJECT: StudioCamera = { azimuth: 35, elevation: 24, lens: 50, margin: 0.06 };
 const VEHICLE: StudioCamera = { azimuth: 38, elevation: 18, lens: 50, margin: 0.05 };
 const ANIMAL: StudioCamera = { azimuth: 55, elevation: 12, lens: 50, margin: 0.06 };
+/** A sticker stands almost face on, turned a little so the vinyl catches the light. */
+export const STICKER_CAMERA: StudioCamera = { azimuth: 16, elevation: 12, lens: 50, margin: 0.08 };
 
 /** The camera per model group: one focal length and view per category, so a list reads even. */
 export const GROUP_CAMERAS: Readonly<Record<string, StudioCamera>> = {
@@ -151,6 +183,8 @@ export interface IconPlanInput {
   readonly exists: (file: string) => boolean;
   /** Reads a location layout's placed asset ids. */
   readonly placedAssets: (layoutFile: string) => readonly string[];
+  /** Reads the designs of the sticker sheet's layout file. */
+  readonly stickerCells: (layoutFile: string) => readonly StickerCell[];
 }
 
 export interface IconPlan {
@@ -163,10 +197,26 @@ export function sourceGlbOf(source: string, asset: SourceAsset): string {
   return path.join(source, asset.category, asset.slug, `${asset.slug}.glb`);
 }
 
-/** The icon id of a paint finish: `paint-metallic` for `Metallic paint (Pickup)`. */
+/**
+ * The icon id of a paint finish on the vehicle it is sold for: `paint-metallic-pickup` for
+ * `Metallic paint (Pickup)`. The vehicle part is the vehicle's model slot.
+ */
 export function paintIconId(cosmeticName: string): string | undefined {
-  const match = /^(.+) paint \(.+\)$/.exec(cosmeticName);
-  return match?.[1] === undefined ? undefined : `paint-${slugify(match[1])}`;
+  const match = /^(.+) paint \((.+)\)$/.exec(cosmeticName);
+  if (match?.[1] === undefined || match[2] === undefined) return undefined;
+  return `paint-${slugify(match[1])}-${slugify(match[2])}`;
+}
+
+/** The model slot a paint is drawn on: `pickup` for `Metallic paint (Pickup)`. */
+function paintVehicleSlot(cosmeticName: string): string | undefined {
+  const vehicle = /^.+ paint \((.+)\)$/.exec(cosmeticName)?.[1];
+  return vehicle === undefined ? undefined : slugify(vehicle);
+}
+
+/** The finish part of a paint cosmetic: `metallic` for `Metallic paint (Pickup)`. */
+function paintFinishSlug(cosmeticName: string): string | undefined {
+  const finish = /^(.+) paint \(.+\)$/.exec(cosmeticName)?.[1];
+  return finish === undefined ? undefined : slugify(finish);
 }
 
 /** The icon id of a magnet skin: `skin-neon`. */
@@ -174,13 +224,21 @@ export function skinIconId(cosmeticName: string): string {
   return `skin-${slugify(cosmeticName)}`;
 }
 
+/** The icon id of a sticker: `sticker-anchor-ring` for `Anchor Ring sticker`. */
+export function stickerIconId(cosmeticName: string): string | undefined {
+  const match = /^(.+) sticker$/.exec(cosmeticName);
+  return match?.[1] === undefined ? undefined : `sticker-${slugify(match[1])}`;
+}
+
+/** The asset folder of the sticker sheet (C-191) below `cosmetics/`. */
+export const STICKER_SHEET = 'vehicle-stickers-8-designs';
+
 /** The icon id of a lake: `lake-forest-lake`. */
 export function lakeIconId(locationSlug: string): string {
   return `lake-${locationSlug}`;
 }
 
-/** The model a material cosmetic is shown on, by its manifest slot. */
-const PAINT_BASE_SLOT = 'starter-car';
+/** The magnet a skin icon is shown on, by its manifest slot (the skins were authored on it). */
 const SKIN_BASE_SLOT = 'magnet-class-1-level-3';
 
 /** Every icon the game's lists can show, with what draws it. */
@@ -215,30 +273,40 @@ export function planIcons(input: IconPlanInput): IconPlan {
     });
   }
 
-  // Paint finishes and magnet skins are texture sets of a base model (no model of their own).
-  const materialJobs = new Map<string, { base: string; folder: string }>();
+  // Paint finishes and magnet skins are texture sets of a base model (no model of their own). A
+  // paint is drawn on the vehicle it is sold for: its set on that vehicle lies in
+  // `<cosmetic folder>/<vehicle asset folder>/`, or at the top of the cosmetic folder for the
+  // vehicle the finish was authored on, as the cosmetic texture step reads them.
+  const materialJobs = new Map<string, { base: string; folder: string; vehicle: boolean }>();
   for (const cosmetic of input.gameData.COSMETICS) {
     if (cosmetic.category === 'paint') {
       const id = paintIconId(cosmetic.name);
-      if (id === undefined) {
+      const base = paintVehicleSlot(cosmetic.name);
+      const finish = paintFinishSlug(cosmetic.name);
+      if (id === undefined || base === undefined || finish === undefined) {
         missing.push({ id: `cosmetic-${cosmetic.id}`, reason: 'The paint name names no finish.' });
         continue;
       }
-      materialJobs.set(id, {
-        base: PAINT_BASE_SLOT,
-        folder: `vehicle-paint-finish-${id.slice('paint-'.length)}`,
-      });
+      materialJobs.set(id, { base, folder: `vehicle-paint-finish-${finish}`, vehicle: true });
     } else if (cosmetic.category === 'magnetSkin') {
       const id = skinIconId(cosmetic.name);
       materialJobs.set(id, {
         base: SKIN_BASE_SLOT,
         folder: `magnet-skin-${id.slice('skin-'.length)}`,
+        vehicle: false,
       });
     }
   }
-  for (const [id, { base, folder }] of materialJobs) {
+  for (const [id, { base, folder, vehicle }] of materialJobs) {
     const model = glbOfSlot(base);
-    const directory = path.join(input.source, 'cosmetics', folder);
+    const assetId = input.sourceOfSlot.get(base);
+    const baseFolder = assetId === undefined ? undefined : input.assetsById.get(assetId)?.slug;
+    const top = path.join(input.source, 'cosmetics', folder);
+    const variant = baseFolder === undefined ? undefined : path.join(top, baseFolder);
+    const directory =
+      variant !== undefined && input.exists(path.join(variant, `${folder}_albedo.png`))
+        ? variant
+        : top;
     const map = (suffix: string) => path.join(directory, `${folder}_${suffix}.png`);
     if (model === undefined || !['albedo', 'normal', 'orm'].every((s) => input.exists(map(s)))) {
       missing.push({
@@ -253,7 +321,7 @@ export function planIcons(input: IconPlanInput): IconPlan {
       id,
       group: 'cosmetics',
       source: model,
-      camera: base === PAINT_BASE_SLOT ? VEHICLE : OBJECT,
+      camera: vehicle ? VEHICLE : OBJECT,
       size: ICON_SQUARE,
       textures: {
         albedo: map('albedo'),
@@ -262,6 +330,44 @@ export function planIcons(input: IconPlanInput): IconPlan {
         ...(input.exists(emissive) ? { emissive } : {}),
       },
     });
+  }
+
+  // Stickers are designs of one decal sheet: each is drawn from its own cell of the sheet.
+  const stickers = input.gameData.COSMETICS.filter((cosmetic) => cosmetic.category === 'sticker');
+  if (stickers.length > 0) {
+    const directory = path.join(input.source, 'cosmetics', STICKER_SHEET);
+    const map = (suffix: string) => path.join(directory, `${STICKER_SHEET}_${suffix}.png`);
+    const layout = path.join(directory, `${STICKER_SHEET}_layout.json`);
+    const sheet = [map('albedo'), map('normal'), map('orm'), layout].every((file) =>
+      input.exists(file),
+    );
+    const cells = sheet ? input.stickerCells(layout) : [];
+    for (const cosmetic of stickers) {
+      const id = stickerIconId(cosmetic.name);
+      const cell =
+        id === undefined
+          ? undefined
+          : cells.find((candidate) => `sticker-${candidate.name}` === id);
+      if (id === undefined || cell === undefined) {
+        missing.push({
+          id: id ?? `cosmetic-${cosmetic.id}`,
+          reason: sheet
+            ? `The sticker sheet ${STICKER_SHEET} has no design for ${cosmetic.name}.`
+            : `The sticker sheet ${STICKER_SHEET} or its layout is missing.`,
+        });
+        continue;
+      }
+      jobs.push({
+        kind: 'decal',
+        id,
+        group: 'cosmetics',
+        textures: { albedo: map('albedo'), normal: map('normal'), orm: map('orm') },
+        uv: cell.uv,
+        aspect: cell.aspect,
+        camera: STICKER_CAMERA,
+        size: ICON_SQUARE,
+      });
+    }
   }
 
   for (const lake of input.gameData.LAKES) {
@@ -304,6 +410,7 @@ export function planIcons(input: IconPlanInput): IconPlan {
 /** The input files of a job, whose bytes decide whether it must be drawn again. */
 export function jobInputs(job: IconJob): string[] {
   if (job.kind === 'lake') return [job.ground, job.layout, ...Object.values(job.parts).sort()];
+  if (job.kind === 'decal') return [job.textures.albedo, job.textures.normal, job.textures.orm];
   return [job.source, ...(job.textures === undefined ? [] : Object.values(job.textures))];
 }
 

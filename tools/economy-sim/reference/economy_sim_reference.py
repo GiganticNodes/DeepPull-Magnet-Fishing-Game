@@ -145,15 +145,18 @@ SCAN_MAX_CHARGES = {1: 2, 2: 2, 3: 3}
 SCAN_RADIUS = {1: 1, 2: 2, 3: 2}                # window is (2r + 1) squared
 VALUABLE_SIGNAL_LEVEL = 1                       # lowest level that shows the Valuable signal
 
+# Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the
+# lake permits cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700,
+# crane truck +2,800), so the path still totals 34,280.
 MAIN_PATH = [
-    ("mag", 1, 2, 80), ("mag", 1, 3, 160), ("cable", 2, None, 240), ("veh", 2, None, 650), ("permit", F, None, 450),
-    ("mag", 2, 2, 550), ("permit", R, None, 700), ("mag", 2, 3, 850), ("cable", 3, None, 1000), ("veh", 3, None, 1800),
-    ("mag", 3, 2, 2200), ("mag", 3, 3, 2600), ("permit", Q, None, 2800), ("veh", 4, None, 4800), ("mag", 4, 2, 6400),
+    ("mag", 1, 2, 80), ("mag", 1, 3, 160), ("cable", 2, None, 240), ("veh", 2, None, 1100),
+    ("mag", 2, 2, 550), ("mag", 2, 3, 850), ("cable", 3, None, 1000), ("veh", 3, None, 2500),
+    ("mag", 3, 2, 2200), ("mag", 3, 3, 2600), ("veh", 4, None, 7600), ("mag", 4, 2, 6400),
     ("mag", 4, 3, 9000),
 ]
-STEP_NAMES = ["Class 1 magnet L2", "Class 1 magnet L3", "Cable L2", "Pickup + winch", "Forest Lake permit", "Class 2 magnet L2",
-              "City River permit", "Class 2 magnet L3", "Cable L3", "Heavy truck + winch", "Class 3 magnet L2", "Class 3 magnet L3",
-              "Quarry Lake permit", "Crane truck", "Class 4 magnet L2", "Class 4 magnet L3"]
+STEP_NAMES = ["Class 1 magnet L2", "Class 1 magnet L3", "Cable L2", "Pickup + winch", "Class 2 magnet L2",
+              "Class 2 magnet L3", "Cable L3", "Heavy truck + winch", "Class 3 magnet L2", "Class 3 magnet L3",
+              "Crane truck", "Class 4 magnet L2", "Class 4 magnet L3"]
 
 ZONE_OF = []
 for i in range(144):
@@ -223,7 +226,6 @@ class Player:
         self.coins = 50.0
         self.mag = {1: 1, 2: 0, 3: 0, 4: 0}
         self.cable = 1
-        self.permits = {P}
         self.step = 0
         self.cells = {l: [dict(content="new", last=-1e9, block=None) for _ in range(144)] for l in LAKES}
         self.reached = []
@@ -270,10 +272,8 @@ class Player:
                 self.mag[a] = b
             elif kind == "cable":
                 self.cable = a
-            elif kind == "veh":
-                self.mag[a] = 1
             else:
-                self.permits.add(a)
+                self.mag[a] = 1
             self.reached.append(self.t)
             self.step += 1
 
@@ -341,7 +341,7 @@ class Player:
         return min(ts) if ts else None
 
     def session(self):
-        lake = max(self.permits, key=self.lake_rate)
+        lake = max(LAKES, key=self.lake_rate)
         c, cap = self.tool(lake)
         self.trips += 1
         self.t += DIST_KM[lake] * DRIVE_S_PER_KM
@@ -474,4 +474,4 @@ if __name__ == "__main__":
     print("outcome share over the whole run:", {k: round(v / sum(tot.values()), 3) for k, v in tot.items()})
     print("fishing income, coins per minute at the lake: start", round(blended_fishing_income(P, 2, 1, 1), 1), "| end", round(blended_fishing_income(Q, 1500, 4, 3), 1))
     print("net income, coins per minute including travel and selling: first three steps", round((sum(x[3] for x in MAIN_PATH[:3]) - 50) / (med(lambda p: p.reached[2]) / 60), 1),
-          "| final step", round(MAIN_PATH[15][3] / (med(lambda p: p.reached[15] - p.reached[14]) / 60), 1))
+          "| final step", round(MAIN_PATH[-1][3] / (med(lambda p: p.reached[-1] - p.reached[-2]) / 60), 1))

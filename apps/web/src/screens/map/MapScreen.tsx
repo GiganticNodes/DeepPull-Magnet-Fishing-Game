@@ -27,8 +27,6 @@ import { WorldMap } from './WorldMap.tsx';
 /** Why a trip cannot start, in a few words that follow the facts of the destination. */
 function blockerText(option: TravelOption, vehicleName: string): string | undefined {
   switch (option.blocker) {
-    case 'permit':
-      return 'needs its permit';
     case 'vehicle':
       return `closed to the ${vehicleName}`;
     case 'fuel':

@@ -40,7 +40,6 @@ describe('museum display text', () => {
       order: 0,
       vehicleClass: 1,
       magnetLevels: [1, 0, 0, 0],
-      permits: 1,
       casts: 3,
     };
     const lines = progressLines(

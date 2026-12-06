@@ -1,4 +1,4 @@
-import { COLLECTION_SIZE, LAKE_IDS, TOOL_CLASSES, vehicleByClass } from '@deeppull/game-data';
+import { COLLECTION_SIZE, TOOL_CLASSES, vehicleByClass } from '@deeppull/game-data';
 import { LockIcon, Row, RowList } from '@deeppull/ui';
 import { isAddressEqual } from 'viem';
 
@@ -79,7 +79,7 @@ export function CuratorBoard({ roster, wallet }: BoardsProps) {
   );
 }
 
-/** The biggest vehicle first, then magnet levels, lake permits, and casts. */
+/** The biggest vehicle first, then magnet levels and casts. */
 export function ProgressBoard({ roster, wallet }: BoardsProps) {
   return (
     <RowList label="Progress board">
@@ -87,7 +87,9 @@ export function ProgressBoard({ roster, wallet }: BoardsProps) {
         <Row
           key={row.player}
           label={<Ranked rank={row.rank} name={anglerName(row.player, wallet)} />}
-          meta={`${row.vehicleClass === undefined ? 'No vehicle' : vehicleByClass(row.vehicleClass).name}, ${row.permits} / ${LAKE_IDS.length} permits`}
+          meta={
+            row.vehicleClass === undefined ? 'No vehicle' : vehicleByClass(row.vehicleClass).name
+          }
           value={formatCount(row.casts)}
           unit="casts"
           details={magnetsText(row.magnetLevels)}

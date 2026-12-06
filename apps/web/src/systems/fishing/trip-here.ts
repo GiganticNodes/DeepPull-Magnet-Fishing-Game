@@ -19,7 +19,7 @@ export type SpotOffer =
   | { readonly kind: 'trip'; readonly seconds: number }
   /** The trip to this lake is under way: the gear is being set up until `arrivalTime`. */
   | { readonly kind: 'setup'; readonly arrivalTime: number }
-  /** The trip cannot start: no permit, the vehicle is not allowed there, or not enough fuel. */
+  /** The trip cannot start: the vehicle is not allowed there, or not enough fuel. */
   | { readonly kind: 'blocked'; readonly reason: TravelBlocker }
   /** Another trip is under way, or the season is over. */
   | { readonly kind: 'away'; readonly reason: 'traveling' | 'ended' };
@@ -64,8 +64,6 @@ export function spotLabel(offer: SpotOffer, names: { readonly vehicle: string })
       return 'Setting up';
     case 'blocked':
       switch (offer.reason) {
-        case 'permit':
-          return 'Needs the lake permit';
         case 'vehicle':
           return `Closed to the ${names.vehicle}`;
         case 'fuel':

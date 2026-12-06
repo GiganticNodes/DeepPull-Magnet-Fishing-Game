@@ -277,27 +277,45 @@ export function tireRollRate(speed: number): number {
   return 0.8 + 0.45 * Math.min(1, Math.abs(speed) / 30);
 }
 
+/** Under braking the tires start to scrub at this share of their grip and squeal at the next. */
+export const SCRUB_GRIP_FROM = 0.22;
+export const SCRUB_GRIP_FULL = 0.8;
+/** The loudest braking scrub, under a full slide. */
+export const SCRUB_LEVEL = 0.75;
+
 /**
  * The skid: the share of the grip the tires use past their hold (`tireGrip`, past 1 they
- * slide), and a hard brake at speed that scrubs the tires near their limit.
+ * slide, in a hard turn or a launch), and under braking the scrub of tires working near their
+ * limit: a firm stop on the pedal uses about a third of the grip and scrubs faintly, an
+ * emergency stop uses most of it and squeals. Both come from the grip the wheels really use;
+ * the brake pressure only says the scrub is a braking one.
  */
 export function skidLevel(gripUsed: number, brakePressure: number, speed: number): number {
   const moving = Math.abs(speed);
   const slide = smoothstep(0.95, 1.3, gripUsed) * smoothstep(1.5, 6, moving);
-  const scrub = 0.6 * smoothstep(0.7, 1, brakePressure) * smoothstep(7, 16, moving);
+  const working = Math.min(
+    1,
+    Math.max(0, (gripUsed - SCRUB_GRIP_FROM) / (SCRUB_GRIP_FULL - SCRUB_GRIP_FROM)),
+  );
+  const scrub =
+    SCRUB_LEVEL * working * smoothstep(0.1, 0.6, brakePressure) * smoothstep(2.5, 8, moving);
   return Math.min(1, Math.max(slide, scrub));
 }
 
-/** What a sliding tire sounds like on a surface. */
+/**
+ * The seamless loop of a tire sliding or scrubbing on a surface: a rubber squeal on asphalt, a
+ * crunching slide on gravel, a soft tearing slide on grass and mud. While a loop's files are
+ * missing, its older one-shot stands in (`FALLBACKS` in `audio-mix.ts`).
+ */
 export function skidSlot(surface: TireSurface): SoundSlotId {
   switch (surface) {
     case 'asphalt':
-      return 'tire-skid';
+      return 'tire-squeal-loop';
     case 'gravel':
-      return 'gravel-spray';
+      return 'tire-slide-gravel';
     case 'grass':
     case 'mud':
-      return 'mud-squelch';
+      return 'tire-slide-grass';
   }
 }
 

@@ -1,11 +1,11 @@
 import { LAKE_IDS } from '@deeppull/game-data';
-import { StandardMaterial } from 'playcanvas';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 
 import { BRIDGE_CREEK } from '../../assets/manifest.ts';
+import { useEngine } from '../../engine/host/engine-context.ts';
 import { TrimeshCollider } from '../../engine/physics/colliders.tsx';
 import { MeshEntity } from '../../engine/scene/Group.tsx';
-import { SharedMaterial } from '../../engine/scene/shared-material.ts';
+import type { MeshArrays } from '../../engine/scene/mesh-data.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import {
   apronCut,
@@ -14,32 +14,35 @@ import {
   mergeRoadMeshes,
 } from '../../systems/terrain/road-apron.ts';
 import { buildCornerMesh, worldRoadPaint } from '../../systems/terrain/road-markings.ts';
-import { buildRoadMesh, type RoadGap } from '../../systems/terrain/road-mesh.ts';
+import {
+  ROAD_SURFACE_STRIDE,
+  buildRoadMesh,
+  type RoadGap,
+  type RoadMesh,
+} from '../../systems/terrain/road-mesh.ts';
 import { buildRoadCollider } from '../../systems/terrain/road-surface.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
-import { registerWetSurface } from '../sky/wet-surfaces.ts';
+import {
+  ROAD_MATERIAL,
+  ROAD_SURFACE_SEMANTIC,
+  attachRoadTextures,
+  exposeRoadDebug,
+} from './road-material.ts';
 
 /**
- * The road surfaces sit a few centimeters above the flat ground under them; a depth bias (three's
- * polygon offset) keeps them in front of it at any distance, so they never flicker into the
- * terrain.
+ * The drawn arrays of the road mesh: its colors, and its surface stream for the textured road
+ * material (`road-material.ts`), which also darkens and shines in the rain.
  */
-const ROAD_MATERIAL = new SharedMaterial('road', () => {
-  const material = new StandardMaterial();
-  material.name = 'road';
-  material.diffuseVertexColor = true;
-  material.flatShading = true;
-  material.useMetalness = true;
-  material.metalness = 0;
-  // three's roughness 0.92.
-  material.gloss = 0.08;
-  material.depthBias = -2;
-  material.slopeDepthBias = -2;
-  material.update();
-  // Wet asphalt darkens and shines in the rain (`scenes/sky/wet-surfaces.ts`).
-  registerWetSurface(material, 'road');
-  return material;
-});
+export function roadMeshArrays(road: RoadMesh): MeshArrays {
+  return {
+    positions: road.positions,
+    normals: road.normals,
+    colors: road.colors,
+    streams: [
+      { semantic: ROAD_SURFACE_SEMANTIC, data: road.surface, components: ROAD_SURFACE_STRIDE },
+    ],
+  };
+}
 
 /**
  * Every road of the region as one mesh and one draw call: the wide asphalt roads with their
@@ -51,6 +54,11 @@ const ROAD_MATERIAL = new SharedMaterial('road', () => {
  */
 export function Roads() {
   const creekMounted = useLocationStore((state) => state.loaded[BRIDGE_CREEK] !== undefined);
+  const { app } = useEngine();
+  useLayoutEffect(() => {
+    attachRoadTextures(app);
+    exposeRoadDebug(app);
+  }, [app]);
   // The ribbon leaves the span to the location while it is mounted, and the stretch of every
   // apron (`road-apron.ts`) to the apron, which tapers into the location's own surface.
   const cut = useMemo(() => {
@@ -63,12 +71,14 @@ export function Roads() {
   // the junction corners and break at the ways in, center lines from the stop bars.
   const road = useMemo(
     () =>
-      mergeRoadMeshes(
+      roadMeshArrays(
         mergeRoadMeshes(
-          buildRoadMesh(LAKE_IDS, cut.gaps, worldRoadPaint),
-          buildApronMesh(cut.aprons),
+          mergeRoadMeshes(
+            buildRoadMesh(LAKE_IDS, cut.gaps, worldRoadPaint),
+            buildApronMesh(cut.aprons),
+          ),
+          buildCornerMesh(),
         ),
-        buildCornerMesh(),
       ),
     [cut],
   );

@@ -74,7 +74,13 @@ export function localTestAccount(
 
 /** The account of this browser, read from the page and its storage. */
 export function browserTestAccount(): { readonly index: number; readonly address: Address } {
-  const storage = typeof window === 'undefined' ? undefined : window.localStorage;
+  let storage: AccountStorage | undefined;
+  try {
+    storage = typeof window === 'undefined' ? undefined : window.localStorage;
+  } catch {
+    // Reading `localStorage` throws when the browser blocks site data: account 1 or the page's.
+    storage = undefined;
+  }
   const search = typeof window === 'undefined' ? '' : window.location.search;
   return localTestAccount(search, storage, import.meta.env.DEV);
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   GROUND_LAYERS,
+  PAVING_FILE_PREFIX,
+  PAVING_SETS,
   groundToktxArguments,
   halveLevel,
   meanLinearColor,
@@ -23,6 +25,20 @@ describe('ground textures', () => {
       expect(layer.assetId).toMatch(/^[A-Z][a-z]+\d{3}$/);
       expect(layer.tileMeters).toBeGreaterThan(0);
     }
+  });
+
+  it('lists the paving sets from CC0 ambientCG scans, apart from the terrain layers', () => {
+    expect(PAVING_SETS.map((set) => set.layer)).toEqual(['stone', 'gravel', 'concrete', 'asphalt']);
+    const terrain = new Set(GROUND_LAYERS.map((layer) => layer.assetId));
+    for (const set of PAVING_SETS) {
+      expect(set.assetId).toMatch(/^[A-Z][A-Za-z]+\d{3}[A-Z]?$/);
+      expect(terrain.has(set.assetId)).toBe(false);
+      // A repeat between a meter and a few meters: the scans' real sizes, at 1 BU = 1 m.
+      expect(set.tileMeters).toBeGreaterThanOrEqual(1);
+      expect(set.tileMeters).toBeLessThanOrEqual(4);
+    }
+    // The paving files share the ground folder under their own prefix.
+    expect(PAVING_FILE_PREFIX).toBe('paving-');
   });
 
   it('packs the roughness into the alpha of the albedo', () => {

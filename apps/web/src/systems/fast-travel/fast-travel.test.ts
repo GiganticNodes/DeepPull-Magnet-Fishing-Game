@@ -22,7 +22,6 @@ function traveler(overrides: Partial<Traveler> = {}): Traveler {
   return {
     location: 0,
     vehicleClass: 1,
-    lakePermits: 0b0001,
     magnetLevel: [1, 0, 0, 0],
     fuel: [100, 0, 0, 0],
     ...overrides,
@@ -75,14 +74,13 @@ describe('what fast travel to a post does', () => {
     expect(home).toMatchObject({ kind: 'trip', to: 0, seconds: travelSeconds(1, 0) });
   });
 
-  it('keeps every rule of the contract: permit, vehicle, and fuel', () => {
+  it('keeps every rule of the contract: vehicle and fuel, and no permit (ADR 0014)', () => {
     expect(fastTravelPlan(travelPostById('forest-lake'), chain(), state())).toMatchObject({
-      kind: 'blocked',
-      reason: 'permit',
+      kind: 'trip',
+      to: 2,
     });
     const crane = traveler({
       vehicleClass: 4,
-      lakePermits: 0b1111,
       magnetLevel: [1, 0, 0, 1],
       fuel: [100, 0, 0, 500],
     });

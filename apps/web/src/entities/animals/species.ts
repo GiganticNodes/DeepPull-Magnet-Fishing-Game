@@ -237,11 +237,28 @@ export const SPECIES_TRAITS: Readonly<Record<AnimalSpecies, SpeciesTraits>> = {
   },
 };
 
-/** The clips a species' model plays (PRD 15.3 group 11): the eagle idles only. */
-export function clipOf(mode: 'idle' | 'walk' | 'peck' | 'flee', species: AnimalSpecies): string {
+/** A flight slower than this share of the species' flee speed is a limp: a hurried walk. */
+const LIMP_CLIP_SHARE = 0.6;
+
+/**
+ * The clips a species' model plays (PRD 15.3 group 11): the eagle idles only. A flight at
+ * `flightSpeed` well under the species' flee speed (limping away after a knock) hurries the walk
+ * clip instead of the run.
+ */
+export function clipOf(
+  mode: 'idle' | 'walk' | 'peck' | 'flee',
+  species: AnimalSpecies,
+  flightSpeed?: number,
+): string {
   if (species === 'eagle') return 'idle';
   if (mode === 'peck') return species === 'chicken' ? 'peck' : 'idle';
-  if (mode === 'flee') return species === 'chicken' ? 'walk' : 'flee';
+  if (mode === 'flee') {
+    if (species === 'chicken') return 'walk';
+    const limping =
+      flightSpeed !== undefined &&
+      flightSpeed < SPECIES_TRAITS[species].fleeSpeed * LIMP_CLIP_SHARE;
+    return limping ? 'walk' : 'flee';
+  }
   return mode;
 }
 

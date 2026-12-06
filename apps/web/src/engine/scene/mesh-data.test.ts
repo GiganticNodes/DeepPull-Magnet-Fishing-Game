@@ -3,6 +3,7 @@ import {
   SEMANTIC_COLOR,
   SEMANTIC_NORMAL,
   SEMANTIC_POSITION,
+  SEMANTIC_TEXCOORD5,
   TYPE_FLOAT32,
   TYPE_INT8,
   TYPE_UINT8,
@@ -60,5 +61,16 @@ describe('meshFromArrays', () => {
     expect(mesh.vertexBuffer.numVertices).toBe(4);
     expect(mesh.primitive[0]?.count).toBe(6);
     expect(mesh.primitive[0]?.indexed).toBe(true);
+  });
+
+  it("adds a material's own float streams at their component count (bug 117)", () => {
+    const surface = new Float32Array([0, -1, 0, 1, 1, 0, 5, 0, 2, 1, 5, 0]);
+    const stream = elementOf(SEMANTIC_TEXCOORD5, {
+      positions,
+      streams: [{ semantic: SEMANTIC_TEXCOORD5, data: surface, components: 4 }],
+    });
+    expect(stream?.numComponents).toBe(4);
+    expect(stream?.dataType).toBe(TYPE_FLOAT32);
+    expect(stream?.normalize).toBe(false);
   });
 });

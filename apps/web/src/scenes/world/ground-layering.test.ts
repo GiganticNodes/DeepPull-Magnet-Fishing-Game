@@ -13,15 +13,16 @@ import {
 import { apronCut, buildApronMesh, mergeRoadMeshes } from '../../systems/terrain/road-apron.ts';
 import { buildRoadMesh, type RoadGap } from '../../systems/terrain/road-mesh.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
-import { mergeParts } from '../town/kit.ts';
-import { squareParts } from '../town/town-models.ts';
-import { lotPavingParts } from './roadside-paving.ts';
+import { squarePaving } from '../town/town-models.ts';
+import { openGround } from './paving-exposure.ts';
+import { buildPavingMesh, type PavingPiece } from './paving-mesh.ts';
+import { lotPaving } from './roadside-paving.ts';
 
 /**
  * The thin ground layers of Town and the roadside lots never share a surface and never cross
  * (`ground-layers.ts`): wherever two of them are drawn over the same spot, the upper one lies at
- * least `GROUND_LAYER_GAP` over the lower one. Measured on the triangles the game draws: Town's
- * square and its paths (the stripes at the Town spawn were a path drawn on the square at its
+ * least `GROUND_LAYER_GAP` over the lower one. Measured on the triangles the game draws (the
+ * paving meshes of `paving-mesh.ts`, with their edge bands): Town's square and its paths (the stripes at the Town spawn were a path drawn on the square at its
  * height), the roads in both states of the Bridge Creek scene, every lot's slabs, and the
  * terrain under them.
  */
@@ -43,11 +44,14 @@ function roadSurfaces(): GroundSurface[] {
 }
 
 const ROADS = roadSurfaces();
-const [SQUARE_PART, ...PATH_PARTS] = squareParts();
-const SQUARE = groundSurface(mergeParts(SQUARE_PART === undefined ? [] : [SQUARE_PART]).positions);
-const PATHS = PATH_PARTS.map((part) => groundSurface(mergeParts([part]).positions));
-const LOT_STRIPS = lotPavingParts(roadsideLots());
-const LOTS = LOT_STRIPS.map((part) => groundSurface(mergeParts([part]).positions, 2));
+const drawn = (piece: PavingPiece, cell?: number) =>
+  groundSurface(buildPavingMesh([piece], openGround).positions, cell);
+const [SQUARE_PIECE, ...PATH_PIECES] = squarePaving();
+const SQUARE = groundSurface(
+  SQUARE_PIECE === undefined ? [] : buildPavingMesh([SQUARE_PIECE], openGround).positions,
+);
+const PATHS = PATH_PIECES.map((piece) => drawn(piece));
+const LOTS = lotPaving(roadsideLots()).map((piece) => drawn(piece, 2));
 
 /** The least height of a layer over the drawn terrain, sampled over its whole top. */
 function clearanceOverTerrain(layer: GroundSurface, step = 0.25): number {
@@ -115,8 +119,12 @@ describe('roadside lot slabs', () => {
         ).toBeGreaterThanOrEqual(AT_LEAST);
       }
     }
-    // Most slabs start on the road's edge: the check sees them.
-    expect(crossed).toBeGreaterThan(LOTS.length);
+    // Every slab but the footpaths starts on the road's edge: the check sees them. Footpaths
+    // stop at the outer edge of the shoulder (`footpaths.test.ts`).
+    const reaching = roadsideLots()
+      .flatMap((lot) => lot.paving)
+      .filter((strip) => strip.kind !== 'path').length;
+    expect(crossed).toBeGreaterThan(reaching);
   });
 
   it('never share a height with another slab, Town square, or a Town path they overlap', () => {

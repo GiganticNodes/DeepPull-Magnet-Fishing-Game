@@ -12,9 +12,296 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316302f'/%3E%3Cpath d='M9 7v9a7 7 0 0 0 14 0V7h-5v9a2 2 0 0 1-4 0V7z' fill='%23d2a23a'/%3E%3Cpath d='M9 7h5v4H9zm9 0h5v4h-5z' fill='%23e9e4d2'/%3E%3C/svg%3E"
     />
     <title>Deep Pull</title>
+    <!--
+      Before the client's styles load the page already has its dark ground, so a start never
+      flashes white. The boot screen in #root says the game is starting; React replaces it as
+      soon as the game renders. It is never a blank page: a failed start shows what to do at once
+      (the boot guard below), and a start that takes long shows a reload button after 15 s.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #16302f;
+        color: #e9e4d2;
+        font:
+          16px / 1.5 system-ui,
+          sans-serif;
+      }
+
+      .dp-boot {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 12vh 16px 32px;
+      }
+
+      .dp-boot__title {
+        margin: 0 0 16px;
+      }
+
+      .dp-boot__starting {
+        opacity: 0;
+        animation: dp-boot-fade 0.3s 1s forwards;
+      }
+
+      /* Shown by the boot guard after 15 s, and by this animation if the guard itself never ran. */
+      .dp-boot__late {
+        visibility: hidden;
+        animation: dp-boot-show 0s 15s forwards;
+      }
+
+      .dp-boot[data-state] .dp-boot__late {
+        visibility: visible;
+        animation: none;
+      }
+
+      .dp-boot__failed {
+        display: none;
+      }
+
+      .dp-boot[data-state='failed'] .dp-boot__failed {
+        display: block;
+      }
+
+      .dp-boot[data-state='failed'] .dp-boot__starting,
+      .dp-boot[data-state='failed'] .dp-boot__slow,
+      .dp-boot[data-state='slow'] .dp-boot__starting {
+        display: none;
+      }
+
+      .dp-boot__button {
+        padding: 8px 16px;
+        border: 0;
+        border-radius: 4px;
+        background: #d2a23a;
+        color: #16302f;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .dp-boot__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .dp-boot__button--quiet {
+        border: 1px solid #e9e4d2;
+        background: transparent;
+        color: #e9e4d2;
+        font-weight: 400;
+      }
+
+      .dp-boot__note {
+        font-size: 14px;
+        opacity: 0.7;
+      }
+
+      @keyframes dp-boot-show {
+        to {
+          visibility: visible;
+        }
+      }
+
+      @keyframes dp-boot-fade {
+        to {
+          opacity: 0.7;
+        }
+      }
+    </style>
+    <!--
+      The boot guard: a plain script that runs before any module of the client. Until main.tsx
+      starts (it sets __deepPullBoot.started), a module that fails to load or throws while it is
+      evaluated switches the boot screen to its failed state at once, instead of leaving an empty
+      page. After 15 s without the game it shows the reload and reset buttons. It logs the path of
+      the failing file only, never the page address (a judge link holds a key) nor an error message.
+      Tested by src/app/boot-guard.test.ts.
+    -->
+    <script>
+      (function () {
+        'use strict';
+        var guard = { started: false, failed: false };
+        window.__deepPullBoot = guard;
+
+        function show(state) {
+          var boot = document.querySelector('#root > .dp-boot');
+          if (boot !== null) boot.setAttribute('data-state', state);
+        }
+
+        function pathOf(url) {
+          try {
+            return new URL(url, location.href).pathname;
+          } catch (error) {
+            return 'an unknown file';
+          }
+        }
+
+        function fail(what) {
+          if (guard.started || guard.failed) return;
+          guard.failed = true;
+          console.error('Deep Pull: the game could not start (' + what + ').');
+          show('failed');
+        }
+
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target;
+            if (target instanceof HTMLScriptElement) {
+              fail('the script ' + pathOf(target.src) + ' did not load');
+            } else if (target instanceof HTMLLinkElement) {
+              if (/stylesheet|modulepreload/.test(target.rel)) {
+                fail('the file ' + pathOf(target.href) + ' did not load');
+              }
+            } else if (
+              typeof event.filename === 'string' &&
+              event.filename.indexOf(location.origin + '/') === 0
+            ) {
+              fail('an error in ' + pathOf(event.filename));
+            }
+          },
+          true,
+        );
+
+        // A wallet extension runs its own scripts in the page; their rejections are not the game's.
+        function fromExtension(reason) {
+          var stack = reason !== null && typeof reason === 'object' ? reason.stack : undefined;
+          return typeof stack === 'string' && /[a-z-]+-extension:\/\//.test(stack);
+        }
+
+        window.addEventListener('unhandledrejection', function (event) {
+          if (fromExtension(event.reason)) return;
+          fail('a promise of the start was rejected');
+        });
+
+        setTimeout(function () {
+          if (!guard.failed) show('slow');
+        }, 15000);
+
+        /*
+         * "Reset local game data": forgets what this browser keeps for the page that is neither
+         * confidential nor progress. That is the settings (keys, volumes, graphics), the wallet
+         * connection that older builds remembered, the tab's session storage, and any service
+         * worker or cache of this site. It keeps the session keys (they hold gas money and belong
+         * to one season contract) and the per-player journals (each is read back defensively).
+         */
+        var RESET_PREFIXES = ['deeppull:settings:', 'wagmi.'];
+
+        function resetLocalData() {
+          var cleared = 0;
+          try {
+            var local = window.localStorage;
+            var doomed = [];
+            for (var index = 0; index < local.length; index += 1) {
+              var key = local.key(index);
+              for (var prefix = 0; key !== null && prefix < RESET_PREFIXES.length; prefix += 1) {
+                if (key.indexOf(RESET_PREFIXES[prefix]) === 0) {
+                  doomed.push(key);
+                  break;
+                }
+              }
+            }
+            for (var item = 0; item < doomed.length; item += 1) local.removeItem(doomed[item]);
+            cleared = doomed.length;
+          } catch (error) {
+            // The browser refuses site data: there is nothing of ours to clear.
+          }
+          try {
+            window.sessionStorage.clear();
+          } catch (error) {
+            // Same as above.
+          }
+          var pending = [];
+          try {
+            if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              pending.push(
+                navigator.serviceWorker.getRegistrations().then(function (registrations) {
+                  return Promise.all(
+                    registrations.map(function (registration) {
+                      return registration.unregister();
+                    }),
+                  );
+                }),
+              );
+            }
+            if (window.caches && window.caches.keys) {
+              pending.push(
+                window.caches.keys().then(function (names) {
+                  return Promise.all(
+                    names.map(function (name) {
+                      return window.caches.delete(name);
+                    }),
+                  );
+                }),
+              );
+            }
+          } catch (error) {
+            // Not offered by this browser.
+          }
+          return Promise.race([
+            Promise.all(pending).catch(function () {
+              return undefined;
+            }),
+            new Promise(function (resolve) {
+              setTimeout(resolve, 2000);
+            }),
+          ]).then(function () {
+            return cleared;
+          });
+        }
+
+        guard.resetLocalData = resetLocalData;
+
+        document.addEventListener('click', function (event) {
+          var target = event.target;
+          var button = target instanceof Element ? target.closest('[data-boot-action]') : null;
+          if (button === null) return;
+          var action = button.getAttribute('data-boot-action');
+          if (action === 'reload') {
+            location.reload();
+          } else if (action === 'reset') {
+            button.setAttribute('disabled', '');
+            resetLocalData().then(function () {
+              location.reload();
+            });
+          }
+        });
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="dp-boot" role="status">
+        <h1 class="dp-boot__title">Deep Pull</h1>
+        <p class="dp-boot__starting">Starting the game.</p>
+        <p class="dp-boot__failed">
+          The game could not start. Reload the page. If this keeps happening, reset the local game
+          data, then reload.
+        </p>
+        <div class="dp-boot__late">
+          <p class="dp-boot__slow">
+            The game is taking long to start. If nothing changes, reload the page.
+          </p>
+          <p class="dp-boot__actions">
+            <button type="button" class="dp-boot__button" data-boot-action="reload">
+              Reload the game
+            </button>
+            <button
+              type="button"
+              class="dp-boot__button dp-boot__button--quiet"
+              data-boot-action="reset"
+            >
+              Reset local game data
+            </button>
+          </p>
+          <p class="dp-boot__note">
+            A reset forgets the settings of this browser. Your angler, coins, and catches stay on
+            the chain.
+          </p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

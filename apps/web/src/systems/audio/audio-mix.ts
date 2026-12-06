@@ -109,6 +109,12 @@ export const VEHICLE_MIX = {
   lowShelfDb: 4,
   /** The scrape of the hull along a wall, over the tires and the wind, dB. */
   scrapeGainDb: 4,
+  /**
+   * The brakes and the grip (the pads, the scrub and squeal of the tires, the ABS) over the tires
+   * and the wind, dB: braking takes the throttle off, so the engine drops back while they sound,
+   * but at 0 dB a firm stop was still about 12 dB under the engine bus and went unheard.
+   */
+  brakeGainDb: 6,
 } as const;
 
 /** Meters up to which getting in and out (doors, the key) plays at full level: on foot, close. */
@@ -364,6 +370,20 @@ export const FALLBACKS: Readonly<Partial<Record<SoundSlotId, SoundSlotId>>> = {
   'scrape-loop-metal': 'vehicle-scrape',
   'cable-creak-strain': 'cable-strain',
   'drip-loop': 'item-drip',
+  'tire-squeal-loop': 'tire-skid',
+  'tire-slide-gravel': 'gravel-spray',
+  'tire-slide-grass': 'mud-squelch',
+  'vehicle-hit-post': 'impact-metal-light',
+  // The moments of a stop, until their recordings are generated (agent 126).
+  'handbrake-release': 'handbrake',
+  'reverse-engage-clunk': 'gear-shift',
+  'vehicle-settle-creak': 'suspension-bump',
+  // The distress calls of hurt birds and the lizard's labored breath, until they are generated.
+  'animal-chicken-whimper': 'animal-chicken',
+  'animal-duck-whimper': 'animal-duck',
+  'animal-eagle-whimper': 'animal-eagle',
+  'animal-kingfisher-whimper': 'animal-kingfisher',
+  'animal-monitor-lizard-whimper': 'animal-monitor-lizard-idle',
 };
 
 /** The slot to play for `id`: itself when delivered, else its fallback when that is. */

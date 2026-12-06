@@ -8,6 +8,7 @@ import { MeshEntity } from '../../engine/scene/Group.tsx';
 import type { MeshArrays } from '../../engine/scene/mesh-data.ts';
 import { SharedMaterial } from '../../engine/scene/shared-material.ts';
 import { useLocationStore } from '../../state/location-store.ts';
+import { CHANNEL_STRIP_STEP_METERS } from '../../systems/locations/channel-collider.ts';
 import {
   buildChannelGround,
   buildChannelWater,
@@ -45,7 +46,8 @@ import { openGroundHole } from './ground-holes.ts';
  * in the scene.
  */
 
-const STRIP_STEP_METERS = 6;
+/** The rows of the drawn strip are the rows of its collider (`channel-collider.ts`). */
+const STRIP_STEP_METERS = CHANNEL_STRIP_STEP_METERS;
 
 type Linear = readonly [number, number, number];
 

@@ -125,19 +125,29 @@ describe('tires and skids', () => {
     expect(tireSurfaceOf('track', 0.8)).toBe('gravel');
   });
 
-  it('skid from real slip and from a hard brake at speed, by surface', () => {
+  it('skid from real slip and scrub from the grip a braking tire uses, by surface', () => {
     expect(skidLevel(0.5, 0, 20)).toBe(0);
     expect(skidLevel(1.4, 0, 20)).toBeCloseTo(1);
     expect(skidLevel(1.1, 0, 20)).toBeGreaterThan(0);
     expect(skidLevel(1.1, 0, 20)).toBeLessThan(skidLevel(1.25, 0, 20));
     // Sliding at a walk makes no squeal.
     expect(skidLevel(1.4, 0, 0.5)).toBe(0);
-    // A hard brake scrubs the tires at speed, not in a slow stop.
-    expect(skidLevel(0.6, 1, 16)).toBeGreaterThan(0.5);
-    expect(skidLevel(0.6, 1, 4)).toBe(0);
-    expect(skidSlot('asphalt')).toBe('tire-skid');
-    expect(skidSlot('gravel')).toBe('gravel-spray');
-    expect(skidSlot('mud')).toBe('mud-squelch');
+    // The brake key alone scrubs nothing: the tires must work. A firm stop on the pedal uses
+    // about a third of the grip (measured 0.31 to 0.38) and scrubs faintly; an emergency stop
+    // uses most of it and squeals.
+    expect(skidLevel(0.1, 1, 16)).toBe(0);
+    const firm = skidLevel(0.34, 1, 14);
+    expect(firm).toBeGreaterThan(0.05);
+    expect(firm).toBeLessThan(0.3);
+    expect(skidLevel(0.8, 1, 14)).toBeGreaterThan(0.6);
+    // Without the brake the same grip is a fast corner: no squeal until the tires slide.
+    expect(skidLevel(0.8, 0, 14)).toBe(0);
+    // Not in a slow stop.
+    expect(skidLevel(0.8, 1, 2)).toBe(0);
+    expect(skidSlot('asphalt')).toBe('tire-squeal-loop');
+    expect(skidSlot('gravel')).toBe('tire-slide-gravel');
+    expect(skidSlot('grass')).toBe('tire-slide-grass');
+    expect(skidSlot('mud')).toBe('tire-slide-grass');
   });
 });
 
@@ -182,7 +192,8 @@ describe('traffic', () => {
 
 describe('impacts by material', () => {
   it('know a struck collider by its key, or by its shape and body', () => {
-    expect(materialOfKey('town-lamp-post-3')).toBe('metal');
+    expect(materialOfKey('town-lamp-post-3')).toBe('post');
+    expect(materialOfKey('town:fuel-pump:1')).toBe('metal');
     expect(materialOfKey('fence-rail-12')).toBe('wood');
     expect(materialOfKey('shop-window')).toBe('glass');
     expect(materialOfKey('travel-post-2')).toBe('wood');
@@ -190,7 +201,7 @@ describe('impacts by material', () => {
     expect(materialOfTraits(traits)).toBe('stone');
     expect(materialOfTraits({ ...traits, body: 'dynamic' })).toBe('car');
     expect(materialOfTraits({ ...traits, shape: 10, radius: 0.3 })).toBe('tree');
-    expect(materialOfTraits({ ...traits, shape: 10, radius: 0.05 })).toBe('metal');
+    expect(materialOfTraits({ ...traits, shape: 10, radius: 0.05 })).toBe('post');
     expect(materialOfTraits({ ...traits, shape: 2 })).toBe('body');
     expect(materialOfTraits({ ...traits, members: 1 << COLLISION_GROUP.thin })).toBe('wood');
   });
@@ -421,6 +432,12 @@ describe('the fishing rig', () => {
     };
     at(cast(), 0);
     expect(heard).toEqual(['crane-creak']);
+    // The crane's boom swings out on its hydraulics; a hand magnet has none.
+    at(cast(), 400);
+    expect(loops.pump).toBeGreaterThan(0);
+    sounds.step(cast({ tool: 1, startedAt: 1 }), 401, loops, out);
+    expect(loops.pump).toBe(0);
+    sounds.step(cast(), 402, loops, out);
     at(cast(), 1_200);
     expect(heard.at(-1)).toBe('line-whizz');
     at(cast(), 2_500);

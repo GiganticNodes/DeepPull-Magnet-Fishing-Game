@@ -225,6 +225,142 @@
         "targetLufs": -28
       }
     },
+    "animal-buffalo-hurt-1": {
+      "id": "animal-buffalo-hurt",
+      "kind": "sfx",
+      "hash": "6ed82a8f38bb9d47",
+      "raw": "assets-src/audio/sfx/animal-buffalo-hurt-1.mp3",
+      "generatedAt": "2026-12-06T06:59:47.897Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A water buffalo giving one low pained bellow. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "dd4ce67fc319ffaa",
+      "processed": {
+        "seconds": 1.447732,
+        "truePeakDb": -19.76,
+        "integratedLufs": -28.45,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-hurt-2": {
+      "id": "animal-buffalo-hurt",
+      "kind": "sfx",
+      "hash": "53070bc5fa6ee1ce",
+      "raw": "assets-src/audio/sfx/animal-buffalo-hurt-2.mp3",
+      "generatedAt": "2026-12-06T06:59:48.726Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A water buffalo giving one low pained bellow. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "8814b32527556c98",
+      "processed": {
+        "seconds": 1.431156,
+        "truePeakDb": -18.29,
+        "integratedLufs": -28.46,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-idle-1": {
+      "id": "animal-buffalo-idle",
+      "kind": "sfx",
+      "hash": "3966d4f1a2463913",
+      "raw": "assets-src/audio/sfx/animal-buffalo-idle-1.mp3",
+      "generatedAt": "2026-12-06T06:59:53.990Z",
+      "estimatedCredits": 22,
+      "reportedCredits": 22,
+      "input": "A water buffalo lowing softly in a field, one calm low moo. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "7d4b6ec58dab7f7d",
+      "processed": {
+        "seconds": 1.876327,
+        "truePeakDb": -17.56,
+        "integratedLufs": -28.44,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-idle-2": {
+      "id": "animal-buffalo-idle",
+      "kind": "sfx",
+      "hash": "3d8f3e76206650fc",
+      "raw": "assets-src/audio/sfx/animal-buffalo-idle-2.mp3",
+      "generatedAt": "2026-12-06T06:59:55.617Z",
+      "estimatedCredits": 22,
+      "reportedCredits": 22,
+      "input": "A water buffalo lowing softly in a field, one calm low moo. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "a1de1a3151622616",
+      "processed": {
+        "seconds": 1.874626,
+        "truePeakDb": -18.04,
+        "integratedLufs": -28.39,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-startle-1": {
+      "id": "animal-buffalo-startle",
+      "kind": "sfx",
+      "hash": "67de6869d70b3493",
+      "raw": "assets-src/audio/sfx/animal-buffalo-startle-1.mp3",
+      "generatedAt": "2026-12-06T06:59:56.886Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A startled water buffalo snorting sharply and stamping a hoof. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "1ee264129b988a11",
+      "processed": {
+        "seconds": 1.154354,
+        "truePeakDb": -16.14,
+        "integratedLufs": -28.4,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-startle-2": {
+      "id": "animal-buffalo-startle",
+      "kind": "sfx",
+      "hash": "aed683ca6f64a668",
+      "raw": "assets-src/audio/sfx/animal-buffalo-startle-2.mp3",
+      "generatedAt": "2026-12-06T06:59:57.658Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A startled water buffalo snorting sharply and stamping a hoof. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "b31ab4c3619a4885",
+      "processed": {
+        "seconds": 1.072086,
+        "truePeakDb": -16.54,
+        "integratedLufs": -28.41,
+        "targetLufs": -28
+      }
+    },
+    "animal-buffalo-whimper-1": {
+      "id": "animal-buffalo-whimper",
+      "kind": "sfx",
+      "hash": "47704e8df0d979ea",
+      "raw": "assets-src/audio/sfx/animal-buffalo-whimper-1.mp3",
+      "generatedAt": "2026-12-06T06:59:50.094Z",
+      "estimatedCredits": 22,
+      "reportedCredits": 22,
+      "input": "A water buffalo breathing heavily with a low tired groan. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "49e405e8f4f30d91",
+      "processed": {
+        "seconds": 1.844762,
+        "truePeakDb": -18.17,
+        "integratedLufs": -32.45,
+        "targetLufs": -32
+      }
+    },
+    "animal-buffalo-whimper-2": {
+      "id": "animal-buffalo-whimper",
+      "kind": "sfx",
+      "hash": "a7ab149b1657ece3",
+      "raw": "assets-src/audio/sfx/animal-buffalo-whimper-2.mp3",
+      "generatedAt": "2026-12-06T06:59:51.166Z",
+      "estimatedCredits": 22,
+      "reportedCredits": 22,
+      "input": "A water buffalo breathing heavily with a low tired groan. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "1c45161f7fd63363",
+      "processed": {
+        "seconds": 1.879637,
+        "truePeakDb": -18.97,
+        "integratedLufs": -32.41,
+        "targetLufs": -32
+      }
+    },
     "animal-cat-1": {
       "id": "animal-cat",
       "kind": "sfx",
@@ -293,6 +429,91 @@
         "targetLufs": -28
       }
     },
+    "animal-cat-hurt-1": {
+      "id": "animal-cat-hurt",
+      "kind": "sfx",
+      "hash": "caa314bc2bd999a1",
+      "raw": "assets-src/audio/sfx/animal-cat-hurt-1.mp3",
+      "generatedAt": "2026-12-06T06:59:36.811Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A house cat letting out one short pained yowl, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "5ee86d5dc796ea8a",
+      "processed": {
+        "seconds": 0.933197,
+        "truePeakDb": -18.78,
+        "integratedLufs": -28.43,
+        "targetLufs": -28
+      }
+    },
+    "animal-cat-hurt-2": {
+      "id": "animal-cat-hurt",
+      "kind": "sfx",
+      "hash": "8dc1d0edbdad04af",
+      "raw": "assets-src/audio/sfx/animal-cat-hurt-2.mp3",
+      "generatedAt": "2026-12-06T06:59:37.559Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A house cat letting out one short pained yowl, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "f7f6fc8f77aac407",
+      "processed": {
+        "seconds": 0.961723,
+        "truePeakDb": -17.92,
+        "integratedLufs": -28.42,
+        "targetLufs": -28
+      }
+    },
+    "animal-cat-hurt-3": {
+      "id": "animal-cat-hurt",
+      "kind": "sfx",
+      "hash": "f191f213efe74dfc",
+      "raw": "assets-src/audio/sfx/animal-cat-hurt-3.mp3",
+      "generatedAt": "2026-12-06T06:59:38.400Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A house cat letting out one short pained yowl, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "b003367c1b763f74",
+      "processed": {
+        "seconds": 0.908027,
+        "truePeakDb": -16.19,
+        "integratedLufs": -28.44,
+        "targetLufs": -28
+      }
+    },
+    "animal-cat-whimper-1": {
+      "id": "animal-cat-whimper",
+      "kind": "sfx",
+      "hash": "4b87eb2f17b73eb2",
+      "raw": "assets-src/audio/sfx/animal-cat-whimper-1.mp3",
+      "generatedAt": "2026-12-06T06:59:39.533Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A hurt house cat mewing softly and plaintively, quiet. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "dd6f8cb9a7e694cb",
+      "processed": {
+        "seconds": 1.370907,
+        "truePeakDb": -22.66,
+        "integratedLufs": -32.43,
+        "targetLufs": -32
+      }
+    },
+    "animal-cat-whimper-2": {
+      "id": "animal-cat-whimper",
+      "kind": "sfx",
+      "hash": "6fccf513ae6f021e",
+      "raw": "assets-src/audio/sfx/animal-cat-whimper-2.mp3",
+      "generatedAt": "2026-12-06T06:59:40.352Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A hurt house cat mewing softly and plaintively, quiet. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "bc361fa38b065434",
+      "processed": {
+        "seconds": 1.422993,
+        "truePeakDb": -23.83,
+        "integratedLufs": -32.45,
+        "targetLufs": -32
+      }
+    },
     "animal-chicken-1": {
       "id": "animal-chicken",
       "kind": "sfx",
@@ -341,6 +562,57 @@
         "seconds": 1.480045,
         "truePeakDb": -11.66,
         "integratedLufs": -28.45,
+        "targetLufs": -28
+      }
+    },
+    "animal-chicken-hurt-1": {
+      "id": "animal-chicken-hurt",
+      "kind": "sfx",
+      "hash": "5d1c42b6604120ff",
+      "raw": "assets-src/audio/sfx/animal-chicken-hurt-1.mp3",
+      "generatedAt": "2026-12-06T06:59:42.545Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A hen giving a loud distressed squawk with a burst of frantic wing flapping. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "19b6ee80707222ff",
+      "processed": {
+        "seconds": 1.047937,
+        "truePeakDb": -15.18,
+        "integratedLufs": -28.39,
+        "targetLufs": -28
+      }
+    },
+    "animal-chicken-hurt-2": {
+      "id": "animal-chicken-hurt",
+      "kind": "sfx",
+      "hash": "9550a6b2842a51d9",
+      "raw": "assets-src/audio/sfx/animal-chicken-hurt-2.mp3",
+      "generatedAt": "2026-12-06T06:59:43.385Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A hen giving a loud distressed squawk with a burst of frantic wing flapping. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "9c9998e83632b327",
+      "processed": {
+        "seconds": 1.107098,
+        "truePeakDb": -6.61,
+        "integratedLufs": -28.38,
+        "targetLufs": -28
+      }
+    },
+    "animal-chicken-hurt-3": {
+      "id": "animal-chicken-hurt",
+      "kind": "sfx",
+      "hash": "190aa164d6409245",
+      "raw": "assets-src/audio/sfx/animal-chicken-hurt-3.mp3",
+      "generatedAt": "2026-12-06T06:59:44.336Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A hen giving a loud distressed squawk with a burst of frantic wing flapping. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "c3395f8cfc953005",
+      "processed": {
+        "seconds": 1.1322,
+        "truePeakDb": -8.51,
+        "integratedLufs": -28.39,
         "targetLufs": -28
       }
     },
@@ -412,6 +684,125 @@
         "targetLufs": -28
       }
     },
+    "animal-deer-hurt-1": {
+      "id": "animal-deer-hurt",
+      "kind": "sfx",
+      "hash": "732506746937fb2a",
+      "raw": "assets-src/audio/sfx/animal-deer-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:02.681Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A deer giving a short sharp bleat of distress in a forest. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "a4645e110f5f7f60",
+      "processed": {
+        "seconds": 1.000045,
+        "truePeakDb": -19.17,
+        "integratedLufs": -28.45,
+        "targetLufs": -28
+      }
+    },
+    "animal-deer-hurt-2": {
+      "id": "animal-deer-hurt",
+      "kind": "sfx",
+      "hash": "520292f1cc585cd9",
+      "raw": "assets-src/audio/sfx/animal-deer-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:03.706Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A deer giving a short sharp bleat of distress in a forest. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "4dfead09dba68689",
+      "processed": {
+        "seconds": 0.956599,
+        "truePeakDb": -19.09,
+        "integratedLufs": -28.43,
+        "targetLufs": -28
+      }
+    },
+    "animal-deer-hurt-3": {
+      "id": "animal-deer-hurt",
+      "kind": "sfx",
+      "hash": "2b74cb0dc7e5f127",
+      "raw": "assets-src/audio/sfx/animal-deer-hurt-3.mp3",
+      "generatedAt": "2026-12-06T07:00:04.512Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A deer giving a short sharp bleat of distress in a forest. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "5e137de1ade71c35",
+      "processed": {
+        "seconds": 0.952472,
+        "truePeakDb": -17.24,
+        "integratedLufs": -28.42,
+        "targetLufs": -28
+      }
+    },
+    "animal-deer-idle-1": {
+      "id": "animal-deer-idle",
+      "kind": "sfx",
+      "hash": "bd865f5740998212",
+      "raw": "assets-src/audio/sfx/animal-deer-idle-1.mp3",
+      "generatedAt": "2026-12-06T07:00:09.312Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A deer grunting softly while grazing in a forest. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "50c15701108a7943",
+      "processed": {
+        "seconds": 1.411678,
+        "truePeakDb": -17.11,
+        "integratedLufs": -28.48,
+        "targetLufs": -28
+      }
+    },
+    "animal-deer-idle-2": {
+      "id": "animal-deer-idle",
+      "kind": "sfx",
+      "hash": "2ceb43eb2e8725f4",
+      "raw": "assets-src/audio/sfx/animal-deer-idle-2.mp3",
+      "generatedAt": "2026-12-06T07:00:10.203Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A deer grunting softly while grazing in a forest. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "01b8b39034cb4168",
+      "processed": {
+        "seconds": 1.407937,
+        "truePeakDb": -16.88,
+        "integratedLufs": -28.43,
+        "targetLufs": -28
+      }
+    },
+    "animal-deer-whimper-1": {
+      "id": "animal-deer-whimper",
+      "kind": "sfx",
+      "hash": "54fa55af28c42206",
+      "raw": "assets-src/audio/sfx/animal-deer-whimper-1.mp3",
+      "generatedAt": "2026-12-06T07:00:06.474Z",
+      "estimatedCredits": 20,
+      "reportedCredits": 20,
+      "input": "A hurt deer breathing hard with a few soft bleats. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "e02d036edd42768b",
+      "processed": {
+        "seconds": 1.662381,
+        "truePeakDb": -22.83,
+        "integratedLufs": -32.41,
+        "targetLufs": -32
+      }
+    },
+    "animal-deer-whimper-2": {
+      "id": "animal-deer-whimper",
+      "kind": "sfx",
+      "hash": "e42817f90b4de9a3",
+      "raw": "assets-src/audio/sfx/animal-deer-whimper-2.mp3",
+      "generatedAt": "2026-12-06T07:00:07.724Z",
+      "estimatedCredits": 20,
+      "reportedCredits": 20,
+      "input": "A hurt deer breathing hard with a few soft bleats. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "96bd306d744012d4",
+      "processed": {
+        "seconds": 1.621814,
+        "truePeakDb": -21.62,
+        "integratedLufs": -32.44,
+        "targetLufs": -32
+      }
+    },
     "animal-dog-1": {
       "id": "animal-dog",
       "kind": "sfx",
@@ -461,6 +852,108 @@
         "truePeakDb": -11.31,
         "integratedLufs": -28.47,
         "targetLufs": -28
+      }
+    },
+    "animal-dog-hurt-1": {
+      "id": "animal-dog-hurt",
+      "kind": "sfx",
+      "hash": "739bdfb74a685331",
+      "raw": "assets-src/audio/sfx/animal-dog-hurt-1.mp3",
+      "generatedAt": "2026-12-06T06:59:29.914Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A medium sized dog giving two or three short pained yelps after being knocked over, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "02e2a9086e99f1fa",
+      "processed": {
+        "seconds": 0.923356,
+        "truePeakDb": -13.73,
+        "integratedLufs": -28.44,
+        "targetLufs": -28
+      }
+    },
+    "animal-dog-hurt-2": {
+      "id": "animal-dog-hurt",
+      "kind": "sfx",
+      "hash": "26d89735281aeffd",
+      "raw": "assets-src/audio/sfx/animal-dog-hurt-2.mp3",
+      "generatedAt": "2026-12-06T06:59:30.716Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A medium sized dog giving two or three short pained yelps after being knocked over, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "fc19fca07e67c36d",
+      "processed": {
+        "seconds": 0.820567,
+        "truePeakDb": -15.84,
+        "integratedLufs": -28.45,
+        "targetLufs": -28
+      }
+    },
+    "animal-dog-hurt-3": {
+      "id": "animal-dog-hurt",
+      "kind": "sfx",
+      "hash": "9135be324bca4bbf",
+      "raw": "assets-src/audio/sfx/animal-dog-hurt-3.mp3",
+      "generatedAt": "2026-12-06T06:59:31.545Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A medium sized dog giving two or three short pained yelps after being knocked over, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "e20e2e8dec4d822a",
+      "processed": {
+        "seconds": 0.823469,
+        "truePeakDb": -13.66,
+        "integratedLufs": -28.43,
+        "targetLufs": -28
+      }
+    },
+    "animal-dog-whimper-1": {
+      "id": "animal-dog-whimper",
+      "kind": "sfx",
+      "hash": "7f9eb0c995ab99f5",
+      "raw": "assets-src/audio/sfx/animal-dog-whimper-1.mp3",
+      "generatedAt": "2026-12-06T06:59:32.836Z",
+      "estimatedCredits": 20,
+      "reportedCredits": 20,
+      "input": "A hurt dog whimpering softly a few times, quiet and scared, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "74b1d5dd7f276f72",
+      "processed": {
+        "seconds": 1.514921,
+        "truePeakDb": -21.55,
+        "integratedLufs": -32.39,
+        "targetLufs": -32
+      }
+    },
+    "animal-dog-whimper-2": {
+      "id": "animal-dog-whimper",
+      "kind": "sfx",
+      "hash": "05c72787882eb0ad",
+      "raw": "assets-src/audio/sfx/animal-dog-whimper-2.mp3",
+      "generatedAt": "2026-12-06T06:59:34.225Z",
+      "estimatedCredits": 20,
+      "reportedCredits": 20,
+      "input": "A hurt dog whimpering softly a few times, quiet and scared, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "fd6a2ccb3f6a21b1",
+      "processed": {
+        "seconds": 1.605828,
+        "truePeakDb": -18.29,
+        "integratedLufs": -32.43,
+        "targetLufs": -32
+      }
+    },
+    "animal-dog-whimper-3": {
+      "id": "animal-dog-whimper",
+      "kind": "sfx",
+      "hash": "c47390539210d50b",
+      "raw": "assets-src/audio/sfx/animal-dog-whimper-3.mp3",
+      "generatedAt": "2026-12-06T06:59:35.220Z",
+      "estimatedCredits": 20,
+      "reportedCredits": 20,
+      "input": "A hurt dog whimpering softly a few times, quiet and scared, outdoors. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "0d9b89b2e87d4cc0",
+      "processed": {
+        "seconds": 1.584762,
+        "truePeakDb": -19.85,
+        "integratedLufs": -32.46,
+        "targetLufs": -32
       }
     },
     "animal-dog-yelp-1": {
@@ -548,6 +1041,40 @@
         "targetLufs": -28
       }
     },
+    "animal-duck-hurt-1": {
+      "id": "animal-duck-hurt",
+      "kind": "sfx",
+      "hash": "c56ec1ef1dd8e4dd",
+      "raw": "assets-src/audio/sfx/animal-duck-hurt-1.mp3",
+      "generatedAt": "2026-12-06T06:59:45.702Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A mallard duck giving a few hurried distressed quacks. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "62ab878753bb501d",
+      "processed": {
+        "seconds": 1.165057,
+        "truePeakDb": -16.12,
+        "integratedLufs": -28.39,
+        "targetLufs": -28
+      }
+    },
+    "animal-duck-hurt-2": {
+      "id": "animal-duck-hurt",
+      "kind": "sfx",
+      "hash": "4a813c0945a81960",
+      "raw": "assets-src/audio/sfx/animal-duck-hurt-2.mp3",
+      "generatedAt": "2026-12-06T06:59:46.534Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A mallard duck giving a few hurried distressed quacks. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "51014a15345ecefa",
+      "processed": {
+        "seconds": 1.146485,
+        "truePeakDb": -15.87,
+        "integratedLufs": -28.4,
+        "targetLufs": -28
+      }
+    },
     "animal-eagle-1": {
       "id": "animal-eagle",
       "kind": "sfx",
@@ -579,6 +1106,40 @@
         "seconds": 1.378639,
         "truePeakDb": -19.69,
         "integratedLufs": -28.46,
+        "targetLufs": -28
+      }
+    },
+    "animal-eagle-hurt-1": {
+      "id": "animal-eagle-hurt",
+      "kind": "sfx",
+      "hash": "38241304cefba0c8",
+      "raw": "assets-src/audio/sfx/animal-eagle-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:19.762Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A large eagle giving a harsh alarmed screech with a flap of wings. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "00f36cf86cb18dfa",
+      "processed": {
+        "seconds": 1.068934,
+        "truePeakDb": -11.78,
+        "integratedLufs": -28.42,
+        "targetLufs": -28
+      }
+    },
+    "animal-eagle-hurt-2": {
+      "id": "animal-eagle-hurt",
+      "kind": "sfx",
+      "hash": "460b31be0587405e",
+      "raw": "assets-src/audio/sfx/animal-eagle-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:20.509Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A large eagle giving a harsh alarmed screech with a flap of wings. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "2c3a840551733065",
+      "processed": {
+        "seconds": 1.046508,
+        "truePeakDb": -12.23,
+        "integratedLufs": -28.35,
         "targetLufs": -28
       }
     },
@@ -616,6 +1177,40 @@
         "targetLufs": -28
       }
     },
+    "animal-kingfisher-hurt-1": {
+      "id": "animal-kingfisher-hurt",
+      "kind": "sfx",
+      "hash": "18a7fbb6bf0645e7",
+      "raw": "assets-src/audio/sfx/animal-kingfisher-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:35.642Z",
+      "estimatedCredits": 9,
+      "reportedCredits": 9,
+      "input": "A small kingfisher giving rapid distressed chirps. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "3327e368227db5cd",
+      "processed": {
+        "seconds": 0.715646,
+        "truePeakDb": -16.98,
+        "integratedLufs": -28.45,
+        "targetLufs": -28
+      }
+    },
+    "animal-kingfisher-hurt-2": {
+      "id": "animal-kingfisher-hurt",
+      "kind": "sfx",
+      "hash": "d88534e45b93705f",
+      "raw": "assets-src/audio/sfx/animal-kingfisher-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:36.382Z",
+      "estimatedCredits": 9,
+      "reportedCredits": 9,
+      "input": "A small kingfisher giving rapid distressed chirps. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "25feaff10f2c6810",
+      "processed": {
+        "seconds": 0.715329,
+        "truePeakDb": -16.29,
+        "integratedLufs": -28.35,
+        "targetLufs": -28
+      }
+    },
     "animal-macaque-1": {
       "id": "animal-macaque",
       "kind": "sfx",
@@ -647,6 +1242,193 @@
         "seconds": 1.462063,
         "truePeakDb": -15.01,
         "integratedLufs": -28.41,
+        "targetLufs": -28
+      }
+    },
+    "animal-macaque-hurt-1": {
+      "id": "animal-macaque-hurt",
+      "kind": "sfx",
+      "hash": "18472e24ecbcb9c3",
+      "raw": "assets-src/audio/sfx/animal-macaque-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:22.009Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A macaque monkey giving a short sharp scream of pain. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "c7a887460de06f36",
+      "processed": {
+        "seconds": 1.193651,
+        "truePeakDb": -15.92,
+        "integratedLufs": -28.3,
+        "targetLufs": -28
+      }
+    },
+    "animal-macaque-hurt-2": {
+      "id": "animal-macaque-hurt",
+      "kind": "sfx",
+      "hash": "b3e725b7a8785bb4",
+      "raw": "assets-src/audio/sfx/animal-macaque-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:24.491Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A macaque monkey giving a short sharp scream of pain. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "a1adf76ac3009250",
+      "processed": {
+        "seconds": 1.172857,
+        "truePeakDb": -15.82,
+        "integratedLufs": -28.36,
+        "targetLufs": -28
+      }
+    },
+    "animal-macaque-hurt-3": {
+      "id": "animal-macaque-hurt",
+      "kind": "sfx",
+      "hash": "e2b34d72124a87b6",
+      "raw": "assets-src/audio/sfx/animal-macaque-hurt-3.mp3",
+      "generatedAt": "2026-12-06T07:00:25.592Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A macaque monkey giving a short sharp scream of pain. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "2273c8defb2e8054",
+      "processed": {
+        "seconds": 1.150454,
+        "truePeakDb": -14.34,
+        "integratedLufs": -28.26,
+        "targetLufs": -28
+      }
+    },
+    "animal-macaque-whimper-1": {
+      "id": "animal-macaque-whimper",
+      "kind": "sfx",
+      "hash": "433a5d3ab8175ac6",
+      "raw": "assets-src/audio/sfx/animal-macaque-whimper-1.mp3",
+      "generatedAt": "2026-12-06T07:00:26.925Z",
+      "estimatedCredits": 18,
+      "reportedCredits": 18,
+      "input": "A hurt macaque monkey whimpering with soft plaintive coos. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "49775e2aefc01f00",
+      "processed": {
+        "seconds": 1.531746,
+        "truePeakDb": -16.4,
+        "integratedLufs": -32.47,
+        "targetLufs": -32
+      }
+    },
+    "animal-macaque-whimper-2": {
+      "id": "animal-macaque-whimper",
+      "kind": "sfx",
+      "hash": "e354e24a78e9d599",
+      "raw": "assets-src/audio/sfx/animal-macaque-whimper-2.mp3",
+      "generatedAt": "2026-12-06T07:00:27.988Z",
+      "estimatedCredits": 18,
+      "reportedCredits": 18,
+      "input": "A hurt macaque monkey whimpering with soft plaintive coos. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "21eff0f737fa22e0",
+      "processed": {
+        "seconds": 1.54229,
+        "truePeakDb": -21.09,
+        "integratedLufs": -32.27,
+        "targetLufs": -32
+      }
+    },
+    "animal-monitor-lizard-hurt-1": {
+      "id": "animal-monitor-lizard-hurt",
+      "kind": "sfx",
+      "hash": "7791f9dfbbb77c52",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:31.335Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A large monitor lizard giving a forceful hiss and a tail thrash in dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "0e13d4f346dc4146",
+      "processed": {
+        "seconds": 0.972109,
+        "truePeakDb": -15.96,
+        "integratedLufs": -27.32,
+        "targetLufs": -28
+      }
+    },
+    "animal-monitor-lizard-hurt-2": {
+      "id": "animal-monitor-lizard-hurt",
+      "kind": "sfx",
+      "hash": "cd0fbb66ffc717ac",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:32.162Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A large monitor lizard giving a forceful hiss and a tail thrash in dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "c226442944e084e2",
+      "processed": {
+        "seconds": 0.967596,
+        "truePeakDb": -12.61,
+        "integratedLufs": -27.8,
+        "targetLufs": -28
+      }
+    },
+    "animal-monitor-lizard-idle-1": {
+      "id": "animal-monitor-lizard-idle",
+      "kind": "sfx",
+      "hash": "60ec6ee8bb58fa7a",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-idle-1.mp3",
+      "generatedAt": "2026-12-06T07:00:33.371Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A large lizard crawling slowly through dry leaves, a soft rustle and a quiet low hiss of breath. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "960374fb3cdc2fcd",
+      "processed": {
+        "seconds": 1.340272,
+        "truePeakDb": -16.99,
+        "integratedLufs": -29.9,
+        "targetLufs": -30
+      }
+    },
+    "animal-monitor-lizard-idle-2": {
+      "id": "animal-monitor-lizard-idle",
+      "kind": "sfx",
+      "hash": "17f4ba40f258bbd1",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-idle-2.mp3",
+      "generatedAt": "2026-12-06T07:00:34.332Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A large lizard crawling slowly through dry leaves, a soft rustle and a quiet low hiss of breath. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "8b36fee340b9f806",
+      "processed": {
+        "seconds": 1.314422,
+        "truePeakDb": -18.11,
+        "integratedLufs": -29.9,
+        "targetLufs": -30
+      }
+    },
+    "animal-monitor-lizard-startle-1": {
+      "id": "animal-monitor-lizard-startle",
+      "kind": "sfx",
+      "hash": "c6c2555c94036ab4",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-startle-1.mp3",
+      "generatedAt": "2026-12-06T07:00:29.372Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A large monitor lizard hissing and scrambling away through dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "14d405a6b3d6fdce",
+      "processed": {
+        "seconds": 1.155034,
+        "truePeakDb": -18.78,
+        "integratedLufs": -28.1,
+        "targetLufs": -28
+      }
+    },
+    "animal-monitor-lizard-startle-2": {
+      "id": "animal-monitor-lizard-startle",
+      "kind": "sfx",
+      "hash": "abb5e49163ac9081",
+      "raw": "assets-src/audio/sfx/animal-monitor-lizard-startle-2.mp3",
+      "generatedAt": "2026-12-06T07:00:30.140Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A large monitor lizard hissing and scrambling away through dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "656bfcae851ec60f",
+      "processed": {
+        "seconds": 1.167664,
+        "truePeakDb": -16.01,
+        "integratedLufs": -27.85,
         "targetLufs": -28
       }
     },
@@ -682,6 +1464,108 @@
         "truePeakDb": -16.53,
         "integratedLufs": -28.19,
         "targetLufs": -28
+      }
+    },
+    "animal-mouse-deer-hurt-1": {
+      "id": "animal-mouse-deer-hurt",
+      "kind": "sfx",
+      "hash": "3138011f8030b3c8",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-hurt-1.mp3",
+      "generatedAt": "2026-12-06T07:00:12.255Z",
+      "estimatedCredits": 9,
+      "reportedCredits": 9,
+      "input": "A tiny mouse deer giving a thin high squeal of distress. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "71e8642aa71d952b",
+      "processed": {
+        "seconds": 0.800045,
+        "truePeakDb": -17.14,
+        "integratedLufs": -28.35,
+        "targetLufs": -28
+      }
+    },
+    "animal-mouse-deer-hurt-2": {
+      "id": "animal-mouse-deer-hurt",
+      "kind": "sfx",
+      "hash": "a217707877188ecb",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-hurt-2.mp3",
+      "generatedAt": "2026-12-06T07:00:13.018Z",
+      "estimatedCredits": 9,
+      "reportedCredits": 9,
+      "input": "A tiny mouse deer giving a thin high squeal of distress. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "b6b79e4ffc64ba81",
+      "processed": {
+        "seconds": 0.716576,
+        "truePeakDb": -17.76,
+        "integratedLufs": -28.39,
+        "targetLufs": -28
+      }
+    },
+    "animal-mouse-deer-idle-1": {
+      "id": "animal-mouse-deer-idle",
+      "kind": "sfx",
+      "hash": "f4fc626cb0f98ef7",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-idle-1.mp3",
+      "generatedAt": "2026-12-06T07:02:54.896Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A tiny mouse deer making a few soft quiet squeaks while foraging in dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "2be652172efa125a",
+      "processed": {
+        "seconds": 0.901769,
+        "truePeakDb": -15.45,
+        "integratedLufs": -28.42,
+        "targetLufs": -28
+      }
+    },
+    "animal-mouse-deer-idle-2": {
+      "id": "animal-mouse-deer-idle",
+      "kind": "sfx",
+      "hash": "243a8bce70803e42",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-idle-2.mp3",
+      "generatedAt": "2026-12-06T07:00:18.147Z",
+      "estimatedCredits": 11,
+      "reportedCredits": 11,
+      "input": "A tiny mouse deer making a few soft quiet squeaks while foraging in dry leaves. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "07a1316b3fd7e07d",
+      "processed": {
+        "seconds": 0.886259,
+        "truePeakDb": -10.51,
+        "integratedLufs": -27.89,
+        "targetLufs": -28
+      }
+    },
+    "animal-mouse-deer-whimper-1": {
+      "id": "animal-mouse-deer-whimper",
+      "kind": "sfx",
+      "hash": "e861c59231462df2",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-whimper-1.mp3",
+      "generatedAt": "2026-12-06T07:00:14.696Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A tiny hurt forest animal squeaking softly and breathing fast. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "04699e0b981a0960",
+      "processed": {
+        "seconds": 1.344671,
+        "truePeakDb": -15.84,
+        "integratedLufs": -32.41,
+        "targetLufs": -32
+      }
+    },
+    "animal-mouse-deer-whimper-2": {
+      "id": "animal-mouse-deer-whimper",
+      "kind": "sfx",
+      "hash": "77332407a34fd7ca",
+      "raw": "assets-src/audio/sfx/animal-mouse-deer-whimper-2.mp3",
+      "generatedAt": "2026-12-06T07:00:16.093Z",
+      "estimatedCredits": 17,
+      "reportedCredits": 17,
+      "input": "A tiny hurt forest animal squeaking softly and breathing fast. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "4be12796151c72d8",
+      "processed": {
+        "seconds": 1.480045,
+        "truePeakDb": -18.53,
+        "integratedLufs": -32.39,
+        "targetLufs": -32
       }
     },
     "badge-unlocked": {
@@ -9057,6 +9941,40 @@
         "seconds": 0.988685,
         "truePeakDb": -7.16,
         "integratedLufs": -28.41,
+        "targetLufs": -28
+      }
+    },
+    "wing-flutter-distress-1": {
+      "id": "wing-flutter-distress",
+      "kind": "sfx",
+      "hash": "f5dca2ac4165f8f0",
+      "raw": "assets-src/audio/sfx/wing-flutter-distress-1.mp3",
+      "generatedAt": "2026-12-06T07:00:37.743Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A bird fluttering its wings frantically on the ground for a moment, dry feathers. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "ba2267050be8eeb2",
+      "processed": {
+        "seconds": 1.03898,
+        "truePeakDb": -8.01,
+        "integratedLufs": -28.42,
+        "targetLufs": -28
+      }
+    },
+    "wing-flutter-distress-2": {
+      "id": "wing-flutter-distress",
+      "kind": "sfx",
+      "hash": "e9696894825b4670",
+      "raw": "assets-src/audio/sfx/wing-flutter-distress-2.mp3",
+      "generatedAt": "2026-12-06T07:00:38.523Z",
+      "estimatedCredits": 14,
+      "reportedCredits": 13,
+      "input": "A bird fluttering its wings frantically on the ground for a moment, dry feathers. Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready.",
+      "processedHash": "898c0aac5b6885a1",
+      "processed": {
+        "seconds": 1.073787,
+        "truePeakDb": -11.6,
+        "integratedLufs": -28.39,
         "targetLufs": -28
       }
     },

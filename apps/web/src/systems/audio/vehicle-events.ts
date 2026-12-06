@@ -26,6 +26,12 @@ export interface VehicleShot {
 export interface VehicleFrame {
   /** Seconds since the last frame. */
   readonly dt: number;
+  /**
+   * True when a physics step arrived since the last frame (default true). The physics runs at
+   * 60 steps a second while frames come faster or slower: the springs and the speed change only
+   * on a step, so what is measured as a rate of change is read over the time between steps.
+   */
+  readonly fresh?: boolean;
   readonly kind: EngineKind;
   /** True while the engine runs (the player sits at the wheel and started it). */
   readonly running: boolean;
@@ -81,11 +87,14 @@ export class VehicleEvents {
 
   private readonly lastSpring = new Float32Array(8);
   private haveSprings = false;
+  private lastMean = 0;
   private airtime = 0;
   private bumpWait = 0;
   private lastRevs = 0;
   private liftWindow = 0;
   private lastSpeed: number | undefined;
+  /** Seconds since the last physics step the springs and the speed were read on. */
+  private sinceStep = 0;
   private brakingFrom = 0;
   private gear = '';
   private wet = false;
@@ -109,6 +118,7 @@ export class VehicleEvents {
     this.headlamps = undefined;
     this.springSpeed = 0;
     this.liftWindow = 0;
+    this.sinceStep = 0;
   }
 
   step(frame: VehicleFrame, out: VehicleShot[]): VehicleShot[] {
@@ -116,7 +126,12 @@ export class VehicleEvents {
     const dt = Math.max(0, Math.min(0.1, frame.dt));
     if (dt <= 0) return out;
     const speed = Math.abs(frame.speed);
-    this.springs(frame, dt, out);
+    const fresh = frame.fresh ?? true;
+    this.sinceStep = Math.min(0.25, this.sinceStep + dt);
+    // The rates of change are read over the time since the last physics step.
+    const stepDt = this.sinceStep;
+    if (fresh) this.sinceStep = 0;
+    this.springs(frame, dt, fresh ? stepDt : 0, out);
 
     if (frame.running) {
       // The flare of a launch: the revs climb fast at full throttle from low speed.
@@ -147,8 +162,9 @@ export class VehicleEvents {
     this.lastRevs = frame.revs;
 
     // A hard stop, and the low squeal of the brake just before standing still.
+    if (!fresh) return this.surroundings(frame, out);
     if (this.lastSpeed !== undefined) {
-      const slowing = (this.lastSpeed - speed) / dt;
+      const slowing = (this.lastSpeed - speed) / stepDt;
       if (
         this.lastSpeed > HARD_STOP_SPEED &&
         slowing > HARD_STOP_DECELERATION &&
@@ -169,6 +185,13 @@ export class VehicleEvents {
       }
     }
     this.lastSpeed = speed;
+    return this.surroundings(frame, out);
+  }
+
+  /** The water under the wheels and the headlamps, read every frame. */
+  private surroundings(frame: VehicleFrame, out: VehicleShot[]): VehicleShot[] {
+    const speed = Math.abs(frame.speed);
+    const dt = Math.max(0, Math.min(0.1, frame.dt));
 
     // Water under the wheels: a puddle splash as the wheels meet shallow water.
     const wet = frame.waterDepth > 0;
@@ -198,10 +221,19 @@ export class VehicleEvents {
     return low + (high - low) * this.random();
   }
 
-  /** The springs: bumps, bottoming out, landings, and the rattle's input. */
-  private springs(frame: VehicleFrame, dt: number, out: VehicleShot[]): void {
-    const wheels = Math.min(frame.wheels, this.lastSpring.length);
+  /**
+   * The springs: bumps, bottoming out, landings, and the rattle's input. `stepDt` is the time
+   * since the last physics step when one arrived this frame, else 0 (nothing moved).
+   */
+  private springs(frame: VehicleFrame, dt: number, stepDt: number, out: VehicleShot[]): void {
     this.bumpWait = Math.max(0, this.bumpWait - dt);
+    if (stepDt <= 0) {
+      // No new step: the springs stand as they were; the rattle's input eases on.
+      this.springSpeed += (this.lastMean - this.springSpeed) * Math.min(1, dt * 6);
+      return;
+    }
+    dt = stepDt;
+    const wheels = Math.min(frame.wheels, this.lastSpring.length);
     let anyContact = false;
     let hardest = 0;
     let bottomed = false;
@@ -220,6 +252,7 @@ export class VehicleEvents {
       if (length <= floor && compressing > 0.8) bottomed = true;
     }
     const mean = wheels > 0 ? total / wheels : 0;
+    this.lastMean = Math.min(3, mean);
     this.springSpeed += (Math.min(3, mean) - this.springSpeed) * Math.min(1, dt * 6);
     const firstFrame = !this.haveSprings;
     this.haveSprings = wheels > 0;

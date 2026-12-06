@@ -26,7 +26,8 @@ void describe('registration and session keys', async function () {
     assert.equal(player.location, 0);
     assert.equal(player.vehicleClass, 1);
     assert.equal(player.cableLevel, 1);
-    assert.equal(player.lakePermits, 0b0001);
+    // No lake permits exist: every location is open from the start (ADR 0014).
+    assert.equal('lakePermits' in player, false);
     assert.deepEqual([...player.magnetLevel], [1, 0, 0, 0]);
     assert.deepEqual([...player.cargoLevel], [1, 1, 1, 1]);
     assert.deepEqual([...player.fuel], [0, 0, 0, 0]);

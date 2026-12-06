@@ -16,6 +16,7 @@ import { LAKE_CELL_METERS, type LakeId } from '@deeppull/game-data';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { catalogModelId, lakeLocation, type ModelSlotId } from '../../assets/manifest.ts';
+import { useMagnetSkin } from '../../entities/cosmetics/use-cosmetics.ts';
 import { playerHands } from '../../entities/player/hand-anchor.ts';
 import { playerState } from '../../entities/player/player-state.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
@@ -578,12 +579,14 @@ function RigAt({
     gear === undefined
       ? undefined
       : (`magnet-class-${cast?.tool ?? gear.tool}-level-${gear.level}` as ModelSlotId);
+  // The equipped magnet skin shows on every magnet the player throws (PRD 8.18).
+  const skin = useMagnetSkin(magnetId);
 
   return (
     <>
       <Group ref={magnetRef} name="fishing-magnet">
         {magnetId === undefined ? null : (
-          <ModelSlot key={magnetId} id={magnetId} castShadows>
+          <ModelSlot key={magnetId} id={magnetId} castShadows onPlace={skin}>
             {null}
           </ModelSlot>
         )}

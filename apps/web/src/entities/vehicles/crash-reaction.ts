@@ -23,6 +23,12 @@ import {
   type Vector3Like,
 } from '../../systems/driving/crash.ts';
 import type { VehicleMachine } from '../../systems/driving/vehicle-step.ts';
+import {
+  animalHitShake,
+  endAnimalBrace,
+  heldVelocity,
+  takeAnimalHit,
+} from '../../systems/wildlife/animal-hit-feed.ts';
 
 /** A contact point this close (or overlapping) counts as touching, in meters. */
 const TOUCH_METERS = 0.05;
@@ -64,6 +70,7 @@ const VELOCITY = { x: 0, y: 0, z: 0 };
 const BEFORE = { x: 0, y: 0, z: 0 };
 const AFTER = { x: 0, y: 0, z: 0 };
 const OTHER = { x: 0, y: 0, z: 0 };
+const HELD = { x: 0, z: 0 };
 
 /**
  * Before a physics step: remembers the hull's velocity while the player drives (`driving`), and
@@ -206,6 +213,55 @@ export function stepCrash(
 }
 
 /**
+ * Before a physics step (and before `armCrash`, so the change is never taken for a crash): gives
+ * the driven body the change of velocity an animal hit queued (`systems/wildlife/animal-hit-feed.ts`):
+ * the momentum a thrown animal took, or the push back of a braced one, and while the vehicle
+ * leans on a braced animal, its speed into it. A felt hit shakes and lurches the chase camera;
+ * one as hard as a crash also jolts the body and knocks the tires into a slide.
+ */
+export function applyAnimalHit(
+  crash: CrashState,
+  chassis: RapierRigidBody | null,
+  driving: boolean,
+): void {
+  const hit = takeAnimalHit();
+  if (hit === undefined) return;
+  const { dvX, dvZ } = hit;
+  if (chassis === null || !driving) {
+    endAnimalBrace();
+    return;
+  }
+  const velocity = chassis.linvel();
+  heldVelocity(hit, velocity.x, velocity.z, HELD);
+  endAnimalBrace();
+  VELOCITY.x = HELD.x;
+  VELOCITY.y = velocity.y;
+  VELOCITY.z = HELD.z;
+  chassis.setLinvel(VELOCITY, true);
+  const dv = Math.hypot(dvX, dvZ);
+  const shake = animalHitShake(dv);
+  if (shake <= 0) return;
+  crashFeedback.shake.hit(shake);
+  crashFeedback.kick.hit(dvX, dvZ);
+  if (dv < CRASH_MIN_SPEED) return;
+  const severity = crashSeverity(dv);
+  crash.severity = severity;
+  crash.hitAt = crash.time;
+  crashFeedback.lastSpeed = dv;
+  crashFeedback.lastAt = crash.time;
+  // From the hull into the animal: against the change of velocity.
+  NORMAL.x = -dvX / dv;
+  NORMAL.y = 0;
+  NORMAL.z = -dvZ / dv;
+  const jolt = joltSpin(NORMAL, severity);
+  const spin = chassis.angvel();
+  SPIN.x = spin.x + jolt.x;
+  SPIN.y = spin.y + jolt.y;
+  SPIN.z = spin.z + jolt.z;
+  chassis.setAngvel(SPIN, true);
+}
+
+/**
  * The vehicle's answer to a crash (`armCrash`, `stepCrash`), wired to the physics steps of the
  * driven body. Rapier itself stops the vehicle, pushes it back, or turns it aside (the solid
  * props and the ambient cars give a little bounce). Only while the player drives: a vehicle
@@ -218,6 +274,7 @@ export function useCrashReaction(
   const [state] = useState(createCrashState);
 
   useBeforePhysicsStep(() => {
+    applyAnimalHit(state, body.current, machine.bodyMode === 'drive');
     armCrash(state, body.current, machine.bodyMode === 'drive');
   });
 

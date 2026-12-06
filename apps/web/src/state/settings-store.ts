@@ -37,7 +37,8 @@ export type InputAction =
   | 'debug'
   | 'ready'
   | 'throw'
-  | 'magnet';
+  | 'magnet'
+  | 'horn';
 
 export const INPUT_ACTIONS = [
   'forward',
@@ -54,6 +55,7 @@ export const INPUT_ACTIONS = [
   'ready',
   'throw',
   'magnet',
+  'horn',
 ] as const satisfies readonly InputAction[];
 
 /** Keys per action, as `KeyboardEvent.code` values: physical keys, whatever the layout. */
@@ -81,6 +83,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   ready: ['KeyT'],
   throw: ['Space'],
   magnet: ['KeyQ'],
+  // H sounds the horn at the wheel. A stored set of keys from before it existed gets it too.
+  horn: ['KeyH'],
 };
 
 /** Keys one action may hold at most. */

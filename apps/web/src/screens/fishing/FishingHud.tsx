@@ -11,6 +11,7 @@ import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { townSetupLine } from '../../systems/interaction/town-trip.ts';
 import { fishingBusy, fishingLive, useFishingStore } from '../../systems/fishing/fishing-store.ts';
+import { liftHint, liftHintLine } from '../../systems/fishing/lift-hint.ts';
 import { activeTool } from '../../systems/fishing/magnet-choice.ts';
 import { castStage } from '../../systems/fishing/rig-stage.ts';
 import { usableTools, type CastView } from '../../systems/fishing-flow.ts';
@@ -133,6 +134,8 @@ function FishingLines() {
 
   const tools = usableTools(profile, lakeId);
   const tool = activeTool(tools, chosen);
+  // Every lake is open (ADR 0014): where most finds are too heavy, name the tool that lifts more.
+  const lift = tool === undefined ? undefined : liftHint(lakeId, profile, tool);
   const busy = fishingBusy({ cast, toolBusy }, nowMs);
   const stage = cast === undefined ? undefined : castStage(cast, nowMs);
   const known = knowledgeText(
@@ -188,6 +191,11 @@ function FishingLines() {
         <ControlHints keys={keys} busy={busy} tools={tools.length} />
       </div>
       <div className="dp-fishing-hud__bar">
+        {lift === undefined || tool === undefined ? null : (
+          <span className="dp-fishing-hud__note dp-fishing-hud__note--lift" role="note">
+            {liftHintLine(lift, tool)}
+          </span>
+        )}
         {tools.length > 1 ? (
           <div role="group" aria-label="Magnet" className="dp-fishing-hud__magnets">
             {tools.map((candidate) => (

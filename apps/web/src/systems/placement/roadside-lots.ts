@@ -19,6 +19,7 @@ import { biomeWeights, emptyWeights } from '../terrain/biomes.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { fenceLinePanels, lampPosts, roadSigns, roadsideLampPose } from '../terrain/furniture.ts';
 import { createRandom, type Random } from '../terrain/random.ts';
+import { ROAD_SHOULDERS, surfaceOfWidth } from '../terrain/road-mesh.ts';
 import { palmAllowed } from '../terrain/tree-mix.ts';
 import {
   areaAt,
@@ -26,6 +27,7 @@ import {
   forwardOf,
   headingOf,
   nearChannel,
+  nearestRoad,
   placeOf,
   pointAlong,
   roadEdgeDistance,
@@ -33,8 +35,9 @@ import {
   type Place,
   type Pose,
 } from '../world-layout.ts';
-import { fixedAccessZones, stripOutline } from './access.ts';
+import { fixedAccessZones, wayOutline } from './access.ts';
 import { DRESSING_BOXES } from './dressing-models.ts';
+import { entranceOf } from './entrances.ts';
 import { outlineGap, type GroundSpot } from './footing.ts';
 import { SETTLEMENTS, type Settlement, type SettlementStyle } from './settlements.ts';
 
@@ -113,8 +116,8 @@ export const LOT_MODEL_BOXES: Readonly<Record<LotModelId, LotModelBox>> = {
   'workshop-garage': {
     minX: -6.44,
     maxX: 6.44,
-    minZ: -5.63,
-    maxZ: 5.63,
+    minZ: -5.75,
+    maxZ: 5.75,
     height: 7.57,
     kind: 'building',
   },
@@ -188,6 +191,12 @@ export interface LotPaving {
   readonly heading: number;
   readonly width: number;
   readonly length: number;
+  /**
+   * Open, unpaved ground from the strip's road end (its +Z) to the edge of the road surface, in
+   * meters: the shoulder or verge a footpath stops at, which stays a way in (`wayOutline` in
+   * `access.ts`). 0 for a strip paved up to the road.
+   */
+  readonly mouth: number;
 }
 
 export interface RoadsideLot {
@@ -861,7 +870,10 @@ interface LotContext {
   readonly placed: Placed;
 }
 
-/** A paving strip in a lot's frame: x across, from z0 to z1 (both at or below 0.3). */
+/**
+ * A paving strip in a lot's frame: x across, from z0 to z1 (both at or below 0.3), with `mouth`
+ * meters of open ground from its road end to the road surface.
+ */
 function paving(
   frame: Pose,
   kind: LotPaving['kind'],
@@ -869,6 +881,7 @@ function paving(
   z0: number,
   z1: number,
   width: number,
+  mouth = 0,
 ): LotPaving {
   const middle = localToWorld(frame, x, (z0 + z1) / 2);
   return {
@@ -879,7 +892,53 @@ function paving(
     heading: frame.heading,
     width,
     length: Math.abs(z1 - z0),
+    mouth,
   };
+}
+
+/** Width of a lot's footpath, in meters. */
+export const LOT_PATH_WIDTH_METERS = 1.3;
+/** A front fence or hedge opens this far either side of the middle of the footpath. */
+const PATH_OPENING = LOT_PATH_WIDTH_METERS / 2 + 0.25;
+/** The outer edge of the drawn road is found to within this along a footpath, in meters. */
+const VERGE_EDGE_TOLERANCE = 0.002;
+
+/**
+ * How far out of the drawn road surface a point lies: its distance from the edge of the
+ * carriageway less the shoulder or verge the road draws beyond it (`ROAD_SHOULDERS`). Negative
+ * on the road, its shoulder, or its verge.
+ */
+export function outsideRoadSurface(x: number, z: number): number {
+  const road = nearestRoad(x, z);
+  if (!Number.isFinite(road.edge)) return Infinity;
+  return road.edge - ROAD_SHOULDERS[surfaceOfWidth(road.width)];
+}
+
+/**
+ * Where a footpath of the lot's frame, running at `x` toward the road from `from`, reaches the
+ * outer edge of the road's shoulder or verge: the largest z at which the whole width of its end
+ * still lies off the drawn road. The shoulder of a Town street reads as its sidewalk, so the
+ * path meets it there and never crosses it.
+ */
+function vergeEdgeZ(frame: Pose, x: number, from: number, width: number): number {
+  let end = 0.3;
+  for (const across of [-width / 2, 0, width / 2]) {
+    const off = (z: number) => {
+      const point = localToWorld(frame, x + across, z);
+      return outsideRoadSurface(point.x, point.z);
+    };
+    if (off(from) <= 0) return from;
+    let low = from;
+    let high = end;
+    if (off(high) >= 0) continue;
+    while (high - low > VERGE_EDGE_TOLERANCE) {
+      const middle = (low + high) / 2;
+      if (off(middle) >= 0) low = middle;
+      else high = middle;
+    }
+    end = low;
+  }
+  return end;
 }
 
 /** Builds one lot at `meters`, or undefined when its building cannot stand there. */
@@ -910,12 +969,20 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
   // The paving, laid out first: its ways in must run clear from the road to the door and the
   // car before anything of the lot stands (`access.ts`).
   const pavings: LotPaving[] = [];
+  // The footpath runs straight out of the foot of the front steps, centered on them, to the
+  // outer edge of the road's shoulder or verge; its mouth across the shoulder stays open.
+  const entrance = special ? undefined : entranceOf(draw.model);
+  const pathX = bx + (entrance?.x ?? 0);
   if (special) {
     // The forecourt of the fuel station and the apron of the garage: paved up to the road.
     pavings.push(paving(frame, 'forecourt', bx, 0.3, frontZ - depth * 0.6, width + 2));
   } else {
-    // The footpath from the road to the door.
-    pavings.push(paving(frame, 'path', bx, 0.3, frontZ + 0.2, 1.3));
+    const footZ = entrance === undefined ? frontZ : frontZ - box.maxZ + entrance.z;
+    const endZ = vergeEdgeZ(frame, pathX, footZ, LOT_PATH_WIDTH_METERS);
+    if (endZ <= footZ) return undefined;
+    pavings.push(
+      paving(frame, 'path', pathX, endZ, footZ, LOT_PATH_WIDTH_METERS, Math.max(0, 0.3 - endZ)),
+    );
   }
   // The driveway with the car, beside the house.
   const carX = draw.car === undefined ? undefined : houseSide + ds * (driveway / 2);
@@ -927,7 +994,7 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
       ? undefined
       : paving(frame, plan.paving, carX, 0.3, carZ - carLength / 2 - 0.8, special ? 3.6 : 3);
   const ways = [...pavings, ...(drivewayPaving === undefined ? [] : [drivewayPaving])].map(
-    (strip) => stripOutline(strip, strip.width, strip.length),
+    wayOutline,
   );
   if (!ways.every((way) => placed.clear(way, false, true))) return undefined;
 
@@ -946,9 +1013,7 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
     if (parked !== undefined) pavings.push(drivewayPaving);
   }
   // Nothing placed from here on stands in a way in: the lot's own props, the lots after it.
-  for (const strip of pavings) {
-    placed.grid.add(obstacle(stripOutline(strip, strip.width, strip.length)));
-  }
+  for (const strip of pavings) placed.grid.add(obstacle(wayOutline(strip)));
 
   // Street lamps on Town's streets, their arms reaching over the road. A lamp stands where
   // every street lamp does (`roadsideLampPose`): measured from the road's own center line and
@@ -973,7 +1038,8 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
   const lotRight = frontage / 2;
   const fenceZ = -Math.max(MIN_FENCE_LINE_METERS, setback * 0.4);
   const open = (x0: number, x1: number) =>
-    (x1 > bx - 0.9 && x0 < bx + 0.9) || (carX !== undefined && x1 > carX - 1.8 && x0 < carX + 1.8);
+    (x1 > pathX - PATH_OPENING && x0 < pathX + PATH_OPENING) ||
+    (carX !== undefined && x1 > carX - 1.8 && x0 < carX + 1.8);
   if (draw.fence && !fenced) {
     const panel = boxOf('fence').maxX - boxOf('fence').minX;
     for (let x0 = lotLeft + 0.2; x0 + panel <= lotRight - 0.2; x0 += panel) {

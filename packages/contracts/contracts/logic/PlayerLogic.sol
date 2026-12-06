@@ -38,7 +38,6 @@ library PlayerLogic {
         player.vehicleClass = 1;
         player.arrivalTime = uint64(block.timestamp);
         player.cableLevel = 1;
-        player.lakePermits = 1; // Village Pond
         player.magnetLevel[0] = 1;
         for (uint256 vehicle = 0; vehicle < Catalog.CLASS_COUNT; ++vehicle) {
             player.cargoLevel[vehicle] = 1;
@@ -87,8 +86,8 @@ library PlayerLogic {
         if (vehicleClass != player.vehicleClass && from != Catalog.TOWN) {
             revert IDeepPullGame.VehicleChangeOutsideTown();
         }
+        // Every lake is open without a permit (ADR 0014); only the roads limit the vehicle.
         if (destination != Catalog.TOWN) {
-            if (player.lakePermits & (1 << (destination - 1)) == 0) revert IDeepPullGame.PermitMissing(destination);
             if (Catalog.toolMask(destination) & (1 << (vehicleClass - 1)) == 0) {
                 revert IDeepPullGame.VehicleNotAllowed(destination, vehicleClass);
             }

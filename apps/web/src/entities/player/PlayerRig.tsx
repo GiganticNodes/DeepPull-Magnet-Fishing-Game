@@ -31,17 +31,18 @@ import {
   useInteractionStore,
 } from '../../systems/interaction/registry.ts';
 import { canWalkUp } from '../../systems/interaction/use-interaction.ts';
-import {
-  STEP_METERS,
-  isDryFooting,
-  nearestDryPoint,
-  slideStep,
-} from '../../systems/locations/location-data.ts';
+import { STEP_METERS, isDryFooting, slideStep } from '../../systems/locations/location-data.ts';
 import { CAMERA_RAY_GROUPS } from '../../systems/collision/collision-groups.ts';
 import { cameraOverGround } from '../../systems/collision/camera-floor.ts';
 import { walkFilter } from '../../systems/collision/terrain-colliders.ts';
 import { walkStep } from '../../systems/player/walk-bounds.ts';
 import { walkGroundAt } from '../../systems/player/walk-location.ts';
+import {
+  createFirmGround,
+  noteFirmGround,
+  walkRescue,
+  type FirmGround,
+} from '../../systems/player/walk-rescue.ts';
 import {
   groundThroughBody,
   groundUnder,
@@ -210,6 +211,8 @@ interface Motion {
    * location mounted around it, `groundThroughBody`); 0 when no check is due.
    */
   reseat: number;
+  /** The last dry footing the player stood on, where a missing ground sends it back to. */
+  firm: FirmGround;
 }
 
 /**
@@ -245,6 +248,7 @@ function standUp(
   // A location that mounted before the stand up may not have been met by the ground query yet:
   // check its ground against the body once the step after next sees it.
   state.reseat = RESEAT_STEPS;
+  state.firm.known = false;
 }
 
 /**
@@ -286,6 +290,7 @@ export function PlayerRig() {
     spawnPending: true,
     holding: undefined,
     reseat: 0,
+    firm: createFirmGround(),
   });
   const ray = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), [rapier]);
   const footing = useMemo(
@@ -574,16 +579,21 @@ export function PlayerRig() {
         surfaceUnder(location, x, top, z, RESCUE_REACH) !== undefined;
       if (!ground(from.x, from.z)) {
         // No ground of the location under the player (it stood where the region's placeholder
-        // was and the location's ground has none): out to dry land.
-        const out = nearestDryPoint(
+        // was and the location's ground has none): out to the nearest dry land, else back to
+        // the last firm ground, the approach only as the last resort (`walk-rescue.ts`).
+        const out = walkRescue(
           from,
           (x, z) =>
             isDryFooting(surfaceUnder(location, x, level + RESCUE_RISE, z, RESCUE_REACH), level),
-          location.approach ?? from,
+          state.firm,
+          location.approach,
         );
         NEXT.x = out.x;
         NEXT.z = out.z;
-        NEXT.y = surfaceUnder(location, out.x, level + RESCUE_RISE, out.z, RESCUE_REACH) ?? from.y;
+        NEXT.y =
+          surfaceUnder(location, out.x, level + RESCUE_RISE, out.z, RESCUE_REACH) ??
+          out.y ??
+          from.y;
         rigid.setNextKinematicTranslation(NEXT);
         state.fallSpeed = 0;
         state.velocity = { x: 0, z: 0 };
@@ -602,6 +612,7 @@ export function PlayerRig() {
     NEXT.y = Math.max(from.y + moved.y, floor);
     if (NEXT.y === floor) state.fallSpeed = 0;
     leap.settle(kcc, moved.grounded || NEXT.y === floor, descent);
+    noteFirmGround(state.firm, NEXT, moved.grounded && !leap.airborne, playerWater.mode === 'dry');
     rigid.setNextKinematicTranslation(NEXT);
 
     // Face the way of walking; standing at a character, face the character. The gait follows

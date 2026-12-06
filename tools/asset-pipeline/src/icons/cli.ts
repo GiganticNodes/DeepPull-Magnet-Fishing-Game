@@ -13,8 +13,8 @@ export const ICONS_HELP = `Deep Pull UI thumbnails
 Usage: pnpm --filter @deeppull/asset-pipeline icons [-- options]
 
 Renders a thumbnail of every vehicle, magnet, cable, tool, catch item, container, hazard,
-container content, wearable cosmetic, paint finish, magnet skin, animal, and lake in Blender
-(transparent studio pictures, lakes under a sky), as WebP at 2x and 1x density, into
+container content, wearable cosmetic, paint finish, magnet skin, sticker, animal, and lake in
+Blender (transparent studio pictures, lakes under a sky), as WebP at 2x and 1x density, into
 apps/web/public/assets/icons/, and lists them in apps/web/src/assets/icons.generated.json.
 Only icons whose inputs changed are drawn again.
 

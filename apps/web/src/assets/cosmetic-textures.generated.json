@@ -1,0 +1,547 @@
+{
+  "version": 1,
+  "paints": [
+    {
+      "set": "metallic",
+      "model": "crane-truck",
+      "albedo": "cosmetics/paint/metallic/crane-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/metallic/crane-truck-normal.ktx2",
+      "orm": "cosmetics/paint/metallic/crane-truck-orm.ktx2",
+      "cacheKey": "e1958361d63b268737bbbabd1d22991c2ace6fdf46a5c887ee963c970843d152"
+    },
+    {
+      "set": "metallic",
+      "model": "heavy-truck",
+      "albedo": "cosmetics/paint/metallic/heavy-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/metallic/heavy-truck-normal.ktx2",
+      "orm": "cosmetics/paint/metallic/heavy-truck-orm.ktx2",
+      "cacheKey": "41088f1d42a79dd0727f27feaf441512490c1f44c25552dd7dfe8309cee0119c"
+    },
+    {
+      "set": "metallic",
+      "model": "pickup",
+      "albedo": "cosmetics/paint/metallic/pickup-albedo.ktx2",
+      "normal": "cosmetics/paint/metallic/pickup-normal.ktx2",
+      "orm": "cosmetics/paint/metallic/pickup-orm.ktx2",
+      "cacheKey": "635c91697efeaf52582c976004d41d054167265e476c6f34a8c4b06e6db2699d"
+    },
+    {
+      "set": "metallic",
+      "model": "starter-car",
+      "albedo": "cosmetics/paint/metallic/starter-car-albedo.ktx2",
+      "normal": "cosmetics/paint/metallic/starter-car-normal.ktx2",
+      "orm": "cosmetics/paint/metallic/starter-car-orm.ktx2",
+      "cacheKey": "3c9437080f985a5a271de28c627938ca6e3681e89de72e915917abff45f9edc4"
+    },
+    {
+      "set": "pattern",
+      "model": "crane-truck",
+      "albedo": "cosmetics/paint/pattern/crane-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/pattern/crane-truck-normal.ktx2",
+      "orm": "cosmetics/paint/pattern/crane-truck-orm.ktx2",
+      "cacheKey": "2f0e06a2fe07bcd35597faeb7af9dbb42e0d6703912498d41ad97c5be8d4a57a"
+    },
+    {
+      "set": "pattern",
+      "model": "heavy-truck",
+      "albedo": "cosmetics/paint/pattern/heavy-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/pattern/heavy-truck-normal.ktx2",
+      "orm": "cosmetics/paint/pattern/heavy-truck-orm.ktx2",
+      "cacheKey": "370cbe7da30306a8ef1e618b111c6ec52f3ead95b7017dfe183c25bfa43f8c43"
+    },
+    {
+      "set": "pattern",
+      "model": "pickup",
+      "albedo": "cosmetics/paint/pattern/pickup-albedo.ktx2",
+      "normal": "cosmetics/paint/pattern/pickup-normal.ktx2",
+      "orm": "cosmetics/paint/pattern/pickup-orm.ktx2",
+      "cacheKey": "611829bce768a20c4c5007cde9bf8fe957f2399d7d7bd8fab4130ad9cab1b317"
+    },
+    {
+      "set": "pattern",
+      "model": "starter-car",
+      "albedo": "cosmetics/paint/pattern/starter-car-albedo.ktx2",
+      "normal": "cosmetics/paint/pattern/starter-car-normal.ktx2",
+      "orm": "cosmetics/paint/pattern/starter-car-orm.ktx2",
+      "cacheKey": "bc7e004e3394a58dd3e0d8619e99d2b1678be8e0b282c5a3e955a41d77fdc7a5"
+    },
+    {
+      "set": "solid-color",
+      "model": "crane-truck",
+      "albedo": "cosmetics/paint/solid-color/crane-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/solid-color/crane-truck-normal.ktx2",
+      "orm": "cosmetics/paint/solid-color/crane-truck-orm.ktx2",
+      "cacheKey": "25256d16eae46767e6a6c3757b7460d3e62068e63275f359fc60d2cbd10e059d"
+    },
+    {
+      "set": "solid-color",
+      "model": "heavy-truck",
+      "albedo": "cosmetics/paint/solid-color/heavy-truck-albedo.ktx2",
+      "normal": "cosmetics/paint/solid-color/heavy-truck-normal.ktx2",
+      "orm": "cosmetics/paint/solid-color/heavy-truck-orm.ktx2",
+      "cacheKey": "cae6cc88698bd9970ff359bdca5310984fac2058a26da73a8bfa2bc1a832813d"
+    },
+    {
+      "set": "solid-color",
+      "model": "pickup",
+      "albedo": "cosmetics/paint/solid-color/pickup-albedo.ktx2",
+      "normal": "cosmetics/paint/solid-color/pickup-normal.ktx2",
+      "orm": "cosmetics/paint/solid-color/pickup-orm.ktx2",
+      "cacheKey": "b189f668ea63f6d2dc17894ee11b5b95fab76debbff5edc2f0464da3a306d566"
+    },
+    {
+      "set": "solid-color",
+      "model": "starter-car",
+      "albedo": "cosmetics/paint/solid-color/starter-car-albedo.ktx2",
+      "normal": "cosmetics/paint/solid-color/starter-car-normal.ktx2",
+      "orm": "cosmetics/paint/solid-color/starter-car-orm.ktx2",
+      "cacheKey": "fce1ba05dbc09e5e23e739cbf56b065088b333674e4fbb05cccb121b899f2c28"
+    }
+  ],
+  "skins": [
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-1-level-1",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-1-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-1-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-1-level-1-orm.ktx2",
+      "cacheKey": "698b9310522e23360982e4510f182f4aafa37b4bb9d47cdbed0c7d6eb2b671e5"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-1-level-2",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-1-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-1-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-1-level-2-orm.ktx2",
+      "cacheKey": "c29a43bec72662cc4745ae3c7d465ea2bedc92cce73b64310fdb567a25f0304b"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-1-level-3",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-1-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-1-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-1-level-3-orm.ktx2",
+      "cacheKey": "ac437afe16a239f966dcd840b8196a8e6e63abbd7254a3ca3c4c84e72feda551"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-2-level-1",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-2-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-2-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-2-level-1-orm.ktx2",
+      "cacheKey": "790bc0ba0518d4c648aa03e8926e66da7e6ee98462d808cc25b508387f2e8602"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-2-level-2",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-2-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-2-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-2-level-2-orm.ktx2",
+      "cacheKey": "fa1383e4f2eafe9c97cefe413c5b679403e9b369d000d917a2085fc2c2f2ec07"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-2-level-3",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-2-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-2-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-2-level-3-orm.ktx2",
+      "cacheKey": "66664a08e55a0d663580c85e83d5b2a287c93fd7abcba86212c2921850b5d479"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-3-level-1",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-3-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-3-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-3-level-1-orm.ktx2",
+      "cacheKey": "3524e823786bb2d63d49d4a7e110ca8a35a48cc20622ece4a0e9107ab49590c9"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-3-level-2",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-3-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-3-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-3-level-2-orm.ktx2",
+      "cacheKey": "f7f44be52ba30cecef0d87931bbb3dab37be83058148bf58b928555a39bb5b8f"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-3-level-3",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-3-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-3-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-3-level-3-orm.ktx2",
+      "cacheKey": "bf8d14bcc21be4236ad6fbbaaab10d4ba7974b3dcf23e336a94688c70d5a995d"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-4-level-1",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-4-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-4-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-4-level-1-orm.ktx2",
+      "cacheKey": "d18de8b25619fbb597267c712044b2c264d946b137bcc3c33f6a81b4843e7b41"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-4-level-2",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-4-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-4-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-4-level-2-orm.ktx2",
+      "cacheKey": "01beee7b17a8976180b914054bc57b0488f9d47a8a70bbb3ed0b69cc7fea20df"
+    },
+    {
+      "set": "diamond-plate",
+      "model": "magnet-class-4-level-3",
+      "albedo": "cosmetics/skin/diamond-plate/magnet-class-4-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/diamond-plate/magnet-class-4-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/diamond-plate/magnet-class-4-level-3-orm.ktx2",
+      "cacheKey": "2b11d26b91592d22ddccccdc627bd25410014a0f16c5d3bf1858b152211245de"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-1-level-1",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-1-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-1-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-1-level-1-orm.ktx2",
+      "cacheKey": "8d9171df36af421ec6ff408b9c7c3ece73c2eecb9f16d79e79cef85ce50c1efb"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-1-level-2",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-1-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-1-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-1-level-2-orm.ktx2",
+      "cacheKey": "c5854706b1e4c171ac89f4e03b0fb2477e0041e27815a342ac6688b0a163c8cc"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-1-level-3",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-1-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-1-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-1-level-3-orm.ktx2",
+      "cacheKey": "88a3f8d4fb9dff3c639aa3301c8cf4c7d5dceffb25514b1ad104369dd2fa27fe"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-2-level-1",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-2-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-2-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-2-level-1-orm.ktx2",
+      "cacheKey": "7e25e9b3fbe06622f5c59eef870f5eb7c238dc75b50924107eb493f13cd7c26a"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-2-level-2",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-2-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-2-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-2-level-2-orm.ktx2",
+      "cacheKey": "24f85a4640e96a3177d1bebbff8576106d7a729abad1addd6187995f4f0ebc96"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-2-level-3",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-2-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-2-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-2-level-3-orm.ktx2",
+      "cacheKey": "b537e7d457a747483c831cc383baf2541fa0893a73bf2dabccbb7d7fc25a753f"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-3-level-1",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-3-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-3-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-3-level-1-orm.ktx2",
+      "cacheKey": "133b55770497b4c1975003991cae623e68d83d64f4f9b5991eb9591b8f4c281e"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-3-level-2",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-3-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-3-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-3-level-2-orm.ktx2",
+      "cacheKey": "199cebf80e50150235d9e7220e88123a91670568eed6901a48fc3b4dd5d5988c"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-3-level-3",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-3-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-3-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-3-level-3-orm.ktx2",
+      "cacheKey": "819f6c65d75335dfd18af1d316de4c372096def975b17d24c2599bb233db4f85"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-4-level-1",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-4-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-4-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-4-level-1-orm.ktx2",
+      "cacheKey": "b48984d93c7c18cefebc8c394c38fe6c68e58da415d7dd28f655c4bdfc6ef129"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-4-level-2",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-4-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-4-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-4-level-2-orm.ktx2",
+      "cacheKey": "71c0bf716071ba0219bf36c13cafadaf34201ca884dfc17bc9a2246190d78d85"
+    },
+    {
+      "set": "golden-magnet",
+      "model": "magnet-class-4-level-3",
+      "albedo": "cosmetics/skin/golden-magnet/magnet-class-4-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/golden-magnet/magnet-class-4-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/golden-magnet/magnet-class-4-level-3-orm.ktx2",
+      "cacheKey": "498f6f7c0c7de57880b837dc8348a2bfdbb1828ff652ee1801bdf1fd490273b5"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-1-level-1",
+      "albedo": "cosmetics/skin/neon/magnet-class-1-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-1-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-1-level-1-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-1-level-1-emissive.ktx2",
+      "cacheKey": "1f4a2b0e3f56b3bede2e17e82a420cf1ede308a36a76598c45a37d76734bd5c3"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-1-level-2",
+      "albedo": "cosmetics/skin/neon/magnet-class-1-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-1-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-1-level-2-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-1-level-2-emissive.ktx2",
+      "cacheKey": "8539b30deb1ac78ba8997926cef8a928fe96d090d3952f47c3cb3eea29d9054c"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-1-level-3",
+      "albedo": "cosmetics/skin/neon/magnet-class-1-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-1-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-1-level-3-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-1-level-3-emissive.ktx2",
+      "cacheKey": "ed2b341a5e0a819347e97e35472321fb6df30c778bfc9ad7603ffb94c6a3eb57"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-2-level-1",
+      "albedo": "cosmetics/skin/neon/magnet-class-2-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-2-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-2-level-1-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-2-level-1-emissive.ktx2",
+      "cacheKey": "52d4ee252c0c8055b27bfaf397f9675002b05c50bedcda4d4f42cc2f37868da5"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-2-level-2",
+      "albedo": "cosmetics/skin/neon/magnet-class-2-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-2-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-2-level-2-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-2-level-2-emissive.ktx2",
+      "cacheKey": "9b2c5777ad5c599b665287e8a68d6b87bf6544867ec10e5c3b114b3dcdd7aba1"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-2-level-3",
+      "albedo": "cosmetics/skin/neon/magnet-class-2-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-2-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-2-level-3-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-2-level-3-emissive.ktx2",
+      "cacheKey": "1d318820d23dc22cb038b589ccfc44cdecf4edb2cf6241b7c2e57fee8b7184c6"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-3-level-1",
+      "albedo": "cosmetics/skin/neon/magnet-class-3-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-3-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-3-level-1-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-3-level-1-emissive.ktx2",
+      "cacheKey": "b8da8b97707188b0a878c7b7053efa3df14d93f22f87b63fadb344d92a156c41"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-3-level-2",
+      "albedo": "cosmetics/skin/neon/magnet-class-3-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-3-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-3-level-2-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-3-level-2-emissive.ktx2",
+      "cacheKey": "d6b79da8aac362ac03a02fc1c830c2aff2e9a66dd8a85e2a498ee091abeb85a2"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-3-level-3",
+      "albedo": "cosmetics/skin/neon/magnet-class-3-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-3-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-3-level-3-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-3-level-3-emissive.ktx2",
+      "cacheKey": "4ee8761b6d400d942d0499a9a86f050d8f4b5f3cb11c3cf7c4c53e4b36e7b1a7"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-4-level-1",
+      "albedo": "cosmetics/skin/neon/magnet-class-4-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-4-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-4-level-1-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-4-level-1-emissive.ktx2",
+      "cacheKey": "4023b7e238252dd3a7feb85b2b9e3e9ef955d4933d84c2b6bb0bf86c4a2717d5"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-4-level-2",
+      "albedo": "cosmetics/skin/neon/magnet-class-4-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-4-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-4-level-2-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-4-level-2-emissive.ktx2",
+      "cacheKey": "6fd1da2744b6aeee8693f7e9512a404a0eb4d4c4008f91e0e806b1d73a9f0649"
+    },
+    {
+      "set": "neon",
+      "model": "magnet-class-4-level-3",
+      "albedo": "cosmetics/skin/neon/magnet-class-4-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/neon/magnet-class-4-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/neon/magnet-class-4-level-3-orm.ktx2",
+      "emissive": "cosmetics/skin/neon/magnet-class-4-level-3-emissive.ktx2",
+      "cacheKey": "9ba0aa24589fd1b16773bcd0f930b8b65a6ecde0bd4308b31bec77ce8bf3e7ae"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-1-level-1",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-1-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-1-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-1-level-1-orm.ktx2",
+      "cacheKey": "2f9e6b219c200ae321e6e379ed2422c371a5e6e0802c35e2a71a0c56b9778c0e"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-1-level-2",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-1-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-1-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-1-level-2-orm.ktx2",
+      "cacheKey": "59f65c4705ac0ca893c10193b6aab0b1013546661fcae046ed971e514a6e5c85"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-1-level-3",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-1-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-1-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-1-level-3-orm.ktx2",
+      "cacheKey": "23114afa6e826b8c9e155717c576d9459a51549ba7ea777e599f82c1349b4832"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-2-level-1",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-2-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-2-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-2-level-1-orm.ktx2",
+      "cacheKey": "2ce10fb217d520d6f77f0a2f217e52cc469e6f3c7970657b70e2105fb87545e7"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-2-level-2",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-2-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-2-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-2-level-2-orm.ktx2",
+      "cacheKey": "6e9a2997925a73c695e67c7de68ada74565c2c248a13adbff55f8b2d7e2f5da4"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-2-level-3",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-2-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-2-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-2-level-3-orm.ktx2",
+      "cacheKey": "32847b2c36b381da9152db23550ad9571d670dd2e0a2f972f6717d8d752ce205"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-3-level-1",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-3-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-3-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-3-level-1-orm.ktx2",
+      "cacheKey": "b84ea3abd495cb402f01d7991a924ea6b8b3eb6324cda791989e0acb41fcebcc"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-3-level-2",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-3-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-3-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-3-level-2-orm.ktx2",
+      "cacheKey": "4158579272161d280d98a8d83d96d81a9fbc3f48e32696ad74601bf152e58ac4"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-3-level-3",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-3-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-3-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-3-level-3-orm.ktx2",
+      "cacheKey": "df680b88fb286e262dd1687ad30e2ca55ca6bc200a20b949cd265b14e5faabcf"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-4-level-1",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-4-level-1-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-4-level-1-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-4-level-1-orm.ktx2",
+      "cacheKey": "8825a8da6e0997d1bbddc688799f09332cb1a6b666221e53b658fa440ba184cd"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-4-level-2",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-4-level-2-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-4-level-2-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-4-level-2-orm.ktx2",
+      "cacheKey": "83eaeb61dea7210d7eb8a8a8bae2fee74eb3f2c677563889cdad56158ae88456"
+    },
+    {
+      "set": "rusty-gold",
+      "model": "magnet-class-4-level-3",
+      "albedo": "cosmetics/skin/rusty-gold/magnet-class-4-level-3-albedo.ktx2",
+      "normal": "cosmetics/skin/rusty-gold/magnet-class-4-level-3-normal.ktx2",
+      "orm": "cosmetics/skin/rusty-gold/magnet-class-4-level-3-orm.ktx2",
+      "cacheKey": "a72442b21f0d2d5410232df61c5b92acbbaf3ad79e58e07b8ba0a39cea248d95"
+    }
+  ],
+  "stickers": {
+    "albedo": "cosmetics/stickers/sheet-albedo.ktx2",
+    "normal": "cosmetics/stickers/sheet-normal.ktx2",
+    "orm": "cosmetics/stickers/sheet-orm.ktx2",
+    "designs": [
+      {
+        "name": "magnet-sparks",
+        "uv": [0.02734375, 0.609375, 0.220703125, 0.892578125],
+        "aspect": 0.6828
+      },
+      {
+        "name": "anchor-ring",
+        "uv": [0.263671875, 0.63671875, 0.484375, 0.865234375],
+        "aspect": 0.9658
+      },
+      {
+        "name": "rusty-key",
+        "uv": [0.546875, 0.609375, 0.701171875, 0.892578125],
+        "aspect": 0.5448
+      },
+      {
+        "name": "treasure-chest",
+        "uv": [0.7578125, 0.6328125, 0.990234375, 0.8671875],
+        "aspect": 0.9917
+      },
+      {
+        "name": "crane-hook",
+        "uv": [0.048828125, 0.09375, 0.201171875, 0.40625],
+        "aspect": 0.4875
+      },
+      {
+        "name": "lake-wave",
+        "uv": [0.2578125, 0.140625, 0.4921875, 0.361328125],
+        "aspect": 1.0619
+      },
+      {
+        "name": "gold-star-magnet",
+        "uv": [0.509765625, 0.130859375, 0.73828125, 0.369140625],
+        "aspect": 0.959
+      },
+      {
+        "name": "cheerful-duck",
+        "uv": [0.767578125, 0.109375, 0.98046875, 0.392578125],
+        "aspect": 0.7517
+      }
+    ],
+    "cacheKey": "503982ed5c35539b474d33925c607df5f2070291d49b0ace02a0b367c0d8daa3"
+  }
+}

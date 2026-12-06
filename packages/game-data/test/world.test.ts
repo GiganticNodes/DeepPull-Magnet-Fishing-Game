@@ -112,8 +112,8 @@ describe('locations', () => {
     expect(LAKES.map((lake) => lake.shared)).toEqual([false, false, false, true]);
   });
 
-  it('prices lake permits 0, 450, 700, 2,800', () => {
-    expect(LAKES.map((lake) => lake.permitPrice)).toEqual([0, 450, 700, 2_800]);
+  it('opens every location without a permit (ADR 0014)', () => {
+    for (const location of LOCATIONS) expect(location).not.toHaveProperty('permitPrice');
   });
 });
 

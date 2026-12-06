@@ -6,8 +6,8 @@ import {
   cableSku,
   cargoSku,
   fuelSku,
+  detectorSku,
   magnetSku,
-  permitSku,
   vehicleSku,
 } from '@deeppull/game-data';
 import { network } from 'hardhat';
@@ -212,7 +212,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.magnetLevel[1], 1);
     assert.equal(after.fuel[1], 200);
-    assert.equal(await coins(), 99_350n);
+    assert.equal(await coins(), 98_900n);
     await viem.assertions.revertWithCustomError(
       game.write.requestPurchase([vehicleSku(2), 1], { account: aliceKey.account }),
       game,
@@ -227,7 +227,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.fuel[1], 200);
     assert.equal(after.purchases, purchasesBefore);
-    assert.equal(await coins(), 99_200n);
+    assert.equal(await coins(), 98_750n);
     for (const quantity of [0, 1]) {
       await viem.assertions.revertWithCustomError(
         game.write.requestPurchase([fuelSku(2), quantity], { account: aliceKey.account }),
@@ -240,23 +240,22 @@ void describe('selling and purchases', async function () {
   void it('sells the cargo of any owned vehicle, each with its own epoch', async function () {
     await game.write.setCargo([player, 2, 20_000, 1_000n]);
     await sell(2);
-    assert.equal(await coins(), 100_200n);
+    assert.equal(await coins(), 99_750n);
     const after = await profile();
     assert.equal(after.cargoEpoch[1], 1);
     assert.equal(after.cargoEpoch[0], 3);
   });
 
-  void it('applies cable, permit, cargo, and kit purchases, each once', async function () {
-    for (const sku of [cableSku(2), permitSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
+  void it('applies cable, cargo, and kit purchases, each once', async function () {
+    for (const sku of [cableSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
       assert.equal((await buy(sku)).ok, true, `SKU ${sku}`);
     }
     const after = await profile();
     assert.equal(after.cableLevel, 2);
-    assert.equal(after.lakePermits, 0b0011);
     assert.equal(after.cargoLevel[0], 2);
     assert.equal(after.bombKit, true);
     assert.equal(await coins(), 96_950n);
-    for (const sku of [cableSku(2), permitSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
+    for (const sku of [cableSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
       await viem.assertions.revertWithCustomError(
         game.write.requestPurchase([sku, 1], { account: aliceKey.account }),
         game,
@@ -271,9 +270,9 @@ void describe('selling and purchases', async function () {
       return { globalHCU, maxHCUDepth };
     };
 
-    const paid = await buy(permitSku(3));
+    const paid = await buy(detectorSku(1));
     await game.write.setCoins([player, 10n]);
-    const refused = await buy(permitSku(4));
+    const refused = await buy(detectorSku(2));
     assert.equal(paid.ok, true);
     assert.equal(refused.ok, false);
     assert.deepEqual(await hcuOf(refused.hash), await hcuOf(paid.hash));

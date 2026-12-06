@@ -46,12 +46,14 @@ export interface FishingLoops {
   hum: number;
   creak: number;
   drip: number;
+  /** The hydraulics of the heavy truck's winch arm and the crane's boom. */
+  pump: number;
   /** The creak's pitch: higher under more strain. */
   creakRate: number;
 }
 
 export function createFishingLoops(): FishingLoops {
-  return { bubbles: 0, reel: 0, winch: 0, hum: 0, creak: 0, drip: 0, creakRate: 1 };
+  return { bubbles: 0, reel: 0, winch: 0, hum: 0, creak: 0, drip: 0, pump: 0, creakRate: 1 };
 }
 
 /** The splash of a magnet by the tool that throws it. */
@@ -89,6 +91,7 @@ export const FISHING_SLOTS: readonly SoundSlotId[] = [
   'winch-motor',
   'electromagnet-hum',
   'drip-loop',
+  'hydraulic-pump',
   'item-rattle-in-hand',
   'cable-snap',
 ];
@@ -120,6 +123,7 @@ export class FishingSounds {
     loops.hum = 0;
     loops.creak = 0;
     loops.drip = 0;
+    loops.pump = 0;
     loops.creakRate = 1;
     if (cast === undefined) {
       this.castAt = undefined;
@@ -188,9 +192,17 @@ export class FishingSounds {
     const reeling = (level: number): void => {
       if (tool === 1) loops.reel = level;
       else loops.winch = level;
-      if (tool === 4) loops.hum = 0.5;
+      if (tool === 4) {
+        loops.hum = 0.5;
+        // The boom holds the load up on its hydraulics.
+        loops.pump = 0.2;
+      }
     };
     switch (stage) {
+      case 'throw':
+        // The winch arm of the heavy truck and the crane's boom swing out on their hydraulics.
+        if (tool >= 3) loops.pump = 0.45 * Math.min(1, seconds / 0.3);
+        return;
       case 'sink':
         // Bubbles rise as it goes down, fewer as it settles.
         loops.bubbles = 0.5 * Math.max(0.25, 1 - seconds / 3);
@@ -210,6 +222,7 @@ export class FishingSounds {
         loops.creakRate = 0.9 + 0.25 * strain;
         if (tool !== 1) loops.winch = 0.7;
         if (tool === 4) loops.hum = 0.5;
+        if (tool >= 3) loops.pump = 0.35;
         return;
       }
       case 'surface':
@@ -240,6 +253,7 @@ const LOOP_SLOTS = {
   hum: 'electromagnet-hum',
   creak: 'cable-creak-strain',
   drip: 'drip-loop',
+  pump: 'hydraulic-pump',
 } as const satisfies Readonly<Record<Exclude<keyof FishingLoops, 'creakRate'>, SoundSlotId>>;
 
 type LoopName = keyof typeof LOOP_SLOTS;

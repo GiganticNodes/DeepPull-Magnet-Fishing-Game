@@ -29,13 +29,18 @@ export const GROUND_VERSION = 1;
 
 export type GroundLayerId = 'grass' | 'soil' | 'rock';
 
-export interface GroundLayerSource {
-  readonly layer: GroundLayerId;
+/** The tiling sets of the paved ground: Town's square, the paths, forecourts, and driveways. */
+export type PavingSetId = 'stone' | 'gravel' | 'concrete' | 'asphalt';
+
+export interface TextureSetSource<Id extends string = string> {
+  readonly layer: Id;
   /** The ambientCG asset id, which is also its source folder. */
   readonly assetId: string;
   /** Meters of ground one repeat of the texture covers. */
   readonly tileMeters: number;
 }
+
+export type GroundLayerSource = TextureSetSource<GroundLayerId>;
 
 /**
  * The three layers: a meadow grass with dry blades, a brown soil with small stones for slopes
@@ -46,6 +51,21 @@ export const GROUND_LAYERS: readonly GroundLayerSource[] = [
   { layer: 'grass', assetId: 'Grass004', tileMeters: 2.2 },
   { layer: 'soil', assetId: 'Ground067', tileMeters: 2.6 },
   { layer: 'rock', assetId: 'Rock030', tileMeters: 4 },
+];
+
+/**
+ * The paving sets (bug 112): old granite setts with grass in the joints for Town's square
+ * (PavingStones070, 1.15 m a repeat as scanned), a sandy gravel with pebbles for the paths
+ * (Ground062S, 1.6 m), a weathered concrete for the forecourts (Concrete047A), and a worn light
+ * asphalt for the driveways (Asphalt031). The farms' packed earth uses the soil layer above.
+ * Written as `ground/paving-<set>-albedo.ktx2` and `-normal.ktx2`, listed in
+ * `apps/web/src/assets/paving-textures.generated.json`.
+ */
+export const PAVING_SETS: readonly TextureSetSource<PavingSetId>[] = [
+  { layer: 'stone', assetId: 'PavingStones070', tileMeters: 1.15 },
+  { layer: 'gravel', assetId: 'Ground062S', tileMeters: 1.6 },
+  { layer: 'concrete', assetId: 'Concrete047A', tileMeters: 2.4 },
+  { layer: 'asphalt', assetId: 'Asphalt031', tileMeters: 2 },
 ];
 
 /** The source files of a layer inside its folder (the 1K PNG download of ambientCG). */
@@ -179,7 +199,7 @@ export function groundToktxArguments(
 
 /** One layer as the game reads it. */
 export interface GroundLayerFile {
-  readonly layer: GroundLayerId;
+  readonly layer: string;
   readonly source: string;
   readonly tileMeters: number;
   /** The mean linear color of the albedo. */
@@ -258,16 +278,35 @@ async function previousKeys(generated: string): Promise<ReadonlyMap<string, stri
  * last run) and writes the generated JSON. Throws when a source is missing.
  */
 export async function runGroundTextures(context: GroundContext): Promise<GroundTexturesFile> {
+  return runTextureSets(context, GROUND_LAYERS, '');
+}
+
+/**
+ * The paving sets, as `runGroundTextures` does the terrain's: into the same `ground` folder with
+ * the file prefix `paving-`, listed in the generated JSON of `context`.
+ */
+export async function runPavingTextures(context: GroundContext): Promise<GroundTexturesFile> {
+  return runTextureSets(context, PAVING_SETS, PAVING_FILE_PREFIX);
+}
+
+/** The prefix of the paving files in the `ground` folder. */
+export const PAVING_FILE_PREFIX = 'paving-';
+
+async function runTextureSets(
+  context: GroundContext,
+  sets: readonly TextureSetSource[],
+  prefix: string,
+): Promise<GroundTexturesFile> {
   const folder = path.join(context.out, 'ground');
   const previous = await previousKeys(context.generated);
   const layers: GroundLayerFile[] = [];
-  for (const source of GROUND_LAYERS) {
+  for (const source of sets) {
     const files = layerSourceFiles(context.sources, source.assetId);
     for (const file of Object.values(files)) {
       if (!existsSync(file)) throw new Error(`The ground texture source ${file} is missing.`);
     }
-    const albedoName = `${source.layer}-albedo.ktx2`;
-    const normalName = `${source.layer}-normal.ktx2`;
+    const albedoName = `${prefix}${source.layer}-albedo.ktx2`;
+    const normalName = `${prefix}${source.layer}-normal.ktx2`;
     const albedoFile = path.join(folder, albedoName);
     const normalFile = path.join(folder, normalName);
     const key = sha256(
@@ -287,7 +326,7 @@ export async function runGroundTextures(context: GroundContext): Promise<GroundT
       existsSync(albedoFile) &&
       existsSync(normalFile);
     if (current) {
-      context.log(`ground ${source.layer}: unchanged`);
+      context.log(`ground ${prefix}${source.layer}: unchanged`);
     } else {
       const roughness = decodePng(new Uint8Array(await readFile(files.roughness)));
       const packed = packAlbedoRoughness(color, roughness);
@@ -300,7 +339,7 @@ export async function runGroundTextures(context: GroundContext): Promise<GroundT
         normalFile,
         await encode(context.toktx, context.runner, 'data', normal, 'normal'),
       );
-      context.log(`ground ${source.layer}: encoded from ${source.assetId}`);
+      context.log(`ground ${prefix}${source.layer}: encoded from ${source.assetId}`);
     }
     layers.push({
       layer: source.layer,

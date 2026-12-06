@@ -4,7 +4,6 @@ import {
   CONTENT_BASE_CODE,
   DIRECT_ITEMS,
   LAKEBED_ENTRIES,
-  LAKE_IDS,
   TIERS,
   TIER_INDICES,
   contentByCode,
@@ -259,8 +258,6 @@ export function curatorBoard<TPlayer extends string>(
 export interface ProgressFacts {
   /** Magnet level per class; a vehicle is owned when its magnet level is not zero. */
   readonly magnetLevel: readonly number[];
-  /** Bit mask of lake permits: lake 1 is bit 0. */
-  readonly lakePermits: number;
   readonly casts: number;
 }
 
@@ -277,7 +274,6 @@ export interface ProgressRow<TPlayer extends string = string> {
   /** The highest owned vehicle class. */
   readonly vehicleClass: ToolClass | undefined;
   readonly magnetLevels: readonly number[];
-  readonly permits: number;
   readonly casts: number;
 }
 
@@ -287,7 +283,8 @@ function levelSum(levels: readonly number[]): number {
 
 /**
  * The Progress board (PRD 8.15): the highest vehicle class, then the sum of the magnet levels,
- * then the permits, then the casts, then the earlier registration.
+ * then the casts, then the earlier registration. Every lake is open to everyone (ADR 0014), so
+ * equipment alone measures progress.
  */
 export function progressBoard<TPlayer extends string>(
   roster: readonly ProgressEntry<TPlayer>[],
@@ -298,15 +295,12 @@ export function progressBoard<TPlayer extends string>(
       order: entry.order,
       vehicleClass: ownedVehicles(entry.profile).at(-1),
       magnetLevels: entry.profile.magnetLevel,
-      permits: LAKE_IDS.filter((lakeId) => (entry.profile.lakePermits & (1 << (lakeId - 1))) !== 0)
-        .length,
       casts: entry.profile.casts,
     }))
     .sort(
       (a, b) =>
         (b.vehicleClass ?? 0) - (a.vehicleClass ?? 0) ||
         levelSum(b.magnetLevels) - levelSum(a.magnetLevels) ||
-        b.permits - a.permits ||
         b.casts - a.casts ||
         a.order - b.order,
     )

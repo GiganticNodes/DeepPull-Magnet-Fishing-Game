@@ -8,7 +8,7 @@ import {
   summarize,
   tenthPercentile,
 } from '../src/report.ts';
-import type { PlayerRun } from '../src/simulator.ts';
+import { STEP_COUNT, type PlayerRun } from '../src/simulator.ts';
 
 const oneToTwenty = Array.from({ length: 20 }, (_, index) => index + 1);
 
@@ -16,7 +16,7 @@ const oneToTwenty = Array.from({ length: 20 }, (_, index) => index + 1);
 function finishedRun(stepSeconds: number, overrides: Partial<PlayerRun> = {}): PlayerRun {
   return {
     finished: true,
-    reachedSeconds: Array.from({ length: 16 }, (_, step) => (step + 1) * stepSeconds),
+    reachedSeconds: Array.from({ length: STEP_COUNT }, (_, step) => (step + 1) * stepSeconds),
     casts: 100,
     opens: 10,
     trips: 5,
@@ -76,7 +76,7 @@ describe('summarize', () => {
 
   it('reports the median, 10th, and 90th percentile of every step', () => {
     const summary = summarize(runs);
-    expect(summary.steps).toHaveLength(16);
+    expect(summary.steps).toHaveLength(13);
     expect(summary.steps[0]).toMatchObject({
       step: 1,
       label: 'Rope magnet level 2',
@@ -85,7 +85,7 @@ describe('summarize', () => {
       p10Seconds: 60,
       p90Seconds: 180,
     });
-    expect(summary.steps[15]).toMatchObject({ label: 'Electromagnet level 3', price: 9_000 });
+    expect(summary.steps[12]).toMatchObject({ label: 'Electromagnet level 3', price: 9_000 });
   });
 
   it('summarizes only the players who finished and reports how many did', () => {
@@ -97,7 +97,7 @@ describe('summarize', () => {
   });
 
   it('counts transactions as casts, opens, sales, two legs per trip, two calls per purchase', () => {
-    expect(summarize(runs).medianTransactions).toBe(100 + 10 + 5 + 2 * 5 + 2 * 16);
+    expect(summarize(runs).medianTransactions).toBe(100 + 10 + 5 + 2 * 5 + 2 * 13);
   });
 
   it('shares the outcomes over all casts of the finished players', () => {
@@ -122,6 +122,6 @@ describe('formatReport', () => {
     expect(report).toContain('Rope magnet level 2');
     expect(report).toContain('Electromagnet level 3');
     expect(report).toContain('median casts 100');
-    expect(report.split('\n').filter((line) => /^\s*\d+ /.test(line))).toHaveLength(16);
+    expect(report.split('\n').filter((line) => /^\s*\d+ /.test(line))).toHaveLength(13);
   });
 });

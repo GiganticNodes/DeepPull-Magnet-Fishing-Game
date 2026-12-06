@@ -1,10 +1,4 @@
-import {
-  SKU_FAMILY,
-  cargoCapacityGrams,
-  isLevel,
-  vehicleByClass,
-  type ToolClass,
-} from '@deeppull/game-data';
+import { cargoCapacityGrams, isLevel, vehicleByClass, type ToolClass } from '@deeppull/game-data';
 import { Button, CargoIcon, Notice, Row, RowList, Sheet, Spinner, Tag } from '@deeppull/ui';
 import { useState } from 'react';
 
@@ -16,16 +10,13 @@ import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useChainNow } from '../../chain/use-chain-now.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
-import { useCargo, useCoins } from '../../chain/use-secrets.ts';
+import { useCargo } from '../../chain/use-secrets.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { inventoryOf, saleWarnings, type SaleWarning } from '../../knowledge/inventory.ts';
 import { formatCoins, formatDuration, formatWeight } from '../../lib/format.ts';
 import { useMerchantStore } from '../../state/merchant-store.ts';
-import { offersOf } from '../../systems/shop-offers.ts';
 import { ownedVehicles, vehicleOf } from '../../systems/travel.ts';
 import type { SheetPanelProps } from '../panels.ts';
-import { OfferList } from '../shop/OfferList.tsx';
-import { PurchaseStatus } from '../shop/PurchaseStatus.tsx';
 import { ThingThumb } from '../thumbs.tsx';
 
 type LastDay = Extract<SaleWarning, { readonly kind: 'lastDay' }>;
@@ -105,15 +96,14 @@ function HoldRow({
 }
 
 /**
- * The scrap and antiques merchant (PRD 14): buys the cargo of every vehicle the player owns and
- * sells the lake permits. A sale is one transaction of the session key; its total hangs on a
- * catch tag.
+ * The scrap and antiques merchant (PRD 14): buys the cargo of every vehicle the player owns. Every
+ * lake is open without a permit (ADR 0014), so the merchant sells nothing. A sale is one
+ * transaction of the session key; its total hangs on a catch tag.
  */
 export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const { client, instance } = useGame();
   const { account, profile } = usePlay();
   const refresh = usePlayerRefresh();
-  const coins = useCoins();
   const book = useRecordBook();
   const now = useChainNow();
   const { state, machine } = useTransactionMachine();
@@ -171,7 +161,6 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
         </Button>
       }
     >
-      <PurchaseStatus />
       {state.failure === undefined ? null : (
         <Notice tone="error">
           {state.failure.message} {state.failure.hint}
@@ -221,13 +210,6 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
           />
         ))}
       </RowList>
-
-      <h3 className="dp-section">Lake permits</h3>
-      <OfferList
-        label="Lake permits"
-        offers={offersOf(profile, [SKU_FAMILY.permit])}
-        coins={coins.value}
-      />
     </Sheet>
   );
 }

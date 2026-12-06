@@ -24,7 +24,6 @@ library GameTypes {
         address sessionKey;
         uint64 sessionExpiry;
         uint8 cableLevel; // 1 to 3
-        uint8 lakePermits; // bit mask, lake 1 is bit 0
         uint8[4] magnetLevel; // per class, 0 means not owned
         uint8[4] cargoLevel; // per vehicle, 1 to 3
         uint16[4] fuel; // per vehicle, fuel units

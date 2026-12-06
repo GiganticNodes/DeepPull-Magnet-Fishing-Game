@@ -10,19 +10,17 @@ import {
   type Traveler,
 } from './travel.ts';
 
-/** A player right after registration: in Town with the starter car and the pond permit. */
+/** A player right after registration: in Town with the starter car. */
 const NEWCOMER: Traveler = {
   location: 0,
   vehicleClass: 1,
-  lakePermits: 0b0001,
   magnetLevel: [1, 0, 0, 0],
   fuel: [0, 0, 0, 0],
 };
 
-/** A player who owns the pickup and every permit. */
+/** A player who owns the pickup. */
 const PICKUP_OWNER: Traveler = {
   ...NEWCOMER,
-  lakePermits: 0b1111,
   magnetLevel: [3, 1, 0, 0],
   fuel: [0, 200, 0, 0],
 };
@@ -54,9 +52,8 @@ describe('travelOptions', () => {
     expect(optionFor(atPond, 2, 'Town')).toMatchObject({ meters: 800, fuelNeeded: 8 });
   });
 
-  it('names the missing permit before anything else', () => {
-    expect(optionFor(NEWCOMER, 1, 'Forest Lake').blocker).toBe('permit');
-    expect(optionFor(NEWCOMER, 1, 'Quarry Lake').blocker).toBe('permit');
+  it('opens every lake to a new player without a permit (ADR 0014)', () => {
+    for (const option of travelOptions(NEWCOMER, 1)) expect(option.blocker).toBeUndefined();
   });
 
   it('knows which roads take which vehicle', () => {

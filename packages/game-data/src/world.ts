@@ -50,10 +50,11 @@ export interface Location {
   readonly distanceMeters: number;
   /** True when all players fish one common lakebed. */
   readonly shared: boolean;
-  /** Tool classes that may be used here. Empty for Town. */
+  /**
+   * Tool classes that may be used here. Empty for Town. Every location is open from the start
+   * (ADR 0014): what a player can drive to and lift here is gated only by the tools it owns.
+   */
   readonly toolClasses: readonly ToolClass[];
-  /** Coin price of the permit. 0 when access is free. */
-  readonly permitPrice: number;
 }
 
 export interface Lake extends Location {
@@ -66,7 +67,6 @@ export const TOWN: Location = {
   distanceMeters: 0,
   shared: false,
   toolClasses: [],
-  permitPrice: 0,
 };
 
 export const LAKES: PerLake<Lake> = [
@@ -76,7 +76,6 @@ export const LAKES: PerLake<Lake> = [
     distanceMeters: 800,
     shared: false,
     toolClasses: [1, 2, 3],
-    permitPrice: 0,
   },
   {
     id: 2,
@@ -84,7 +83,6 @@ export const LAKES: PerLake<Lake> = [
     distanceMeters: 1_500,
     shared: false,
     toolClasses: [1, 2],
-    permitPrice: 450,
   },
   {
     id: 3,
@@ -92,7 +90,6 @@ export const LAKES: PerLake<Lake> = [
     distanceMeters: 1_200,
     shared: false,
     toolClasses: [1, 2, 3, 4],
-    permitPrice: 700,
   },
   {
     id: 4,
@@ -100,7 +97,6 @@ export const LAKES: PerLake<Lake> = [
     distanceMeters: 2_500,
     shared: true,
     toolClasses: [1, 2, 3, 4],
-    permitPrice: 2_800,
   },
 ];
 

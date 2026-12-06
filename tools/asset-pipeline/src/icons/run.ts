@@ -19,11 +19,22 @@ import {
   planIcons,
   type IconGameData,
   type IconJob,
+  type StickerCell,
 } from './subjects.ts';
 import { webpSize } from './webp.ts';
 
-/** The Blender script that draws the pictures. */
+/** The Blender script that draws the models and the lakes. */
 export const RENDER_SCRIPT = path.join(import.meta.dirname, 'render-icons.py');
+/** The Blender script that draws the designs of a decal sheet (the stickers). */
+export const DECAL_SCRIPT = path.join(import.meta.dirname, 'render-decals.py');
+
+/**
+ * The script that draws a job. Each kind of job keys on its own script, so a change to one
+ * script draws only the pictures that script makes again.
+ */
+export function scriptOf(job: Pick<IconJob, 'kind'>): string {
+  return job.kind === 'decal' ? DECAL_SCRIPT : RENDER_SCRIPT;
+}
 
 export interface IconOptions {
   readonly source: string;
@@ -86,14 +97,16 @@ export async function jobKey(job: IconJob, scriptHash: string): Promise<string> 
   const shape =
     job.kind === 'lake'
       ? { kind: job.kind, camera: job.camera, size: job.size, parts: Object.keys(job.parts).sort() }
-      : {
-          kind: job.kind,
-          camera: job.camera,
-          size: job.size,
-          hide: job.hide ?? [],
-          pose: job.pose ?? null,
-          textures: job.textures === undefined ? [] : Object.keys(job.textures).sort(),
-        };
+      : job.kind === 'decal'
+        ? { kind: job.kind, camera: job.camera, size: job.size, uv: job.uv, aspect: job.aspect }
+        : {
+            kind: job.kind,
+            camera: job.camera,
+            size: job.size,
+            hide: job.hide ?? [],
+            pose: job.pose ?? null,
+            textures: job.textures === undefined ? [] : Object.keys(job.textures).sort(),
+          };
   return sha256(
     JSON.stringify({
       script: scriptHash,
@@ -193,10 +206,28 @@ function placedAssets(layoutFile: string): string[] {
   return [...new Set(ids)].sort();
 }
 
+/** The designs of a sticker sheet's layout file (`<sheet>_layout.json`). */
+export function stickerCells(layoutFile: string): StickerCell[] {
+  const layout = JSON.parse(readFileSync(layoutFile, 'utf8')) as {
+    stickers?: { name?: unknown; uv?: unknown; aspect?: unknown }[];
+  };
+  return (layout.stickers ?? []).flatMap((sticker) => {
+    const { name, uv, aspect } = sticker;
+    const rectangle =
+      Array.isArray(uv) && uv.length === 4 && uv.every((value) => typeof value === 'number')
+        ? (uv as [number, number, number, number])
+        : undefined;
+    if (typeof name !== 'string' || rectangle === undefined || typeof aspect !== 'number') {
+      return [];
+    }
+    return [{ name, uv: rectangle, aspect }];
+  });
+}
+
 /**
- * Plans every icon, draws the ones whose inputs changed in one Blender process, checks every
- * file, and writes the web's list and the report. Exit code 0 when every planned icon has its
- * pictures, 1 otherwise.
+ * Plans every icon, draws the ones whose inputs changed (one Blender process per drawing
+ * script), checks every file, and writes the web's list and the report. Exit code 0 when every
+ * planned icon has its pictures, 1 otherwise.
  */
 export async function runIcons(
   options: IconOptions,
@@ -224,13 +255,17 @@ export async function runIcons(
     gameData,
     exists: existsSync,
     placedAssets,
+    stickerCells,
   });
   for (const entry of plan.missing) log(`Missing ${entry.id}: ${entry.reason}`);
 
   const iconsDir = path.join(options.out, 'icons');
   const previous = await readReport(options.report);
   const previousById = new Map(previous?.icons.map((entry) => [entry.id, entry]));
-  const scriptHash = sha256(await readFile(RENDER_SCRIPT));
+  const scriptHashes = new Map<string, string>();
+  for (const script of [RENDER_SCRIPT, DECAL_SCRIPT]) {
+    scriptHashes.set(script, sha256(await readFile(script)));
+  }
   const only = options.only === undefined ? undefined : new Set(options.only);
   const unknown = [...(only ?? [])].filter((id) => !plan.jobs.some((job) => job.id === id));
   if (unknown.length > 0) {
@@ -241,7 +276,7 @@ export async function runIcons(
   const keys = new Map<string, string>();
   const stale: IconJob[] = [];
   for (const job of plan.jobs) {
-    const key = await jobKey(job, scriptHash);
+    const key = await jobKey(job, scriptHashes.get(scriptOf(job)) ?? '');
     keys.set(job.id, key);
     const files = jobSizes(job).map(({ width }) => iconFile(iconsDir, job, width));
     const upToDate =
@@ -255,8 +290,10 @@ export async function runIcons(
     return 0;
   }
 
-  let failed: string[] = [];
-  if (stale.length > 0) {
+  const failed: string[] = [];
+  for (const script of [RENDER_SCRIPT, DECAL_SCRIPT]) {
+    const batch = stale.filter((job) => scriptOf(job) === script);
+    if (batch.length === 0) continue;
     const work = await mkdtemp(path.join(os.tmpdir(), 'deeppull-icons-'));
     try {
       const jobsFile = path.join(work, 'jobs.json');
@@ -271,22 +308,14 @@ export async function runIcons(
             scales: ICON_SCALES,
             quality: ICON_QUALITY,
           },
-          jobs: stale,
+          jobs: batch,
         }),
       );
       const blender = findBlender(options.blender, env);
-      log(`Drawing with ${blender}`);
+      log(`Drawing with ${blender} (${path.basename(script)})`);
       const code = await runBlender(
         blender,
-        [
-          '--background',
-          '--factory-startup',
-          '--python',
-          RENDER_SCRIPT,
-          '--',
-          jobsFile,
-          resultFile,
-        ],
+        ['--background', '--factory-startup', '--python', script, '--', jobsFile, resultFile],
         log,
       );
       const result = existsSync(resultFile)
@@ -295,7 +324,7 @@ export async function runIcons(
           })
         : { results: [] };
       const done = new Set(result.results.filter((entry) => entry.ok).map((entry) => entry.id));
-      failed = stale.filter((job) => !done.has(job.id)).map((job) => job.id);
+      failed.push(...batch.filter((job) => !done.has(job.id)).map((job) => job.id));
       for (const entry of result.results.filter((candidate) => !candidate.ok)) {
         log(`Failed ${entry.id}: ${entry.error ?? 'unknown error'}`);
       }

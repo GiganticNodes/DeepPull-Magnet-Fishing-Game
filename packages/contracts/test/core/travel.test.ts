@@ -41,8 +41,13 @@ void describe('travel', async function () {
     await viem.assertions.revertWithCustomError(travel(5, 1), game, 'UnknownLocation');
   });
 
-  void it('rejects a lake without its permit', async function () {
-    await viem.assertions.revertWithCustomError(travel(2, 1), game, 'PermitMissing');
+  void it('reaches every lake without a permit (ADR 0014)', async function () {
+    for (const lakeId of [2, 3, 4, 1]) {
+      await travel(lakeId, 1);
+      assert.equal((await profile()).location, lakeId);
+      await arrive();
+    }
+    assert.equal((await profile()).trips, 0);
   });
 
   void it('rejects a vehicle the player does not own', async function () {
@@ -58,7 +63,6 @@ void describe('travel', async function () {
   void it('burns fuel by distance and vehicle', async function () {
     await game.write.setMagnetLevel([player, 2, 1]);
     await game.write.setFuel([player, 2, 200]);
-    await game.write.grantPermit([player, 4]);
     await travel(4, 2);
     const after = await profile();
     assert.equal(after.vehicleClass, 2);
@@ -68,7 +72,6 @@ void describe('travel', async function () {
   });
 
   void it('allows a vehicle change only in Town', async function () {
-    await game.write.grantPermit([player, 3]);
     await viem.assertions.revertWithCustomError(travel(3, 1), game, 'VehicleChangeOutsideTown');
   });
 
@@ -88,7 +91,6 @@ void describe('travel', async function () {
     // The crane truck cannot cross the bridge to Village Pond.
     await viem.assertions.revertWithCustomError(travel(1, 4), game, 'VehicleNotAllowed');
     // The forest roads take the starter car and the pickup only.
-    await game.write.grantPermit([player, 2]);
     await game.write.setMagnetLevel([player, 3, 1]);
     await game.write.setFuel([player, 3, 600]);
     await viem.assertions.revertWithCustomError(travel(2, 3), game, 'VehicleNotAllowed');
@@ -110,7 +112,6 @@ void describe('towing', async function () {
     account: alice.account,
   });
   await game.write.setMagnetLevel([player, 2, 1]);
-  await game.write.grantPermit([player, 4]);
 
   const profile = async () => game.read.getPlayer([player]);
   const arrive = async (): Promise<void> => {

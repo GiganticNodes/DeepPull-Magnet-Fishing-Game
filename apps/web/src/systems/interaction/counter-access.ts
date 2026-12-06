@@ -35,7 +35,7 @@ export type CounterAccess =
 
 /** What each counter is for, finishing "Travel to Town from the map to ...". */
 const COUNTER_USE: Readonly<Record<Exclude<CharacterId, 'angler'>, string>> = {
-  merchant: 'sell your haul or buy permits',
+  merchant: 'sell your haul',
   mechanic: 'buy upgrades',
   fuelAttendant: 'buy fuel',
   curator: 'register your finds',

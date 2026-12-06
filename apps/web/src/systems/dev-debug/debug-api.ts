@@ -17,6 +17,7 @@ import { useWorldLoadStore } from '../../state/world-load-store.ts';
 import { useWorldStore, type WorldState } from '../../state/world-store.ts';
 import { isBoarding } from '../driving/boarding.ts';
 import { requestVehiclePlacement } from '../driving/placement-request.ts';
+import { restingHeight } from '../driving/fall-recovery.ts';
 import { onGround } from '../driving/route.ts';
 import { vehicleTelemetry } from '../driving/telemetry.ts';
 import { useSkyPin, type SkyPin } from '../time-of-day/world-time.ts';
@@ -385,11 +386,13 @@ export function createDebugApi(
     vehicleClass.set(wanted === 'own' ? undefined : wanted);
     // Beside the player on the right, facing the same way (a remounted class keeps the pose).
     const forward = forwardOf(playerState.heading);
-    const pose = onGround({
+    const beside = onGround({
       x: playerState.x - forward.z * VEHICLE_BESIDE_METERS,
       z: playerState.z + forward.x * VEHICLE_BESIDE_METERS,
       heading: playerState.heading,
     });
+    // Off the terrain (a channel's bank, a quay) at the player's own height, not inside it.
+    const pose = { ...beside, y: restingHeight(playerState.y, beside.y) };
     requestVehiclePlacement(pose);
     const placed = await until(
       () =>

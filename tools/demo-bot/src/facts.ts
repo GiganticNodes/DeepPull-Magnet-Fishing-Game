@@ -4,7 +4,6 @@ import {
   isLocationId,
   isToolClass,
   type CableLevel,
-  type LakeId,
   type LocationId,
   type ToolClass,
 } from '@deeppull/game-data';
@@ -23,8 +22,6 @@ export interface PlayerFacts {
   /** Time of the last cast, 0 before the first one. */
   readonly lastCastAt: number;
   readonly cableLevel: CableLevel;
-  /** Bit mask of lake permits: lake 1 is bit 0. */
-  readonly lakePermits: number;
   /** Magnet level per class (slot 0 is class 1), 0 when the vehicle is not owned. */
   readonly magnetLevel: readonly number[];
   /** Cargo level per vehicle. */
@@ -63,7 +60,6 @@ export interface RawPlayer {
   readonly arrivalTime: bigint;
   readonly lastCastAt: bigint;
   readonly cableLevel: number;
-  readonly lakePermits: number;
   readonly magnetLevel: readonly number[];
   readonly cargoLevel: readonly number[];
   readonly fuel: readonly number[];
@@ -94,7 +90,6 @@ export function parsePlayer(raw: RawPlayer): PlayerFacts | undefined {
     arrivalTime: Number(raw.arrivalTime),
     lastCastAt: Number(raw.lastCastAt),
     cableLevel: raw.cableLevel,
-    lakePermits: raw.lakePermits,
     magnetLevel: [...raw.magnetLevel],
     cargoLevel: [...raw.cargoLevel],
     fuel: [...raw.fuel],
@@ -112,8 +107,4 @@ export function forVehicle<T>(values: readonly T[], vehicleClass: ToolClass, fal
 /** Vehicles the player owns, smallest first. A vehicle is owned when its magnet level is not 0. */
 export function ownedVehicles(player: Pick<PlayerFacts, 'magnetLevel'>): ToolClass[] {
   return TOOL_CLASSES.filter((vehicleClass) => forVehicle(player.magnetLevel, vehicleClass, 0) > 0);
-}
-
-export function hasPermit(player: Pick<PlayerFacts, 'lakePermits'>, lakeId: LakeId): boolean {
-  return (player.lakePermits & (1 << (lakeId - 1))) !== 0;
 }

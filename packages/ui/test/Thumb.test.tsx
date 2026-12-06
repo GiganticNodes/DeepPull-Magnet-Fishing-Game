@@ -68,6 +68,13 @@ describe('Thumb', () => {
     expect(container.querySelector('.dp-thumb__badge')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('can show only the outline of its picture, for an empty place', () => {
+    const { container } = render(<Thumb src="/hat-128.webp" alt="No hat" ghost />);
+    expect(screen.getByRole('img', { name: 'No hat' }).tagName).toBe('IMG');
+    expect(container.querySelector('.dp-thumb--ghost')).not.toBeNull();
+    expect(container.querySelector('.dp-thumb--dimmed')).toBeNull();
+  });
+
   it('sits before the label of a row', () => {
     const { container } = render(
       <Row media={<Thumb src="/car-128.webp" alt="Starter car" />} label="Starter car" />,

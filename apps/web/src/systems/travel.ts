@@ -23,15 +23,14 @@ import {
 export interface Traveler {
   readonly location: number;
   readonly vehicleClass: number;
-  /** Bit mask of lake permits: lake 1 is bit 0. */
-  readonly lakePermits: number;
   /** Magnet level per class. A vehicle is owned when its magnet level is not zero. */
   readonly magnetLevel: readonly number[];
   /** Fuel units per vehicle. */
   readonly fuel: readonly number[];
 }
 
-export type TravelBlocker = 'permit' | 'vehicle' | 'fuel';
+/** Every location is open without a permit (ADR 0014): only the vehicle and its fuel block a trip. */
+export type TravelBlocker = 'vehicle' | 'fuel';
 
 export interface TravelOption {
   readonly destination: Location;
@@ -78,10 +77,7 @@ function blockerOf(
   vehicleClass: ToolClass,
   fuelNeeded: number,
 ): TravelBlocker | undefined {
-  if (destination.id !== 0) {
-    if ((traveler.lakePermits & (1 << (destination.id - 1))) === 0) return 'permit';
-    if (!isToolAllowed(destination.id, vehicleClass)) return 'vehicle';
-  }
+  if (destination.id !== 0 && !isToolAllowed(destination.id, vehicleClass)) return 'vehicle';
   return fuelIn(traveler, vehicleClass) < fuelNeeded ? 'fuel' : undefined;
 }
 

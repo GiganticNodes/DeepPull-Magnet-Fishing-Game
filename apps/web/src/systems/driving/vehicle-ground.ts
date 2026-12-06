@@ -12,8 +12,9 @@ import type { Place } from '../world-layout.ts';
  *
  * Inside the disc of a location that draws its own ground, the region's heightfield is a stand
  * in: flat at the banks' height, so a vehicle driven over City River's water or Bridge Creek's
- * creek stood on it, held up on the water at the bank's height. Where the location's ground (or a
- * channel's) is under every wheel, the vehicle's wheel rays and hull leave the heightfield out
+ * creek stood on it, held up on the water at the bank's height. Where the location's ground is
+ * under every wheel, or any part of the vehicle reaches over a channel (whose collider's apron
+ * holds the wheels outside it, bug 109), the vehicle's wheel rays and hull leave the heightfield out
  * (`DrivenVehicle`): on land the two grounds lie at the same height, so nothing changes there,
  * and over water the vehicle meets the bed, wades, and stalls (`water-drag.ts`). Near the rim the
  * rule waits until the whole vehicle is inside, `reach` meters from its center (half its length
@@ -40,10 +41,31 @@ export function vehicleLocationAt(
   return undefined;
 }
 
+/** Points on the circle `reach` meters around a vehicle that look for a channel under it. */
+const CHANNEL_RING_POINTS = 12;
+
+/**
+ * True when any part of a vehicle reaching `reach` meters around `point` is over a channel's
+ * ground. Its wheels outside the channel then stand on the channel collider's apron, which
+ * follows the terrain past the banks (`channel-collider.ts`); a wheel over the channel never
+ * rides on the heightfield's flat stand in over the water.
+ */
+export function vehicleOverChannel(loaded: Loaded, point: Place, reach: number): boolean {
+  if (channelGround(loaded, point.x, point.z) !== undefined) return true;
+  if (reach <= 0) return false;
+  for (let index = 0; index < CHANNEL_RING_POINTS; index += 1) {
+    const angle = (index / CHANNEL_RING_POINTS) * 2 * Math.PI;
+    const x = point.x + Math.sin(angle) * reach;
+    const z = point.z + Math.cos(angle) * reach;
+    if (channelGround(loaded, x, z) !== undefined) return true;
+  }
+  return false;
+}
+
 /** True where the vehicle leaves the region's heightfield out (see the module comment). */
 export function vehicleLeavesTerrain(loaded: Loaded, point: Place, reach: number): boolean {
   return (
     vehicleLocationAt(loaded, point, reach) !== undefined ||
-    channelGround(loaded, point.x, point.z) !== undefined
+    vehicleOverChannel(loaded, point, reach)
   );
 }

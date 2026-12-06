@@ -12,7 +12,6 @@ import {
   magnetCapacityGrams,
   magnetSku,
   packOutcomeWord,
-  permitSku,
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
@@ -26,11 +25,10 @@ function atLake(lakeId: 1 | 2 | 3 | 4, overrides: Parameters<typeof player>[0] =
   return player({ location: lakeId, arrivalTime: NOW - 10, ...overrides });
 }
 
-/** A player with the pickup, the rope at level 3, cable 2, and the Forest Lake permit. */
+/** A player with the pickup, the rope at level 3, and cable 2. */
 const PICKUP_STAGE = {
   magnetLevel: [3, 1, 0, 0],
   cableLevel: 2,
-  lakePermits: 0b0011,
 } as const;
 
 /** Knowledge that holds one caught container in the hold of a vehicle. */
@@ -180,14 +178,12 @@ describe('chooseTrip', () => {
     const heavy = player({
       magnetLevel: [3, 3, 1, 0],
       cableLevel: 3,
-      lakePermits: 0b0111,
       fuel: [0, 200, 600, 0],
     });
     expect(chooseTrip(heavy, 0n)).toMatchObject({ lakeId: 3, vehicleClass: 3 });
     const crane = player({
       magnetLevel: [3, 3, 3, 1],
       cableLevel: 3,
-      lakePermits: 0b1111,
       fuel: [0, 200, 600, 1_600],
     });
     expect(chooseTrip(crane, 0n)).toMatchObject({ lakeId: 4, vehicleClass: 4 });
@@ -207,18 +203,16 @@ describe('chooseTrip', () => {
     expect(chooseTrip(player(PICKUP_STAGE), 10n)).toMatchObject({ vehicleClass: 1, fuelToBuy: 0 });
   });
 
-  it('never takes a vehicle where its road does not go, or a lake without its permit', () => {
+  it('never takes a vehicle where its road does not go', () => {
     const owners = [
       player({
         magnetLevel: [3, 3, 3, 0],
         cableLevel: 3,
-        lakePermits: 0b0011,
         fuel: [0, 0, 600, 0],
       }),
       player({
         magnetLevel: [3, 3, 3, 1],
         cableLevel: 3,
-        lakePermits: 0b0011,
         fuel: [0, 0, 0, 1_600],
       }),
     ];
@@ -226,7 +220,6 @@ describe('chooseTrip', () => {
       for (const coins of [0n, 10_000n]) {
         const trip = chooseTrip(owner, coins);
         expect(isToolAllowed(trip.lakeId, trip.vehicleClass)).toBe(true);
-        expect(owner.lakePermits & (1 << (trip.lakeId - 1))).not.toBe(0);
       }
     }
   });
@@ -320,7 +313,7 @@ describe('decide: at a lake', () => {
     const maps = secret({ maps: 1n });
     const decision = decide(situation({ player: atLake(1), secret: maps }));
     expect(decision).toMatchObject({ kind: 'useMap' });
-    const quarry = atLake(4, { lakePermits: 0b1001 });
+    const quarry = atLake(4);
     expect(decide(situation({ player: quarry, secret: maps }))).toMatchObject({ kind: 'cast' });
   });
 
@@ -342,20 +335,20 @@ describe('decide: at a lake', () => {
     });
   });
 
-  it('drives back with the pickup once its hold pays for the Forest Lake permit', () => {
+  it('drives back with the pickup once its hold pays for the next winch magnet level', () => {
     const pickup = atLake(1, {
       magnetLevel: [3, 1, 0, 0],
       cableLevel: 2,
       vehicleClass: 2,
       fuel: [0, 184, 0, 0],
     });
-    const hold = secret({ coins: 400n, cargoValue: [0n, 50n, 0n, 0n] });
+    const hold = secret({ coins: 500n, cargoValue: [0n, 50n, 0n, 0n] });
     expect(decide(situation({ player: pickup, secret: hold }))).toMatchObject({
       kind: 'travel',
       destination: 0,
       vehicleClass: 2,
     });
-    expect(TARGET_PLANS.heavyTruck).toContain(permitSku(2));
+    expect(TARGET_PLANS.heavyTruck).toContain(magnetSku(2, 2));
   });
 });
 

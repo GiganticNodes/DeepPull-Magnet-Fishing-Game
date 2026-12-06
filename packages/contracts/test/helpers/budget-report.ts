@@ -3,6 +3,8 @@
  * them against the budgets of PRD sections 12.7 and 12.8.
  */
 
+import { MAIN_PROGRESSION } from '@deeppull/game-data';
+
 /** Protocol and network limits a transaction or a contract has to stay within. */
 export const LIMITS = {
   /** Total HCU per transaction: `MAX_HCU_PER_TX` in `@fhevm/host-contracts-cleartext`. */
@@ -274,7 +276,7 @@ Deploying one season costs ${group(deploymentGas + report.tableSetupGas)} gas: $
 
 ## Gas of a full progression
 
-An estimate for funding session keys and judge wallets. The counts are the medians of \`tools/economy-sim\` (PRD section 21, item 8) and the 16 purchases of the main progression, with one fuel purchase per round trip as an assumption. Every count is multiplied by the highest gas measured above.
+An estimate for funding session keys and judge wallets. The counts are the medians of \`tools/economy-sim\` (PRD section 21, item 8) and the ${MAIN_PROGRESSION.length} purchases of the main progression, with one fuel purchase per round trip as an assumption. Every count is multiplied by the highest gas measured above.
 
 ${table(
   ['Transaction', 'Count', 'Gas each', 'Gas'],

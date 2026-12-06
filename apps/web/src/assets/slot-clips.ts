@@ -84,6 +84,12 @@ export class SlotClips {
   private fadeSeconds = CLIP_FADE_SECONDS;
   /** True to hold the pose where it is (less motion asked for); fades still finish. */
   paused = false;
+  /**
+   * Called at the end of every `update`, once the clips posed the skeleton: a caller layers its
+   * own offsets on the bones there (a hurt animal's lowered head and favored leg), and the next
+   * update poses from the clips afresh, so offsets never pile up.
+   */
+  afterPose: ((delta: number) => void) | undefined = undefined;
 
   /**
    * @param root The placement's root, as `instantiateRenderEntity` made it: the tracks find
@@ -154,6 +160,16 @@ export class SlotClips {
     return true;
   }
 
+  /** Where the clip `name` is in its loop now, 0 to 1 (0 for a clip the model lacks). */
+  phaseOf(name: string): number {
+    const entry = this.entries.get(name);
+    if (entry === undefined) return 0;
+    const duration = entry.clip.track.duration;
+    if (!(duration > 0)) return 0;
+    const time = entry.clip.time % duration;
+    return (time < 0 ? time + duration : time) / duration;
+  }
+
   /**
    * Runs the clip shown now at `rate` times its own pace (an animal's walk hurried into a
    * scurry). A clip posed by `playAt` is left alone; `play` starts a clip at its own pace.
@@ -177,10 +193,12 @@ export class SlotClips {
     }
     // Paused clips hold their pose; a fade still finishes, since the weights moved above.
     this.evaluator.update(this.paused ? 0 : step);
+    this.afterPose?.(step);
   }
 
   /** Stops every clip. The skeleton keeps its last pose; it goes with the model's entities. */
   destroy(): void {
+    this.afterPose = undefined;
     this.evaluator.removeClips();
     this.entries.clear();
     this.presences.clear();

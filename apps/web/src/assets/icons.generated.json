@@ -126,9 +126,33 @@
     { "id": "map-case", "group": "tools", "widths": [128, 256], "aspect": 1 },
     { "id": "monitor-lizard", "group": "animals", "widths": [128, 256], "aspect": 1 },
     { "id": "mouse-deer", "group": "animals", "widths": [128, 256], "aspect": 1 },
-    { "id": "paint-metallic", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
-    { "id": "paint-pattern", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
-    { "id": "paint-solid-color", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-metallic-crane-truck", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-metallic-heavy-truck", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-metallic-pickup", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-metallic-starter-car", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-pattern-crane-truck", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-pattern-heavy-truck", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-pattern-pickup", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "paint-pattern-starter-car", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    {
+      "id": "paint-solid-color-crane-truck",
+      "group": "cosmetics",
+      "widths": [128, 256],
+      "aspect": 1
+    },
+    {
+      "id": "paint-solid-color-heavy-truck",
+      "group": "cosmetics",
+      "widths": [128, 256],
+      "aspect": 1
+    },
+    { "id": "paint-solid-color-pickup", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    {
+      "id": "paint-solid-color-starter-car",
+      "group": "cosmetics",
+      "widths": [128, 256],
+      "aspect": 1
+    },
     { "id": "pickup", "group": "vehicles", "widths": [128, 256], "aspect": 1 },
     { "id": "rope-hand", "group": "magnets", "widths": [128, 256], "aspect": 1 },
     { "id": "skin-diamond-plate", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
@@ -136,6 +160,14 @@
     { "id": "skin-neon", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
     { "id": "skin-rusty-gold", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
     { "id": "starter-car", "group": "vehicles", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-anchor-ring", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-cheerful-duck", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-crane-hook", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-gold-star-magnet", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-lake-wave", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-magnet-sparks", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-rusty-key", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
+    { "id": "sticker-treasure-chest", "group": "cosmetics", "widths": [128, 256], "aspect": 1 },
     { "id": "tow-truck", "group": "vehicles", "widths": [128, 256], "aspect": 1 },
     { "id": "water-buffalo", "group": "animals", "widths": [128, 256], "aspect": 1 }
   ]

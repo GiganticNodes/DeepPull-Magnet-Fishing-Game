@@ -5,7 +5,6 @@ import {
   DetectorIcon,
   FuelIcon,
   MagnetIcon,
-  MapIcon,
   Thumb,
   type ThumbSize,
 } from '@deeppull/ui';
@@ -23,11 +22,21 @@ export interface ThingThumbProps {
   readonly fallback: ReactNode;
   readonly size?: ThumbSize | undefined;
   readonly dimmed?: boolean | undefined;
+  /** Only the outline of the picture: an empty place this kind of thing fills. */
+  readonly ghost?: boolean | undefined;
   readonly badge?: ReactNode;
 }
 
 /** The thumbnail of one game thing in a list row or tile. */
-export function ThingThumb({ picture, alt, fallback, size, dimmed, badge }: ThingThumbProps) {
+export function ThingThumb({
+  picture,
+  alt,
+  fallback,
+  size,
+  dimmed,
+  ghost,
+  badge,
+}: ThingThumbProps) {
   return (
     <Thumb
       src={picture?.src}
@@ -37,6 +46,7 @@ export function ThingThumb({ picture, alt, fallback, size, dimmed, badge }: Thin
       fallback={fallback}
       size={size}
       dimmed={dimmed}
+      ghost={ghost}
       badge={badge}
     />
   );
@@ -53,8 +63,6 @@ function shopFallback(item: ShopItem): ReactNode {
       return <CargoIcon />;
     case SKU_FAMILY.fuel:
       return <FuelIcon />;
-    case SKU_FAMILY.permit:
-      return <MapIcon />;
     case SKU_FAMILY.detector:
       return <DetectorIcon />;
     case SKU_FAMILY.bombKit:

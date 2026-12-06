@@ -16,7 +16,6 @@ function traveler(overrides: Partial<Traveler> = {}): Traveler {
   return {
     location: 1,
     vehicleClass: 1,
-    lakePermits: 0b0001,
     magnetLevel: [1, 0, 0, 0],
     fuel: [100, 0, 0, 0],
     ...overrides,

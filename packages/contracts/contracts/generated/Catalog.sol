@@ -43,7 +43,6 @@ library Catalog {
     uint8 internal constant SKU_FAMILY_MAGNET = 1;
     uint8 internal constant SKU_FAMILY_VEHICLE = 2;
     uint8 internal constant SKU_FAMILY_CABLE = 3;
-    uint8 internal constant SKU_FAMILY_PERMIT = 4;
     uint8 internal constant SKU_FAMILY_CARGO = 5;
     uint8 internal constant SKU_FAMILY_DETECTOR = 6;
     uint8 internal constant SKU_FAMILY_BOMB_KIT = 7;
@@ -222,14 +221,11 @@ library Catalog {
         if (sku == 267) return (2600, true);
         if (sku == 270) return (6400, true);
         if (sku == 271) return (9000, true);
-        if (sku == 514) return (650, true);
-        if (sku == 515) return (1800, true);
-        if (sku == 516) return (4800, true);
+        if (sku == 514) return (1100, true);
+        if (sku == 515) return (2500, true);
+        if (sku == 516) return (7600, true);
         if (sku == 770) return (240, true);
         if (sku == 771) return (1000, true);
-        if (sku == 1026) return (450, true);
-        if (sku == 1027) return (700, true);
-        if (sku == 1028) return (2800, true);
         if (sku == 1282) return (60, true);
         if (sku == 1283) return (140, true);
         if (sku == 1286) return (600, true);

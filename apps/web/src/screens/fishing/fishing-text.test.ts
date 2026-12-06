@@ -69,8 +69,8 @@ describe('the words of fishing in the world', () => {
     expect(offerLine({ kind: 'setup', arrivalTime: 9 }, 'Village Pond')).toBe(
       'Setting up your gear',
     );
-    expect(offerLine({ kind: 'blocked', reason: 'permit' }, 'Forest Lake')).toBe(
-      'Forest Lake needs its permit (the Merchant sells it)',
+    expect(offerLine({ kind: 'blocked', reason: 'vehicle' }, 'Forest Lake')).toBe(
+      'Forest Lake is closed to your vehicle',
     );
     expect(offerLine({ kind: 'blocked', reason: 'fuel' }, 'Forest Lake')).toBe(
       'Not enough fuel to come here',

@@ -7,6 +7,7 @@ import {
   ROAD_LIFT,
   profileOf,
   surfaceOf,
+  ROAD_DETAIL_CODES,
   type Profile,
   type RoadGap,
   type RoadMesh,
@@ -211,6 +212,8 @@ export interface ApronVertex {
   readonly share: number;
   /** Distance from the center line over the half width of its cross section, 0 to 1. */
   readonly edge: number;
+  /** Offset from the center line in meters, to the right as seen facing up the road. */
+  readonly offset: number;
   /** A deterministic value in [0, 1): the ragged line of the breakup. */
   readonly noise: number;
 }
@@ -312,6 +315,7 @@ export function apronGrid(apron: Apron): ApronGrid {
           meters,
           share,
           edge: Math.abs(offset) / outer,
+          offset,
           noise: hash(seed, row, column),
         });
         column += 1;
@@ -358,10 +362,60 @@ export function apronColor(
   return mix(mix(worn, LINEAR.gravel, gravel), outer, taken);
 }
 
+/** The detail code (`ROAD_DETAIL_CODES`) of a strip of the ribbon's cross section. */
+function stripDetail(strip: Profile['strips'][number] | undefined): number {
+  switch (strip) {
+    case 'gravel':
+      return ROAD_DETAIL_CODES.gravel;
+    case 'dirt':
+    case 'rut':
+    case 'verge':
+    case 'grassStrip':
+      return ROAD_DETAIL_CODES.soil;
+    case 'plank':
+    case 'plankEdge':
+      return ROAD_DETAIL_CODES.plank;
+    default:
+      return ROAD_DETAIL_CODES.asphalt;
+  }
+}
+
+/**
+ * The detail code and paint share of a vertex of an apron, as `apronColor` colors it: the
+ * strip's own scan on the ribbon side, the paint wearing off first, then the asphalt's scan
+ * blending into the gravel's and on into the soil of a dirt joint (or the grass that creeps over
+ * its outer edge), in the same ragged line.
+ */
+export function apronSurface(
+  strip: Profile['strips'][number] | undefined,
+  end: ApronEnd,
+  vertex: ApronVertex,
+): { readonly detail: number; readonly paint: number } {
+  const { meters, share, edge, noise } = vertex;
+  const base = stripDetail(strip);
+  const dash = strip !== 'mark' || Math.floor(meters / 6) % 2 === 0;
+  const painted = (strip === 'line' || strip === 'mark') && dash ? 1 : 0;
+  if (share <= 0) return { detail: base, paint: painted };
+  const ragged = share + (0.42 * (noise - 0.5) + 0.3 * edge) * smoothstep(0, 0.3, share);
+  const paint = painted * (1 - smoothstep(0.05, 0.5, ragged));
+  if (end === 'asphalt') return { detail: base, paint };
+  const gravel = smoothstep(0.25, 0.65, ragged);
+  const taken = Math.max(smoothstep(0.6, 0.98, ragged), smoothstep(0.85, 1, share));
+  const endDetail = end === 'dirt' ? ROAD_DETAIL_CODES.soil : ROAD_DETAIL_CODES.gravel;
+  const outer =
+    endDetail + (ROAD_DETAIL_CODES.soil - endDetail) * 0.6 * smoothstep(0.75, 0.95, edge);
+  const worn = base + (ROAD_DETAIL_CODES.gravel - base) * gravel;
+  return {
+    detail: worn + (outer - worn) * taken,
+    paint: paint * (1 - gravel) * (1 - taken),
+  };
+}
+
 /** The aprons as triangles for the road mesh, in its layout (three vertices each, flat normals). */
 export function buildApronMesh(aprons: readonly Apron[]): RoadMesh {
   const positions: number[] = [];
   const colors: number[] = [];
+  const surfaces: number[] = [];
   for (const apron of aprons) {
     const grid = apronGrid(apron);
     const at = (row: number, column: number) => grid.vertices[row * grid.columns + column];
@@ -376,8 +430,10 @@ export function buildApronMesh(aprons: readonly Apron[]): RoadMesh {
         // Counter clockwise seen from above, as the ribbon: (a, a1, b) and (a1, b1, b).
         for (const v of [a, a1, b, a1, b1, b]) {
           const color = apronColor(strip, apron.end, v);
+          const look = apronSurface(strip, apron.end, v);
           positions.push(v.x, v.y, v.z);
           colors.push(color[0], color[1], color[2]);
+          surfaces.push(look.detail, v.offset, v.meters, look.paint);
         }
       }
     }
@@ -404,6 +460,7 @@ export function buildApronMesh(aprons: readonly Apron[]): RoadMesh {
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     colors: Float32Array.from(colors),
+    surface: Float32Array.from(surfaces),
   };
 }
 
@@ -419,6 +476,7 @@ export function mergeRoadMeshes(a: RoadMesh, b: RoadMesh): RoadMesh {
     positions: join(a.positions, b.positions),
     normals: join(a.normals, b.normals),
     colors: join(a.colors, b.colors),
+    surface: join(a.surface, b.surface),
   };
 }
 

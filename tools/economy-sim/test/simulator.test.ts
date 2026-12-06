@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
 import { median } from '../src/report.ts';
-import { runSimulation, type CastResult, type PlayerRun } from '../src/simulator.ts';
+import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../src/simulator.ts';
 
 /**
  * Numbers of tools/economy-sim/reference/economy_sim_reference.py, captured on
- * November 11, 2026. Times are seconds.
+ * December 6, 2026, after every lake opened without a permit and the permit coins moved into the
+ * vehicles (ADR 0014). Times are seconds.
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 17_875.9,
+  prdRunFinalMedian: 17_501.3,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    325.2, 830.4, 1_335.6, 2_388.6, 2_961.5, 3_772.4, 4_580.5, 5_411.1, 6_225.3, 7_379.8, 8_689.2,
-    10_127.9, 11_207.0, 13_103.1, 15_417.6, 17_950.7,
+    325.2, 830.4, 1_335.6, 2_991.2, 3_780.4, 4_698.8, 5_609.9, 7_060.3, 8_351.9, 9_738.7, 12_522.7,
+    14_717.0, 17_296.5,
   ],
-  casts: 375,
+  casts: 379,
   opens: 47,
-  trips: 25,
-  fuel: 2_604,
-  share: { empty: 0.1795, stuck: 0.0957, hazard: 0.0408, caught: 0.6736, cargoFull: 0.0103 },
+  trips: 23,
+  fuel: 2_470,
+  share: { empty: 0.1812, stuck: 0.1017, hazard: 0.0395, caught: 0.6632, cargoFull: 0.0144 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.054, 0.152, 0.24],
+  detectorSpeedup: [0.085, 0.159, 0.253],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -29,16 +30,17 @@ const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'c
 const stepMedian = (runs: readonly PlayerRun[], step: number): number =>
   median(runs.map((run) => run.reachedSeconds[step] ?? Number.NaN));
 
-const finalMedian = (runs: readonly PlayerRun[]): number => stepMedian(runs, 15);
+const finalMedian = (runs: readonly PlayerRun[]): number => stepMedian(runs, STEP_COUNT - 1);
 
 const relativeError = (value: number, reference: number): number => Math.abs(value / reference - 1);
 
 const baseline = runSimulation({ players: 2_000, seed: 20_261_111 });
 
 describe('baseline run', () => {
-  it('lets every player finish the 16 steps', () => {
+  it('lets every player finish the 13 steps', () => {
+    expect(STEP_COUNT).toBe(13);
     expect(baseline).toHaveLength(2_000);
-    expect(baseline.every((run) => run.finished && run.reachedSeconds.length === 16)).toBe(true);
+    expect(baseline.every((run) => run.finished && run.reachedSeconds.length === 13)).toBe(true);
   });
 
   it('buys the steps in order, never earlier than the step before', () => {
@@ -92,7 +94,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 4 h 57 min', () => {
+  it('finishes within 5 percent of the PRD median of 4 h 51 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );

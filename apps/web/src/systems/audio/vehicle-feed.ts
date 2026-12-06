@@ -8,9 +8,9 @@
 /** The most wheels a vehicle has (the heavy truck has six). */
 export const MAX_WHEELS = 8;
 
-/** What a crash met (`impact-material.ts`). */
+/** What a crash met (`impact-material.ts`); `post` is a lamp post, a sign's post, or a pole. */
 export type ImpactMaterial =
-  'metal' | 'wood' | 'glass' | 'stone' | 'bush' | 'tree' | 'body' | 'car';
+  'metal' | 'post' | 'wood' | 'glass' | 'stone' | 'bush' | 'tree' | 'body' | 'car';
 
 /** Crashes kept until the audio reads them. */
 const IMPACT_SLOTS = 4;
@@ -21,6 +21,8 @@ export interface VehicleFeed {
   /** The pedal, 0 to 1, and the brake pressure, 0 to 1 (`drive-intent.ts`). */
   throttle: number;
   brake: number;
+  /** True while the driver holds the brakes on with the handbrake (Space at the wheel). */
+  handbrake: boolean;
   wheels: number;
   /** Per wheel: on the ground, the spring's length (m), and the share of its grip used. */
   readonly contact: Uint8Array;
@@ -44,6 +46,7 @@ export const vehicleFeed: VehicleFeed = {
   steps: 0,
   throttle: 0,
   brake: 0,
+  handbrake: false,
   wheels: 0,
   contact: new Uint8Array(MAX_WHEELS),
   spring: new Float32Array(MAX_WHEELS),
@@ -77,11 +80,13 @@ export function noteVehicleStep(
   throttle: number,
   brake: number,
   step: number,
+  handbrake = false,
 ): void {
   const feed = vehicleFeed;
   feed.steps += 1;
   feed.throttle = Math.abs(throttle);
   feed.brake = brake;
+  feed.handbrake = handbrake;
   feed.restLength = suspension.restLength;
   feed.travel = suspension.travel;
   const wheels = Math.min(MAX_WHEELS, wheelCount);

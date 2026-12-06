@@ -63,8 +63,6 @@ export function offerLine(offer: SpotOffer, lakeName: string): string {
       return 'Setting up your gear';
     case 'blocked':
       switch (offer.reason) {
-        case 'permit':
-          return `${lakeName} needs its permit (the Merchant sells it)`;
         case 'vehicle':
           return `${lakeName} is closed to your vehicle`;
         case 'fuel':

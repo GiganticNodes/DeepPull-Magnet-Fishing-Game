@@ -8,7 +8,6 @@ function traveler(overrides: Partial<Traveler> = {}): Traveler {
   return {
     location: 0,
     vehicleClass: 1,
-    lakePermits: 0b0001,
     magnetLevel: [1, 0, 0, 0],
     fuel: [100, 0, 0, 0],
     ...overrides,
@@ -46,11 +45,15 @@ describe('what a fishing spot offers', () => {
     expect(spotActs(offer)).toBe(false);
   });
 
-  it('says why a locked lake cannot be fished, in one short line', () => {
-    const permit = spotOffer(2, facts());
-    expect(permit).toEqual({ kind: 'blocked', reason: 'permit' });
-    expect(spotLabel(permit, NAMES)).toBe('Needs the lake permit');
-    expect(spotActs(permit)).toBe(false);
+  it('starts a trip to any lake without a permit (ADR 0014)', () => {
+    for (const lakeId of [2, 3, 4] as const) {
+      const offer = spotOffer(lakeId, facts());
+      expect(offer.kind).toBe('trip');
+      expect(spotActs(offer)).toBe(true);
+    }
+  });
+
+  it('says why a lake cannot be fished, in one short line', () => {
     const pickup = traveler({ vehicleClass: 2, magnetLevel: [1, 1, 0, 0], fuel: [0, 0, 0, 0] });
     const empty = spotOffer(1, facts({ traveler: pickup }));
     expect(empty).toEqual({ kind: 'blocked', reason: 'fuel' });
@@ -60,7 +63,6 @@ describe('what a fishing spot offers', () => {
   it('closes a lake to a vehicle it does not allow', () => {
     const truck = traveler({
       vehicleClass: 4,
-      lakePermits: 0b1111,
       magnetLevel: [1, 0, 0, 1],
       fuel: [0, 0, 0, 100],
     });

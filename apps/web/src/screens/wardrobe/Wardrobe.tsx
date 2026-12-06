@@ -1,23 +1,17 @@
-import { COSMETICS, type CosmeticSlot, type Seller } from '@deeppull/game-data';
+import type { CosmeticSlot } from '@deeppull/game-data';
 import { Button, Notice, Row, RowList } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
-import { cosmeticThumbnail, vehicleThumbnail } from '../../assets/icons.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction, type TransactionState } from '../../chain/transaction-machine.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
-import {
-  cosmeticById,
-  equippedOf,
-  slotLabel,
-  slotOptions,
-  wardrobeSlots,
-} from '../../knowledge/cosmetics.ts';
+import { equippedOf, slotLabel, slotOptions, wardrobeSlots } from '../../knowledge/cosmetics.ts';
 import { StallIcon, StickerIcon } from '../icons.tsx';
 import { ThingThumb } from '../thumbs.tsx';
+import { emptyValue, slotView, whereSold } from './slot-look.ts';
 
 /** The id that empties a slot. */
 const NOTHING = 0;
@@ -26,19 +20,6 @@ const NOTHING = 0;
 interface Change {
   readonly slot: number;
   readonly cosmeticId: number;
-}
-
-const WHERE_SOLD: Readonly<Record<Seller, string>> = {
-  streetVendor: 'Sold here',
-  mechanic: 'Sold at the workshop',
-  merchant: 'Sold by the merchant',
-  fuelAttendant: 'Sold at the fuel station',
-};
-
-/** Where the cosmetics of a slot are bought, for a slot the player has nothing for. */
-function whereSold(slot: CosmeticSlot): string | undefined {
-  const seller = COSMETICS.find((cosmetic) => cosmetic.category === slot.category)?.seller;
-  return seller === undefined ? undefined : WHERE_SOLD[seller];
 }
 
 /** One equip slot: what it shows now, and the owned cosmetics that fit it behind a disclosure. */
@@ -61,33 +42,26 @@ function SlotRow({
   readonly onEquip: (slot: number, cosmeticId: number) => void;
 }) {
   const label = slotLabel(slot);
-  const current = cosmeticById(equippedId);
+  const view = slotView(slot, equippedId);
   const choices = [
-    { id: NOTHING, name: 'Nothing' },
+    { id: NOTHING, name: emptyValue(slot.category) },
     ...slotOptions(slot.slot, ownedMask).map(({ id, name }) => ({ id, name })),
   ];
   const bare = choices.length === 1 && equippedId === NOTHING;
   const failure = change !== undefined && state.phase === 'failed' ? state.failure : undefined;
 
-  // What the slot shows now; an empty paint or sticker slot shows its vehicle, quieter.
-  const picture =
-    current !== undefined
-      ? cosmeticThumbnail(current)
-      : slot.vehicleClass === undefined
-        ? undefined
-        : vehicleThumbnail(slot.vehicleClass);
   return (
     <Row
       media={
         <ThingThumb
-          picture={picture}
-          alt={current === undefined ? label : current.name}
+          picture={view.picture}
+          alt={view.value}
           fallback={slot.category === 'sticker' ? <StickerIcon /> : <StallIcon />}
-          dimmed={current === undefined}
+          ghost={view.look === 'empty'}
         />
       }
       label={label}
-      value={current === undefined ? 'Nothing' : current.name}
+      value={view.value}
       meta={bare ? whereSold(slot) : undefined}
       details={
         bare ? undefined : (

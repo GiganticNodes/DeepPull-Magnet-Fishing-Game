@@ -20,6 +20,11 @@ export interface ThumbProps {
   readonly fallback?: ReactNode;
   /** Quieter, for something not available yet. */
   readonly dimmed?: boolean | undefined;
+  /**
+   * Only the outline of the picture, pale: an empty place that the pictured kind of thing fills,
+   * such as a wardrobe slot with no hat in it.
+   */
+  readonly ghost?: boolean | undefined;
   /** One small icon in the corner, such as a lock. */
   readonly badge?: ReactNode;
 }
@@ -42,6 +47,7 @@ export function Thumb({
   size = 'sm',
   fallback,
   dimmed = false,
+  ghost = false,
   badge,
 }: ThumbProps) {
   // The source the state belongs to: a new source starts loading again.
@@ -71,6 +77,7 @@ export function Thumb({
     `dp-thumb--${size}`,
     shape === 'wide' ? 'dp-thumb--wide' : null,
     dimmed ? 'dp-thumb--dimmed' : null,
+    ghost ? 'dp-thumb--ghost' : null,
   ]
     .filter(Boolean)
     .join(' ');

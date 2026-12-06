@@ -2164,19 +2164,19 @@
       "id": "lake-quarry-lake",
       "group": "lakes",
       "kind": "lake",
-      "key": "bfdca7e8d8e631defc3e7d000b301f58ef5470ad8343922b841c42156c0217c8",
+      "key": "0a7aa30894afae21dd4684049fe356e04f7160f7e5f4276fa965dbc4d49e1151",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 4518
+          "bytes": 4462
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-128.webp",
           "width": 128,
           "height": 96,
-          "bytes": 1972
+          "bytes": 1934
         }
       ]
     },
@@ -2521,62 +2521,242 @@
       ]
     },
     {
-      "id": "paint-metallic",
+      "id": "paint-metallic-crane-truck",
       "group": "cosmetics",
       "kind": "model",
-      "key": "75532d821240bd1d6931e2f7405f4490b9b4242a3095fe1f33b88ae32a274281",
+      "key": "b2eafbc9b9b33e89e0857ed0b11c78e4b0d6edba8704fd87e71f2919246c0808",
       "files": [
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-256.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-crane-truck-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9068
+          "bytes": 8762
         },
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-128.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-crane-truck-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 3932
+          "bytes": 4086
         }
       ]
     },
     {
-      "id": "paint-pattern",
+      "id": "paint-metallic-heavy-truck",
       "group": "cosmetics",
       "kind": "model",
-      "key": "b9725a62f3bb4399a43c3e8dbdaa66527154dfc56c6b444a17d2c73d4d16f0b1",
+      "key": "59a431c66ee7067afcb3eaec2dec0c2a288eb6a6cbbc857049281d424ef3c6df",
       "files": [
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-256.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-heavy-truck-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9796
+          "bytes": 10608
         },
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-128.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-heavy-truck-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4328
+          "bytes": 4532
         }
       ]
     },
     {
-      "id": "paint-solid-color",
+      "id": "paint-metallic-pickup",
       "group": "cosmetics",
       "kind": "model",
-      "key": "1c8b99d5239b0d90f5420bd3f384851da24bb54581cc70e21b884c95a28230bc",
+      "key": "4b1009d95d80504af243ffcd04698621dd0522bc2ec36f858a9f0d253b5b48e0",
       "files": [
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-256.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-pickup-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9324
+          "bytes": 9222
         },
         {
-          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-128.webp",
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-pickup-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4074
+          "bytes": 3994
+        }
+      ]
+    },
+    {
+      "id": "paint-metallic-starter-car",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "24041ec1d45575d40f1382be2668e62fc21483f9c8c9a4fe1be0b8fa6cd77001",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-starter-car-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10836
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-starter-car-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4500
+        }
+      ]
+    },
+    {
+      "id": "paint-pattern-crane-truck",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "ad0dd2396af997acd728b36e6dea7c013fa65f84c7c0c6298eb70e7becd0a5b9",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-crane-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8798
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-crane-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4230
+        }
+      ]
+    },
+    {
+      "id": "paint-pattern-heavy-truck",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "fc7837eb7d85908cf6113945db27aa04cb6d2683456479523113d4f7886e5b76",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-heavy-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10804
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-heavy-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4776
+        }
+      ]
+    },
+    {
+      "id": "paint-pattern-pickup",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "c48ed06f6ec2ebe854f6e22cbc34e354ede0c15e8a99b827946a63eb2da81e91",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-pickup-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9384
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-pickup-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4114
+        }
+      ]
+    },
+    {
+      "id": "paint-pattern-starter-car",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "383d21079d5f8e80a264d042793eeacac4c771fbe86061fc95b4a106fb5832f5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-starter-car-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 11484
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-starter-car-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4862
+        }
+      ]
+    },
+    {
+      "id": "paint-solid-color-crane-truck",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "05e5c3cdc9427b8c218557ff21b56e01c83569d4916a972a18b2795983707489",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-crane-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8762
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-crane-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4122
+        }
+      ]
+    },
+    {
+      "id": "paint-solid-color-heavy-truck",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "09c447e2e92fe8698e9924c5d6fa57dda9c06e08465716f59b8cdcbcc8c0bd9d",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-heavy-truck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 10570
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-heavy-truck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4558
+        }
+      ]
+    },
+    {
+      "id": "paint-solid-color-pickup",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "8d3b0d947694178e1c1c0ada40e1a9fb9a2c1a5f2a45ccb0fb4bda0830c063b5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-pickup-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 9464
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-pickup-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4090
+        }
+      ]
+    },
+    {
+      "id": "paint-solid-color-starter-car",
+      "group": "cosmetics",
+      "kind": "model",
+      "key": "730ea1810433ec0d5dfa9c7d6605692e177104ea40ebffa14249beafa817d8f5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-starter-car-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 11136
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-starter-car-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4656
         }
       ]
     },
@@ -2624,7 +2804,7 @@
       "id": "skin-diamond-plate",
       "group": "cosmetics",
       "kind": "model",
-      "key": "54fe71199ec37155b19b4cc48e2fa3c6782f956cc86b7726ff27078db5148fc2",
+      "key": "9f0f12b2e59466dcfc604f12b890b24cfb9bf9fb11f606af790bcee5eb4f6a55",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/skin-diamond-plate-256.webp",
@@ -2644,7 +2824,7 @@
       "id": "skin-golden-magnet",
       "group": "cosmetics",
       "kind": "model",
-      "key": "d342b6701e1088ba281dd6107541fb08f9d2220d8e06de60c9fdc1ee6ac505b5",
+      "key": "d747cd3267c90debf568ad72e60a0b44534d16e957d26923572399704523fa31",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/skin-golden-magnet-256.webp",
@@ -2656,7 +2836,7 @@
           "file": "apps/web/public/assets/icons/cosmetics/skin-golden-magnet-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 3310
+          "bytes": 3298
         }
       ]
     },
@@ -2664,7 +2844,7 @@
       "id": "skin-neon",
       "group": "cosmetics",
       "kind": "model",
-      "key": "7b3d1a1462815d816fd9b0f60d3acfa966382a4c9c37af48fa7bc8d7677d31ae",
+      "key": "d1031b1d1ede6d8ece499fd642f6b0ec0822bf32b611ecb1312980d38ff30ab0",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/skin-neon-256.webp",
@@ -2684,19 +2864,19 @@
       "id": "skin-rusty-gold",
       "group": "cosmetics",
       "kind": "model",
-      "key": "90bb91c99dd9a3102a79ac2a1fced228e71f947df5c6fc5c8759430301994122",
+      "key": "3e7bc1097eca41249abe4d2478dc6c0b7401c1b442a3465d10ab008687fb5a81",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/skin-rusty-gold-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 6954
+          "bytes": 6956
         },
         {
           "file": "apps/web/public/assets/icons/cosmetics/skin-rusty-gold-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 3622
+          "bytes": 3620
         }
       ]
     },
@@ -2717,6 +2897,166 @@
           "width": 128,
           "height": 128,
           "bytes": 4606
+        }
+      ]
+    },
+    {
+      "id": "sticker-anchor-ring",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "632b7084573650b60592ed6393d2938a4166d5ec1327697e4c460bbbd12e1981",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-anchor-ring-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7266
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-anchor-ring-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3906
+        }
+      ]
+    },
+    {
+      "id": "sticker-cheerful-duck",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "c0243b1173db4e920ad0bc76fe0696471c87801ff8b0384aefa8c85fe9faaeac",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-cheerful-duck-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7238
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-cheerful-duck-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3776
+        }
+      ]
+    },
+    {
+      "id": "sticker-crane-hook",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "c954d455f67e7f7424b7190c4871b5b7d7a2b52e8d9d4183b7af57db5d7161e5",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-crane-hook-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5814
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-crane-hook-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3162
+        }
+      ]
+    },
+    {
+      "id": "sticker-gold-star-magnet",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "4acfddde3ed6b91853b294ebcf54c5a0436f16e674f3afb3fe699296ba4b79ca",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-gold-star-magnet-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8458
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-gold-star-magnet-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4216
+        }
+      ]
+    },
+    {
+      "id": "sticker-lake-wave",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "0ff051d407f0c8dcde21ed6b40d8c33ba707fad6a9a96c4b32a2c9e010dfbf7e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-lake-wave-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 7836
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-lake-wave-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4036
+        }
+      ]
+    },
+    {
+      "id": "sticker-magnet-sparks",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "185ecf51d45df04ae89f03c986777ef251d29ab04c3f20e585ffd4536a2d448f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-magnet-sparks-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6222
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-magnet-sparks-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3238
+        }
+      ]
+    },
+    {
+      "id": "sticker-rusty-key",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "847566a8c08d970f1d9c4858b1405724860410ef03fcf80e89a820e2b8644d59",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-rusty-key-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5830
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-rusty-key-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3090
+        }
+      ]
+    },
+    {
+      "id": "sticker-treasure-chest",
+      "group": "cosmetics",
+      "kind": "decal",
+      "key": "eac17e7f787e9fa275f2c02547a52530951b3594f6c4349d3d619acada832348",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-treasure-chest-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 8256
+        },
+        {
+          "file": "apps/web/public/assets/icons/cosmetics/sticker-treasure-chest-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 4344
         }
       ]
     },
@@ -2762,6 +3102,6 @@
     }
   ],
   "missing": [],
-  "totalBytes": 1507380,
-  "largestBytes": 1012862
+  "totalBytes": 1725790,
+  "largestBytes": 1161370
 }

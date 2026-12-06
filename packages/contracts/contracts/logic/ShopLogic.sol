@@ -126,7 +126,7 @@ library ShopLogic {
 
     /// @dev Public prerequisites of a SKU. The SKU is known to be sold, so its index is in range.
     /// Magnet and cargo indexes are `(class - 1) * 4 + level`; the others are the class, the level,
-    /// or the lake.
+    /// or the cosmetic id. Family 4 (lake permits) is retired and never sold (ADR 0014).
     function _checkPrerequisite(GameTypes.PlayerPublic storage player, uint16 sku, uint16 quantity) private view {
         uint8 family = uint8(sku / Catalog.SKU_INDEX_LIMIT);
         uint8 index = uint8(sku % Catalog.SKU_INDEX_LIMIT);
@@ -141,8 +141,6 @@ library ShopLogic {
             met = player.magnetLevel[index - 1] == 0 && player.magnetLevel[index - 2] != 0;
         } else if (family == Catalog.SKU_FAMILY_CABLE) {
             met = player.cableLevel + 1 == index;
-        } else if (family == Catalog.SKU_FAMILY_PERMIT) {
-            met = player.lakePermits & (1 << (index - 1)) == 0;
         } else if (family == Catalog.SKU_FAMILY_CARGO) {
             met = player.magnetLevel[index / 4] != 0 && player.cargoLevel[index / 4] + 1 == index % 4;
         } else if (family == Catalog.SKU_FAMILY_DETECTOR) {
@@ -180,8 +178,6 @@ library ShopLogic {
             player.fuel[index - 1] = Catalog.tankUnits(index);
         } else if (family == Catalog.SKU_FAMILY_CABLE) {
             player.cableLevel = index;
-        } else if (family == Catalog.SKU_FAMILY_PERMIT) {
-            player.lakePermits |= uint8(1 << (index - 1));
         } else if (family == Catalog.SKU_FAMILY_CARGO) {
             player.cargoLevel[index / 4] = index % 4;
         } else if (family == Catalog.SKU_FAMILY_DETECTOR) {

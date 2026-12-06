@@ -1,5 +1,7 @@
+import { entranceOf } from '../../systems/placement/entrances.ts';
 import { PAVING_TOP, WAY_TOP } from '../../systems/terrain/ground-layers.ts';
 import { TOWN_RADIUS_METERS, headingOf, placeOf } from '../../systems/world-layout.ts';
+import { pavingPieceOfPart, type PavingPiece } from '../world/paving-mesh.ts';
 import {
   TOWN_COLORS,
   benchParts,
@@ -68,12 +70,14 @@ export function merchantCounterFallback(): Part[] {
 }
 
 /**
- * A flat strip from under the edge of the square to the front of a building. It starts a meter
- * inside the square's outline (its sides are well inside the inscribed circle there), one layer
- * lower, so the square's edge draws the joint and no grass shows between them.
+ * A flat strip from under the edge of the square to the entrance of a building: the foot of its
+ * steps, the edge of its apron, or its wall (`BUILDING_ENTRANCES`), never under them. It starts
+ * a meter inside the square's outline (its sides are well inside the inscribed circle there),
+ * one layer lower, so the square's edge draws the joint and no grass shows between them.
  */
 function pathTo(building: TownBuilding): Part {
-  const front = localToWorld(building.pose, 0, building.depth / 2);
+  const entrance = entranceOf(building.id) ?? { x: 0, z: building.depth / 2 };
+  const front = localToWorld(building.pose, entrance.x, entrance.z);
   const dx = front.x - TOWN.x;
   const dz = front.z - TOWN.z;
   const distance = Math.hypot(dx, dz);
@@ -106,12 +110,21 @@ export function squareParts(): Part[] {
   ];
 }
 
+/**
+ * The square and its paths as the paving the scene draws (`paving-mesh.ts`): the square of old
+ * granite setts, the paths of gravel, each with the outline and height of its part above.
+ */
+export function squarePaving(): PavingPiece[] {
+  return squareParts().map((part) =>
+    pavingPieceOfPart(part, part.shape === 'cylinder' ? 'stone' : 'gravel'),
+  );
+}
+
 export interface TownModels {
   readonly buildings: readonly {
     readonly building: TownBuilding;
     readonly geometry: MergedParts;
   }[];
-  readonly square: MergedParts;
   /** The merchant's counter in its own frame, drawn until its model is shipped. */
   readonly counter: MergedParts;
   /** A bench in its own frame, drawn only while the `bench` model is not shipped. */
@@ -125,7 +138,6 @@ export function buildTownModels(): TownModels {
       building,
       geometry: mergeParts(buildingParts(building)),
     })),
-    square: mergeParts(squareParts()),
     counter: mergeParts(merchantCounterFallback()),
     bench: mergeParts(benchParts()),
     pump: mergeParts(fuelPumpParts()),

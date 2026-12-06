@@ -10,17 +10,16 @@ import {
   type ToolClass,
 } from './types.ts';
 import { CARGO_LEVEL_PRICES, vehicleByClass } from './vehicles.ts';
-import { lakeById } from './world.ts';
 
 /**
  * Purchase families. A SKU is `family * 256 + index` and fits `uint16`, the
- * type `requestPurchase(sku, quantity)` takes (PRD 8.8).
+ * type `requestPurchase(sku, quantity)` takes (PRD 8.8). Family numbers are stable: a retired
+ * family keeps its number out of use forever (`RETIRED_SKU_FAMILIES`).
  */
 export const SKU_FAMILY = {
   magnet: 1,
   vehicle: 2,
   cable: 3,
-  permit: 4,
   cargo: 5,
   detector: 6,
   bombKit: 7,
@@ -30,18 +29,20 @@ export const SKU_FAMILY = {
 
 export type SkuFamily = (typeof SKU_FAMILY)[keyof typeof SKU_FAMILY];
 
+/**
+ * Family numbers that were sold once and must never be reused. 4 held the lake permits, retired
+ * when every location opened from the start (ADR 0014).
+ */
+export const RETIRED_SKU_FAMILIES: readonly number[] = [4];
+
 /** Levels that are bought. Level 1 comes with the starting kit or the vehicle. */
 export type PurchasableLevel = 2 | 3;
 
 /** Vehicle classes that are bought. The starter car is given at registration. */
 export type PurchasableClass = 2 | 3 | 4;
 
-/** Lakes that need a bought permit. The Village Pond permit is given at registration. */
-export type PermitLake = 2 | 3 | 4;
-
 const PURCHASABLE_LEVELS = [2, 3] as const satisfies readonly PurchasableLevel[];
 const PURCHASABLE_CLASSES = [2, 3, 4] as const satisfies readonly PurchasableClass[];
-const PERMIT_LAKES = [2, 3, 4] as const satisfies readonly PermitLake[];
 
 const SKU_INDEX_LIMIT = 256;
 
@@ -75,10 +76,6 @@ export function vehicleSku(vehicleClass: PurchasableClass): number {
 
 export function cableSku(level: PurchasableLevel): number {
   return skuOf(SKU_FAMILY.cable, level);
-}
-
-export function permitSku(lakeId: PermitLake): number {
-  return skuOf(SKU_FAMILY.permit, lakeId);
 }
 
 export function cargoSku(vehicleClass: ToolClass, level: PurchasableLevel): number {
@@ -157,15 +154,6 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
       'mechanic',
     ),
   ),
-  ...PERMIT_LAKES.map((lakeId) =>
-    shopItem(
-      SKU_FAMILY.permit,
-      permitSku(lakeId),
-      `${lakeById(lakeId).name} permit`,
-      lakeById(lakeId).permitPrice,
-      'merchant',
-    ),
-  ),
   ...TOOL_CLASSES.flatMap((vehicleClass) =>
     PURCHASABLE_LEVELS.map((level) =>
       shopItem(
@@ -217,21 +205,21 @@ export function shopItemBySku(sku: number): ShopItem {
   return item;
 }
 
-/** The 16 purchases of the main progression in their intended order (PRD 9.2). */
+/**
+ * The 13 purchases of the main progression in their intended order (PRD 9.2). Every location is
+ * open from the start (ADR 0014), so the path is equipment only.
+ */
 export const MAIN_PROGRESSION: readonly number[] = [
   magnetSku(1, 2),
   magnetSku(1, 3),
   cableSku(2),
   vehicleSku(2),
-  permitSku(2),
   magnetSku(2, 2),
-  permitSku(3),
   magnetSku(2, 3),
   cableSku(3),
   vehicleSku(3),
   magnetSku(3, 2),
   magnetSku(3, 3),
-  permitSku(4),
   vehicleSku(4),
   magnetSku(4, 2),
   magnetSku(4, 3),

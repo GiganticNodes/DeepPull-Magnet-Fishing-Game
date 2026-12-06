@@ -30,6 +30,18 @@ export interface MeshArrays {
   readonly colors?: StreamData;
   /** Three indices per triangle; without them, every three vertices make a triangle. */
   readonly indices?: Uint16Array | Uint32Array;
+  /**
+   * More float streams for a material's own attributes (`Material.setAttribute`), such as the
+   * road's surface data on a texture coordinate semantic: `components` floats per vertex.
+   */
+  readonly streams?: readonly MeshStream[];
+}
+
+/** A float vertex stream of its own semantic. */
+export interface MeshStream {
+  readonly semantic: string;
+  readonly data: Float32Array;
+  readonly components: number;
 }
 
 function typeOf(data: StreamData): number {
@@ -78,6 +90,16 @@ export function meshFromArrays(device: GraphicsDevice, data: MeshArrays): Mesh {
   mesh.setVertexStream(SEMANTIC_POSITION, data.positions, 3, vertices, TYPE_FLOAT32, false);
   if (data.normals !== undefined) setStream(mesh, SEMANTIC_NORMAL, data.normals, vertices, 0);
   if (data.colors !== undefined) setStream(mesh, SEMANTIC_COLOR, data.colors, vertices, 255);
+  for (const stream of data.streams ?? []) {
+    mesh.setVertexStream(
+      stream.semantic,
+      stream.data,
+      stream.components,
+      vertices,
+      TYPE_FLOAT32,
+      false,
+    );
+  }
   if (data.indices !== undefined) mesh.setIndices(data.indices);
   mesh.update(PRIMITIVE_TRIANGLES);
   return mesh;

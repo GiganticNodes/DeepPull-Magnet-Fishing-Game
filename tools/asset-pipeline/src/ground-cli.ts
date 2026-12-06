@@ -2,7 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { loadPipelineEnv } from './env.ts';
-import { runGroundTextures } from './ground/ground-textures.ts';
+import { runGroundTextures, runPavingTextures } from './ground/ground-textures.ts';
 import { parseCommand } from './options.ts';
 import { REPO_ROOT, displayPath } from './paths.ts';
 import { detectToktx, runCommand } from './textures.ts';
@@ -10,8 +10,9 @@ import { detectToktx, runCommand } from './textures.ts';
 /**
  * `pnpm --filter @deeppull/asset-pipeline ground [-- options]`: the ground texture step alone
  * (`ground/ground-textures.ts`), with the options of the full build (`--source`, `--out`,
- * `--toktx`, `--force`). It encodes the terrain's tiling texture sets and rewrites
- * `apps/web/src/assets/ground-textures.generated.json`; nothing else is touched.
+ * `--toktx`, `--force`). It encodes the terrain's tiling texture sets and the paving sets and
+ * rewrites `apps/web/src/assets/ground-textures.generated.json` and
+ * `paving-textures.generated.json`; nothing else is touched.
  */
 async function main(): Promise<number> {
   loadPipelineEnv();
@@ -30,28 +31,29 @@ async function main(): Promise<number> {
     console.error(`Ground textures need KTX2: ${detection.reason}.`);
     return 1;
   }
-  const generated = path.join(
-    REPO_ROOT,
-    'apps',
-    'web',
-    'src',
-    'assets',
-    'ground-textures.generated.json',
-  );
+  const generatedFile = (name: string) =>
+    path.join(REPO_ROOT, 'apps', 'web', 'src', 'assets', name);
+  const context = {
+    sources: path.join(options.source, '_textures', 'ground'),
+    out: options.out,
+    toktx: detection.toktx,
+    runner: runCommand,
+    force: options.force,
+    log: (line: string) => {
+      console.log(line);
+    },
+  };
   try {
-    const file = await runGroundTextures({
-      sources: path.join(options.source, '_textures', 'ground'),
-      out: options.out,
-      generated,
-      toktx: detection.toktx,
-      runner: runCommand,
-      force: options.force,
-      log: (line) => {
-        console.log(line);
-      },
+    const ground = await runGroundTextures({
+      ...context,
+      generated: generatedFile('ground-textures.generated.json'),
+    });
+    const paving = await runPavingTextures({
+      ...context,
+      generated: generatedFile('paving-textures.generated.json'),
     });
     console.log(
-      `${file.layers.length} ground layers in ${displayPath(path.join(options.out, 'ground'), REPO_ROOT)}.`,
+      `${ground.layers.length} ground layers and ${paving.layers.length} paving sets in ${displayPath(path.join(options.out, 'ground'), REPO_ROOT)}.`,
     );
     return 0;
   } catch (error) {

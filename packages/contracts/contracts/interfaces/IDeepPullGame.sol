@@ -95,8 +95,6 @@ interface IDeepPullGame {
     error VehicleNotOwned(uint8 vehicleClass);
     /// @notice The vehicle can be changed in Town only.
     error VehicleChangeOutsideTown();
-    /// @notice The player has no permit for this lake.
-    error PermitMissing(uint8 lakeId);
     /// @notice The roads to this lake do not take this vehicle.
     error VehicleNotAllowed(uint8 lakeId, uint8 vehicleClass);
     /// @notice The tank does not hold enough fuel for the trip.

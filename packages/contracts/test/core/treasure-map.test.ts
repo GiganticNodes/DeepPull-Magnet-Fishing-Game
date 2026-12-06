@@ -121,7 +121,6 @@ void describe('treasure maps', async function () {
     await viem.assertions.revertWithCustomError(useMap(1), game, 'GamePaused');
     await game.write.unpause({ account: owner.account });
 
-    await game.write.grantPermit([player, 4]);
     await game.write.setMapCount([player, 1]);
     await game.write.travel([4, 1], { account: aliceKey.account });
     await arrive();

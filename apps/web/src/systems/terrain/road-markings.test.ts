@@ -411,9 +411,11 @@ describe('road markings', () => {
         }
       }
     }
-    // The settlements' lots meet the roads in many places, with every kind of way.
+    // The settlements' lots meet the roads in many places, with every kind of way that crosses
+    // the shoulder. Footpaths stop at its outer edge, so the shoulder runs on past them, as a
+    // sidewalk does (`footpaths.test.ts`).
     expect(mouths).toBeGreaterThan(100);
-    expect([...kinds].sort()).toEqual(['driveway', 'farmyard', 'forecourt', 'path']);
+    expect([...kinds].sort()).toEqual(['driveway', 'farmyard', 'forecourt']);
   });
 
   it('draws every edge line unbroken outside the junction corners', () => {

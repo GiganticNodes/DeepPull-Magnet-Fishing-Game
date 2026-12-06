@@ -47,13 +47,6 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.players[player].arrivalTime = 0;
     }
 
-    /// @notice Grants a lake permit.
-    /// @param player The wallet address.
-    /// @param lakeId Lake, 1 to 4.
-    function grantPermit(address player, uint8 lakeId) external {
-        _s.players[player].lakePermits |= uint8(1 << (lakeId - 1));
-    }
-
     /// @notice Sets whether the player owns the Bomb Disposal Kit.
     /// @param player The wallet address.
     /// @param owned Whether the kit is owned.

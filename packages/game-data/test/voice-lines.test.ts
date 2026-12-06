@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHARACTER_IDS,
   DIALOGUE,
+  RETIRED_VOICE_IDS,
   TUTORIAL_SCRIPT,
   VOICE_LINES,
   tipVoiceId,
@@ -49,6 +50,15 @@ describe('VOICE_LINES', () => {
     expect(count('fuelAttendant')).toBe(6);
     expect(count('streetVendor')).toBe(4);
     expect(CHARACTER_IDS.every((id) => count(id) > 0)).toBe(true);
+  });
+
+  it('never gives a retired id to another line (the permit line, ADR 0014)', () => {
+    const ids = VOICE_LINES.map((line) => line.id);
+    expect(RETIRED_VOICE_IDS.has('vo-mer-idle-3')).toBe(true);
+    for (const retired of RETIRED_VOICE_IDS) expect(ids).not.toContain(retired);
+    expect(voiceLineFor('merchant', DIALOGUE.merchant.idle[2] ?? '')?.id).toBe('vo-mer-idle-4');
+    expect(voiceLineFor('merchant', DIALOGUE.merchant.idle[3] ?? '')?.id).toBe('vo-mer-idle-5');
+    expect(VOICE_LINES.some((line) => /permit/i.test(line.text))).toBe(false);
   });
 
   it('finds the recording of a subtitle by its speaker and text only', () => {

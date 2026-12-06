@@ -11,7 +11,6 @@ export function player(overrides: Partial<PlayerFacts> = {}): PlayerFacts {
     arrivalTime: 0,
     lastCastAt: 0,
     cableLevel: 1,
-    lakePermits: 0b0001,
     magnetLevel: [1, 0, 0, 0],
     cargoLevel: [1, 1, 1, 1],
     fuel: [0, 0, 0, 0],

@@ -10,18 +10,41 @@
     "ambience-town",
     "ambience-village-pond",
     "animal-buffalo",
+    "animal-buffalo-hurt",
+    "animal-buffalo-idle",
+    "animal-buffalo-startle",
+    "animal-buffalo-whimper",
     "animal-cat",
     "animal-cat-hiss",
+    "animal-cat-hurt",
+    "animal-cat-whimper",
     "animal-chicken",
+    "animal-chicken-hurt",
     "animal-chicken-squawk",
     "animal-deer",
+    "animal-deer-hurt",
+    "animal-deer-idle",
+    "animal-deer-whimper",
     "animal-dog",
+    "animal-dog-hurt",
+    "animal-dog-whimper",
     "animal-dog-yelp",
     "animal-duck",
+    "animal-duck-hurt",
     "animal-eagle",
+    "animal-eagle-hurt",
     "animal-kingfisher",
+    "animal-kingfisher-hurt",
     "animal-macaque",
+    "animal-macaque-hurt",
+    "animal-macaque-whimper",
+    "animal-monitor-lizard-hurt",
+    "animal-monitor-lizard-idle",
+    "animal-monitor-lizard-startle",
     "animal-mouse-deer",
+    "animal-mouse-deer-hurt",
+    "animal-mouse-deer-idle",
+    "animal-mouse-deer-whimper",
     "badge-unlocked",
     "bark-angler",
     "bark-curator",
@@ -241,6 +264,7 @@
     "wind-gust",
     "wind-speed",
     "wing-flaps",
+    "wing-flutter-distress",
     "wiper"
   ],
   "voice": [
@@ -291,7 +315,6 @@
     "vo-mer-greeting",
     "vo-mer-idle-1",
     "vo-mer-idle-2",
-    "vo-mer-idle-3",
     "vo-mer-idle-4",
     "vo-mer-sold-common",
     "vo-mer-sold-epic",
@@ -1212,6 +1235,174 @@
       "loop": false,
       "variations": 1,
       "lufs": -32
+    },
+    "animal-dog-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-dog-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "animal-cat-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-cat-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "animal-chicken-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-duck-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-buffalo-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-buffalo-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "animal-buffalo-idle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-buffalo-startle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-deer-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-deer-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "animal-deer-idle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-mouse-deer-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-mouse-deer-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "animal-mouse-deer-idle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-eagle-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-macaque-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-macaque-whimper": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "animal-monitor-lizard-startle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-monitor-lizard-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-monitor-lizard-idle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -30
+    },
+    "animal-kingfisher-hurt": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "wing-flutter-distress": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
     },
     "ambience-town": {
       "category": "ambience",

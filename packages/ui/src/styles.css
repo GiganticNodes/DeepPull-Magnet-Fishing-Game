@@ -672,6 +672,12 @@ button.dp-line__main:focus-visible {
   filter: grayscale(0.7) brightness(0.6);
 }
 
+/* Ghost: the picture's outline only, pale on the tile, for an empty place it would fill. */
+.dp-thumb--ghost .dp-thumb__img,
+.dp-thumb--ghost .dp-thumb__fallback {
+  filter: brightness(0) invert(1) opacity(0.22);
+}
+
 .dp-thumb__badge {
   position: absolute;
   right: 2px;

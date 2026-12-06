@@ -59,8 +59,8 @@ export interface MerchantLines extends CharacterLines {
   readonly firstSaleTip: string;
 }
 
-/** The families the mechanic sells: every shop family except permits and fuel. */
-export type MechanicFamily = Exclude<keyof typeof SKU_FAMILY, 'permit' | 'fuel'>;
+/** The families the mechanic sells: every shop family except fuel. */
+export type MechanicFamily = Exclude<keyof typeof SKU_FAMILY, 'fuel'>;
 
 export interface MechanicLines extends CharacterLines {
   /** Said when a purchase of that family is settled. */
@@ -121,8 +121,8 @@ export const DIALOGUE: Dialogue = {
     idle: [
       'Rust sells. Gold sells better.',
       'Every bolt in that pond has a story. Some stories pay.',
-      'Permits for the other lakes are on my shelf.',
       'Quarry Lake is shared. Get there before the others do.',
+      'Every lake is open to you. A stronger magnet makes it pay.',
     ],
     tierSold: [
       'Junk, mostly. It still pays for the drive.',
@@ -231,12 +231,12 @@ const FAMILY_NAMES = new Map<SkuFamily, keyof typeof SKU_FAMILY>(
 );
 
 function isMechanicFamily(name: keyof typeof SKU_FAMILY): name is MechanicFamily {
-  return name !== 'permit' && name !== 'fuel';
+  return name !== 'fuel';
 }
 
 /**
  * The family of something the mechanic sells, for the mechanic's line about it. Undefined for
- * anything another character sells: permits, fuel, and wearables.
+ * anything another character sells: fuel and wearables.
  */
 export function mechanicFamilyOf(sku: number): MechanicFamily | undefined {
   const item = shopItemBySku(sku);

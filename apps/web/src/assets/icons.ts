@@ -105,9 +105,9 @@ export function catalogThumbnail(catalogCode: number): Thumbnail | undefined {
 }
 
 /**
- * A cosmetic: a wearable by its own model, a paint finish on the starter car (the finishes are
- * texture sets made for it), a magnet skin on the rope magnet it was made for. Stickers have no
- * picture: the sticker sheet does not show the designs the shop sells.
+ * A cosmetic: a wearable by its own model, a paint finish on the vehicle it is sold for (each
+ * finish is a texture set per vehicle, `paint-metallic-pickup`), a magnet skin on the rope magnet it was made for, a sticker as its
+ * own design cut from the sticker sheet (`sticker-anchor-ring` for `Anchor Ring sticker`).
  */
 export function cosmeticThumbnail(cosmetic: Cosmetic): Thumbnail | undefined {
   switch (cosmetic.category) {
@@ -116,13 +116,17 @@ export function cosmeticThumbnail(cosmetic: Cosmetic): Thumbnail | undefined {
     case 'boots':
       return thumbnailOf(`cosmetic-${String(cosmetic.id).padStart(3, '0')}`);
     case 'paint': {
-      const finish = /^(.+) paint \(.+\)$/.exec(cosmetic.name)?.[1];
-      return finish === undefined ? undefined : thumbnailOf(`paint-${slug(finish)}`);
+      const [, finish, vehicle] = /^(.+) paint \((.+)\)$/.exec(cosmetic.name) ?? [];
+      return finish === undefined || vehicle === undefined
+        ? undefined
+        : thumbnailOf(`paint-${slug(finish)}-${slug(vehicle)}`);
     }
     case 'magnetSkin':
       return thumbnailOf(`skin-${slug(cosmetic.name)}`);
-    case 'sticker':
-      return undefined;
+    case 'sticker': {
+      const design = /^(.+) sticker$/.exec(cosmetic.name)?.[1];
+      return design === undefined ? undefined : thumbnailOf(`sticker-${slug(design)}`);
+    }
   }
 }
 
@@ -145,8 +149,6 @@ export function shopItemThumbnail(item: ShopItem): Thumbnail | undefined {
       const id = CABLE_ICONS[index];
       return id === undefined ? undefined : thumbnailOf(id);
     }
-    case SKU_FAMILY.permit:
-      return lakeThumbnail(index as LakeId);
     case SKU_FAMILY.cargo:
       return vehicleThumbnail(classOf(index));
     case SKU_FAMILY.detector:

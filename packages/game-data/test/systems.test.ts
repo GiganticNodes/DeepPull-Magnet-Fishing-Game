@@ -147,6 +147,20 @@ describe('cosmetics', () => {
     expect(new Set(stickers.map((sticker) => sticker.name)).size).toBe(8);
   });
 
+  it('names the stickers after the designs of the sticker sheet', () => {
+    const stickers = COSMETICS.filter((cosmetic) => cosmetic.category === 'sticker');
+    expect(stickers.map((sticker) => sticker.name)).toEqual([
+      'Anchor Ring sticker',
+      'Magnet Sparks sticker',
+      'Rusty Key sticker',
+      'Treasure Chest sticker',
+      'Crane Hook sticker',
+      'Lake Wave sticker',
+      'Cheerful Duck sticker',
+      'Gold Star Magnet sticker',
+    ]);
+  });
+
   it('prices the four magnet skins', () => {
     expect(
       COSMETICS.filter((cosmetic) => cosmetic.category === 'magnetSkin').map((skin) => [

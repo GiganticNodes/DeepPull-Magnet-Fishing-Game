@@ -940,3 +940,13 @@ h4 {
 .dp-stack > .dp-meter {
   align-self: stretch;
 }
+
+/* The crash screen (app/CrashScreen.tsx): in the page column, or alone when the page frame broke. */
+.dp-crash__text {
+  margin: 0;
+}
+
+#root > .dp-crash {
+  max-width: 520px;
+  margin: max(var(--dp-space-8), 12vh) auto var(--dp-space-8);
+}

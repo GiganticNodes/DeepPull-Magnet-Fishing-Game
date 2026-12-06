@@ -1,8 +1,8 @@
 import type { Entity } from 'playcanvas';
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
-import { useFrame } from '../../engine/host/engine-context.ts';
+import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { Group, MeshEntity } from '../../engine/scene/Group.tsx';
 import { Characters } from '../../entities/characters/Characters.tsx';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -10,12 +10,20 @@ import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { placeOf } from '../../systems/world-layout.ts';
 import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
 import { placedModelHidden } from '../world/impostor/building-far.ts';
-import { WET_PAVING_MATERIAL } from '../sky/wet-surfaces.ts';
+import { openGround } from '../world/paving-exposure.ts';
+import {
+  attachPavingTextures,
+  exposePavingDebug,
+  PAVING_MATERIALS,
+  setPavingStains,
+} from '../world/paving-material.ts';
+import { buildPavingMeshes } from '../world/paving-mesh.ts';
 import { CounterScale } from './CounterScale.tsx';
 import { MerchantCounter } from './MerchantCounter.tsx';
+import { stationOilStains, stationSlabDrawn, stationSlabPiece } from './station-slab.ts';
 import { StationPumps } from './StationPumps.tsx';
 import { BENCH_POSES } from './town-layout.ts';
-import { buildTownModels, townOutOfSight } from './town-models.ts';
+import { buildTownModels, squarePaving, townOutOfSight } from './town-models.ts';
 import { TownFooting } from './TownFooting.tsx';
 import { TownSolids } from './TownSolids.tsx';
 
@@ -32,6 +40,21 @@ const TOWN = placeOf(0);
  */
 export function TownArea() {
   const models = useMemo(buildTownModels, []);
+  // The square of granite setts and its gravel paths, one draw each (`paving-mesh.ts`).
+  // The fuel station's forecourt over its model's slab, every edge fraying into the model's rim.
+  const paving = useMemo(
+    () => [
+      ...buildPavingMeshes(squarePaving(), openGround),
+      ...(stationSlabDrawn() ? buildPavingMeshes([stationSlabPiece()], () => true) : []),
+    ],
+    [],
+  );
+  const { app } = useEngine();
+  useLayoutEffect(() => {
+    setPavingStains('station', stationOilStains());
+    attachPavingTextures(app);
+    exposePavingDebug(app);
+  }, [app]);
 
   // Hidden beyond the load radius of the quality preset, where the fog hides it anyway.
   const town = useRef<Entity | null>(null);
@@ -55,12 +78,15 @@ export function TownArea() {
   return (
     <>
       <Group ref={town} name="town">
-        <MeshEntity
-          name="town-square"
-          mesh={models.square}
-          material={WET_PAVING_MATERIAL}
-          receiveShadows
-        />
+        {paving.map(([kind, mesh]) => (
+          <MeshEntity
+            key={kind}
+            name={`town-square-${kind}`}
+            mesh={mesh}
+            material={PAVING_MATERIALS[kind]}
+            receiveShadows
+          />
+        ))}
         {models.buildings.map(({ building, geometry }) => (
           <Group
             key={building.id}

@@ -34,10 +34,6 @@ const REVERT_WORDING: Readonly<Record<string, Wording>> = {
   UnknownLocation: { message: 'There is no such place.' },
   VehicleNotOwned: { message: 'You do not own this vehicle.' },
   VehicleChangeOutsideTown: { message: 'Vehicles are changed at the garage in Town.' },
-  PermitMissing: {
-    message: 'You have no permit for this lake.',
-    hint: 'Buy the permit from the merchant in Town.',
-  },
   VehicleNotAllowed: { message: 'The road to this lake does not take this vehicle.' },
   NotEnoughFuel: {
     message: 'The tank does not hold enough fuel for this trip.',

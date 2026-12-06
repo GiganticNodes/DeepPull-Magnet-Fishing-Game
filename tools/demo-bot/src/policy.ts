@@ -22,7 +22,6 @@ import {
 
 import {
   forVehicle,
-  hasPermit,
   ownedVehicles,
   type PlayerFacts,
   type SeasonFacts,
@@ -183,7 +182,7 @@ export interface TripChoice {
 
 /**
  * The trip with the best estimated net income per minute that the player can afford: every
- * owned vehicle to every lake its permit and its road allow. A vehicle sets off only with the
+ * owned vehicle to every lake its road allows (every lake is open without a permit, ADR 0014). A vehicle sets off only with the
  * fuel for the way there and back; when that has to be bought, the tank is filled if the coins
  * allow, else topped up to the round trip. The starter car needs no fuel, so a trip is always
  * possible.
@@ -196,7 +195,7 @@ export function chooseTrip(player: PlayerFacts, coins: bigint): TripChoice {
     const fuel = forVehicle(player.fuel, vehicleClass, 0);
     const cargoLevel = forVehicle(player.cargoLevel, vehicleClass, 1);
     for (const lakeId of LAKE_IDS) {
-      if (!hasPermit(player, lakeId) || !isToolAllowed(lakeId, vehicleClass)) continue;
+      if (!isToolAllowed(lakeId, vehicleClass)) continue;
       const roundTrip = 2 * fuelUnits(0, lakeId, vehicleClass);
       const shortfall = Math.max(0, roundTrip - fuel);
       if (shortfall > tank - fuel || coins < BigInt(shortfall * FUEL_PRICE_PER_UNIT)) continue;
@@ -214,7 +213,7 @@ export function chooseTrip(player: PlayerFacts, coins: bigint): TripChoice {
       }
     }
   }
-  // Registration gives the starter car and the Village Pond permit, and the car burns no fuel.
+  // Registration gives the starter car, which burns no fuel and is allowed at Village Pond.
   return best?.trip ?? { lakeId: 1, vehicleClass: 1, fuelToBuy: 0 };
 }
 

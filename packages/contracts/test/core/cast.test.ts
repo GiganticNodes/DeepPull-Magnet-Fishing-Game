@@ -218,7 +218,6 @@ void describe('cast', async function () {
 
   void it('shares Quarry Lake: a cell cools down for every player', async function () {
     for (const wallet of [alice, bob]) {
-      await game.write.grantPermit([wallet.account.address, 4]);
       await game.write.travel([4, 1], { account: wallet.account });
     }
     await networkHelpers.time.increase(600);

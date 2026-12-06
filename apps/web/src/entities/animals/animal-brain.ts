@@ -158,7 +158,7 @@ function startWalk(state: AnimalState, traits: SpeciesTraits, input: BrainInput)
 
 /**
  * Picks a flight away from the threat (turned aside by `swerve` radians when the way straight
- * away is blocked), bent toward home when it strays far.
+ * away is blocked), bent toward home when it strays far (unless `homeward` is false).
  */
 function startFlight(
   state: AnimalState,
@@ -167,6 +167,7 @@ function startFlight(
   swerve = 0,
   speed = traits.fleeSpeed,
   meters = traits.fleeMeters,
+  homeward = true,
 ): void {
   const away = Math.atan2(state.x - threat.x, state.z - threat.z) + swerve;
   let dx = Math.sin(away);
@@ -175,7 +176,7 @@ function startFlight(
   const homeX = state.homeX - state.x;
   const homeZ = state.homeZ - state.z;
   const fromHome = Math.hypot(homeX, homeZ);
-  if (fromHome > state.radius) {
+  if (homeward && fromHome > state.radius) {
     const bend = Math.min(1, (fromHome - state.radius) / state.radius);
     dx = dx * (1 - bend) + (homeX / fromHome) * bend;
     dz = dz * (1 - bend) + (homeZ / fromHome) * bend;
@@ -316,6 +317,51 @@ export function dodgeAnimal(
   state.panic = PANIC_SECONDS;
   if (state.startle <= 0) state.startle = STARTLE_SECONDS;
   return true;
+}
+
+/** A limping animal runs at this share of its flight speed. */
+export const LIMP_SHARE = 0.45;
+/** After a knock it flees undisturbed this long, seconds. */
+export const KNOCKED_PANIC_SECONDS = 5;
+/** The ways a knocked animal tries to run, radians off straight away from the vehicle. */
+const BOLT_SWERVES: readonly number[] = [0, 0.7, -0.7, 1.4, -1.4, Math.PI];
+/** It runs a way whose ground holds this far along it, meters. */
+const BOLT_CHECK_METERS = 1;
+
+/**
+ * Sends an animal that just got up from a knock (`systems/wildlife/animal-knock.ts`) away from
+ * the vehicle at (`fromX`, `fromZ`): at its full flight speed, or limping at `LIMP_SHARE` of it
+ * (never slower than a brisk walk), for `KNOCKED_PANIC_SECONDS` undisturbed, then it calms down
+ * as after any flight. An animal that never moves only stands up.
+ */
+export function boltAfterKnock(
+  state: AnimalState,
+  traits: SpeciesTraits,
+  fromX: number,
+  fromZ: number,
+  limp: boolean,
+  ground?: GroundProbe,
+): void {
+  state.startle = 0;
+  const speed = Math.max(traits.fleeSpeed, traits.bumpSpeed);
+  if (speed <= 0 || traits.walkSpeed <= 0) {
+    state.mode = 'idle';
+    state.timer = traits.idleSeconds[0];
+    state.panic = 0;
+    return;
+  }
+  const pace = limp ? Math.max(traits.walkSpeed * 1.3, speed * LIMP_SHARE) : speed;
+  // Straight away from the vehicle (its walks bring it home later), or aside where that is
+  // blocked: the first way whose first meter is ground.
+  const meters = Math.max(traits.fleeMeters, 6);
+  for (const swerve of BOLT_SWERVES) {
+    startFlight(state, traits, { x: fromX, z: fromZ }, swerve, pace, meters, false);
+    const length = Math.hypot(state.targetX - state.x, state.targetZ - state.z);
+    const stepX = state.x + ((state.targetX - state.x) / length) * BOLT_CHECK_METERS;
+    const stepZ = state.z + ((state.targetZ - state.z) / length) * BOLT_CHECK_METERS;
+    if (ground === undefined || ground(stepX, stepZ) !== undefined) break;
+  }
+  state.panic = KNOCKED_PANIC_SECONDS;
 }
 
 /** How high the animal is in its startle hop now, in meters: an arc over `STARTLE_SECONDS`. */

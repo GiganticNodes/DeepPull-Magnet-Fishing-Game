@@ -6,11 +6,8 @@ import {
   HAZARDS,
   LAKES,
   SHOP_ITEMS,
-  SKU_FAMILY,
   TOOL_CLASSES,
   lakeLocationSlug,
-  shopItemBySku,
-  permitSku,
 } from '@deeppull/game-data';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -61,31 +58,21 @@ describe('UI thumbnails', () => {
     }
   });
 
-  it('has a picture for everything the counters sell except the sticker designs', () => {
+  it('has a picture for everything the counters sell', () => {
     for (const item of SHOP_ITEMS) {
-      const sticker = COSMETICS.find(
-        (cosmetic) => item.family === SKU_FAMILY.cosmetic && cosmetic.id === item.index,
-      )?.category;
-      if (sticker === 'sticker') {
-        expect(shopItemThumbnail(item), item.label).toBeUndefined();
-      } else {
-        expect(shopItemThumbnail(item), item.label).toBeDefined();
-      }
+      expect(shopItemThumbnail(item), item.label).toBeDefined();
     }
   });
 
-  it('shows a permit as its lake', () => {
-    expect(shopItemThumbnail(shopItemBySku(permitSku(3)))).toEqual(lakeThumbnail(3));
-  });
-
-  it('shows cosmetics by their own model, finish, or skin', () => {
+  it('shows cosmetics by their own model, finish, skin, or sticker design', () => {
     for (const cosmetic of COSMETICS) {
-      const picture = cosmeticThumbnail(cosmetic);
-      if (cosmetic.category === 'sticker') expect(picture, cosmetic.name).toBeUndefined();
-      else expect(picture, cosmetic.name).toBeDefined();
+      expect(cosmeticThumbnail(cosmetic), cosmetic.name).toBeDefined();
     }
+    const stickers = COSMETICS.filter((cosmetic) => cosmetic.category === 'sticker');
+    expect(new Set(stickers.map((cosmetic) => cosmeticThumbnail(cosmetic)?.src)).size).toBe(8);
     const metallic = COSMETICS.filter((cosmetic) => cosmetic.name.startsWith('Metallic paint'));
-    expect(new Set(metallic.map((cosmetic) => cosmeticThumbnail(cosmetic)?.src)).size).toBe(1);
+    // One picture per vehicle: the finish on the vehicle it is sold for.
+    expect(new Set(metallic.map((cosmetic) => cosmeticThumbnail(cosmetic)?.src)).size).toBe(4);
   });
 
   it('has a picture for every species with a model', () => {

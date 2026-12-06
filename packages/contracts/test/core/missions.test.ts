@@ -96,7 +96,6 @@ void describe('daily missions', async function () {
       'MissionNotComplete',
       [1, 2],
     );
-    await game.write.grantPermit([player, 2]);
     await travel(2);
     await castEmpty(2, [0]);
     await claim(day, 1);

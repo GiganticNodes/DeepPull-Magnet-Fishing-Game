@@ -66,8 +66,6 @@ export function isOwned(player: PlayerFacts, sku: number): boolean {
       return (player.magnetLevel[index - 1] ?? 0) > 0;
     case SKU_FAMILY.cable:
       return player.cableLevel >= index;
-    case SKU_FAMILY.permit:
-      return (player.lakePermits & (1 << (index - 1))) !== 0;
     case SKU_FAMILY.detector:
       return player.detectorLevel >= index;
     default:

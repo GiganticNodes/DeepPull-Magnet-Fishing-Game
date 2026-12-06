@@ -13,11 +13,14 @@ import { linearOf, type Rgb } from './colors.ts';
 import { ROAD_COLORS } from './palette.ts';
 import {
   EDGE_LINE_METERS,
+  OFF_LANE_ACROSS,
+  ROAD_DETAIL_CODES,
   ROAD_EDGES,
   ROAD_LIFT,
   ROAD_SHOULDERS,
   centerDashes,
   roadSections,
+  type RoadDetail,
   type RoadMesh,
   type RoadPaint,
   type RoadPaintPlan,
@@ -61,6 +64,17 @@ export const WAY_COLORS: Readonly<Record<LotPaving['kind'], Rgb>> = {
   path: linearColor(LOT_PAVING_COLORS.path),
   forecourt: linearColor(LOT_PAVING_COLORS.forecourt),
   farmyard: linearColor(LOT_PAVING_COLORS.farmyard),
+};
+/**
+ * The scanned detail the road shoulder draws where each kind of way in crosses it (bug 117): the
+ * paved ways the fine asphalt aggregate (a concrete forecourt is as smooth), the footpaths the
+ * gravel, the farmyards the soil.
+ */
+export const WAY_DETAILS: Readonly<Record<LotPaving['kind'], RoadDetail>> = {
+  driveway: 'asphalt',
+  path: 'gravel',
+  forecourt: 'asphalt',
+  farmyard: 'soil',
 };
 /** Where two ways overlap, the upper layer shows (`ground-layers.ts`): the paving over the ways. */
 const WAY_LAYER: Readonly<Record<LotPaving['kind'], number>> = {
@@ -437,7 +451,12 @@ export function wayMouths(
       if (way !== current) {
         const at = change(previous, meters, current);
         if (current !== undefined) {
-          mouths[side].push({ from: start, to: at, color: WAY_COLORS[current.kind] });
+          mouths[side].push({
+            from: start,
+            to: at,
+            color: WAY_COLORS[current.kind],
+            detail: WAY_DETAILS[current.kind],
+          });
         }
         current = way;
         start = at;
@@ -446,7 +465,12 @@ export function wayMouths(
       if (meters >= length) break;
     }
     if (current !== undefined) {
-      mouths[side].push({ from: start, to: length, color: WAY_COLORS[current.kind] });
+      mouths[side].push({
+        from: start,
+        to: length,
+        color: WAY_COLORS[current.kind],
+        detail: WAY_DETAILS[current.kind],
+      });
     }
   }
   return mouths;
@@ -537,6 +561,7 @@ export function buildCornerMesh(
   const positions: number[] = [];
   const colors: number[] = [];
   const normals: number[] = [];
+  const surfaces: number[] = [];
   const lift = (point: Place) => ({
     x: point.x,
     y: Math.max(roadSurfaceHeight(point.x, point.z), ROAD_LIFT) + CORNER_LIFT,
@@ -560,10 +585,13 @@ export function buildCornerMesh(
     const ny = e1.z * e2.x - e1.x * e2.z;
     const nz = e1.x * e2.y - e1.y * e2.x;
     const length = Math.hypot(nx, ny, nz) || 1;
+    // Asphalt off every lane, painted on the curved line.
+    const paint = color === LINEAR_LINE ? 1 : 0;
     for (const v of [p, b, c]) {
       positions.push(v.x, v.y, v.z);
       colors.push(color[0], color[1], color[2]);
       normals.push(nx / length, ny / length, nz / length);
+      surfaces.push(ROAD_DETAIL_CODES.asphalt, OFF_LANE_ACROSS, 0, paint);
     }
   };
   for (const corner of corners) {
@@ -635,5 +663,6 @@ export function buildCornerMesh(
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     colors: Float32Array.from(colors),
+    surface: Float32Array.from(surfaces),
   };
 }

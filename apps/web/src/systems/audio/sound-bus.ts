@@ -8,10 +8,15 @@ import { CLEAR_DAY, type OutdoorConditions } from './soundscape.ts';
  * of the landing bundle may call it.
  */
 
-/** How one asked-for sound plays: its loudness, 0 to 1, and a delay in seconds. */
+/**
+ * How one asked-for sound plays: its loudness, 0 to 1, a delay in seconds, and optionally where
+ * in the world it sounds (meters) with the distance up to which it plays at full level.
+ */
 export interface SoundRequestOptions {
   readonly gain?: number;
   readonly delay?: number;
+  readonly at?: { readonly x: number; readonly y: number; readonly z: number };
+  readonly refDistance?: number;
 }
 
 type SoundListener = (id: SoundSlotId, options: SoundRequestOptions) => void;

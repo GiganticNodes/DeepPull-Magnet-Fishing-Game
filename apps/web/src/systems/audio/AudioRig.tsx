@@ -30,7 +30,7 @@ import { createAudioEngine, type AudioEngine } from './engine.ts';
 import { FishingAudio, type FishingPlaces } from './fishing-sounds.ts';
 import { FootstepSounds, type FootInput, type FootShot } from './footstep-sounds.ts';
 import { heardArea } from './heard-place.ts';
-import { liveLoopCount, liveLoops } from './loop-voice.ts';
+import { hushLiveLoops, liveLoopCount, liveLoops } from './loop-voice.ts';
 import { NatureAudio, type NatureInput } from './nature-sounds.ts';
 import { BuildingOcclusion } from './occlusion.ts';
 import { outdoorConditions } from './sound-bus.ts';
@@ -234,6 +234,14 @@ const UNDER_BRIDGE_METERS = 7;
 const ROOM_SECONDS = 0.25;
 /** How fast the measured audio time follows each frame (an exponential average). */
 const COST_SMOOTHING = 0.05;
+/**
+ * Seconds without a world frame after which the world's loops fall silent: the world stopped
+ * drawing (the museum pauses it, a panel or a Suspense boundary hides it), so nothing steers
+ * the engine, the traffic, or the beds, which would otherwise hold their last level.
+ */
+export const STALL_SECONDS = 0.3;
+/** Milliseconds between two looks for a stall. */
+const STALL_CHECK_MS = 150;
 
 /** The bridge's span as a segment on the ground, once. */
 function bridgeSegment(): readonly [number, number, number, number] | undefined {
@@ -334,7 +342,19 @@ interface DynamicRig {
  */
 function DynamicSounds({ session }: { readonly session: AudioSession }) {
   const rig = useRef<DynamicRig | undefined>(undefined);
+  const lastFrameAt = useRef(performance.now());
   const [s] = useState(createScratch);
+
+  // The loops go quiet while the world draws no frames, and come back with the next frame.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const stalled = (performance.now() - lastFrameAt.current) / 1_000;
+      if (stalled >= STALL_SECONDS) hushLiveLoops(STALL_CHECK_MS / 1_000);
+    }, STALL_CHECK_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const { engine, listener } = session;
@@ -374,6 +394,7 @@ function DynamicSounds({ session }: { readonly session: AudioSession }) {
     const sounds = rig.current;
     if (sounds === undefined) return;
     const started = performance.now();
+    lastFrameAt.current = started;
     const dt = Math.max(0, Math.min(0.1, delta));
     const now = started / 1_000;
     const world = useWorldStore.getState();

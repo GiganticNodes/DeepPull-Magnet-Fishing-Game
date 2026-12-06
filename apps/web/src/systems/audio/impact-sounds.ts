@@ -48,6 +48,8 @@ export function impactSlot(material: ImpactMaterial, heavy: boolean): SoundSlotI
     case 'metal':
     case 'car':
       return heavy ? 'impact-metal-heavy' : 'impact-metal-light';
+    case 'post':
+      return 'vehicle-hit-post';
     case 'wood':
       return heavy ? 'vehicle-hit-fence' : 'impact-wood';
     case 'glass':
@@ -91,6 +93,10 @@ export function impactSounds(
     sounds.push({ id: 'vehicle-hit-car', options: { gain: gain * 0.8, delay: 0.02 } });
   }
   const hard = material === 'car' || material === 'metal' || metCar;
+  // A post bends and rings under a heavy hit: its metal layers under its own knock.
+  if (material === 'post' && heavy) {
+    sounds.push({ id: 'impact-metal-light', options: { gain: gain * 0.6, delay: 0.03 } });
+  }
   if (hard && speed >= GLASS_SPEED) {
     sounds.push({ id: 'impact-glass', options: { gain: gain * 0.7, delay: 0.04 } });
   }
@@ -107,6 +113,7 @@ export function impactSounds(
 export function scrapeSlot(material: ImpactMaterial): SoundSlotId | undefined {
   switch (material) {
     case 'metal':
+    case 'post':
     case 'car':
     case 'stone':
     case 'glass':

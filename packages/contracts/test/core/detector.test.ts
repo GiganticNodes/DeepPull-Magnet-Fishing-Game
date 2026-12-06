@@ -199,7 +199,6 @@ void describe('metal detector', async function () {
   void it('reads the common lakebed of Quarry Lake', async function () {
     await game.write.travel([0, 1], { account: aliceKey.account });
     await arrive();
-    await game.write.grantPermit([player, 4]);
     await game.write.travel([4, 1], { account: aliceKey.account });
     await arrive();
     await game.write.setCellRoll([zeroAddress, 4, 0, 65_535]);

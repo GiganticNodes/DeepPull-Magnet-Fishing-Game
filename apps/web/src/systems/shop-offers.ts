@@ -24,8 +24,6 @@ export interface Shopper {
   /** Fuel units per vehicle. */
   readonly fuel: readonly number[];
   readonly cableLevel: number;
-  /** Bit mask of lake permits: lake 1 is bit 0. */
-  readonly lakePermits: number;
   readonly detectorLevel: number;
   readonly bombKit: boolean;
   /** Bit mask of owned cosmetics by cosmetic id. */
@@ -73,8 +71,6 @@ export function offerState(shopper: Shopper, item: ShopItem): OfferState {
       return at(shopper.magnetLevel, index - 2) !== 0 ? 'available' : 'locked';
     case SKU_FAMILY.cable:
       return ladder(shopper.cableLevel, index);
-    case SKU_FAMILY.permit:
-      return (shopper.lakePermits & (1 << (index - 1))) === 0 ? 'available' : 'owned';
     case SKU_FAMILY.cargo: {
       const slot = Math.floor(index / LEVEL_SLOTS);
       if (at(shopper.magnetLevel, slot) === 0) return 'locked';

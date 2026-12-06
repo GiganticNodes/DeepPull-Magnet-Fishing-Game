@@ -13,7 +13,7 @@ import type { TravelPost } from './travel-posts.ts';
  *   places, is a move of the player and the vehicle only: the screen fades, the player stands at
  *   the post, and the world shows once the destination has loaded. Nothing is sent.
  * - A post of another place sends the normal `travel` transaction first, with every rule of the
- *   contract (permit, vehicle, fuel, CLAUDE.md section 7 rule 13). The player is moved only once
+ *   contract (vehicle, fuel, CLAUDE.md section 7 rule 13). The player is moved only once
  *   it is mined, and the world shows only once the chain time has passed the `arrivalTime` the
  *   contract stored ("Travelling... N s") and the world shows the arrival. The client never
  *   sets the location, and the minimum travel time is never shortened.
@@ -134,8 +134,6 @@ export function fastTravelBlockedLine(reason: FastTravelBlock, vehicleName: stri
       return 'A trip is under way.';
     case 'ended':
       return 'The season is over: no trip can start.';
-    case 'permit':
-      return 'Needs the lake permit.';
     case 'vehicle':
       return `Closed to the ${vehicleName}.`;
     case 'fuel':

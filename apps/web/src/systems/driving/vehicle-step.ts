@@ -51,6 +51,15 @@ import { inWater, waterDrive } from './water-drag.ts';
 import { foliageVehicleDrive } from '../foliage/foliage-slow.ts';
 import { takeVehiclePlacement } from './placement-request.ts';
 import {
+  createGroundMemory,
+  fallRecovery,
+  forgetGround,
+  noteGround,
+  restingHeight,
+  type GroundMemory,
+  type GroundReading,
+} from './fall-recovery.ts';
+import {
   bodyModeOf,
   drivePhase,
   followerMeters,
@@ -112,6 +121,8 @@ export interface VehicleMachine {
   drivetrain: Drivetrain;
   /** The driver's foot and the gearbox's direction: brake, stop, then reverse (`drive-intent.ts`). */
   intent: DriveIntent;
+  /** The last firm ground, where a fall through the world goes back to (`fall-recovery.ts`). */
+  ground: GroundMemory;
 }
 
 export function createVehicleMachine(rescues: number): VehicleMachine {
@@ -129,6 +140,7 @@ export function createVehicleMachine(rescues: number): VehicleMachine {
     stalled: false,
     drivetrain: createDrivetrain(),
     intent: createDriveIntent(),
+    ground: createGroundMemory(),
   };
 }
 
@@ -195,6 +207,7 @@ function teleport(context: VehicleStep, pose: GroundPose): void {
   machine.settle = SETTLE_STEPS;
   machine.steering = 0;
   machine.anchor = undefined;
+  forgetGround(machine.ground);
 }
 
 /** Moves a kinematic vehicle to a pose by the end of this step. */
@@ -207,10 +220,15 @@ function glide(context: VehicleStep, pose: GroundPose): void {
   context.machine.pose = pose;
 }
 
-/** Where the vehicle stands, level. */
+/** Where the vehicle stands, level, at the height of the ground it really stands on. */
 function levelPose(chassis: RapierRigidBody): GroundPose {
   const position = chassis.translation();
-  return onGround({ x: position.x, z: position.z, heading: headingOfRotation(chassis.rotation()) });
+  const pose = onGround({
+    x: position.x,
+    z: position.z,
+    heading: headingOfRotation(chassis.rotation()),
+  });
+  return { ...pose, y: restingHeight(position.y, pose.y) };
 }
 
 function switchBody(context: VehicleStep, from: BodyMode | undefined, to: BodyMode): void {
@@ -318,7 +336,8 @@ function steer(context: VehicleStep): number {
   const pedals = intentCommand(spec, machine.intent, input, speed, step, drivetrain);
   const driven = inWater(pedals, spec, held, step);
   // Space at the wheel holds the brakes on (`space-key.ts`); boarding keeps the vehicle still.
-  const command = !isBoarding() && isHeld('throw') ? withBrakesHeld(spec, driven, step) : driven;
+  const handbrake = !isBoarding() && isHeld('throw');
+  const command = handbrake ? withBrakesHeld(spec, driven, step) : driven;
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
@@ -331,6 +350,7 @@ function steer(context: VehicleStep): number {
     machine.intent.mode === 'drive' ? throttle : 0,
     machine.intent.pressure,
     step,
+    handbrake,
   );
   return speed;
 }
@@ -349,6 +369,32 @@ function readDrive(
   vehicleTelemetry.engineForce = engineForce * wheels;
   vehicleTelemetry.revs = Math.min(1, Math.abs(speed) / Math.max(0.1, end));
   vehicleTelemetry.tireGrip = tireGripUsed(controller, wheels, step);
+}
+
+/** What this step tells about the ground under the vehicle, for its fall recovery. */
+function groundReading(
+  context: VehicleStep,
+  position: { readonly x: number; readonly y: number; readonly z: number },
+  heading: number,
+): GroundReading {
+  const { controller, chassis, spec } = context;
+  const wheels = wheelPlacements(spec).length;
+  let allWheelsDown = controller !== undefined;
+  for (let index = 0; allWheelsDown && index < wheels; index += 1) {
+    if (controller?.wheelIsInContact(index) !== true) allWheelsDown = false;
+  }
+  const rotation = chassis.rotation();
+  const water = waterSurfaceAt(useLocationStore.getState().loaded, position.x, position.z);
+  return {
+    x: position.x,
+    y: position.y,
+    z: position.z,
+    heading,
+    allWheelsDown,
+    slope: slopeOfRotation(rotation),
+    upright: uprightOfRotation(rotation),
+    inWater: water !== undefined && water.level > position.y,
+  };
 }
 
 /** Tells the world where the vehicle is, and whether it reached its destination. */
@@ -381,10 +427,14 @@ function report(context: VehicleStep, phase: DrivePhase, speed: number): void {
   if (machine.bodyMode === 'drive') {
     machine.pose = onGround({ x: position.x, z: position.z, heading });
     if (position.y < groundHeight(position.x, position.z) - FALL_METERS) {
-      teleport(
-        context,
+      // Back onto the last firm ground near the fall; the parking place or the route only as
+      // the last resort (bug 109: a fall used to send the vehicle back to where it was parked).
+      const back = fallRecovery(machine.ground, context.now, () =>
         rescuePlacement(phase, position, context.chainNow, context.spec, TOW_TRUCK),
       );
+      teleport(context, back);
+    } else {
+      noteGround(machine.ground, groundReading(context, position, heading), context.now);
     }
   }
   if (reachesDestination(phase, position)) useWorldStore.getState().reachDestination();

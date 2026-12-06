@@ -51,10 +51,39 @@ export interface RoadSpan {
   readonly to: number;
 }
 
+/**
+ * The scanned surface a strip of the road draws its detail from (bug 117, the road material in
+ * `scenes/world/road-material.ts`): the worn asphalt of the carriageway and its paint, the gravel
+ * of the shoulders, the soil of the forest track, or the plain planks of the old bridge.
+ */
+export type RoadDetail = 'asphalt' | 'gravel' | 'soil' | 'plank';
+
+/**
+ * The code of each detail in `RoadMesh.surface`. An apron blends the codes of neighbours along
+ * its breakup (asphalt to gravel to soil), so the order is the order of that path.
+ */
+export const ROAD_DETAIL_CODES: Readonly<Record<RoadDetail, number>> = {
+  asphalt: 0,
+  gravel: 1,
+  soil: 2,
+  plank: 3,
+};
+
+/** Floats per vertex of `RoadMesh.surface`: detail code, across, along, paint. */
+export const ROAD_SURFACE_STRIDE = 4;
+
+/**
+ * The `across` of a vertex that lies off every lane (a junction's corner piece): far past any
+ * road's edge, so no lane wear, edge crack, or patch reaches it.
+ */
+export const OFF_LANE_ACROSS = 99;
+
 /** A stretch of a road's shoulder drawn in another surface's color, in road meters. */
 export interface ShoulderSpan extends RoadSpan {
   /** Linear color of the surface. */
   readonly color: Rgb;
+  /** The scanned detail of the surface; gravel when left out. */
+  readonly detail?: RoadDetail;
 }
 
 /**
@@ -190,6 +219,20 @@ export interface RoadMesh {
   readonly normals: Float32Array;
   /** Linear colors per vertex. */
   readonly colors: Float32Array;
+  /**
+   * What the textured road material reads per vertex (`ROAD_SURFACE_STRIDE` floats): the code
+   * of its detail (`ROAD_DETAIL_CODES`, a blend of two neighbours on an apron), its offset
+   * across the road from the center line in meters (to the right facing the lake), its road
+   * meters along the road, and its share of paint (0 to 1).
+   */
+  readonly surface: Float32Array;
+}
+
+/** The detail and paint of one strip of a cross section. */
+export interface StripSurface {
+  readonly detail: RoadDetail;
+  /** 1 on a painted line, 0 elsewhere. */
+  readonly paint: number;
 }
 
 const LINEAR: Readonly<Record<keyof typeof ROAD_COLORS, Rgb>> = Object.fromEntries(
@@ -246,6 +289,57 @@ function stripColor(
   if (strip === 'mark') return LINEAR.asphalt;
   if (strip === 'plank' && segment % 2 === 1) return LINEAR.plankEdge;
   return LINEAR[strip];
+}
+
+/**
+ * The detail and paint of strip `edge` of a piece of road around `meters`, as `stripColor` paints
+ * it: the asphalt's lane, its lines, and the plain asphalt of a crossing draw the asphalt scan
+ * (painted where the plan paints); the shoulder draws gravel, or the surface of a way in that
+ * crosses it; the track draws soil; the deck its planks.
+ */
+export function stripSurface(
+  edge: number,
+  surface: RoadSurface,
+  paint: RoadPaint,
+  meters: number,
+): StripSurface {
+  if (surface === 'track') return { detail: 'soil', paint: 0 };
+  if (surface === 'deck') return { detail: 'plank', paint: 0 };
+  const side = edge < 3 ? 'left' : 'right';
+  switch (edge) {
+    case 0:
+    case 6: {
+      if (inSpans(paint.paved[side], meters)) return { detail: 'asphalt', paint: 0 };
+      const way = paint.shoulder[side].find((span) => meters >= span.from && meters < span.to);
+      return { detail: way === undefined ? 'gravel' : (way.detail ?? 'gravel'), paint: 0 };
+    }
+    case 1:
+    case 5: {
+      const line = inSpans(paint.edge[side], meters) && !inSpans(paint.paved[side], meters);
+      return { detail: 'asphalt', paint: line ? 1 : 0 };
+    }
+    case 2:
+    case 4:
+      return { detail: 'asphalt', paint: inSpans(paint.stop[side], meters) ? 1 : 0 };
+    default:
+      return { detail: 'asphalt', paint: inSpans(paint.center, meters) ? 1 : 0 };
+  }
+}
+
+/**
+ * The offset of every edge of a cross section across the road, from the middle of its outer
+ * edges (every profile is symmetric), to the right: the edges of a cut or blended section too.
+ */
+export function sectionAcross(section: readonly SectionEdge[]): number[] {
+  const left = section[0];
+  const right = section.at(-1);
+  if (left === undefined || right === undefined) return section.map(() => 0);
+  const cx = (left.x + right.x) / 2;
+  const cz = (left.z + right.z) / 2;
+  const length = Math.hypot(right.x - left.x, right.z - left.z) || 1;
+  const ux = (right.x - left.x) / length;
+  const uz = (right.z - left.z) / length;
+  return section.map((edge) => (edge.x - cx) * ux + (edge.z - cz) * uz);
 }
 
 /** Every road meter where the paint of a road starts or stops, sorted. */
@@ -410,10 +504,18 @@ export function buildRoadMesh(
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
+  const surfaces: number[] = [];
 
-  const vertex = (x: number, y: number, z: number, color: Rgb) => {
-    positions.push(x, y, z);
+  const vertex = (
+    v: SectionEdge,
+    color: Rgb,
+    strip: StripSurface,
+    across: number,
+    along: number,
+  ) => {
+    positions.push(v.x, v.y, v.z);
     colors.push(color[0], color[1], color[2]);
+    surfaces.push(ROAD_DETAIL_CODES[strip.detail], across, along, strip.paint);
   };
 
   for (const lakeId of lakeIds) {
@@ -455,6 +557,8 @@ export function buildRoadMesh(
               ? end
               : lerpSection(start, end, length > 0 ? (partTo - from) / length : 1);
           const meters = (partFrom + partTo) / 2;
+          const acrossFirst = sectionAcross(first);
+          const acrossLast = sectionAcross(last);
           for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
             const a = first[edge];
             const a1 = first[edge + 1];
@@ -466,13 +570,15 @@ export function buildRoadMesh(
             }
             if (strip === undefined) continue;
             const color = stripColor(strip, edge, surface, plan, meters, index);
+            const look = stripSurface(edge, surface, plan, meters);
+            const across = (section: number[], at: number) => section[at] ?? 0;
             // Counter clockwise seen from above: (a, a1, b) and (a1, b1, b).
-            vertex(a.x, a.y, a.z, color);
-            vertex(a1.x, a1.y, a1.z, color);
-            vertex(b.x, b.y, b.z, color);
-            vertex(a1.x, a1.y, a1.z, color);
-            vertex(b1.x, b1.y, b1.z, color);
-            vertex(b.x, b.y, b.z, color);
+            vertex(a, color, look, across(acrossFirst, edge), partFrom);
+            vertex(a1, color, look, across(acrossFirst, edge + 1), partFrom);
+            vertex(b, color, look, across(acrossLast, edge), partTo);
+            vertex(a1, color, look, across(acrossFirst, edge + 1), partFrom);
+            vertex(b1, color, look, across(acrossLast, edge + 1), partTo);
+            vertex(b, color, look, across(acrossLast, edge), partTo);
           }
         }
       }
@@ -503,5 +609,6 @@ export function buildRoadMesh(
     positions: Float32Array.from(positions),
     normals: Float32Array.from(normals),
     colors: Float32Array.from(colors),
+    surface: Float32Array.from(surfaces),
   };
 }

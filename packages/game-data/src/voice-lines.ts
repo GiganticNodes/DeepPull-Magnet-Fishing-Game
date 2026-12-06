@@ -28,6 +28,13 @@ const SPEAKER_PREFIX: Readonly<Record<CharacterId, string>> = {
   angler: 'ang',
 };
 
+/**
+ * Ids of lines that were cut from the dialogue. They are never given to another line, so an old
+ * recording can never play under a new subtitle. `vo-mer-idle-3` spoke about lake permits, retired
+ * with them (ADR 0014).
+ */
+export const RETIRED_VOICE_IDS: ReadonlySet<string> = new Set(['vo-mer-idle-3']);
+
 /** The family names in voice ids (`bombKit` becomes `bomb-kit`). */
 function kebab(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
@@ -43,14 +50,20 @@ export interface VoiceLine {
 
 function build(): readonly VoiceLine[] {
   const lines: VoiceLine[] = [];
+  const id = (speaker: CharacterId, suffix: string): string =>
+    `vo-${SPEAKER_PREFIX[speaker]}-${suffix}`;
   const add = (speaker: CharacterId, suffix: string, text: string): void => {
-    lines.push({ id: `vo-${SPEAKER_PREFIX[speaker]}-${suffix}`, speaker, text });
+    lines.push({ id: id(speaker, suffix), speaker, text });
   };
   const common = (speaker: CharacterId, greeting: string, idle: readonly string[]): void => {
     add(speaker, 'greeting', greeting);
-    idle.forEach((text, index) => {
-      add(speaker, `idle-${index + 1}`, text);
-    });
+    // Idle lines are numbered in order, skipping the numbers of retired lines.
+    let number = 0;
+    for (const text of idle) {
+      do number += 1;
+      while (RETIRED_VOICE_IDS.has(id(speaker, `idle-${number}`)));
+      add(speaker, `idle-${number}`, text);
+    }
   };
 
   const { merchant, mechanic, fuelAttendant, curator, streetVendor, kid, angler } = DIALOGUE;

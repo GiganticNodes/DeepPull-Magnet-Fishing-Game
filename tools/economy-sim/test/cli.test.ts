@@ -35,7 +35,7 @@ function failure(...args: string[]): Failure {
 }
 
 describe('economy simulator CLI', () => {
-  it('prints the 16 steps and the totals', () => {
+  it('prints the 13 steps and the totals', () => {
     const output = runCli('40', '--seed', '3');
     expect(output).toContain('players=40 finished=40');
     expect(output).toContain('Rope magnet level 2');

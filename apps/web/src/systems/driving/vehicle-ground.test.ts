@@ -15,7 +15,9 @@ import {
 import { LOCATION_SEAM_METERS } from '../player/walk-bounds.ts';
 import { walkGroundAt } from '../player/walk-location.ts';
 import { VEHICLE_SPECS } from './vehicle-specs.ts';
-import { vehicleLeavesTerrain, vehicleLocationAt } from './vehicle-ground.ts';
+import { vehicleLeavesTerrain, vehicleLocationAt, vehicleOverChannel } from './vehicle-ground.ts';
+import { CHANNEL_APRON_METERS } from '../locations/channel-collider.ts';
+import { channelCorridors } from '../world-layout.ts';
 
 const PUBLIC = path.resolve(import.meta.dirname, '..', '..', '..', 'public');
 
@@ -70,5 +72,29 @@ describe('the ground of a vehicle at a location', () => {
   it('keeps the terrain where no location is mounted', () => {
     const middle = frameToWorld(frame, 0, -20);
     expect(vehicleLeavesTerrain({}, middle, longest / 2)).toBe(false);
+  });
+});
+
+describe('the ground of a vehicle at a channel (bug 109)', () => {
+  const creek = channelCorridors().find((corridor) => corridor.id === 'creek');
+  const reach = Math.max(...Object.values(VEHICLE_SPECS).map((spec) => spec.length)) / 2;
+
+  it('leaves the heightfield out as soon as any part of the vehicle reaches over the creek', () => {
+    expect(creek).toBeDefined();
+    if (creek === undefined) return;
+    // Far along the creek, past the Bridge Creek disc: the placeholder bed, always drawn.
+    const along = creek.halfLength - 100;
+    const bank = creek.toward[1];
+    const over = frameToWorld(creek, along, 0);
+    expect(vehicleOverChannel({}, over, reach)).toBe(true);
+    // The middle on the grass, the front over the bank: its rear wheels stand on the apron.
+    const reaching = frameToWorld(creek, along, bank + reach - 0.5);
+    expect(vehicleOverChannel({}, reaching, reach)).toBe(true);
+    expect(vehicleLeavesTerrain({}, reaching, reach)).toBe(true);
+    // Clear of the channel and its apron's need.
+    const clear = frameToWorld(creek, along, bank + reach + 1);
+    expect(vehicleOverChannel({}, clear, reach)).toBe(false);
+    // The apron reaches past the farthest wheel of a vehicle that just touches the channel.
+    expect(CHANNEL_APRON_METERS).toBeGreaterThanOrEqual(2 * reach);
   });
 });

@@ -4,7 +4,6 @@ import {
   cableSku,
   detectorSku,
   magnetSku,
-  permitSku,
   vehicleSku,
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
@@ -25,13 +24,13 @@ describe('TARGET_PLANS', () => {
   });
 
   it('follows the main progression up to the heavy truck', () => {
-    expect(TARGET_PLANS.heavyTruck).toEqual(MAIN_PROGRESSION.slice(0, 10));
+    expect(TARGET_PLANS.heavyTruck).toEqual(MAIN_PROGRESSION.slice(0, 8));
     expect(TARGET_PLANS.heavyTruck.at(-1)).toBe(vehicleSku(3));
   });
 
   it('adds the three detector levels after the crane truck', () => {
-    expect(TARGET_PLANS.craneDetector3.slice(0, 14)).toEqual(MAIN_PROGRESSION.slice(0, 14));
-    expect(TARGET_PLANS.craneDetector3.slice(13)).toEqual([
+    expect(TARGET_PLANS.craneDetector3.slice(0, 11)).toEqual(MAIN_PROGRESSION.slice(0, 11));
+    expect(TARGET_PLANS.craneDetector3.slice(10)).toEqual([
       vehicleSku(4),
       detectorSku(1),
       detectorSku(2),
@@ -39,7 +38,7 @@ describe('TARGET_PLANS', () => {
     ]);
   });
 
-  it('costs what PRD 9.2 and 8.9 list', () => {
+  it('costs what PRD 9.2 and 8.9 list (the permit coins moved into the vehicles, ADR 0014)', () => {
     const total = (plan: readonly number[]): number =>
       plan.reduce((sum, sku) => sum + priceOf(sku), 0);
     expect(total(TARGET_PLANS.rope)).toBe(480);
@@ -60,7 +59,6 @@ describe('isOwned', () => {
     const kit = player({
       magnetLevel: [3, 2, 0, 0],
       cableLevel: 2,
-      lakePermits: 0b0101,
       detectorLevel: 1,
     });
     expect(isOwned(kit, magnetSku(1, 3))).toBe(true);
@@ -69,8 +67,8 @@ describe('isOwned', () => {
     expect(isOwned(kit, vehicleSku(3))).toBe(false);
     expect(isOwned(kit, cableSku(2))).toBe(true);
     expect(isOwned(kit, cableSku(3))).toBe(false);
-    expect(isOwned(kit, permitSku(3))).toBe(true);
-    expect(isOwned(kit, permitSku(2))).toBe(false);
+    // The retired permit family 4 is never owned (ADR 0014).
+    expect(isOwned(kit, 4 * 256 + 3)).toBe(false);
     expect(isOwned(kit, detectorSku(1))).toBe(true);
     expect(isOwned(kit, detectorSku(2))).toBe(false);
     expect(isOwned(kit, BOMB_KIT_SKU)).toBe(false);

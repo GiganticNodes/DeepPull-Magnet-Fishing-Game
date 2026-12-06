@@ -1,8 +1,5 @@
 import { Color, StandardMaterial, type ContainerResource } from 'playcanvas';
 
-import { SharedMaterial } from '../../engine/scene/shared-material.ts';
-import { VERTEX_COLOR_MATERIAL } from '../shared/materials.ts';
-
 /**
  * Wet ground in the rain (PRD 5.3): the roads, the paving, and the ground darken and shine as
  * the rain soaks them, and dry slowly after it (`stepWetness`). Materials of those surfaces are
@@ -132,16 +129,3 @@ export function registerWetModel(model: ContainerResource, kind: WetKind = 'grou
     for (const release of releases) release();
   };
 }
-
-/**
- * The vertex colored material of the paving (the town square and its paths, the slabs of the
- * roadside lots): a copy of the placeholder material that gets wet, made dry from a material
- * that never does. It lives as long as its graphics device.
- */
-export const WET_PAVING_MATERIAL = new SharedMaterial('wet-paving', (device) => {
-  const material = VERTEX_COLOR_MATERIAL.get(device).clone();
-  material.name = 'wet-paving';
-  material.update();
-  registerWetSurface(material, 'paving');
-  return material;
-});

@@ -29,7 +29,8 @@ const KEY_WORDS: readonly (readonly [RegExp, ImpactMaterial])[] = [
   [/tree|broadleaf|conifer|palm|trunk|pine|oak/, 'tree'],
   [/character|angler|merchant|mechanic|curator|vendor|kid|person/, 'body'],
   [/travel-post|signpost|finger|bench|fence/, 'wood'],
-  [/lamp|post|sign|pump|crusher|rail|crane|barrel|bin|pole|car|truck|van|metal|tank/, 'metal'],
+  [/lamp|post|sign|pole|bollard/, 'post'],
+  [/pump|crusher|rail|crane|barrel|bin|car|truck|van|metal|tank/, 'metal'],
   [
     /fence|bench|canoe|jetty|dock|deck|stall|crate|table|travel-post|board|plank|wood|cabin|shed/,
     'wood',
@@ -74,7 +75,7 @@ export function materialOfTraits(traits: ColliderTraits): ImpactMaterial {
   const member = (bit: number): boolean =>
     traits.members !== 0xffff && (traits.members & (1 << bit)) !== 0;
   if (member(COLLISION_GROUP.character)) return 'body';
-  if (shape === CYLINDER) return traits.radius >= TRUNK_RADIUS ? 'tree' : 'metal';
+  if (shape === CYLINDER) return traits.radius >= TRUNK_RADIUS ? 'tree' : 'post';
   if (member(COLLISION_GROUP.thin)) return 'wood';
   return 'stone';
 }

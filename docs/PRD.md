@@ -33,7 +33,7 @@ Version 1.0 had design defects that leaked confidential state, broke the fairnes
 | Seasons | One contract, owner starts seasons | One immutable contract instance per season, 32 player cap |
 | Endgame | None after the last purchase | Museum registry with public, KMS proven finds and first discovery plaques |
 | Judges | Unspecified | Finished showcase season, judge links to pre-progressed wallets |
-| Economy | 45,840 coins main path | 34,280 coins main path, re-simulated with the new rules (median 5 h 00 min) |
+| Economy | 45,840 coins main path | 34,280 coins main path, re-simulated with the new rules (median 4 h 51 min); every location open, equipment is the only gate (ADR 0014) |
 
 ---
 
@@ -143,13 +143,13 @@ A single low poly region of about 3 km by 3 km with streamed terrain chunks. All
 
 | Id | Location | Role | Distance from town | Instance | Tool classes allowed | Access |
 |---|---|---|---|---|---|---|
-| 0 | Town | Merchant, workshop, fuel station, museum, garage, street stall, notice board | 0 | Public | None | Always |
-| 1 | Village Pond | Starter lake, mostly light items | 0.8 km | Private per player | 1, 2, 3 | Free |
-| 2 | Forest Lake | Camping and antique finds | 1.5 km | Private per player | 1, 2 | Permit |
-| 3 | City River | Urban junk, safes, sunken vehicles, dock with crane pad | 1.2 km | Private per player | 1, 2, 3, 4 | Permit |
-| 4 | Quarry Lake | Industrial heavy items, crane pad at the quarry edge | 2.5 km | Shared by all players | 1, 2, 3, 4 | Permit |
+| 0 | Town | Merchant, workshop, fuel station, museum, garage, street stall, notice board | 0 | Public | None | Open |
+| 1 | Village Pond | Starter lake, mostly light items | 0.8 km | Private per player | 1, 2, 3 | Open |
+| 2 | Forest Lake | Camping and antique finds | 1.5 km | Private per player | 1, 2 | Open |
+| 3 | City River | Urban junk, safes, sunken vehicles, dock with crane pad | 1.2 km | Private per player | 1, 2, 3, 4 | Open |
+| 4 | Quarry Lake | Industrial heavy items, crane pad at the quarry edge | 2.5 km | Shared by all players | 1, 2, 3, 4 | Open |
 
-Road rules (enforced on chain by the per lake tool class mask, section 8.3):
+Every location is open from the start; there are no lake permits (ADR 0014). Progression is gated only by equipment: a lake whose objects need a heavier tool yields little, or nothing liftable, until the player owns that tool. Road rules (enforced on chain by the per lake tool class mask, section 8.3):
 - Forest Lake is reached by narrow forest roads: starter car and pickup only.
 - Village Pond is reached over an old weight limited bridge: the crane truck cannot cross.
 - Crane fishing needs a crane pad, which exists only at the City River dock and the Quarry Lake edge.
@@ -184,7 +184,7 @@ Every purchase uses the same contract flow (section 8.8). The split between coun
 
 | Character | Place | Function | Lines of dialogue |
 |---|---|---|---|
-| Merchant | Scrap and antiques shop | Buys cargo, sells lake permits | Greeting, 4 idle lines, reactions to each tier sold, first sale tip |
+| Merchant | Scrap and antiques shop | Buys cargo | Greeting, 4 idle lines, reactions to each tier sold, first sale tip |
 | Mechanic | Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, metal detector, Bomb Disposal Kit, paint, stickers, magnet skins; vehicle selection | Greeting, 4 idle lines, one line per upgrade family |
 | Fuel attendant | Fuel station | Fuel, tow service | Greeting, 3 idle lines, low fuel warning, tow line |
 | Curator | Museum | Registers finds, shows the collection, plaques, and both leaderboards | Greeting, 4 idle lines, first discovery line, set completed line |
@@ -198,14 +198,14 @@ All dialogue lives in `packages/game-data` and is shown with subtitles. Characte
 
 ## 6. Core gameplay loop
 
-1. Connect a wallet on Sepolia and register. One wallet transaction registers the player, authorizes a session key, and funds it; one signature grants the decryption permit. The player receives **50 coins**, the starter car, a **Class 1** rope and magnet, and the Village Pond permit.
+1. Connect a wallet on Sepolia and register. One wallet transaction registers the player, authorizes a session key, and funds it; one signature grants the decryption permit. The player receives **50 coins**, the starter car, and a **Class 1** rope and magnet. Every lake is open from the start (ADR 0014).
 2. In Town, pick a vehicle from the garage and travel to a lake. Travel is an on chain action with a minimum travel time; the drive itself is played in 3D.
 3. At the lake, pick a target cell that the cable reaches and that is off cooldown. Detector signals, known stuck cells, and treasure map cells are shown on the grid from the player's private knowledge.
 4. Cast. The contract generates or reads the cell's encrypted contents and resolves one outcome: **Empty**, **Caught**, **Hazard**, **Cargo Full**, or **Stuck** with a strain level.
 5. The player decrypts the result. Caught items go to the cargo hold of the current vehicle. A stuck item stays in the cell; the strain level tells the player how much stronger the tool must be.
 6. Containers (chests, safes, coin boxes) can be opened in the field. An encrypted random roll decides the contents.
 7. Travel back to Town and sell the cargo. The encrypted coin balance increases.
-8. Buy magnet levels, vehicles, cable, lake permits, cargo upgrades, the metal detector, the Bomb Disposal Kit, fuel, and cosmetics.
+8. Buy magnet levels, vehicles, cable, cargo upgrades, the metal detector, the Bomb Disposal Kit, fuel, and cosmetics.
 9. Return to lift items that were too heavy before, or unlock the next lake. At Quarry Lake, compete with other players for the same cells.
 10. Register the best finds at the museum: a public, KMS proven disclosure that earns museum points and first discovery plaques.
 11. At season end, all scores and all cast records are publicly decryptable, and any cast can be verified on chain.
@@ -233,7 +233,7 @@ All dialogue lives in `packages/game-data` and is shown with subtitles. Characte
 ### 7.2 What is public
 
 - Published odds tables, prices, item catalog, capacities, and all contract code.
-- Registration, session key address, owned vehicles, magnet levels, cable level, lake permits, cargo upgrade levels, detector level, Bomb Disposal Kit, cosmetics, fuel, location, current vehicle.
+- Registration, session key address, owned vehicles, magnet levels, cable level, cargo upgrade levels, detector level, Bomb Disposal Kit, cosmetics, fuel, location, current vehicle.
 - Which lake and cell a player cast at, with which tool, and when. Which cells are on cooldown.
 - That a container open, a sale, a scan, or a map use happened (not what it produced).
 - Museum registrations, museum points, first discovery plaques.
@@ -272,9 +272,9 @@ Client only: driving physics, camera, where exactly the vehicle is parked, anima
 
 ## 8. Game systems
 
-### 8.1 Registration, session key, and permits
+### 8.1 Registration, session key, and decryption permit
 
-- `register(sessionKey, sessionExpiry)` is sent once from the player's wallet and is payable. It creates the player profile: coins = 50 (encrypted), starter car, Class 1 magnet level 1, cable level 1, Village Pond permit, location Town. It authorizes `sessionKey` until `sessionExpiry` (at most 30 days ahead) and forwards the attached Sepolia ETH to it for gas.
+- `register(sessionKey, sessionExpiry)` is sent once from the player's wallet and is payable. It creates the player profile: coins = 50 (encrypted), starter car, Class 1 magnet level 1, cable level 1, location Town. No lake permit exists: every lake is open (ADR 0014). It authorizes `sessionKey` until `sessionExpiry` (at most 30 days ahead) and forwards the attached Sepolia ETH to it for gas.
 - **Session key**: a key pair generated in the browser. It may call every gameplay function on behalf of the player, so play never opens a wallet popup. It can only act inside the game; coins have no value outside it. The wallet can replace or revoke it at any time with `setSession(sessionKey, sessionExpiry)`.
 - **Encrypted handles are always granted to the player's wallet address, never to the session key.** Decryption uses one EIP-712 permit signed by the wallet through the Zama SDK (`useGrantPermit`), covering the game contract address.
 - Registration reverts when 32 players are registered or when the season has ended.
@@ -303,7 +303,7 @@ Location is public state: `location` (Town or a lake), `vehicleClass`, and `arri
 `travel(destination, vehicleClass)`:
 1. The player has arrived at the current location (`block.timestamp >= arrivalTime`) and the destination is different.
 2. The vehicle is owned. It may be changed only when the current location is Town.
-3. If the destination is a lake: the permit is owned and `vehicleClass` is allowed there.
+3. If the destination is a lake: `vehicleClass` is allowed there. No permit is needed (ADR 0014).
 4. `distance = distanceFromTown[current] + distanceFromTown[destination]`.
 5. Fuel is deducted: `distance * fuelPerKm[vehicleClass]`. The call reverts if the tank does not hold enough.
 6. `arrivalTime = block.timestamp + distance * 45 s per km`. Location and vehicle are updated.
@@ -321,7 +321,7 @@ The client sends `travel` when the player sets off; the 3D drive at normal speed
 - Fuel is public. A full Quarry round trip (5 km) costs 50, 150, or 400 coins by vehicle, a few percent of what the trip earns. In the reference simulation a full progression spends about 2,500 coins on fuel.
 - **Towing**: if the tank cannot cover the way back to Town, `towToTown()` brings the vehicle home at twice the minimum travel time and charges the tow fee from the encrypted balance (saturating at zero).
 - **No dead end**: the starter car needs no fuel and casting costs no coins, so a player with an empty wallet can always fish again.
-- **Travel posts** (ADR 0011): seven posts stand in the world (Town square, one on each lake's road, and two road hubs). Walking up to one marks it ("Mark this spot"); marks are kept in the browser per wallet and season, are not confidential, and show on the map and the minimap. "Travel here" on the map moves the player and the vehicle to a marked post behind a dark screen. When the post belongs to another chain location, it sends the normal `travel` transaction above (same fuel, permit, and vehicle rules) and waits until `arrivalTime` ("Travelling... N s"); the client never sets the location. It is refused while fishing, swimming, getting in or out, during a pending transaction or a trip, and while the vehicle moves.
+- **Travel posts** (ADR 0011): seven posts stand in the world (Town square, one on each lake's road, and two road hubs). Walking up to one marks it ("Mark this spot"); marks are kept in the browser per wallet and season, are not confidential, and show on the map and the minimap. "Travel here" on the map moves the player and the vehicle to a marked post behind a dark screen. When the post belongs to another chain location, it sends the normal `travel` transaction above (same fuel and vehicle rules) and waits until `arrivalTime` ("Travelling... N s"); the client never sets the location. It is refused while fishing, swimming, getting in or out, during a pending transaction or a trip, and while the vehicle moves.
 
 ### 8.4 Casting and outcome resolution
 
@@ -452,7 +452,7 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 - Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. The recharge clock starts when a charge is taken from a full detector. Buying or upgrading the detector fills them. A returning player always has scans waiting.
 - A signal describes the cell at scan time. The client marks it stale as soon as a later `Cast` event hits that cell, which in Quarry Lake includes casts by other players.
 - Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
-- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 5% (level 1), 15% (level 2), and 25% (level 3) faster.
+- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 8% (level 1), 16% (level 2), and 25% (level 3) faster.
 
 ### 8.10 Treasure maps
 
@@ -470,7 +470,7 @@ The **Bomb Disposal Kit** (2,500 coins, bought once at the workshop, public) cha
 
 ### 8.12 Quarry Lake: the shared lake
 
-- One lakebed per season instance. Every player with the permit fishes the same cells; a cell's contents, cooldown, and refill are common.
+- One lakebed per season instance. Every player fishes the same cells; a cell's contents, cooldown, and refill are common.
 - What a player learns stays private: their own results, strain readings, and detector signals. Other players only see the public facts: who cast where, with which tool, and when.
 - This creates information play that is impossible on a transparent chain: holding back a known heavy item until the crane is bought, reading a rival's repeated returns to one cell, scanning before others disturb the water, deciding whether a signal is still fresh.
 - Two casts on the same cell in one block: the second reverts on the cooldown check. The client refreshes cooldowns from events and greys the cell out.
@@ -517,7 +517,7 @@ The museum is the public face of a private game and the season's long goal.
 |---|---|---|
 | Curator | Museum points | Public and live during the season |
 | Tycoon | Lifetime earnings from sales | Encrypted during the season, revealed and proven at season end |
-| Progress | Highest vehicle class, magnet levels, permits, casts (ranked in that order, then by earlier registration) | Public and live |
+| Progress | Highest vehicle class, magnet levels, casts (ranked in that order, then by earlier registration) | Public and live |
 
 Ties: Tycoon ties are broken by museum points, then by earlier registration. Curator ties are broken by who reached the score first. Mission rewards add to coins only and never count toward Tycoon.
 
@@ -576,11 +576,13 @@ Visual only, bought through the purchase flow, equipped publicly.
 | Vehicle paint (per vehicle) | Solid color | 1,000 | Mechanic |
 | Vehicle paint (per vehicle) | Metallic | 3,000 | Mechanic |
 | Vehicle paint (per vehicle) | Pattern | 8,000 | Mechanic |
-| Vehicle sticker | Each of 8 designs | 500 | Mechanic |
+| Vehicle sticker | Each of 8 designs: Anchor Ring, Magnet Sparks, Rusty Key, Treasure Chest, Crane Hook, Lake Wave, Cheerful Duck, Gold Star Magnet | 500 | Mechanic |
 | Magnet skin | Rusty Gold | 4,000 | Mechanic |
 | Magnet skin | Neon | 6,000 | Mechanic |
 | Magnet skin | Diamond Plate | 10,000 | Mechanic |
 | Magnet skin | Golden Magnet | 25,000 | Mechanic |
+
+The world draws what the public equipped word holds, on the player's own models. A paint finish is a texture set made for each vehicle (three finishes on four vehicles). A sticker sits on both sides of its vehicle: on the driver's door and the matching panel opposite (on the crane truck, which has no door, on the cab sides). A magnet skin shows on every magnet the player throws, all four tool classes at every level. Other players' vehicles are not drawn, so their cosmetics are never shown.
 
 ### 8.19 Tutorial and onboarding
 
@@ -631,33 +633,30 @@ All numbers live in `packages/game-data`. The economy in this document was tuned
 
 ### 9.2 Main progression (prices and simulated timing)
 
-The player starts with 50 coins and the Village Pond permit.
+The player starts with 50 coins and the starter kit. Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the three lake permits used to cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700, crane truck +2,800), so the path still totals 34,280 coins and keeps about five hours.
 
 | # | Purchase | Price | Median time reached |
 |---|---|---|---|
 | 1 | Class 1 magnet Level 2 | 80 | 5 min |
 | 2 | Class 1 magnet Level 3 | 160 | 13 min |
 | 3 | Cable Level 2 | 240 | 21 min |
-| 4 | Pickup + Winch (Class 2) | 650 | 39 min |
-| 5 | Forest Lake permit | 450 | 49 min |
-| 6 | Class 2 magnet Level 2 | 550 | 1 h 02 min |
-| 7 | City River permit | 700 | 1 h 16 min |
-| 8 | Class 2 magnet Level 3 | 850 | 1 h 29 min |
-| 9 | Cable Level 3 | 1,000 | 1 h 43 min |
-| 10 | Heavy Truck + Winch (Class 3) | 1,800 | 2 h 03 min |
-| 11 | Class 3 magnet Level 2 | 2,200 | 2 h 23 min |
-| 12 | Class 3 magnet Level 3 | 2,600 | 2 h 48 min |
-| 13 | Quarry Lake permit | 2,800 | 3 h 06 min |
-| 14 | Crane Truck (Class 4) | 4,800 | 3 h 38 min |
-| 15 | Class 4 magnet Level 2 | 6,400 | 4 h 17 min |
-| 16 | Class 4 magnet Level 3 | 9,000 | 4 h 57 min |
+| 4 | Pickup + Winch (Class 2) | 1,100 | 49 min |
+| 5 | Class 2 magnet Level 2 | 550 | 1 h 02 min |
+| 6 | Class 2 magnet Level 3 | 850 | 1 h 17 min |
+| 7 | Cable Level 3 | 1,000 | 1 h 32 min |
+| 8 | Heavy Truck + Winch (Class 3) | 2,500 | 1 h 58 min |
+| 9 | Class 3 magnet Level 2 | 2,200 | 2 h 19 min |
+| 10 | Class 3 magnet Level 3 | 2,600 | 2 h 43 min |
+| 11 | Crane Truck (Class 4) | 7,600 | 3 h 31 min |
+| 12 | Class 4 magnet Level 2 | 6,400 | 4 h 12 min |
+| 13 | Class 4 magnet Level 3 | 9,000 | 4 h 51 min |
 | | **Total** | **34,280** | |
 
-Simulation results (500 players, baseline policy):
-- Final level reached: 3 h 45 min (10th percentile), 4 h 57 min (median), 6 h 15 min (90th percentile).
-- Income while fishing grows from about 29 coins per minute (Village Pond Shore, rope level 1) to about 550 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 20 coins per minute over the first three purchases and about 225 in the last stage.
-- A median run makes 373 casts, opens 48 containers, drives 25 round trips, and spends about 2,500 coins on fuel: about 530 transactions in total, all sent by the session key.
-- Outcomes over a whole run: Caught 67%, Empty 18%, Stuck 10%, Hazard 4%, Cargo Full 1%.
+Simulation results (500 players, baseline policy, December 6, 2026):
+- Final level reached: 3 h 47 min (10th percentile), 4 h 51 min (median), 6 h 11 min (90th percentile). Before ADR 0014 it was 3 h 45, 4 h 57, and 6 h 15; with the permits simply dropped and no price moved it fell to a 4 h 17 median, which is why the permit coins moved into the vehicles.
+- Income while fishing grows from about 29 coins per minute (Village Pond Shore, rope level 1) to about 550 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 20 coins per minute over the first three purchases and about 230 in the last stage.
+- A median run makes 382 casts, opens 48 containers, drives 23 round trips, and spends about 2,500 coins on fuel: about 526 transactions in total, all sent by the session key.
+- Outcomes over a whole run: Caught 66%, Empty 18%, Stuck 10%, Hazard 4%, Cargo Full 2%.
 
 Simulation assumptions: cast cycles of 20, 25, 30, and 40 seconds by class; 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone that has a cell off cooldown, returns to stuck cells when the strain bound says the tool is strong enough, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
 
@@ -858,7 +857,6 @@ struct PlayerPublic {
     address sessionKey;
     uint64 sessionExpiry;
     uint8 cableLevel;            // 1..3
-    uint8 lakePermits;           // bitmask: pond, forest, river, quarry
     uint8[4] magnetLevel;        // per class, 0 = not owned
     uint8[4] cargoLevel;         // per vehicle, 1..3
     uint16[4] fuel;              // per vehicle, fuel units (starter car unused)
@@ -1032,7 +1030,7 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - `openContainer` uses 4.0 to 4.3 million gas, and a full `revealRecords` batch of 40 records 4.2 million.
 - `register`, `towToTown`, `sellCargo`, `requestPurchase`, `finalizePurchase`, `useTreasureMap`, `claimMission`, `exhibit`, `finalizeExhibit`, `revealScores`, `publishScores`, and `verifyRecord` stay below 0.7 million gas each; `travel`, `setSession`, and `equipCosmetic` below 0.1 million.
 - `initLakeZone` needs 3.0 to 5.3 million gas per table and 53.5 million for all 12. Deploying a season costs about 72.6 million gas: 19.1 million for the nine libraries and the game, the rest for the tables.
-- A full progression is 579 transactions and about 3.3 billion gas (374 casts, 47 container openings, 25 round trips, 41 purchases), 92% of it in casts. That is 3.3 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
+- A full progression is 564 transactions and about 3.3 billion gas (376 casts, 46 container openings, 23 round trips, 36 purchases; re-measured on December 6, 2026 after ADR 0014), 92% of it in casts. That is 3.3 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
 - The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
 ### 12.9 Testing
@@ -1042,7 +1040,7 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - Constant work tests: for a fixed public state, HCU and gas of `cast` are identical across all seven results.
 - Statistical tests: 10,000 rolls drawn on the mock with `FHE.randEuint16`, as a cast draws them, and mapped through the table of every lake zone; the observed distribution of Empty, hazards, containers, and each tier matches the generated table within five standard deviations, and the rolls are spread evenly over the 16 bit range. Together with the lookup tests this covers what 10,000 casts per lake zone would show, at a cost the test suite can afford (a cast takes about half a second on the mock).
 - Lookup tests: the encrypted and plaintext lookups agree for the first and last roll of every entry of every table.
-- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting on a cooling cell, using a tool class the lake forbids, using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
+- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting on a cooling cell, using a tool class the lake forbids, buying the retired permit SKUs, reaching and casting at every lake without any purchase while the tool class masks and the cable reach still hold (ADR 0014), using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
 - Sepolia smoke tests for register, travel, cast, open, sell, purchase, scan, exhibit, and the full reveal on a short season.
 - `tools/economy-sim` reads the same generated tables as the contract.
 
@@ -1115,12 +1113,12 @@ No positions are synced and no confidential value is ever shown for another play
 | Landing | Title, short pitch, "How the secret lakebed works" panel, season instance selector (live, showcase), connect wallet |
 | Onboarding | Funds check with faucet links, register and session key, permit, tutorial (section 8.19) |
 | HUD | Coins (decrypted), vehicle, fuel gauge, cargo bar with cargo value, time of day, minimap, current zone, detector charges, map count, transaction status chip, session gas indicator |
-| Map and travel | Destinations with distance, fuel needed, allowed vehicles, minimum travel time |
-| Fishing in the world | At the water's edge: free aim with a marker on the water (zone, cooldown murk, stuck markers and strain bounds, detector signals with freshness, map marks shown on the cells near the aim), the reason a throw cannot go (cable, cooldown, interval, tool), hold to throw with a power arc, magnet selector, detector and maps in a small side card, one line of key hints, the result as a small toast; no separate panel or canvas |
+| Map and travel | Destinations with distance, fuel needed, allowed vehicles, minimum travel time; every location is open (ADR 0014) |
+| Fishing in the world | At the water's edge: free aim with a marker on the water (zone, cooldown murk, stuck markers and strain bounds, detector signals with freshness, map marks shown on the cells near the aim), the reason a throw cannot go (cable, cooldown, interval, tool), hold to throw with a power arc, magnet selector, detector and maps in a small side card, one line of key hints, the result as a small toast; where most objects within reach are too heavy for the magnet in hand (read from the public tables only), one quiet line names the tool that lifts more (ADR 0014); no separate panel or canvas |
 | Result card | Item model, name, tier color, weight, value; or Empty, Cargo Full, Hazard, Defused; or Stuck with the strain level and the weight bound in kg |
 | Container opening | Shake, light in tier color, lid opens, item reveal, tier jingle |
 | Inventory and cargo | Records per vehicle and cargo epoch, open actions, cargo value, unopened container warning |
-| Merchant | Sell cargo per vehicle, buy lake permits |
+| Merchant | Sell cargo per vehicle |
 | Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, detector, Bomb Disposal Kit, paint, stickers, magnet skins, vehicle selection |
 | Fuel station | Gauge per vehicle, fill up, tow information |
 | Market stall | Hats, vests, boots |
@@ -1327,7 +1325,7 @@ These must be measured early and their results written back into this PRD, `HCU.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles. `test:sepolia` measures it for the rope in three phases (send, mine, and the decryption of result and outcome word) and writes it to `SEPOLIA.md`. Still open until it runs on Sepolia.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers. Found on November 11, 2026 (ADR 0002): the SDK 3.7.1 docs require no header; cross origin isolation only enables multi-threaded encryption, which the client never uses, so none is sent. The wallet check under the production headers on Sepolia is still open.
-8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open.
+8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%.
 9. Availability and quality of each Quaternius animal species.
 10. License terms of any AI generated mesh before use.
 

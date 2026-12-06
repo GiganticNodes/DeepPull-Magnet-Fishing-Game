@@ -58,49 +58,105 @@ export function memorySessionKeyStore(): SessionKeyStore {
 const DATABASE_NAME = 'deep-pull';
 const KEY_STORE_NAME = 'session-keys';
 
-/** Runs one request against the key store of the browser database. */
+/**
+ * How long a request may wait for the browser database. IndexedDB answers in milliseconds; a
+ * database that never answers (a damaged profile, another tab stuck in an upgrade) must not keep
+ * the game on "Looking for your session key" forever, so the request fails and the player can
+ * renew the session instead.
+ */
+export const KEY_STORE_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs one request against the key store of the browser database. It always settles: a
+ * database of another shape (left by an older build), a refused database, or one that never
+ * answers rejects instead of leaving the promise pending.
+ */
 function withKeyStore<T>(
+  factory: IDBFactory,
   mode: IDBTransactionMode,
   request: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
-    const opening = indexedDB.open(DATABASE_NAME, 1);
+    let settled = false;
+    const finish = (outcome: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      outcome();
+    };
+    const fail = (message: string) => {
+      finish(() => {
+        reject(new Error(message));
+      });
+    };
+    const timer = setTimeout(() => {
+      fail('The browser database for the session key did not answer.');
+    }, KEY_STORE_TIMEOUT_MS);
+    let opening: IDBOpenDBRequest;
+    try {
+      opening = factory.open(DATABASE_NAME, 1);
+    } catch {
+      // The browser refused the database (blocked storage).
+      fail('The browser database for the session key could not be opened.');
+      return;
+    }
     opening.onupgradeneeded = () => {
       opening.result.createObjectStore(KEY_STORE_NAME);
     };
     opening.onerror = () => {
-      reject(new Error('The browser database for the session key could not be opened.'));
+      fail('The browser database for the session key could not be opened.');
     };
     opening.onsuccess = () => {
       const database = opening.result;
-      const transaction = database.transaction(KEY_STORE_NAME, mode);
-      const pending = request(transaction.objectStore(KEY_STORE_NAME));
-      transaction.oncomplete = () => {
+      if (settled) {
         database.close();
-        resolve(pending.result);
-      };
-      transaction.onerror = () => {
+        return;
+      }
+      try {
+        const transaction = database.transaction(KEY_STORE_NAME, mode);
+        const pending = request(transaction.objectStore(KEY_STORE_NAME));
+        transaction.oncomplete = () => {
+          database.close();
+          finish(() => {
+            resolve(pending.result);
+          });
+        };
+        transaction.onerror = () => {
+          database.close();
+          fail('The session key could not be read or written.');
+        };
+      } catch {
+        // A database of the same name without the key store (an older or foreign shape).
         database.close();
-        reject(new Error('The session key could not be read or written.'));
-      };
+        fail('The browser database for the session key has another shape.');
+      }
     };
   });
 }
 
-/** The store of the browser: IndexedDB, as PRD 13.4 asks. */
-export function indexedDbSessionKeyStore(): SessionKeyStore {
+/**
+ * The store of the browser: IndexedDB, as PRD 13.4 asks.
+ *
+ * @param factory The browser's `indexedDB`; a fake in tests.
+ */
+export function indexedDbSessionKeyStore(factory?: IDBFactory): SessionKeyStore {
+  const database = (): IDBFactory => factory ?? indexedDB;
   return {
     load: async (scope) => {
-      const value: unknown = await withKeyStore('readonly', (store) =>
+      const value: unknown = await withKeyStore(database(), 'readonly', (store) =>
         store.get(sessionStorageKey(scope)),
       );
       return typeof value === 'string' && value.startsWith('0x') ? (value as Hex) : undefined;
     },
     save: async (scope, privateKey) => {
-      await withKeyStore('readwrite', (store) => store.put(privateKey, sessionStorageKey(scope)));
+      await withKeyStore(database(), 'readwrite', (store) =>
+        store.put(privateKey, sessionStorageKey(scope)),
+      );
     },
     remove: async (scope) => {
-      await withKeyStore('readwrite', (store) => store.delete(sessionStorageKey(scope)));
+      await withKeyStore(database(), 'readwrite', (store) =>
+        store.delete(sessionStorageKey(scope)),
+      );
     },
   };
 }

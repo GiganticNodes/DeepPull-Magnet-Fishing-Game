@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createSessionAccount,
   forgetSessionAccount,
+  indexedDbSessionKeyStore,
+  KEY_STORE_TIMEOUT_MS,
   loadSessionAccount,
   memorySessionKeyStore,
   generateSessionKey,
@@ -83,5 +85,105 @@ describe('session account', () => {
 
   it('gives a session account a nonce manager, so moves sent at once do not collide', () => {
     expect(generateSessionKey().account.nonceManager).toBeDefined();
+  });
+});
+
+/** The open request of a fake browser database; the test decides when and how it answers. */
+interface FakeOpenRequest {
+  result: unknown;
+  onupgradeneeded: (() => void) | null;
+  onerror: (() => void) | null;
+  onsuccess: (() => void) | null;
+}
+
+function fakeFactory(answer: (request: FakeOpenRequest) => void): IDBFactory {
+  return {
+    open: () => {
+      const request: FakeOpenRequest = {
+        result: undefined,
+        onupgradeneeded: null,
+        onerror: null,
+        onsuccess: null,
+      };
+      queueMicrotask(() => {
+        answer(request);
+      });
+      return request as unknown as IDBOpenDBRequest;
+    },
+  } as unknown as IDBFactory;
+}
+
+/** A database whose key store holds `value` under every key. */
+function databaseHolding(value: unknown) {
+  return {
+    close: () => undefined,
+    transaction: () => {
+      const transaction = {
+        oncomplete: null as (() => void) | null,
+        onerror: null as (() => void) | null,
+        objectStore: () => ({
+          get: () => {
+            queueMicrotask(() => transaction.oncomplete?.());
+            return { result: value };
+          },
+        }),
+      };
+      return transaction;
+    },
+  };
+}
+
+describe('the browser key store with what older builds left (bug 120)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads no key from a value of another shape', async () => {
+    const store = indexedDbSessionKeyStore(
+      fakeFactory((request) => {
+        request.result = databaseHolding({ old: 'shape' });
+        request.onsuccess?.();
+      }),
+    );
+    expect(await loadSessionAccount(store, scope)).toBeUndefined();
+  });
+
+  it('rejects instead of hanging when the database has no key store', async () => {
+    const store = indexedDbSessionKeyStore(
+      fakeFactory((request) => {
+        request.result = {
+          close: () => undefined,
+          transaction: () => {
+            throw new DOMException('One of the object stores was not found.', 'NotFoundError');
+          },
+        };
+        request.onsuccess?.();
+      }),
+    );
+    await expect(store.load(scope)).rejects.toThrow('another shape');
+  });
+
+  it('rejects when the database cannot be opened', async () => {
+    const store = indexedDbSessionKeyStore(
+      fakeFactory((request) => {
+        request.onerror?.();
+      }),
+    );
+    await expect(store.load(scope)).rejects.toThrow('could not be opened');
+    const refusing = indexedDbSessionKeyStore({
+      open: () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    } as unknown as IDBFactory);
+    await expect(refusing.load(scope)).rejects.toThrow('could not be opened');
+  });
+
+  it('rejects when the database never answers', async () => {
+    vi.useFakeTimers();
+    const store = indexedDbSessionKeyStore(fakeFactory(() => undefined));
+    const loading = store.load(scope);
+    const outcome = expect(loading).rejects.toThrow('did not answer');
+    await vi.advanceTimersByTimeAsync(KEY_STORE_TIMEOUT_MS);
+    await outcome;
   });
 });
