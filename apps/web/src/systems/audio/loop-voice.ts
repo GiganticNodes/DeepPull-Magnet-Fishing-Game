@@ -31,6 +31,8 @@ export interface LoopReport {
   readonly id: string;
   readonly level: number;
   readonly rate: number;
+  /** The fixed gain of the bus the voice feeds before its channel (an engine bus), 1 for none. */
+  readonly trim: number;
 }
 
 /** Every voice that sounds now, for the debug state and the F3 overlay. */
@@ -40,7 +42,7 @@ const live = new Set<LoopVoice>();
 export function liveLoops(): readonly LoopReport[] {
   const reports: LoopReport[] = [];
   for (const voice of live) {
-    reports.push({ id: voice.id, level: voice.level, rate: voice.rate });
+    reports.push({ id: voice.id, level: voice.level, rate: voice.rate, trim: voice.trim });
   }
   return reports;
 }
@@ -57,6 +59,8 @@ export interface LoopVoiceOptions {
   readonly take?: number;
   /** Random numbers in [0, 1) for the start offset; `Math.random` when not given. */
   readonly random?: () => number;
+  /** The fixed gain of the bus `output` leads into, for the debug report. Default 1. */
+  readonly trim?: number;
 }
 
 export class LoopVoice {
@@ -65,6 +69,8 @@ export class LoopVoice {
   level = 0;
   /** The pitch last asked for, 1 as recorded. */
   rate = 1;
+  /** The fixed gain of the bus it feeds (debug report). */
+  readonly trim: number;
 
   private readonly engine: AudioEngine;
   private readonly context: BaseAudioContext;
@@ -90,6 +96,7 @@ export class LoopVoice {
     this.id = id;
     this.random = options.random ?? Math.random;
     this.take = options.take;
+    this.trim = options.trim ?? 1;
     this.gain = context.createGain();
     this.gain.gain.value = 0;
     this.gain.connect(options.output ?? engine.output(soundSlotOf(id).channel));

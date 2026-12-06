@@ -21,8 +21,7 @@ import { crashSeverity, joltSpin } from '../../systems/driving/crash.ts';
 import { groundHeight } from '../../systems/driving/route.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
-import { headlampDemand } from '../../systems/driving/vehicle-lights.ts';
-import { morningFog } from '../../systems/time-of-day/clock.ts';
+import { headlampDemand, lightConditionsInto } from '../../systems/driving/vehicle-lights.ts';
 import type { WheelSource } from '../../systems/driving/wheel-pose.ts';
 import {
   createCar,
@@ -34,6 +33,13 @@ import {
   type CarState,
   type TrafficWorld,
 } from '../../systems/traffic/car-brain.ts';
+import {
+  carLampOffset,
+  createCarLampState,
+  settleCarLamps,
+  stepCarLamps,
+  type CarLampState,
+} from '../../systems/traffic/car-lamps.ts';
 import { TRAFFIC_CAR_SPECS } from '../../systems/traffic/car-models.ts';
 import { PAINT_PALETTE, pickPaint } from '../../systems/traffic/car-paint.ts';
 import {
@@ -97,8 +103,9 @@ import { preparePaint, setCarPaint } from './car-paint.ts';
  * Each car is a kinematic box the walk and the vehicle meet. When the player's vehicle is about
  * to ram one, the box turns dynamic for a few seconds with crash damping, so both masses meet
  * and bounce (`car-impact.ts`; the vehicle's own crash reaction plays the impact), then the car drives on from where it settled, or stays a wreck
- * until it can go unseen. Headlamps glow from dusk with the street lamps, brake lamps whenever a
- * car brakes, and the wheels roll and steer.
+ * until it can go unseen. Headlamps come on in the dark, heavy rain, and dense fog, each car at
+ * its own moment (`systems/traffic/car-lamps.ts`), brake lamps whenever a car brakes, and the
+ * wheels roll and steer.
  *
  * It reads only public, local facts (the player's and the vehicle's places, the clock), never
  * game state (CLAUDE.md section 9).
@@ -130,8 +137,6 @@ const LOST_DROP_METERS = 6;
 const PARKED_Y = -500;
 /** The friction of a car's box against the ground and the vehicle. */
 const BOX_FRICTION = 0.6;
-/** Lamps start to glow above this lamp glow of the sky. */
-const LAMPS_ON = 0.05;
 
 /** What the loops keep of one car besides its brain. */
 interface CarRuntime {
@@ -149,6 +154,9 @@ interface CarRuntime {
   /** The palette entry of the car's body paint, and the mesh instances that wear it. */
   paint: number;
   painted: readonly MeshInstance[];
+  /** The car's headlamps, and the fixed offset of its switching moment. */
+  readonly lamps: CarLampState;
+  readonly lampOffset: number;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -174,6 +182,7 @@ const VEHICLE_BOX: MovingBox = {
 };
 const CAR_BOX: MovingBox = { x: 0, z: 0, heading: 0, halfWidth: 0, halfLength: 0, vx: 0, vz: 0 };
 const LAMP: LampFrame = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 1 };
+const LAMP_SKY = { dark: 0, rain: 0, fog: 0 };
 const BODY_QUAT = new Quat();
 const UP = new Vec3();
 const AHEAD = new Vec3();
@@ -213,6 +222,8 @@ export function AmbientTraffic() {
       return {
         paint: 0,
         painted: [],
+        lamps: createCarLampState(),
+        lampOffset: carLampOffset(index),
         car,
         body: undefined,
         loose: 0,
@@ -325,6 +336,8 @@ export function AmbientTraffic() {
       // A fresh paint each time the car comes out, so a repeated model still looks different.
       runtime.paint = pickPaint(sim.brainWorld.random);
       setCarPaint(runtime.painted, runtime.paint);
+      // Its lamps as the hour wants them now (the sky of the last frame), not as it left them.
+      settleCarLamps(runtime.lamps, headlampDemand(LAMP_SKY), runtime.lampOffset);
       occupants.current?.seat(car.index, car.spec.slot);
       restPose(car.spec, car.x, car.z, car.heading, groundHeight, runtime.pose);
       quatFromEuler(runtime.rotation, runtime.pose.pitch, car.heading, runtime.pose.roll, 'YXZ');
@@ -741,16 +754,13 @@ export function AmbientTraffic() {
       events.honk = false;
     }
 
-    // The bodies drawn where they are, and the lamps: on from dusk to dawn, and in heavy rain or
-    // thick fog, as the player's vehicle (`vehicle-lights.ts`).
-    const night = headlampDemand({
-      dark: SKY.lampGlow,
-      rain: SKY.rainStrength,
-      fog: morningFog(SKY.hour),
-    });
+    // The bodies drawn where they are, and the lamps: on in the dark, heavy rain, or dense fog,
+    // as the player's vehicle (`vehicle-lights.ts`), each car at its own moment, and as bright
+    // as the dark (`car-lamps.ts`).
+    lightConditionsInto(SKY, LAMP_SKY);
+    const demand = headlampDemand(LAMP_SKY);
     const light = lights.current;
-    const lit = night > LAMPS_ON;
-    light?.setNight(night);
+    light?.setDarkness(LAMP_SKY.dark);
     light?.begin();
     const people = occupants.current;
     people?.begin(useWorldStore.getState().quality);
@@ -772,6 +782,7 @@ export function AmbientTraffic() {
       root.setRotation(runtime.rotation);
       people?.place(car.index, car.spec.slot, root, CAMERA, FORWARD);
       runtime.wheels?.pose(car.spec, 0, runtime.wheelSource, car.spin);
+      const level = stepCarLamps(runtime.lamps, demand, runtime.lampOffset, delta);
       if (light === null || car.mode === 'crash') continue;
       const { headlamps, taillamps } = car.spec;
       const fx = Math.sin(car.heading);
@@ -780,18 +791,16 @@ export function AmbientTraffic() {
         lampAt(car, runtime.pose.y, side * headlamps.x, headlamps.z, headlamps.y);
         LAMP.dirX = fx;
         LAMP.dirZ = fz;
-        light.lamp(LAMP, CAMERA.x, CAMERA.y, CAMERA.z, false, lit, false);
+        light.lamp(LAMP, CAMERA.x, CAMERA.y, CAMERA.z, false, level, false);
       }
       for (let side = -1; side <= 1; side += 2) {
         lampAt(car, runtime.pose.y, side * taillamps.x, taillamps.z, taillamps.y);
         LAMP.dirX = -fx;
         LAMP.dirZ = -fz;
-        light.lamp(LAMP, CAMERA.x, CAMERA.y, CAMERA.z, true, lit, car.braking);
+        light.lamp(LAMP, CAMERA.x, CAMERA.y, CAMERA.z, true, level, car.braking);
       }
-      if (lit) {
-        const front = car.spec.halfLength;
-        light.pool(car.x + fx * front, runtime.pose.y, car.z + fz * front, car.heading);
-      }
+      const front = car.spec.halfLength;
+      light.pool(car.x + fx * front, runtime.pose.y, car.z + fz * front, car.heading, level);
     }
     light?.end();
     people?.end();

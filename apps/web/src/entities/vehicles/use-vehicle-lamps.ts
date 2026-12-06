@@ -8,13 +8,13 @@ import { isBoarding } from '../../systems/driving/boarding.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import {
   createVehicleLightState,
+  lightConditionsInto,
   stepVehicleLights,
   type LampLevels,
   type LightConditions,
 } from '../../systems/driving/vehicle-lights.ts';
 import type { VehicleMachine } from '../../systems/driving/vehicle-step.ts';
 import { isHeld, readMove } from '../../systems/input/input.ts';
-import { morningFog } from '../../systems/time-of-day/clock.ts';
 import type { VehicleParts } from './vehicle-parts.ts';
 
 /** The weather and hour of this frame, written before the lamps read it. */
@@ -51,9 +51,7 @@ export function useVehicleLamps(
       !isBoarding() &&
       machine.bodyMode !== undefined &&
       machine.bodyMode !== 'tow';
-    CONDITIONS.dark = SKY.lampGlow;
-    CONDITIONS.rain = SKY.rainStrength;
-    CONDITIONS.fog = morningFog(SKY.hour);
+    lightConditionsInto(SKY, CONDITIONS);
     const levels = stepVehicleLights(
       state,
       {
@@ -70,7 +68,7 @@ export function useVehicleLamps(
     );
     parts.current?.lamps?.update(
       lampsOffForDevelopment() ? OFF : levels,
-      SKY.lampGlow,
+      CONDITIONS.dark,
       NIGHT_LIGHT_BUDGET[world.quality].headlampBeams,
       camera.getPosition(),
     );

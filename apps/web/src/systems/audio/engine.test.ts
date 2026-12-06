@@ -8,7 +8,7 @@ import {
   STALE_ONE_SHOT_SECONDS,
   createAudioEngine,
 } from './engine.ts';
-import { BUS_TRIM } from './audio-mix.ts';
+import { BUS_TRIM, categoryGain } from './audio-mix.ts';
 import { FakeContext, settle, type FakeBuffer, type FakeGain } from './fake-audio.ts';
 import { channelGain, isAudible, type Volumes } from './mixing.ts';
 
@@ -214,7 +214,8 @@ describe('slot limits and loudness', () => {
     expect(context.sources).toHaveLength(1);
     const [source] = context.sources;
     const [own] = [...(source?.outputs ?? [])] as FakeGain[];
-    expect(own?.gain.value).toBeCloseTo(0.4);
+    // The asked level at the crash category's gain over the bus.
+    expect(own?.gain.value).toBeCloseTo(0.4 * categoryGain('impact'));
     expect(source && channelOf(source)).toBe(channels.sfx);
     expect(engine.debugState().played.map((entry) => entry.id)).toEqual(['vehicle-impact']);
   });

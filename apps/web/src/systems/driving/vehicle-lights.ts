@@ -1,24 +1,85 @@
 import type { MoveAxes } from '../input/input.ts';
-import { smoothstep } from '../time-of-day/clock.ts';
+import { morningFog, smoothstep } from '../time-of-day/clock.ts';
 import { DIRECTION_CHANGE_SPEED, HOLD_SPEED, INPUT_DEADZONE } from './handling.ts';
 
 /**
  * The lamps of the player's vehicle (presentation only, pure): which of them are on, and how far
  * each has come on, with the warm up and fade of a filament bulb. Head and tail lamps follow the
- * dark (dusk to dawn), heavy rain, and morning fog; brake lamps follow the brake pedal of
- * `handling.ts` (the opposite key while rolling) and a vehicle held at a standstill with the
- * driver's foot on the brake; reverse lamps follow the reverse gear. Nobody at the wheel, or the
- * engine off (the tow), means every lamp dark. Nothing here touches the chain.
+ * real dark of the sky (dusk to dawn, `ambientDarkness`), heavy rain, and dense fog (the morning
+ * mist under a low cloud deck, never the light haze of a clear morning); their beam on the road
+ * grows with the dark (`beamShare`), so no real light is thrown by day. Brake lamps follow the
+ * brake pedal of `handling.ts` (the opposite key while rolling) and a vehicle held at a standstill
+ * with the driver's foot on the brake; reverse lamps follow the reverse gear, at every hour. Nobody
+ * at the wheel, or the engine off (the tow), means every lamp dark. Nothing here touches the
+ * chain.
  */
 
 /** The weather and the hour, as far as the lamps care. */
 export interface LightConditions {
-  /** 0 by day to 1 from dusk to dawn: the street lamps' glow (`SkyLook.lampGlow`). */
+  /** 0 by day to 1 from dusk to dawn: the darkness of the sky (`ambientDarkness`). */
   readonly dark: number;
   /** How hard the rain falls, 0 to 1 (`SkyLook.rainStrength`). */
   readonly rain: number;
-  /** How thick the morning fog is, 0 to 1 (`morningFog`). */
+  /** How dense the fog is, 0 to 1 (`denseFog`). */
   readonly fog: number;
+}
+
+/** The part of the sky the lamps read: `SkyLook` (`SKY` of `scenes/sky/sky-state.ts`). */
+export interface LampSky {
+  readonly hour: number;
+  readonly sunElevation: number;
+  readonly overcast: number;
+  readonly rainStrength: number;
+}
+
+/**
+ * Sun elevations, in degrees, over which a clear sky goes from dark enough for headlamps to full
+ * daylight. A full overcast lifts the daylight end by `OVERCAST_DUSK_DEGREES`: dusk comes early
+ * under thick cloud. Under a clear sky the headlamps come on with the sun about 1 degree up
+ * (about 19:55) and go off with it about 2 degrees up in the morning (about 05:40).
+ */
+export const DARK_ELEVATION = -4;
+export const LIGHT_ELEVATION = 6;
+export const OVERCAST_DUSK_DEGREES = 5;
+
+/** How dark the sky is for the lamps, 0 by day to 1 at night, from the sun and the clouds. */
+export function ambientDarkness(elevation: number, overcast: number): number {
+  if (!Number.isFinite(elevation)) return 0;
+  const cloud = Math.min(1, Math.max(0, Number.isFinite(overcast) ? overcast : 0));
+  return 1 - smoothstep(DARK_ELEVATION, LIGHT_ELEVATION + OVERCAST_DUSK_DEGREES * cloud, elevation);
+}
+
+/**
+ * How dense the fog is for the lamps, 0 to 1: the morning mist (`morningFog`) under a low cloud
+ * deck. On a clear morning the mist is a light haze in bright sun, and nobody drives with the
+ * headlamps on in it.
+ */
+export function denseFog(hour: number, overcast: number): number {
+  const cloud = Math.min(1, Math.max(0, Number.isFinite(overcast) ? overcast : 0));
+  return morningFog(hour) * cloud;
+}
+
+/** Writes the lamp conditions of a sky into `out` and returns it. */
+export function lightConditionsInto(
+  sky: LampSky,
+  out: { dark: number; rain: number; fog: number },
+): LightConditions {
+  out.dark = ambientDarkness(sky.sunElevation, sky.overcast);
+  out.rain = Math.min(1, Math.max(0, sky.rainStrength));
+  out.fog = denseFog(sky.hour, sky.overcast);
+  return out;
+}
+
+/** The darkness from which a headlamp beam starts to show on the road, and is full at 1. */
+export const BEAM_DARK_START = 0.3;
+
+/**
+ * How strong a lit headlamp's beam on the road is for a darkness of 0 to 1: none by day (no real
+ * light, no road pool), faint where the headlamps come on at dusk, full at night.
+ */
+export function beamShare(dark: number): number {
+  if (!Number.isFinite(dark)) return 0;
+  return smoothstep(BEAM_DARK_START, 1, dark);
 }
 
 /** What the vehicle does this frame. */
@@ -69,7 +130,7 @@ export function createVehicleLightState(): VehicleLightState {
 
 /** Rain from this strength on switches the headlamps on: a heavy rain, not a drizzle or a shower. */
 export const HEADLAMP_RAIN = 0.8;
-/** Morning fog from this thickness on switches the headlamps on. */
+/** Dense fog from this thickness on switches the headlamps on. */
 export const HEADLAMP_FOG = 0.5;
 /** The headlamps come on above this demand and go off below the lower one, so they never flicker. */
 export const HEADLAMPS_ON = 0.5;
@@ -85,9 +146,12 @@ export function headlampDemand(conditions: LightConditions): number {
   return Math.max(Math.min(1, Math.max(0, conditions.dark)), rain, fog);
 }
 
-/** Whether the headlamps are wanted now, given whether they were: on at 0.5, off at 0.3. */
-export function headlampsWanted(was: boolean, demand: number): boolean {
-  return was ? demand >= HEADLAMPS_OFF : demand >= HEADLAMPS_ON;
+/**
+ * Whether the headlamps are wanted now, given whether they were: on at 0.5, off at 0.3, both
+ * moved by `offset` (a traffic car's own switching moment, `systems/traffic/car-lamps.ts`).
+ */
+export function headlampsWanted(was: boolean, demand: number, offset = 0): boolean {
+  return was ? demand >= HEADLAMPS_OFF + offset : demand >= HEADLAMPS_ON + offset;
 }
 
 /** A movement axis past the dead zone, else 0. */

@@ -33,6 +33,87 @@ export const DUCK_GAIN: Readonly<Record<VolumeChannel, number>> = {
 export const DUCK_ATTACK_SECONDS = 0.12;
 export const DUCK_RELEASE_SECONDS = 0.6;
 
+/** Decibels as a linear gain. */
+export function dbToGain(db: number): number {
+  return 10 ** (db / 20);
+}
+
+/** A linear gain in decibels (very small gains read as -180 dB, not minus infinity). */
+export function gainToDb(gain: number): number {
+  return 20 * Math.log10(Math.max(gain, 1e-9));
+}
+
+/**
+ * The level of the whole mix at the speakers, under the limiter, dB. The first mix ran through
+ * a soft compressor whose make-up gain lifted everything by this much (measured 1.96 dB); the
+ * game was balanced by ear at that level, so the true limiter that replaced it keeps it.
+ */
+export const OUTPUT_TRIM_DB = 2;
+
+/**
+ * A limiter: a Web Audio compressor with a hard knee (a knee of 0) and a high ratio, so the
+ * browser's make-up gain is known exactly and taken back (`limiterMakeupDb`).
+ */
+export interface LimiterSettings {
+  readonly thresholdDb: number;
+  readonly ratio: number;
+  /** Seconds. */
+  readonly attack: number;
+  /** Seconds. */
+  readonly release: number;
+}
+
+/**
+ * The limiter on the effects bus, before the master slider: one hard crash at the default
+ * volumes stays just under it, so it only takes the peaks of hits that stack (the crunch, the
+ * glass, and the body at once) or of raised sliders, and a crash can be loud without clipping.
+ */
+export const SFX_LIMITER: LimiterSettings = {
+  thresholdDb: -6,
+  ratio: 12,
+  attack: 0.002,
+  release: 0.2,
+};
+
+/** The last stage before the speakers: nothing the mix sums to passes about -1 dBFS. */
+export const MASTER_LIMITER: LimiterSettings = {
+  thresholdDb: -1,
+  ratio: 20,
+  attack: 0.001,
+  release: 0.12,
+};
+
+/**
+ * The make-up gain a Web Audio compressor adds on its own, dB. The specification's make-up is
+ * (1 / curve(1))^0.6, and a hard knee maps 0 dBFS to `threshold * (1 - 1 / ratio)` dB, so the
+ * make-up is `-0.6 * threshold * (1 - 1 / ratio)` dB. The limiters take it back with a gain
+ * after them, so below their threshold they leave the level as it is.
+ */
+export function limiterMakeupDb(settings: LimiterSettings): number {
+  return -0.6 * settings.thresholdDb * (1 - 1 / settings.ratio);
+}
+
+/**
+ * The player's vehicle (agent 107: the engine and the crashes were too quiet). The chase camera,
+ * where the ears are, rides 9 to 12 m behind the vehicle and pulls back with speed; a reference
+ * distance of 5 m made the engine fade as the car went faster. From 12 m the vehicle is heard
+ * at full level from the chase camera and only fades once the player walks away from it.
+ */
+export const VEHICLE_MIX = {
+  /** Meters up to which the vehicle's own sounds play at full level. */
+  refDistance: 12,
+  /** The engine layers over the rest of the vehicle (tires, wind, rattles), dB. */
+  engineGainDb: 8,
+  /** A gentle low shelf on the engine for the body of the exhaust: corner hertz and dB. */
+  lowShelfHz: 160,
+  lowShelfDb: 4,
+  /** The scrape of the hull along a wall, over the tires and the wind, dB. */
+  scrapeGainDb: 4,
+} as const;
+
+/** Meters up to which getting in and out (doors, the key) plays at full level: on foot, close. */
+export const BOARDING_REF_DISTANCE = 5;
+
 /** What kind of sound a slot is, for limits, priority, and variation. */
 export type SoundCategory =
   | 'voice'
@@ -72,6 +153,31 @@ export const CATEGORY_RULES: Readonly<Record<SoundCategory, CategoryRule>> = {
   town: { voices: 3, priority: 30, pitch: 0.03, level: 0.12 },
 };
 
+/**
+ * The gain of each category's one-shots over their bus, dB. Only the crashes of the player's
+ * vehicle are lifted: their files peak at -3 dBTP, which held them at a quiet level, and the
+ * effects limiter now keeps the loud ones from clipping.
+ */
+export const CATEGORY_GAIN_DB: Readonly<Record<SoundCategory, number>> = {
+  voice: 0,
+  jingle: 0,
+  impact: 9,
+  fishing: 0,
+  ui: 0,
+  vehicle: 0,
+  player: 0,
+  traffic: 0,
+  animal: 0,
+  nature: 0,
+  town: 0,
+};
+
+/** The linear gain of a category's one-shots over their bus. */
+export function categoryGain(category: SoundCategory): number {
+  const db = CATEGORY_GAIN_DB[category];
+  return db === 0 ? 1 : dbToGain(db);
+}
+
 /** One-shots playing or loading at once over every category. */
 export const MAX_ONE_SHOTS = 16;
 
@@ -86,7 +192,8 @@ const EXACT: Readonly<Record<string, SoundCategory>> = {
   'set-complete': 'jingle',
   'badge-unlocked': 'jingle',
   'cargo-full': 'fishing',
-  'hazard-explosion': 'impact',
+  // A fishing hazard, not a crash of the vehicle: it keeps its level.
+  'hazard-explosion': 'fishing',
   'debris-tinkle': 'impact',
   'hubcap-roll': 'impact',
   horn: 'traffic',

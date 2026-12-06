@@ -11,14 +11,17 @@ import {
 
 import { meshFromArrays } from '../../engine/scene/mesh-data.ts';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
+import { carLampGlow, type CarLampGlow } from '../../systems/traffic/car-lamps.ts';
 
 /**
  * The lamps of the ambient cars (presentation only): a soft glow on each headlamp and tail lamp,
  * turned to the camera and seen from the side the lamp faces, and a pool of light on the road in
  * front of each car. All additive, unlit, and fogged, in three instanced draw calls for every
- * car: no real lights (ADR 0003 keeps those for the street lamps). The glow follows the sky's
- * lamp glow, so cars switch their lights on at dusk with the street lamps; brake lamps glow in
- * daylight too.
+ * car: no real lights (ADR 0003 keeps those for the street lamps). Each car switches its
+ * headlamps by the rule of `systems/traffic/car-lamps.ts` (the dark, heavy rain, dense fog, a
+ * small offset per car) and draws them at its own level; how bright they glow follows the
+ * darkness, and the pool on the road shows only as the dark comes on. Brake lamps glow at every
+ * hour.
  */
 
 /** Rim vertices of a glow disc. */
@@ -77,12 +80,6 @@ const HEAD_COLOR = '#ffe6b8';
 const TAIL_COLOR = '#ff2a12';
 const POOL_COLOR = '#ffdca0';
 
-/** Glow of the lamps at full night, and of a brake lamp in daylight. */
-export const HEAD_GLOW = 1.6;
-export const TAIL_GLOW = 1.2;
-export const POOL_GLOW = 0.32;
-export const BRAKE_DAY_GLOW = 0.9;
-
 /** Radius of a headlamp's glow and a tail lamp's, in meters. */
 const HEAD_RADIUS = 0.32;
 const TAIL_RADIUS = 0.2;
@@ -97,6 +94,7 @@ const POOL_AHEAD = 5.5;
 
 // Scratch of the frame loop.
 const MATRIX = new Mat4();
+const GLOW: CarLampGlow = { head: 0, tail: 0, pool: 0 };
 
 /** One lamp to draw this frame. */
 export interface LampFrame {
@@ -151,13 +149,19 @@ export class CarLights {
   }
 
   /**
-   * Sets the strength of the lamps: `night` from 0 (day) to 1 (full night), as the street lamps
-   * glow. Brake lamps glow in daylight as well.
+   * Sets the strength of the lamps for a darkness from 0 (day) to 1 (full night)
+   * (`carLampGlow`). Brake lamps glow in daylight as well.
    */
-  setNight(night: number): void {
-    setIntensity(this.headMaterial, HEAD_GLOW * night);
-    setIntensity(this.tailMaterial, Math.max(TAIL_GLOW * night, BRAKE_DAY_GLOW));
-    setIntensity(this.poolMaterial, POOL_GLOW * night);
+  setDarkness(dark: number): void {
+    carLampGlow(dark, GLOW);
+    setIntensity(this.headMaterial, GLOW.head);
+    setIntensity(this.tailMaterial, GLOW.tail);
+    setIntensity(this.poolMaterial, GLOW.pool);
+  }
+
+  /** True while the pools of light show on the road (none by day). */
+  get pooling(): boolean {
+    return this.poolMaterial.emissiveIntensity > 0;
   }
 
   begin(): void {
@@ -168,7 +172,8 @@ export class CarLights {
 
   /**
    * Adds one lamp, turned to the camera at (`cx`, `cy`, `cz`), its size by how much it faces the
-   * camera; `tail` lamps glow red, larger while `braking`, and only while lit or braking.
+   * camera and by `level` (how far the car's headlamps are on, 0 to 1, as a bulb warming up);
+   * `tail` lamps glow red, at full size and larger while `braking` at any level.
    */
   lamp(
     lamp: LampFrame,
@@ -176,10 +181,11 @@ export class CarLights {
     cy: number,
     cz: number,
     tail: boolean,
-    lit: boolean,
+    level: number,
     braking: boolean,
   ): void {
-    if (!lit && !(tail && braking)) return;
+    const brake = tail && braking;
+    if (level <= 0.01 && !brake) return;
     let fx = cx - lamp.x;
     let fy = cy - lamp.y;
     let fz = cz - lamp.z;
@@ -191,7 +197,8 @@ export class CarLights {
     const facing = fx * lamp.dirX + fz * lamp.dirZ;
     const share = Math.min(1, Math.max(0, (facing + 0.15) / 0.55));
     if (share <= 0) return;
-    const size = (tail ? TAIL_RADIUS * (braking ? BRAKE_GROWTH : 1) : HEAD_RADIUS) * share;
+    const size =
+      (brake ? TAIL_RADIUS * BRAKE_GROWTH : (tail ? TAIL_RADIUS : HEAD_RADIUS) * level) * share;
     // A basis turned to the camera: right = up x forward, up = forward x right.
     let rx = fz;
     let rz = -fx;
@@ -222,17 +229,21 @@ export class CarLights {
     (tail ? this.tails : this.heads).pushMatrix(MATRIX);
   }
 
-  /** Adds the pool of light in front of a car whose front bumper is at (`x`, `y`, `z`). */
-  pool(x: number, y: number, z: number, heading: number): void {
+  /**
+   * Adds the pool of light in front of a car whose front bumper is at (`x`, `y`, `z`), its
+   * headlamps on at `level`; nothing while the pools do not show (`pooling`).
+   */
+  pool(x: number, y: number, z: number, heading: number, level: number): void {
+    if (level <= 0.01 || !this.pooling) return;
     const ahead = POOL_AHEAD;
     this.pools.push(
       x + Math.sin(heading) * ahead,
       y + 0.06,
       z + Math.cos(heading) * ahead,
       heading,
-      POOL_HALF_WIDTH,
+      POOL_HALF_WIDTH * level,
       1,
-      POOL_HALF_LENGTH,
+      POOL_HALF_LENGTH * level,
     );
   }
 

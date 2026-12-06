@@ -45,6 +45,7 @@ import { VehicleEvents, type VehicleFrame, type VehicleShot } from './vehicle-ev
 import {
   createLayerMix,
   engineLayerMix,
+  engineLoudness,
   followRevs,
   layerRevs,
   skidLevel,
@@ -86,7 +87,8 @@ describe('engine layers', () => {
     const between = (layerRevs('car', 'low') + layerRevs('car', 'mid')) / 2;
     engineLayerMix('car', between, 1, mix);
     expect(mix.level.low).toBeCloseTo(mix.level.mid);
-    expect(mix.level.low ** 2 + mix.level.mid ** 2).toBeCloseTo(1);
+    const loudness = engineLoudness('car', between, 1);
+    expect((mix.level.low ** 2 + mix.level.mid ** 2) / loudness ** 2).toBeCloseTo(1);
     expect(mix.rate.mid).toBeLessThan(1);
     expect(mix.rate.low).toBeGreaterThan(1);
   });

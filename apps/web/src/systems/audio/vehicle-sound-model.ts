@@ -2,6 +2,7 @@ import type { ToolClass } from '@deeppull/game-data';
 
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import type { GroundKind } from '../terrain/ground-kind.ts';
+import { dbToGain } from './audio-mix.ts';
 
 /**
  * How the player's vehicle sounds, as pure functions of what the physics does (audio v2,
@@ -112,6 +113,29 @@ export function followRevs(current: number, target: number, dt: number): number 
   return current + (target - current) * share;
 }
 
+/** How much quieter the engine is at idle than at the top of its revs, dB. */
+export const ENGINE_REVS_DB = 7;
+/** How much quieter it is off the throttle than under full load at the same revs, dB. */
+export const ENGINE_LOAD_DB = 2.5;
+/** The on-load layers' level fully off the throttle, under the off-load layer. */
+const OFF_THROTTLE_ON_LEVEL = 0.35;
+const OFF_THROTTLE_ANGLE = Math.acos(OFF_THROTTLE_ON_LEVEL);
+
+/**
+ * The engine's loudness at `revs` (0 to 1) and `throttle` (0 to 1), 1 at full throttle at the top
+ * of the revs: the recordings are all at one loudness, so the revs and the load give the engine
+ * its rise. A decibel step per share of the band from idle to the top, and a step more off the
+ * throttle above idle (at idle the engine is never under load, so the pedal does not count).
+ */
+export function engineLoudness(kind: EngineKind, revs: number, throttle: number): number {
+  if (!(revs > 0)) return 0;
+  const idle = IDLE_SHARE[kind];
+  const band = Math.min(1, Math.max(0, (revs - idle) / (1 - idle)));
+  const load = Math.min(1, Math.max(0, throttle));
+  const offLoad = (1 - load) * smoothstep(0, 0.15, band);
+  return dbToGain(-ENGINE_REVS_DB * (1 - band) - ENGINE_LOAD_DB * offLoad);
+}
+
 /** One level and pitch per engine layer. */
 export interface LayerMix {
   readonly level: Record<EngineLayer, number>;
@@ -137,9 +161,9 @@ function smoothstep(from: number, to: number, value: number): number {
 /**
  * The engine layers at `revs` (0 to 1) and `load` (the throttle, 0 to 1), written into `out`:
  * the two layers either side of the revs crossfade with equal power, so the sum of their
- * squares is 1 and the loudness holds through a sweep; off the throttle above idle the on-load
- * layers drop back and the off-load layer comes in. Each layer's pitch is the revs over its
- * recording's revs.
+ * squares is 1 and no seam is heard through a sweep; off the throttle above idle the on-load
+ * layers drop back and the off-load layer comes in. All of them then follow `engineLoudness`.
+ * Each layer's pitch is the revs over its recording's revs.
  */
 export function engineLayerMix(
   kind: EngineKind,
@@ -170,15 +194,18 @@ export function engineLayerMix(
   // Off the throttle the engine is driven by the wheels: the off-load layer carries the sound.
   const offShare =
     (1 - throttle) * smoothstep(layerRevs(kind, 'idle') + 0.06, layerRevs(kind, 'low'), revs);
-  const onLevel = 1 - 0.65 * offShare;
+  // An equal-power blend, so coasting is no quieter mid-way than either end; fully off the
+  // throttle the on-load layers keep `OFF_THROTTLE_ON_LEVEL` under the off-load one.
+  const angle = offShare * OFF_THROTTLE_ANGLE;
+  const onLevel = Math.cos(angle);
   level.low *= onLevel;
   level.mid *= onLevel;
   level.high *= onLevel;
-  level.offload = offShare;
-  // The load also opens the engine up: a little louder under throttle.
-  const loudness = 0.75 + 0.25 * throttle;
+  level.offload = Math.sin(angle);
+  // The revs and the load open the engine up (`engineLoudness`).
+  const loudness = engineLoudness(kind, revs, throttle);
   for (const layer of ENGINE_LAYERS) {
-    level[layer] *= layer === 'idle' ? 1 : loudness;
+    level[layer] *= loudness;
     rate[layer] = clampRate(revs / layerRevs(kind, layer));
   }
   return out;

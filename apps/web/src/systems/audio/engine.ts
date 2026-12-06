@@ -5,10 +5,17 @@ import {
   CATEGORY_RULES,
   DUCK_ATTACK_SECONDS,
   DUCK_RELEASE_SECONDS,
+  MASTER_LIMITER,
+  OUTPUT_TRIM_DB,
+  SFX_LIMITER,
   admit,
+  categoryGain,
   categoryOf,
+  dbToGain,
   deliveredSlot,
   duckGain,
+  limiterMakeupDb,
+  type LimiterSettings,
   type SoundCategory,
 } from './audio-mix.ts';
 import { BufferCache } from './buffer-cache.ts';
@@ -22,9 +29,11 @@ export { MAX_ONE_SHOTS } from './audio-mix.ts';
  * The audio engine (PRD 16, audio v2). The graph of every channel (music, SFX, ambience, voice):
  *
  * `volume` (slider squared, times the bus trim) -> `duck` (down while a character speaks) ->
- * `filter` (the occlusion low-pass of `acoustics.ts`) -> `master` (the master slider) -> a soft
- * limiter -> the listener. Each channel also sends from its duck stage into the reverb input,
- * which `acoustics.ts` fills with the room of the place.
+ * `filter` (the occlusion low-pass of `acoustics.ts`) -> `master` (the master slider) -> the
+ * output trim -> a limiter -> the listener. The effects channel has its own limiter after its
+ * filter, so loud crashes can come close to the ceiling without clipping. Each channel also sends
+ * from its duck stage into the reverb input, which `acoustics.ts` fills with the room of the
+ * place. One-shots play at their category's gain over the bus (`audio-mix.ts`).
  *
  * One-shots keep within their slot's voices and cooldown and their category's voices and
  * priority (`audio-mix.ts`), take their files round-robin with a small random pitch and level
@@ -91,6 +100,7 @@ export interface PlayedSound {
   readonly id: string;
   /** Seconds on the audio clock. */
   readonly at: number;
+  /** The gain of this play before its channel: the asked level, the variation, the category. */
   readonly gain: number;
 }
 
@@ -113,6 +123,8 @@ export interface AudioDebugState {
   readonly shots: readonly ActiveVoice[];
   /** The gain of each channel after its slider, trim, and duck, and the master's. */
   readonly buses: Readonly<Record<VolumeChannel | 'master', number>>;
+  /** The gain from the master to the speakers while the limiters rest (the output trim). */
+  readonly outputTrim: number;
   readonly ducking: boolean;
 }
 
@@ -254,19 +266,34 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
   });
   const master = context.createGain();
   master.gain.value = channelGain(masterVolume);
-  const limiter = factories.createDynamicsCompressor?.call(context);
-  if (limiter !== undefined) {
-    // A soft safety limiter: it only touches peaks well over a normal mix.
-    limiter.threshold.value = -6;
-    limiter.knee.value = 6;
-    limiter.ratio.value = 8;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.25;
-    master.connect(limiter);
-    limiter.connect(destination);
-  } else {
-    master.connect(destination);
-  }
+  const outputTrim = context.createGain();
+  outputTrim.gain.value = dbToGain(OUTPUT_TRIM_DB);
+  master.connect(outputTrim);
+  /** Nodes of the limiters, to disconnect on dispose. */
+  const limiterNodes: AudioNode[] = [];
+  /**
+   * A limiter from `input` to `output`, with the browser's make-up gain taken back after it;
+   * a straight connection where the context has no compressor (tests, old browsers).
+   */
+  const limit = (input: AudioNode, output: AudioNode, settings: LimiterSettings): void => {
+    const limiter = factories.createDynamicsCompressor?.call(context);
+    if (limiter === undefined) {
+      input.connect(output);
+      return;
+    }
+    limiter.threshold.value = settings.thresholdDb;
+    limiter.knee.value = 0;
+    limiter.ratio.value = settings.ratio;
+    limiter.attack.value = settings.attack;
+    limiter.release.value = settings.release;
+    const makeup = context.createGain();
+    makeup.gain.value = dbToGain(-limiterMakeupDb(settings));
+    input.connect(limiter);
+    limiter.connect(makeup);
+    makeup.connect(output);
+    limiterNodes.push(limiter, makeup);
+  };
+  limit(outputTrim, destination, MASTER_LIMITER);
   const reverbIn = context.createGain();
   const reverbOut = context.createGain();
   reverbOut.connect(master);
@@ -278,15 +305,15 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
     const duck = context.createGain();
     volume.connect(duck);
     const filter = name === 'voice' ? undefined : factories.createBiquadFilter?.call(context);
+    const last: AudioNode = filter ?? duck;
     if (filter !== undefined) {
       filter.type = 'lowpass';
       filter.frequency.value = 20_000;
       filter.Q.value = 0.5;
       duck.connect(filter);
-      filter.connect(master);
-    } else {
-      duck.connect(master);
     }
+    if (name === 'sfx') limit(last, master, SFX_LIMITER);
+    else last.connect(master);
     const send = context.createGain();
     send.gain.value = 0;
     duck.connect(send);
@@ -383,7 +410,7 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       shots.delete(decision.victim);
     }
     const jitter = jitterOf(rule, random);
-    const level = asked * jitter.level;
+    const level = asked * jitter.level * categoryGain(category);
     const shot: Shot = {
       id,
       category,
@@ -625,6 +652,7 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
         voice: busGain('voice'),
         master: channelGain(masterVolume),
       },
+      outputTrim: dbToGain(OUTPUT_TRIM_DB),
       ducking: speaking,
     }),
     shotCount: () => shots.size,
@@ -672,7 +700,8 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       reverbIn.disconnect();
       reverbOut.disconnect();
       master.disconnect();
-      limiter?.disconnect();
+      outputTrim.disconnect();
+      for (const node of limiterNodes) node.disconnect();
     },
   };
 }

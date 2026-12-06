@@ -18,6 +18,7 @@ import { quatFromEuler } from '../../engine/math/euler.ts';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
 import {
   BRAKE_LENS,
+  beamShare,
   lensGlow,
   lensPair,
   type LampLevels,
@@ -305,8 +306,10 @@ export class VehicleLamps {
   }
 
   /**
-   * Shows the lamps at `levels`, with `dark` (0 by day to 1 at night) for the glows and pools,
-   * `beams` false where the light budget allows no real beams, and the camera's world position.
+   * Shows the lamps at `levels`, with `dark` (0 by day to 1 at night, `ambientDarkness`) for the
+   * glows, the pools, and the beams (`beamShare`: no real light and no road pool by day, a beam
+   * that fades in at dusk), `beams` false where the light budget allows no real beams, and the
+   * camera's world position.
    */
   update(levels: Readonly<LampLevels>, dark: number, beams: boolean, camera: Vec3): void {
     const glow = lensGlow(levels);
@@ -315,16 +318,14 @@ export class VehicleLamps {
     this.show('lamp_head', glow.head, shade);
     this.show('lamp_tail', glow.tail, shade);
     this.show('lamp_reverse', glow.reverse, shade);
-    const beam = BEAM_INTENSITY * levels.head;
+    const reach = levels.head * beamShare(shade);
+    const beam = BEAM_INTENSITY * reach;
     for (const light of this.beams) {
       light.enabled = beams && beam > 0.01;
       if (light.light !== undefined) light.light.intensity = beam;
     }
-    setIntensity(
-      this.frontPool.material,
-      beams ? 0 : FRONT_POOL.strength * levels.head * Math.max(shade, 0.4),
-    );
-    this.frontPool.entity.enabled = !beams && levels.head > 0.01;
+    setIntensity(this.frontPool.material, beams ? 0 : FRONT_POOL.strength * reach);
+    this.frontPool.entity.enabled = !beams && reach > 0.01;
     const rear = REAR_POOL.strength * shade * (glow.tail / BRAKE_LENS);
     setIntensity(this.rearPool.material, rear);
     this.rearPool.entity.enabled = rear > 0.01;

@@ -1,5 +1,6 @@
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import { CRASH_FULL_SPEED, CRASH_MIN_SPEED } from '../driving/crash.ts';
+import { dbToGain } from './audio-mix.ts';
 import type { SoundRequestOptions } from './sound-bus.ts';
 import type { ImpactMaterial } from './vehicle-feed.ts';
 
@@ -12,8 +13,10 @@ import type { ImpactMaterial } from './vehicle-feed.ts';
  * Pure.
  */
 
+/** The lightest crash, dB under the hardest: a small bump is a clear knock, not a whisper. */
+export const IMPACT_FLOOR_DB = -10;
 /** Loudness of the lightest crash. */
-export const LIGHTEST_IMPACT_GAIN = 0.3;
+export const LIGHTEST_IMPACT_GAIN = dbToGain(IMPACT_FLOOR_DB);
 /** From this speed (m/s, about 29 km/h) a crash is heavy. */
 export const HEAVY_IMPACT_SPEED = 8;
 /** From this speed (m/s) glass breaks in a hit on a car or a metal post. */
@@ -21,11 +24,17 @@ export const GLASS_SPEED = 12;
 /** From this speed (m/s) a hubcap may come off. */
 export const HUBCAP_SPEED = 13;
 
-/** The loudness of a crash at `speed` m/s (the larger of the speed lost and the closing speed). */
+/**
+ * The loudness of a crash at `speed` m/s (the larger of the speed lost and the closing speed):
+ * from the floor at the lightest crash to full at `CRASH_FULL_SPEED`, linear in decibels over
+ * the logarithm of the speed. Loudness is heard in ratios, so each doubling of the impulse adds
+ * the same step; a medium hit is already well up instead of crawling linearly from the floor.
+ */
 export function impactGain(speed: number): number {
   if (!Number.isFinite(speed) || speed <= 0) return 0;
-  const share = (speed - CRASH_MIN_SPEED) / (CRASH_FULL_SPEED - CRASH_MIN_SPEED);
-  return Math.min(1, Math.max(LIGHTEST_IMPACT_GAIN, LIGHTEST_IMPACT_GAIN + share * 0.7));
+  const clamped = Math.min(CRASH_FULL_SPEED, Math.max(CRASH_MIN_SPEED, speed));
+  const share = Math.log(clamped / CRASH_MIN_SPEED) / Math.log(CRASH_FULL_SPEED / CRASH_MIN_SPEED);
+  return dbToGain(IMPACT_FLOOR_DB * (1 - share));
 }
 
 export interface ImpactSound {

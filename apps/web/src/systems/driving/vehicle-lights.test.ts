@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
+import { createSkyLook, skyLookAt } from '../time-of-day/sky-look.ts';
 import { RAIN_LEVEL_STRENGTH } from '../weather/rain-intensity.ts';
 import { DIRECTION_CHANGE_SPEED } from './handling.ts';
 import {
   BRAKE_LENS,
+  HEADLAMPS_ON,
   HEAD_LENS,
   LAMP_OFF_SECONDS,
   LAMP_ON_SECONDS,
   TAIL_LENS,
+  ambientDarkness,
+  beamShare,
   braking,
   createVehicleLightState,
+  denseFog,
   headlampDemand,
   headlampsWanted,
   lensGlow,
   lensPair,
+  lightConditionsInto,
   nextGear,
   rampLevel,
   stepVehicleLights,
@@ -228,5 +234,107 @@ describe('lamps that follow the vehicle step (drive-intent.ts)', () => {
     expect(state.gear).toBe('drive');
     expect(state.levels.brake).toBe(0);
     expect(state.levels.reverse).toBe(0);
+  });
+});
+
+/** The lamp conditions of the real sky at `hour` in `mix`, with rain falling at `strength`. */
+function skyAt(hour: number, mix = { overcast: 0, rain: 0 }, strength = 0): LightConditions {
+  return lightConditionsInto(skyLookAt(hour, mix, createSkyLook(), strength), {
+    dark: 0,
+    rain: 0,
+    fog: 0,
+  });
+}
+
+/** Whether the player's headlamps are on after `seconds` under `conditions`. */
+function headOn(conditions: LightConditions, seconds = 1): number {
+  return run({ engine: true, pedals: FORWARD, speed: 10 }, conditions, seconds).levels.head;
+}
+
+describe('headlamps by the hour and the weather', () => {
+  it('stay off on a clear morning in the haze (bug 106: lit at 07:34)', () => {
+    for (const hour of [6.5, 7, 7.5, 7.57, 8, 8.5]) {
+      const conditions = skyAt(hour);
+      expect(conditions.dark).toBe(0);
+      expect(conditions.fog).toBe(0);
+      expect(headOn(conditions)).toBe(0);
+    }
+  });
+
+  it('stay off at noon and in the late afternoon sun, and come on at night', () => {
+    expect(headOn(skyAt(12))).toBe(0);
+    expect(headOn(skyAt(18.5))).toBe(0);
+    expect(headOn(skyAt(20.25))).toBe(1);
+    expect(headOn(skyAt(21))).toBe(1);
+    expect(headOn(skyAt(3))).toBe(1);
+  });
+
+  it('come on in heavy rain by day, not in a drizzle', () => {
+    const rain = { overcast: 1, rain: 1 };
+    expect(headOn(skyAt(12, rain, RAIN_LEVEL_STRENGTH.heavy))).toBe(1);
+    expect(headOn(skyAt(12, rain, RAIN_LEVEL_STRENGTH.drizzle))).toBe(0);
+  });
+
+  it('come on in the morning fog under a low cloud deck, and off once it lifts', () => {
+    const grey = { overcast: 1, rain: 0 };
+    expect(skyAt(7, grey).fog).toBeGreaterThan(0.9);
+    expect(headOn(skyAt(7, grey))).toBe(1);
+    expect(headOn(skyAt(10, grey))).toBe(0);
+    expect(denseFog(7, 0)).toBe(0);
+  });
+});
+
+describe('ambientDarkness', () => {
+  it('rises from day to night as the sun goes down, earlier under clouds', () => {
+    expect(ambientDarkness(30, 0)).toBe(0);
+    expect(ambientDarkness(-10, 0)).toBe(1);
+    let last = 0;
+    for (let elevation = 10; elevation >= -6; elevation -= 0.5) {
+      const dark = ambientDarkness(elevation, 0);
+      expect(dark).toBeGreaterThanOrEqual(last);
+      last = dark;
+      expect(ambientDarkness(elevation, 1)).toBeGreaterThanOrEqual(dark);
+    }
+    expect(ambientDarkness(4, 1)).toBeGreaterThan(ambientDarkness(4, 0) + 0.2);
+  });
+});
+
+describe('beamShare', () => {
+  it('casts no beam by day and fades the beam in with the dark', () => {
+    expect(beamShare(0)).toBe(0);
+    expect(beamShare(1)).toBe(1);
+    expect(beamShare(Number.NaN)).toBe(0);
+    // Where the headlamps come on, the beam on the road is still faint.
+    expect(beamShare(HEADLAMPS_ON)).toBeLessThan(0.25);
+    let last = 0;
+    for (let dark = 0; dark <= 1.0001; dark += 0.05) {
+      expect(beamShare(dark)).toBeGreaterThanOrEqual(last);
+      last = beamShare(dark);
+    }
+  });
+});
+
+describe('headlampsWanted with an offset', () => {
+  it('moves both switching points by the offset', () => {
+    expect(headlampsWanted(false, 0.55, 0.1)).toBe(false);
+    expect(headlampsWanted(false, 0.6, 0.1)).toBe(true);
+    expect(headlampsWanted(true, 0.35, 0.1)).toBe(false);
+    expect(headlampsWanted(false, 0.4, -0.1)).toBe(true);
+    expect(headlampsWanted(true, 0.21, -0.1)).toBe(true);
+  });
+});
+
+describe('brake and reverse lamps beside the headlamps', () => {
+  it('work by day with the headlamps off and at night with them on, each on its own', () => {
+    const day = run({ engine: true, pedals: BACK, speed: 8 }, skyAt(12), 0.3);
+    expect(day.levels.head).toBe(0);
+    expect(day.levels.brake).toBe(1);
+    const night = run({ engine: true, pedals: BACK, speed: -2 }, skyAt(22), 0.5);
+    expect(night.levels.head).toBe(1);
+    expect(night.levels.reverse).toBe(1);
+    expect(night.levels.brake).toBe(0);
+    const dayReverse = run({ engine: true, pedals: BACK, speed: -2 }, skyAt(7.57), 0.5);
+    expect(dayReverse.levels.reverse).toBe(1);
+    expect(dayReverse.levels.head).toBe(0);
   });
 });

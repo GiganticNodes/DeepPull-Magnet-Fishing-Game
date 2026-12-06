@@ -14,11 +14,11 @@ import {
 } from '../driving/boarding.ts';
 import { gearFor, gearTop } from '../driving/powertrain.ts';
 import { vehicleTelemetry } from '../driving/telemetry.ts';
-import { headlampDemand, headlampsWanted } from '../driving/vehicle-lights.ts';
+import { headlampDemand, headlampsWanted, lightConditionsInto } from '../driving/vehicle-lights.ts';
 import { VEHICLE_SPECS, wheelPlacements } from '../driving/vehicle-specs.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
 import { groundKindAt } from '../terrain/ground-kind.ts';
-import { morningFog } from '../time-of-day/clock.ts';
+import { BOARDING_REF_DISTANCE, VEHICLE_MIX, dbToGain } from './audio-mix.ts';
 import { BoardingSounds, type BoardingInput, type BoardingShot } from './boarding-sounds.ts';
 import type { AudioEngine, WorldPoint } from './engine.ts';
 import { impactSounds, scrapeLevel, scrapeSlot } from './impact-sounds.ts';
@@ -60,7 +60,10 @@ import {
  * and impulse, the scrape while the hull slides along something, and getting in and out.
  *
  * Every loop is a `LoopVoice` on one vehicle bus that sits at the vehicle (one panner for all),
- * stepped once a frame without allocation; loops that fall silent stop their sources. Missing
+ * stepped once a frame without allocation; loops that fall silent stop their sources. The engine
+ * layers feed the bus through their own gain and a gentle low shelf (the body of the exhaust),
+ * and the scrapes through theirs, so the engine is clearly over the tires and the wind
+ * (`VEHICLE_MIX` in `audio-mix.ts`). Missing
  * files stay silent: while the engine layers or the new tire loops are not delivered, the old
  * single engine loop and tire loops of the first audio pass stand in.
  */
@@ -111,6 +114,10 @@ export class VehicleAudio {
   private readonly context: BaseAudioContext;
   private readonly random: () => number;
   private readonly bus: GainNode;
+  /** The engine layers' gain, then their low shelf, into `bus`. */
+  private readonly engineBus: GainNode;
+  private readonly engineShelf: BiquadFilterNode | undefined;
+  private readonly scrapeBus: GainNode;
   private readonly panner: PannerNode | undefined;
   private kind: EngineKind | undefined;
   private vehicleClass: ToolClass | undefined;
@@ -154,7 +161,7 @@ export class VehicleAudio {
     if (panner !== undefined) {
       panner.panningModel = 'equalpower';
       panner.distanceModel = 'inverse';
-      panner.refDistance = 5;
+      panner.refDistance = VEHICLE_MIX.refDistance;
       panner.maxDistance = 400;
       panner.rolloffFactor = 1;
       this.bus.connect(panner);
@@ -163,8 +170,32 @@ export class VehicleAudio {
       this.bus.connect(engine.output('sfx'));
     }
     this.panner = panner;
+    this.engineBus = context.createGain();
+    this.engineBus.gain.value = dbToGain(VEHICLE_MIX.engineGainDb);
+    const shelf = (
+      context as { createBiquadFilter?: () => BiquadFilterNode }
+    ).createBiquadFilter?.call(context);
+    if (shelf !== undefined) {
+      shelf.type = 'lowshelf';
+      shelf.frequency.value = VEHICLE_MIX.lowShelfHz;
+      shelf.gain.value = VEHICLE_MIX.lowShelfDb;
+      this.engineBus.connect(shelf);
+      shelf.connect(this.bus);
+    } else {
+      this.engineBus.connect(this.bus);
+    }
+    this.engineShelf = shelf;
+    this.scrapeBus = context.createGain();
+    this.scrapeBus.gain.value = dbToGain(VEHICLE_MIX.scrapeGainDb);
+    this.scrapeBus.connect(this.bus);
     const voice = (id: SoundSlotId): LoopVoice =>
-      new LoopVoice(engine, context, id, { output: this.bus, random });
+      (SCRAPE_IDS as readonly SoundSlotId[]).includes(id)
+        ? new LoopVoice(engine, context, id, {
+            output: this.scrapeBus,
+            random,
+            trim: this.scrapeBus.gain.value,
+          })
+        : new LoopVoice(engine, context, id, { output: this.bus, random });
     this.tires = TIRE_SURFACES.map((surface) => voice(tireRollSlot(surface)));
     this.oldTires = TIRE_SURFACES.map((surface) => voice(OLD_TIRES[surface]));
     this.voices = Object.fromEntries(VEHICLE_LOOPS.map((id) => [id, voice(id)]));
@@ -225,7 +256,9 @@ export class VehicleAudio {
     input.door = door;
     input.passengerDoor = passengerDoor;
     this.boardingSounds.step(input, this.boardingShots);
-    for (const shot of this.boardingShots) this.playAt(shot.id, 1, shot.delay);
+    for (const shot of this.boardingShots) {
+      this.playAt(shot.id, 1, shot.delay, BOARDING_REF_DISTANCE);
+    }
     const running = driving && this.boardingSounds.engineOn;
 
     // Place the bus at the vehicle.
@@ -356,9 +389,7 @@ export class VehicleAudio {
       return;
     }
     const water = waterSurfaceAt(useLocationStore.getState().loaded, telemetry.x, telemetry.z);
-    this.lights.dark = SKY.lampGlow;
-    this.lights.rain = SKY.rainStrength;
-    this.lights.fog = morningFog(SKY.hour);
+    lightConditionsInto(SKY, this.lights);
     this.headlamps = headlampsWanted(this.headlamps, headlampDemand(this.lights));
     const frame = this.eventFrame;
     frame.dt = dt;
@@ -386,6 +417,9 @@ export class VehicleAudio {
     for (const voice of [...this.tires, ...this.oldTires, ...Object.values(this.voices)]) {
       voice.dispose();
     }
+    this.engineBus.disconnect();
+    this.engineShelf?.disconnect();
+    this.scrapeBus.disconnect();
     this.bus.disconnect();
     this.panner?.disconnect();
   }
@@ -401,14 +435,16 @@ export class VehicleAudio {
       ? ENGINE_LAYERS.map(
           (layer) =>
             new LoopVoice(this.engine, this.context, engineLayerSlot(kind, layer), {
-              output: this.bus,
+              output: this.engineBus,
               random: this.random,
+              trim: this.engineBus.gain.value,
             }),
         )
       : [];
     this.oldEngine = new LoopVoice(this.engine, this.context, engineSlot(vehicleClass), {
-      output: this.bus,
+      output: this.engineBus,
       random: this.random,
+      trim: this.engineBus.gain.value,
     });
   }
 
@@ -426,8 +462,13 @@ export class VehicleAudio {
     panner.positionZ.setTargetAtTime(z, time, 0.015);
   }
 
-  private playAt(id: SoundSlotId, gain: number, delay: number): void {
+  private playAt(
+    id: SoundSlotId,
+    gain: number,
+    delay: number,
+    refDistance: number = VEHICLE_MIX.refDistance,
+  ): void {
     const at: WorldPoint = { x: this.at.x, y: this.at.y, z: this.at.z };
-    this.engine.play(id, { gain, delay, at, refDistance: 5 });
+    this.engine.play(id, { gain, delay, at, refDistance });
   }
 }
