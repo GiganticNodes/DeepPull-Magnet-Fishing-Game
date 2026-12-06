@@ -10,9 +10,16 @@ import {
   stepDrivetrain,
   toKmh,
   type Drivetrain,
+  type SurfaceGrip,
 } from './powertrain.ts';
 import { headingOfRotation, uprightOfRotation } from './route.ts';
-import { applyCommand, setUpWheels, type VehicleController } from './vehicle-controller.ts';
+import { bumpsAt, withPatches } from './surface.ts';
+import {
+  applyCommand,
+  setGroundSlip,
+  setUpWheels,
+  type VehicleController,
+} from './vehicle-controller.ts';
 import {
   GRAVITY,
   VEHICLE_SPECS,
@@ -33,6 +40,8 @@ const STEP = 1 / 60;
 const ANGULAR_DAMPING = 1.2;
 const HULL_INSET = 0.05;
 const RUNWAY = 1_500;
+/** The runway's patches and bumps are those of a field this far east of it. */
+const FIELD_OFFSET = 9_000;
 
 interface Rig {
   readonly R: Rapier;
@@ -92,6 +101,8 @@ interface Trace {
   readonly z: number;
   /** Seconds to reach each km/h asked for, Infinity if never. */
   readonly reach: (kmh: number) => number;
+  /** Speed every tenth of a second, m/s. */
+  readonly samples: readonly number[];
 }
 
 /** Drives the rig for some seconds with the input of each moment, as `vehicle-step.ts` does. */
@@ -100,6 +111,7 @@ function run(
   spec: VehicleSpec,
   seconds: number,
   input: (time: number, speed: number) => MoveAxes,
+  ground: SurfaceGrip = SURFACE_GRIP.asphalt,
 ): Trace {
   const { world, chassis, controller, drivetrain } = rig;
   const wheels = wheelPlacements(spec);
@@ -107,27 +119,35 @@ function run(
   let topSpeed = 0;
   let lowestUpright = 1;
   const reached = new Map<number, number>();
+  const samples: number[] = [];
   const steps = Math.round(seconds / STEP);
   for (let index = 0; index < steps; index += 1) {
     const time = index * STEP;
     const speed = controller.currentVehicleSpeed();
     const axes = input(time, speed);
-    // The same call as `vehicle-step.ts`, on asphalt.
+    // The same calls as `vehicle-step.ts`: the ground with its patches and bumps (a field far
+    // from Town, where the runway lies), then the gearbox, then the grip of the tires.
+    const at = chassis.translation();
+    const x = at.x + FIELD_OFFSET;
+    const here = withPatches(ground, x, at.z);
     stepDrivetrain(
       drivetrain,
       spec,
       speed,
       throttleOf(axes),
-      SURFACE_GRIP.asphalt,
+      here,
       DIRECTION_CHANGE_SPEED,
       STEP,
+      bumpsAt(x, at.z),
     );
+    setGroundSlip(controller, spec, wheels.length, drivetrain.slip);
     const command = driveCommand(spec, axes, speed, STEP, drivetrain);
     steering = steerToward(steering, command.steering, spec.steerRate, STEP);
     applyCommand(controller, wheels, command, steering);
     controller.updateVehicle(STEP);
     world.step();
     topSpeed = Math.max(topSpeed, speed);
+    if (index % 6 === 0) samples.push(speed);
     lowestUpright = Math.min(lowestUpright, uprightOfRotation(chassis.rotation()));
     const kmh = Math.floor(toKmh(speed));
     for (let mark = 10; mark <= kmh; mark += 10) {
@@ -141,6 +161,7 @@ function run(
     heading: headingOfRotation(chassis.rotation()),
     z: chassis.translation().z,
     reach: (kmh) => reached.get(kmh) ?? Infinity,
+    samples,
   };
 }
 
@@ -198,6 +219,33 @@ describe('driving at the new top speeds on Rapier', () => {
     expect(stop.z - start).toBeLessThan(50);
     rig.world.free();
   }, 60_000);
+
+  it.each(CLASSES)(
+    'class %i settles off the asphalt at a pace of its own that moves with the ground',
+    async (kind) => {
+      const spec = VEHICLE_SPECS[kind];
+      const paces = [];
+      for (const ground of [SURFACE_GRIP.gravel, SURFACE_GRIP.grass]) {
+        const rig = await rigFor(spec);
+        const trace = run(rig, spec, RUN_UP[kind] + 20, () => FULL, ground);
+        const kmh = trace.samples.slice(-150).map(toKmh);
+        const mean = kmh.reduce((sum, value) => sum + value, 0) / kmh.length;
+        // Well under the road's top speed, never pinned: the last 15 s move by a few km/h.
+        expect(mean).toBeLessThan(toKmh(spec.topSpeed) * 0.92);
+        expect(mean).toBeGreaterThan(toKmh(spec.topSpeed) * 0.5);
+        expect(Math.max(...kmh) - Math.min(...kmh)).toBeGreaterThan(1);
+        expect(trace.lowestUpright).toBeGreaterThan(0.98);
+        paces.push(mean);
+        // A full turn on this ground bends the path without tipping the vehicle.
+        const turn = run(rig, spec, 4, () => ({ x: -1, y: 1 }), ground);
+        expect(turn.lowestUpright).toBeGreaterThan(0.9);
+        rig.world.free();
+      }
+      const [gravel = 0, grass = 0] = paces;
+      expect(grass).toBeLessThan(gravel - 5);
+    },
+    60_000,
+  );
 
   it('runs the car into a thin fence at the top speed without passing through it', async () => {
     const spec = VEHICLE_SPECS[1];

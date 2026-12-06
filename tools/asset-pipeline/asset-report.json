@@ -2,14 +2,14 @@
   "generatedBy": "@deeppull/asset-pipeline (pnpm --filter @deeppull/asset-pipeline build)",
   "pipelineVersion": 1,
   "textures": {
-    "requested": "auto",
+    "requested": "ktx2",
     "used": "ktx2",
     "toktx": "C:/Program Files/KTX-Software/bin/toktx.exe v4.4.2",
     "note": null
   },
   "payload": {
-    "files": 195,
-    "bytes": 168178700,
+    "files": 196,
+    "bytes": 169317564,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -22,15 +22,15 @@
       "items": { "files": 48, "bytes": 35045764 },
       "landmarks": { "files": 6, "bytes": 9404028 },
       "location-parts": { "files": 8, "bytes": 4812588 },
-      "locations": { "files": 5, "bytes": 4577888 },
+      "locations": { "files": 5, "bytes": 4639480 },
       "magnets": { "files": 15, "bytes": 7130104 },
       "museum": { "files": 7, "bytes": 8836548 },
-      "player": { "files": 1, "bytes": 3127612 },
-      "props": { "files": 16, "bytes": 7659944 },
+      "player": { "files": 1, "bytes": 3225932 },
+      "props": { "files": 17, "bytes": 8212740 },
       "terrain": { "files": 2, "bytes": 1161116 },
       "tools": { "files": 5, "bytes": 3017140 },
-      "town": { "files": 13, "bytes": 21129628 },
-      "vehicles": { "files": 8, "bytes": 16806840 }
+      "town": { "files": 13, "bytes": 21346156 },
+      "vehicles": { "files": 8, "bytes": 17016468 }
     }
   },
   "models": [
@@ -5541,11 +5541,11 @@
       "source": "assets-src/asset for game/water-scenes/forest-lake/forest-lake.glb",
       "output": "apps/web/public/assets/models/locations/forest-lake.glb",
       "url": "/assets/models/locations/forest-lake.glb",
-      "sourceBytes": 2376312,
-      "outputBytes": 518744,
-      "triangles": 18346,
-      "trianglesPerLod": { "LOD0": 11222, "LOD1": 5700, "LOD2": 1424 },
-      "vertices": 12193,
+      "sourceBytes": 2381444,
+      "outputBytes": 518752,
+      "triangles": 18347,
+      "trianglesPerLod": { "LOD0": 11222, "LOD1": 5700, "LOD2": 1425 },
+      "vertices": 12195,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -5554,7 +5554,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 44629
+          "bytes": 44881
         },
         {
           "name": "forest-lake_orm",
@@ -5562,7 +5562,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 156008
+          "bytes": 156236
         },
         {
           "name": "forest-lake_albedo",
@@ -5570,15 +5570,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 141640
+          "bytes": 141127
         }
       ],
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 4.272,
-      "sourceSha256": "021a84110000bfd6004d21a5a627ee248b07fdc26b4e1faada36a1afe8e9f1db",
-      "outputSha256": "277f70b242c1e06f54ce83fb247347db916c2b957ba3462fc87741c434d0280a",
-      "cacheKey": "b4c6015f51292d5fdfaba3549065a6a73690ab6969e07e97fa6a80892deb8b5e"
+      "sourceSha256": "fca80458c5b1858b3680d1a6101a94f980e06ef5a067928c1a986726f7b6a5d2",
+      "outputSha256": "3d3769018ede3ad6b86071050c5c9bcfa7d06b17362309a0d517f54c92f1250d",
+      "cacheKey": "d431a0b18d6638053165a6e0c9a659d578f7cb4a3eee215a92d2a9436527f606"
     },
     {
       "kind": "location-part",
@@ -5964,11 +5964,11 @@
       "source": "assets-src/asset for game/water-scenes/quarry-lake/quarry-lake.glb",
       "output": "apps/web/public/assets/models/locations/quarry-lake.glb",
       "url": "/assets/models/locations/quarry-lake.glb",
-      "sourceBytes": 4258080,
-      "outputBytes": 1372768,
-      "triangles": 19174,
-      "trianglesPerLod": { "LOD0": 12050, "LOD1": 5699, "LOD2": 1425 },
-      "vertices": 29922,
+      "sourceBytes": 4472880,
+      "outputBytes": 1434352,
+      "triangles": 19649,
+      "trianglesPerLod": { "LOD0": 12524, "LOD1": 5700, "LOD2": 1425 },
+      "vertices": 32407,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -5977,7 +5977,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 413137
+          "bytes": 425265
         },
         {
           "name": "quarry-lake_orm",
@@ -5985,7 +5985,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 409750
+          "bytes": 430526
         },
         {
           "name": "quarry-lake_albedo",
@@ -5993,15 +5993,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 136344
+          "bytes": 137291
         }
       ],
       "animations": [],
       "floatPositions": [],
-      "maxPositionErrorMm": 4.427,
-      "sourceSha256": "b6b121a501d43ec2bde8cdf5223e1c931a95c7685c16c04194aa63be2b43a3ec",
-      "outputSha256": "302e9cabc68abd0c044f4eebe60ab5c6d01a02c46e1d8611306e5c1595070abe",
-      "cacheKey": "8b419823f88f7fa8ff00f80662317eb5029c50c4d588803c36dcd1a486a59a1b"
+      "maxPositionErrorMm": 4.453,
+      "sourceSha256": "2072c6aa229a92d5b15e304a8dc77b1173627a77da7803082639dbbaf48702cf",
+      "outputSha256": "72812dc187e20b75a662b4cf6d0f5fb4b0ec4e5cacc2c57e903c40dff154daf3",
+      "cacheKey": "0c4292a73a047d585d0850c2bc776562318a6c0ab78e309c0b31369d2fc3a4ca"
     },
     {
       "kind": "location-ground",
@@ -7092,8 +7092,8 @@
       "source": "assets-src/asset for game/player-and-characters/player-character/player-character.glb",
       "output": "apps/web/public/assets/models/player/player.glb",
       "url": "/assets/models/player/player.glb",
-      "sourceBytes": 7909608,
-      "outputBytes": 3127612,
+      "sourceBytes": 8033952,
+      "outputBytes": 3225932,
       "triangles": 21004,
       "trianglesPerLod": { "LOD0": 14837, "LOD1": 4749, "LOD2": 1418 },
       "vertices": 41320,
@@ -7138,11 +7138,14 @@
         "exit_pickup",
         "exit_truck",
         "exit_vehicle",
+        "fall",
         "fish_lift",
         "fish_payout",
         "fish_ready",
         "idle",
         "jog",
+        "jump",
+        "land",
         "reel",
         "shuffle_seat",
         "strain_almost",
@@ -7157,9 +7160,9 @@
       ],
       "floatPositions": [],
       "maxPositionErrorMm": 0.047,
-      "sourceSha256": "0e413bb0d6e4d1847761bca8adbf486fe9796a1e6891653c80d76b9b97a13e12",
-      "outputSha256": "d1f9778daf35818791f696c2124002e56fc1035fc55d7f45da26e9079c798011",
-      "cacheKey": "147941575b6b792f71a5f9eaf8ab8d74f19b8e7828b69caeef33a79ba601901d"
+      "sourceSha256": "29de31234152e53b49aa9a01e7886de82ee6c2e8330255bfbbcc24bb3c36d41d",
+      "outputSha256": "c36522e2b1ce348f76016740af0e9f4f4e8dba26ea9add43a989423d24b43754",
+      "cacheKey": "fa3a7054b1e443c19b72655c7869a2dc1233211907b94438dbd2ca3810b15725"
     },
     {
       "kind": "slot",
@@ -7724,6 +7727,53 @@
       "sourceSha256": "d85a9bc0e2e07fe310a3e1ca897af91c764a70f6e940bbd39bdfb4fd0b15d50e",
       "outputSha256": "622c13fab403727aa77803209ab30ae04ccc355a891f72524b080bcbd2d6a567",
       "cacheKey": "d2a44aae3a7bbada237028e4e7e59a1ccb4095e3c56fe32684edfbb26e49e65a"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-208",
+      "slot": "travel-post",
+      "group": "props",
+      "source": "assets-src/asset for game/vegetation-and-props/travel-post/travel-post.glb",
+      "output": "apps/web/public/assets/models/props/travel-post.glb",
+      "url": "/assets/models/props/travel-post.glb",
+      "sourceBytes": 1040400,
+      "outputBytes": 552796,
+      "triangles": 2308,
+      "trianglesPerLod": { "LOD0": 1168, "LOD1": 1140 },
+      "vertices": 3432,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "travel-post_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 245270
+        },
+        {
+          "name": "travel-post_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 209831
+        },
+        {
+          "name": "travel-post_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 41863
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.041,
+      "sourceSha256": "b7ca74880acb7b1b5711283bf6f72af2e3c7772612e7192d0a28c14bfefd9ec5",
+      "outputSha256": "bb53ec7f898fe35994c820fa4d509192814fc9fce1b0e6622f0ec0a5ab4db844",
+      "cacheKey": "a9dbb297a9eaae3d35424d2a4c38158715bad3c021fc22be47d1b05e015c0bb9"
     },
     {
       "kind": "slot",
@@ -8344,20 +8394,28 @@
       "source": "assets-src/asset for game/town/fuel-station/fuel-station.glb",
       "output": "apps/web/public/assets/models/town/fuel-station.glb",
       "url": "/assets/models/town/fuel-station.glb",
-      "sourceBytes": 4195768,
-      "outputBytes": 1714292,
-      "triangles": 20395,
-      "trianglesPerLod": { "LOD0": 13390, "LOD1": 5700, "LOD2": 1305 },
-      "vertices": 35416,
+      "sourceBytes": 4388996,
+      "outputBytes": 1785648,
+      "triangles": 20483,
+      "trianglesPerLod": { "LOD0": 13390, "LOD1": 5670, "LOD2": 1423 },
+      "vertices": 35835,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "fuel-station_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 12450
+        },
         {
           "name": "fuel-station_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 532417
+          "bytes": 587307
         },
         {
           "name": "fuel-station_orm",
@@ -8365,7 +8423,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 553483
+          "bytes": 566571
         },
         {
           "name": "fuel-station_albedo",
@@ -8373,15 +8431,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 122166
+          "bytes": 123402
         }
       ],
       "animations": [],
       "floatPositions": [],
-      "maxPositionErrorMm": 0.371,
-      "sourceSha256": "ced03c846126fcb8f6f5cd56f09b8afb89f2c470ed57fc96db9f7eb8acbd628e",
-      "outputSha256": "2849c6c2da2a3b2b1c81ac86afce5baa4d103f1ea090d10bd1427b86e0732126",
-      "cacheKey": "38cdb48eeb8bd556ce38abdd838411f818d766826638c6cc8a7e424e0d51ce8d"
+      "maxPositionErrorMm": 0.341,
+      "sourceSha256": "c67ec23c31bbd4a8d4feb3a866c46a216ecc203a9246003b2f77ced2bb225276",
+      "outputSha256": "dfca9e3b991a4cf70fa5201713d19ac5b33a367d5409b8947d31aa3f1f3e9ffd",
+      "cacheKey": "9881bd337430e8436883048f5537728fbb713f07d9a9c85f96e1efe799fb87c2"
     },
     {
       "kind": "slot",
@@ -8391,20 +8449,28 @@
       "source": "assets-src/asset for game/town/town-house-a-cottage/town-house-a-cottage.glb",
       "output": "apps/web/public/assets/models/town/house-1.glb",
       "url": "/assets/models/town/house-1.glb",
-      "sourceBytes": 5170932,
-      "outputBytes": 2072132,
-      "triangles": 19313,
-      "trianglesPerLod": { "LOD0": 12344, "LOD1": 5696, "LOD2": 1273 },
-      "vertices": 33835,
+      "sourceBytes": 5343776,
+      "outputBytes": 2115236,
+      "triangles": 19440,
+      "trianglesPerLod": { "LOD0": 12344, "LOD1": 5674, "LOD2": 1422 },
+      "vertices": 34814,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "town-house-a-cottage_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 7374
+        },
         {
           "name": "town-house-a-cottage_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 856840
+          "bytes": 886364
         },
         {
           "name": "town-house-a-cottage_orm",
@@ -8412,7 +8478,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 569972
+          "bytes": 580906
         },
         {
           "name": "town-house-a-cottage_albedo",
@@ -8420,15 +8486,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 151542
+          "bytes": 152076
         }
       ],
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 0.22,
-      "sourceSha256": "ec3c0afcaadfbea0156d0a8156ae028fa8295021618dc59dfe38df0486a648cd",
-      "outputSha256": "b7e884911fbdd3c16f62b6deb56f0f758a941986186188956c1d282937a5badb",
-      "cacheKey": "31485275ec411b5dd6e5c025152e163930e5f5688a1e9c1738742a17f221a30e"
+      "sourceSha256": "4c3c7ced525666f03cd293ea4153d7ed57215567c92269a3da0a8a61c892b6af",
+      "outputSha256": "3371b32034dfc936c3141ae7328fa2b91d0446ee6fa70f3fcab5b8e5fe8cf14f",
+      "cacheKey": "826776dd80f3b106366fd6d8f91f4f9bec91ad37c33e9374382626285482ed66"
     },
     {
       "kind": "slot",
@@ -8438,20 +8504,28 @@
       "source": "assets-src/asset for game/town/town-house-b-two-story/town-house-b-two-story.glb",
       "output": "apps/web/public/assets/models/town/house-2.glb",
       "url": "/assets/models/town/house-2.glb",
-      "sourceBytes": 6046820,
-      "outputBytes": 2326620,
+      "sourceBytes": 6074152,
+      "outputBytes": 2340244,
       "triangles": 23201,
       "trianglesPerLod": { "LOD0": 16133, "LOD1": 5643, "LOD2": 1425 },
       "vertices": 45919,
       "textureMode": "ktx2",
       "textures": [
         {
+          "name": "town-house-b-two-story_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 13226
+        },
+        {
           "name": "town-house-b-two-story_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 824324
+          "bytes": 824309
         },
         {
           "name": "town-house-b-two-story_orm",
@@ -8459,7 +8533,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 710051
+          "bytes": 710062
         },
         {
           "name": "town-house-b-two-story_albedo",
@@ -8467,15 +8541,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 163685
+          "bytes": 163834
         }
       ],
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 0.162,
-      "sourceSha256": "dbc7954bf00482c1b43f78182d030aa6dab659256e3e0a676788bad8a8e42fdc",
-      "outputSha256": "6cb5c5ce17b701d97c36fc70cbb5f5f98e7e2f7f48cdc3f76a8ca22e0a7a444d",
-      "cacheKey": "7ddbbd9fa02b2006d41556844f37431db506ab868f27f1d5a4bc6f7dff182c31"
+      "sourceSha256": "8f447b1a7533ab64ef68177efa1468db12a0b9a5b6a84b82d57ff4165024a0f5",
+      "outputSha256": "11b5773616836167f947014cb29aa9222f45a427375b745350b77380f212dc8f",
+      "cacheKey": "4da78114e9e3bb22dc56d5cd23609830d42f5e041afd21e13dc50f5439a5ac08"
     },
     {
       "kind": "slot",
@@ -8485,20 +8559,28 @@
       "source": "assets-src/asset for game/town/town-house-c-corner-house-with-shop-front/town-house-c-corner-house-with-shop-front.glb",
       "output": "apps/web/public/assets/models/town/house-3.glb",
       "url": "/assets/models/town/house-3.glb",
-      "sourceBytes": 4718024,
-      "outputBytes": 1963216,
-      "triangles": 15365,
-      "trianglesPerLod": { "LOD0": 8274, "LOD1": 5700, "LOD2": 1391 },
-      "vertices": 25799,
+      "sourceBytes": 4735144,
+      "outputBytes": 1976364,
+      "triangles": 14168,
+      "trianglesPerLod": { "LOD0": 8274, "LOD1": 4470, "LOD2": 1424 },
+      "vertices": 24065,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "town-house-c-corner-house-with-shop-front_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 9051
+        },
         {
           "name": "town-house-c-corner-house-with-shop-front_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 813345
+          "bytes": 844045
         },
         {
           "name": "town-house-c-corner-house-with-shop-front_orm",
@@ -8506,7 +8588,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 637898
+          "bytes": 643343
         },
         {
           "name": "town-house-c-corner-house-with-shop-front_albedo",
@@ -8514,15 +8596,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 138636
+          "bytes": 139520
         }
       ],
       "animations": [],
       "floatPositions": [],
-      "maxPositionErrorMm": 0.258,
-      "sourceSha256": "431d249705807a25ae56caa55a3e9029c2eb1ec0c4622573af664f24309e7d07",
-      "outputSha256": "baaf63d7490dadc89d6ad2e0aa788065139d5ecd75fc2ccb2f5173d5bd137d7b",
-      "cacheKey": "96dd141b2f889740f0faef22b7dbd66c768d478e1ca56ad32ae8fa5777740214"
+      "maxPositionErrorMm": 0.287,
+      "sourceSha256": "8dd8f6d028d5c27ccc1988d32a9578a2fabdbc1c94ba44959b53f3eb29d51069",
+      "outputSha256": "4c36e5fd751862cf6428cac142d38bcd3ae920e4020f516ad21fc4fda08b105c",
+      "cacheKey": "b5b66c2d926ceca2c165d96504b410988f234a452f65d771b2be8601ce03f3f5"
     },
     {
       "kind": "slot",
@@ -8532,13 +8614,21 @@
       "source": "assets-src/asset for game/town/town-house-d-wooden-house/town-house-d-wooden-house.glb",
       "output": "apps/web/public/assets/models/town/house-4.glb",
       "url": "/assets/models/town/house-4.glb",
-      "sourceBytes": 5961140,
-      "outputBytes": 2360700,
+      "sourceBytes": 5981488,
+      "outputBytes": 2368096,
       "triangles": 23186,
       "trianglesPerLod": { "LOD0": 16086, "LOD1": 5684, "LOD2": 1416 },
       "vertices": 42862,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "town-house-d-wooden-house_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 7139
+        },
         {
           "name": "town-house-d-wooden-house_normal",
           "use": "data",
@@ -8567,9 +8657,9 @@
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 0.246,
-      "sourceSha256": "0792b5dd6f9d6b77682ff07bb7fcbb912cfc95267b80e3cab42106e64062ae31",
-      "outputSha256": "ec7b487104a59e6d028de78c2e7cdb47dbe3a1501f73e46d1eacc61b5bf03c52",
-      "cacheKey": "f262ebc52ec4bb176d67a46f35e75b5cdd42a83cc525226b13713b74a233fae4"
+      "sourceSha256": "c897412250704a2ecaba096a0c78298aaa5d3a1661a18448979a9af8f57f2dc4",
+      "outputSha256": "46b2ff887c1c7fb0f5a43e1dbb24debeaf5fa8a49898191117dd8315ab0bad6a",
+      "cacheKey": "13781388a94a64780c85bc830d14ded462d06b36127a4daaceda02126fc17528"
     },
     {
       "kind": "slot",
@@ -8673,13 +8763,21 @@
       "source": "assets-src/asset for game/town/museum-exterior/museum-exterior.glb",
       "output": "apps/web/public/assets/models/town/museum.glb",
       "url": "/assets/models/town/museum.glb",
-      "sourceBytes": 5224628,
-      "outputBytes": 1811340,
+      "sourceBytes": 5250244,
+      "outputBytes": 1821716,
       "triangles": 23676,
       "trianglesPerLod": { "LOD0": 16556, "LOD1": 5696, "LOD2": 1424 },
       "vertices": 40989,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "museum-exterior_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 10124
+        },
         {
           "name": "museum-exterior_normal",
           "use": "data",
@@ -8708,9 +8806,9 @@
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 0.296,
-      "sourceSha256": "2f540a5c95d1165de6bb45db0f46214d78a04ccb824fd7b0f510457f308a5dd0",
-      "outputSha256": "ef0ed36fd6091d811671d476978471a955c5f49546fd9bb973474f30b86ae31c",
-      "cacheKey": "7b206c6ce1c221f7861ae74f49636e962ab98fe03a551d1f9eb633bd1c91649e"
+      "sourceSha256": "1cc3400958fe42d6eb9125bee91e777c8409d1df285cd35ae884923c0eafcc82",
+      "outputSha256": "88ff402319d36c1afdb7e0e0183a69376ff866816bc2fc7c4bd676a4fcb3f3b3",
+      "cacheKey": "8b6c70d2c28bbc19ae792b3ca368b7cbad3184b996a1e2886c4b5588e73982a3"
     },
     {
       "kind": "slot",
@@ -8767,20 +8865,28 @@
       "source": "assets-src/asset for game/town/scrap-and-antiques-shop/scrap-and-antiques-shop.glb",
       "output": "apps/web/public/assets/models/town/scrap-shop.glb",
       "url": "/assets/models/town/scrap-shop.glb",
-      "sourceBytes": 6573924,
-      "outputBytes": 2491728,
+      "sourceBytes": 6598188,
+      "outputBytes": 2500416,
       "triangles": 26372,
       "trianglesPerLod": { "LOD0": 19250, "LOD1": 5700, "LOD2": 1422 },
-      "vertices": 47230,
+      "vertices": 47236,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "scrap-and-antiques-shop_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 8364
+        },
         {
           "name": "scrap-and-antiques-shop_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 937873
+          "bytes": 938094
         },
         {
           "name": "scrap-and-antiques-shop_orm",
@@ -8788,7 +8894,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 763785
+          "bytes": 764145
         },
         {
           "name": "scrap-and-antiques-shop_albedo",
@@ -8796,15 +8902,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 155833
+          "bytes": 154960
         }
       ],
       "animations": [],
       "floatPositions": [],
       "maxPositionErrorMm": 0.301,
-      "sourceSha256": "6f09d0b3943fc93704f038a04a28095b81578cb8eec1ef1787863da9beab4737",
-      "outputSha256": "0341c2dab0d3861a22f7836164978ef9f31c974139a99727acdc4ed2312e9631",
-      "cacheKey": "6a64ba623b6e906c061f0d2da1beef29a57a8612f4188c251c5b933d3e41f43d"
+      "sourceSha256": "896f498a1cebecd29242132510980ff8cf04435d4ab522d5053be30535894905",
+      "outputSha256": "08ec23850fd4e1fe7713c771e74643f998e8107e19e0975f0547eed81df42560",
+      "cacheKey": "0d66255f43d223b3596ab7606c322834a1cd2ff73eabad4b598c50420d874226"
     },
     {
       "kind": "slot",
@@ -8814,20 +8920,28 @@
       "source": "assets-src/asset for game/town/workshop-with-garage/workshop-with-garage.glb",
       "output": "apps/web/public/assets/models/town/workshop-garage.glb",
       "url": "/assets/models/town/workshop-garage.glb",
-      "sourceBytes": 5770784,
-      "outputBytes": 2230592,
-      "triangles": 19387,
-      "trianglesPerLod": { "LOD0": 12620, "LOD1": 5677, "LOD2": 1090 },
-      "vertices": 34560,
+      "sourceBytes": 5949180,
+      "outputBytes": 2279428,
+      "triangles": 19742,
+      "trianglesPerLod": { "LOD0": 12620, "LOD1": 5700, "LOD2": 1422 },
+      "vertices": 34597,
       "textureMode": "ktx2",
       "textures": [
+        {
+          "name": "workshop-with-garage_emissive",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 1024,
+          "height": 1024,
+          "bytes": 10853
+        },
         {
           "name": "workshop-with-garage_normal",
           "use": "data",
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 753776
+          "bytes": 791521
         },
         {
           "name": "workshop-with-garage_orm",
@@ -8835,7 +8949,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 883585
+          "bytes": 895048
         },
         {
           "name": "workshop-with-garage_albedo",
@@ -8843,15 +8957,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 128777
+          "bytes": 130468
         }
       ],
       "animations": [],
       "floatPositions": [],
-      "maxPositionErrorMm": 0.369,
-      "sourceSha256": "c62009f756d16e45edf750cbd35c4e8a1aa77bde8d69bc3c0948cfafbd569b77",
-      "outputSha256": "0c53aa1c848956cf97bde2d7baf117c354f5b267cbd2a0fc1292fd8bcf12e9f2",
-      "cacheKey": "a308acbbb5eed3bd6f9375f0eee86ef13bdebe9b0f9a586011642dc4f8fbd9e2"
+      "maxPositionErrorMm": 0.347,
+      "sourceSha256": "bbac2032dc3278e020d7ae4568af6de3e9cf7c84176d47b3c1f389fb39aa22a4",
+      "outputSha256": "31fade459d6a208f24ed10c30fe6fd7a98a21c589224147b4c27e374bdd98098",
+      "cacheKey": "57b51a86b7c142da701b2a583dfc6614ec83e4fb98662dbd5eefde982fa0a4c7"
     },
     {
       "kind": "slot",
@@ -9049,11 +9163,11 @@
       "source": "assets-src/asset for game/vehicles/heavy-truck-with-hydraulic-winch/heavy-truck-with-hydraulic-winch.glb",
       "output": "apps/web/public/assets/models/vehicles/heavy-truck.glb",
       "url": "/assets/models/vehicles/heavy-truck.glb",
-      "sourceBytes": 5876632,
-      "outputBytes": 2376468,
+      "sourceBytes": 5887900,
+      "outputBytes": 2382320,
       "triangles": 31703,
       "trianglesPerLod": { "LOD0": 24070, "LOD1": 6160, "LOD2": 1473 },
-      "vertices": 51842,
+      "vertices": 51831,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9062,7 +9176,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 684227
+          "bytes": 687369
         },
         {
           "name": "heavy-truck-with-hydraulic-winch_orm",
@@ -9070,7 +9184,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 668163
+          "bytes": 671389
         },
         {
           "name": "heavy-truck-with-hydraulic-winch_albedo",
@@ -9078,15 +9192,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 140411
+          "bytes": 140649
         }
       ],
       "animations": ["deploy"],
       "floatPositions": [],
       "maxPositionErrorMm": 0.166,
-      "sourceSha256": "e3ffd3646975806f92f381fc366649a3f1ce9dc0c2dff2b5d040a044e35a4139",
-      "outputSha256": "a6e28e3936c9f660c69007709194e032cffaea95d35b360a65acca88253deac9",
-      "cacheKey": "075b0019e6c0ac8b5cf4d60b6b0c0010daedfded76fdab0853fa23b3c89813e4"
+      "sourceSha256": "bc454e90241ec0959c1a5baac9979fcb1019b82bd6ba8e54b6054734a260634c",
+      "outputSha256": "d93a00a958cc7ef80d03d72dade8a000b2e90050b4bb8aaf6e7b672ab5368efa",
+      "cacheKey": "7866770791d14850f836d1e3ab2d88d287588b6612e28783dad4dafb0d1f2526"
     },
     {
       "kind": "slot",
@@ -9096,11 +9210,11 @@
       "source": "assets-src/asset for game/vehicles/pickup-with-winch/pickup-with-winch.glb",
       "output": "apps/web/public/assets/models/vehicles/pickup.glb",
       "url": "/assets/models/vehicles/pickup.glb",
-      "sourceBytes": 5824032,
-      "outputBytes": 2335136,
+      "sourceBytes": 5824120,
+      "outputBytes": 2335212,
       "triangles": 30520,
       "trianglesPerLod": { "LOD0": 23064, "LOD1": 6109, "LOD2": 1347 },
-      "vertices": 51257,
+      "vertices": 51254,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9109,7 +9223,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 643546
+          "bytes": 643562
         },
         {
           "name": "pickup-with-winch_orm",
@@ -9117,7 +9231,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 698074
+          "bytes": 698055
         },
         {
           "name": "pickup-with-winch_albedo",
@@ -9125,15 +9239,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 153386
+          "bytes": 153501
         }
       ],
       "animations": ["deploy"],
       "floatPositions": [],
       "maxPositionErrorMm": 0.108,
-      "sourceSha256": "8166d3b2e16cb50d576f4ce6a9c0729e62c4f0730a25d0aa7d765d941c170e61",
-      "outputSha256": "ce5c6d3a71d6e4bd6634ab16da5e1a95100620f55b51c9a24250d2f9b3c7e7c2",
-      "cacheKey": "65783d0467b48d056e48bf3a32b1a3f2488c2bf2a2c7eb3e33201470477c8def"
+      "sourceSha256": "47a51d3f87beccee1939bb6282687ed3a85d70b87f265c04e3ba7acf74424f5e",
+      "outputSha256": "4dfe492d966dd78bada8364bd1751e518ed9b2a083b47fdf874febfda364f3e0",
+      "cacheKey": "b4a385ab71552b8b0a336eee38ce9e4bda2d2fedcf44c3732146031f66dd90e8"
     },
     {
       "kind": "slot",
@@ -9190,11 +9304,11 @@
       "source": "assets-src/asset for game/vehicles/tow-truck/tow-truck.glb",
       "output": "apps/web/public/assets/models/vehicles/tow-truck.glb",
       "url": "/assets/models/vehicles/tow-truck.glb",
-      "sourceBytes": 6122408,
-      "outputBytes": 2352920,
+      "sourceBytes": 6538192,
+      "outputBytes": 2556620,
       "triangles": 32964,
       "trianglesPerLod": { "LOD0": 24562, "LOD1": 6194, "LOD2": 2208 },
-      "vertices": 55598,
+      "vertices": 55589,
       "textureMode": "ktx2",
       "textures": [
         {
@@ -9203,7 +9317,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 639224
+          "bytes": 762552
         },
         {
           "name": "tow-truck_orm",
@@ -9211,7 +9325,7 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 683659
+          "bytes": 757982
         },
         {
           "name": "tow-truck_albedo",
@@ -9219,15 +9333,15 @@
           "mimeType": "image/ktx2",
           "width": 1024,
           "height": 1024,
-          "bytes": 147189
+          "bytes": 153099
         }
       ],
       "animations": ["deploy"],
       "floatPositions": [],
       "maxPositionErrorMm": 0.179,
-      "sourceSha256": "78c8d3b0cf629633b7679cd4bc0c3e8eb4ae8d53c0b93486ed102d9856e51c97",
-      "outputSha256": "d22465c00ac76550d024e8df0ac24a2b4156bc9651e02beefc92446706aa133e",
-      "cacheKey": "c13d90a596958a463c65bce47754d80e54510ea2f475066014a323e40688277d"
+      "sourceSha256": "a4dc85b1177454722940fa02036f1a9e8e6892c81b8644ac6ba98f341d2920e8",
+      "outputSha256": "44f713da099f0cbdb547432cd881ea2d18fcfd6984d8c7f1dea1c00e96575c12",
+      "cacheKey": "0d9282caac47eeba96017880564af08a16fa8c1a0b8297deae9ecf98ceb6b8d1"
     }
   ],
   "locations": [
@@ -9295,18 +9409,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/fuel-station.json",
         "apps/web/public/assets/impostors/fuel-station-albedo.ktx2",
-        "apps/web/public/assets/impostors/fuel-station-normal.ktx2"
+        "apps/web/public/assets/impostors/fuel-station-normal.ktx2",
+        "apps/web/public/assets/impostors/fuel-station-emissive.ktx2"
       ],
       "url": "/assets/impostors/fuel-station.json",
-      "bytes": 663570,
+      "bytes": 720675,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "ced03c846126fcb8f6f5cd56f09b8afb89f2c470ed57fc96db9f7eb8acbd628e",
+      "sourceSha256": "c67ec23c31bbd4a8d4feb3a866c46a216ecc203a9246003b2f77ced2bb225276",
       "outputSha256": [
-        "42781277ae61fd5964556764a89b3d5ca6508ada673dde06bcc73fbce2e6a5b8",
-        "797aeca980a4e65f182dda18e8f4eff9d2a211c588dec9895a19272f907250a4",
-        "00f7d9639aba07728ef9da4af053108c65409c45ef0a84abf046519419064575"
+        "3934d3a535e304cef3a82621eb990d4dd01803b87d29be253efece05cca53012",
+        "79177db8e7b095169308a76e1305ce1ce136d42aad3c936ef9175c7e565c11f0",
+        "3691657b5543c22a2db7b63b80f3e09f642c96c046e247bcb39e613505c7fc63",
+        "add9e90e89a5c3cb9e663897f629b379bac6a2c62d4a6161acfde473195d12b1"
       ],
-      "cacheKey": "eeee8aedb098594beac30c967f455c20a95086de81d7d80690711c26e64a12fb"
+      "cacheKey": "dd6d6da4ffae2d9dbee78d7e65ef9056bb560fab339400328a0bf6d5281c5c65"
     },
     {
       "slot": "house-1",
@@ -9314,18 +9430,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/house-1.json",
         "apps/web/public/assets/impostors/house-1-albedo.ktx2",
-        "apps/web/public/assets/impostors/house-1-normal.ktx2"
+        "apps/web/public/assets/impostors/house-1-normal.ktx2",
+        "apps/web/public/assets/impostors/house-1-emissive.ktx2"
       ],
       "url": "/assets/impostors/house-1.json",
-      "bytes": 712443,
+      "bytes": 764304,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "ec3c0afcaadfbea0156d0a8156ae028fa8295021618dc59dfe38df0486a648cd",
+      "sourceSha256": "4c3c7ced525666f03cd293ea4153d7ed57215567c92269a3da0a8a61c892b6af",
       "outputSha256": [
-        "c8a7728cab6a01fda6094acefdb4e764f27f6cef5cb8f8ca946ee5d494c9f18a",
-        "0d2e79cac41e3fa8e63338c9c8f900f1c72641dfe5888adc29f56391656eafad",
-        "2025abd6aa46ecf8d7cbed020b36da77c8f5c096619fd19c58021475f12d7e63"
+        "34a902dcdc139f58975e15c8989cdca0cc3b8e14653f23b5f5d8d86884fd8a2c",
+        "ae67eb2e5d2e640b6f0c817e6aad1a8b76cdc7945496fcccf29158d058498598",
+        "edc707f1d703804a81fe60d84306e2fd529842d18636c64f3ea725b865155830",
+        "079da6cac76ac25b1f514deb92bc609d44955c82bb2af3ffce6913f978518876"
       ],
-      "cacheKey": "65680d209776f30deb3b2be5a7e52ab39129a4daab1fa8793c318a02eece11c9"
+      "cacheKey": "f618b9208feea92b791542f05172d97df4995cb27deea03f96cde628b8cae431"
     },
     {
       "slot": "house-2",
@@ -9333,18 +9451,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/house-2.json",
         "apps/web/public/assets/impostors/house-2-albedo.ktx2",
-        "apps/web/public/assets/impostors/house-2-normal.ktx2"
+        "apps/web/public/assets/impostors/house-2-normal.ktx2",
+        "apps/web/public/assets/impostors/house-2-emissive.ktx2"
       ],
       "url": "/assets/impostors/house-2.json",
-      "bytes": 790180,
+      "bytes": 854982,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "dbc7954bf00482c1b43f78182d030aa6dab659256e3e0a676788bad8a8e42fdc",
+      "sourceSha256": "8f447b1a7533ab64ef68177efa1468db12a0b9a5b6a84b82d57ff4165024a0f5",
       "outputSha256": [
-        "68cdff4599a6260758e36b785580f2d587c1e5503dab2a6db00fd51b9af28ed6",
-        "1d31d4938edd83b2d652ef8399f2bd8ad51e6b415406f81f88f28f0faf66a244",
-        "29f1c4be2843a81ac183ca36205adc4885324384846d53f93c6a0f427304ffe3"
+        "63a4b6d74079e4c055bef2787c5882bdb3a896bd1de5e9980f200c9196cc517b",
+        "7f6d35d1188baa4cb4dbeb79d092ee8be69f638d2890261e205aaeaf333bb590",
+        "78685cea0c2c138b818074db95d5abcbbdf96682fec279c36fcfe86eb4cc0114",
+        "f99e125642771ad205dacf31edda19d4183600e6bc449f7f8623b806ab316640"
       ],
-      "cacheKey": "99de808859a34aa73d84b926753340069a980f12b9be6283d62ed85f223a423f"
+      "cacheKey": "d8e582fb6b50e54a619b8434b6e3f28063df1a1db15758a35b1bf7cf9112e0ff"
     },
     {
       "slot": "house-3",
@@ -9352,18 +9472,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/house-3.json",
         "apps/web/public/assets/impostors/house-3-albedo.ktx2",
-        "apps/web/public/assets/impostors/house-3-normal.ktx2"
+        "apps/web/public/assets/impostors/house-3-normal.ktx2",
+        "apps/web/public/assets/impostors/house-3-emissive.ktx2"
       ],
       "url": "/assets/impostors/house-3.json",
-      "bytes": 699216,
+      "bytes": 758022,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "431d249705807a25ae56caa55a3e9029c2eb1ec0c4622573af664f24309e7d07",
+      "sourceSha256": "8dd8f6d028d5c27ccc1988d32a9578a2fabdbc1c94ba44959b53f3eb29d51069",
       "outputSha256": [
-        "759b25b3ad2713eab8e1b5129db29f32f8021410b450faddf4851a3de30e0a4c",
-        "61de38235499d8d9ebe6bf4d8413fa0c9b13b8ea276568d3ae9276ecca1e92e2",
-        "f6dd618665932c4842288a202c35b4585b9cd95120acb8bb7b3b3d1245306666"
+        "0ace4d4e5aff12108011710590b8c6d14fa3f1bd74444d7525e98a8befc18e39",
+        "c7aa9e436e2cbed561090e31684cf118d9e30b2b49ebaecde702205d0fc7cf34",
+        "8c494b27de01e2678e3c4c73f9ba3ea79d37051fa76b633933657abdf105ab68",
+        "276a08501ce83f353ed8d2e2d81405b903c6600064fad17c6c8dfc97b8f6a4f8"
       ],
-      "cacheKey": "49d3689434ad67cf44f24cdc8a6b90627e2cd79ff3639513bda580fb4dc58a80"
+      "cacheKey": "825f91520e9319dc0a319cae06dfa38db0ed0e907d745f71fde2bd5c81d188fc"
     },
     {
       "slot": "house-4",
@@ -9371,18 +9493,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/house-4.json",
         "apps/web/public/assets/impostors/house-4-albedo.ktx2",
-        "apps/web/public/assets/impostors/house-4-normal.ktx2"
+        "apps/web/public/assets/impostors/house-4-normal.ktx2",
+        "apps/web/public/assets/impostors/house-4-emissive.ktx2"
       ],
       "url": "/assets/impostors/house-4.json",
-      "bytes": 797053,
+      "bytes": 857908,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "0792b5dd6f9d6b77682ff07bb7fcbb912cfc95267b80e3cab42106e64062ae31",
+      "sourceSha256": "c897412250704a2ecaba096a0c78298aaa5d3a1661a18448979a9af8f57f2dc4",
       "outputSha256": [
-        "80111600d5146b9626f003be148536e891f99ed8b653062fa50744d0d8be0b42",
+        "6a54b2ec1245d6497bd34898f59781990bd9b0e607ef26c7684952a4335dc839",
         "70545d366f9dd24ce3d13c7d7a0d809e1955d36e0b8c775acb6dec7d0d4c89ad",
-        "4789c882861eb789b375da2cb70d037eddedf12bc9e49c3c77e120258f84e5b1"
+        "4789c882861eb789b375da2cb70d037eddedf12bc9e49c3c77e120258f84e5b1",
+        "3ec13b31ee6cdce1c226c68dd5a0051919fcaa11752c33165a33ecc302689fdc"
       ],
-      "cacheKey": "0e800cd66cffddd165a2bbcf633a7d723241e7977ec59e3fe2df2c4188b41c9f"
+      "cacheKey": "bca76af618f5accbc0fb942e56b0f0de34f9d7084506f78fb70d0b964617bfd8"
     },
     {
       "slot": "lighthouse",
@@ -9409,18 +9533,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/museum.json",
         "apps/web/public/assets/impostors/museum-albedo.ktx2",
-        "apps/web/public/assets/impostors/museum-normal.ktx2"
+        "apps/web/public/assets/impostors/museum-normal.ktx2",
+        "apps/web/public/assets/impostors/museum-emissive.ktx2"
       ],
       "url": "/assets/impostors/museum.json",
-      "bytes": 715844,
+      "bytes": 772298,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "2f540a5c95d1165de6bb45db0f46214d78a04ccb824fd7b0f510457f308a5dd0",
+      "sourceSha256": "1cc3400958fe42d6eb9125bee91e777c8409d1df285cd35ae884923c0eafcc82",
       "outputSha256": [
-        "47b4dd061563526577ee3c7639509eda161dd25c2f331a04696b416877f6f216",
+        "cbc012f48350c5fcc59880e7b9784be8469f67051d56a21a5e3d0baac644765d",
         "5113f89fe75ac09d2089e79cb5d93a4048a732b9be460e0c9168ebb778818baf",
-        "bf6b01e7cccc0bcaeb61dce30a3f54c9d4e87f98a5bf0a6e44b8451108d2fbdb"
+        "bf6b01e7cccc0bcaeb61dce30a3f54c9d4e87f98a5bf0a6e44b8451108d2fbdb",
+        "f56c6ab3ff52eff4b02b374256dc6d9a544f7f1b98e5cc792e8aa7d5e02c4bad"
       ],
-      "cacheKey": "e19d65dac90a42907a80f2306d2cee05abf99eba15bf7d5f21a0b9568af421db"
+      "cacheKey": "be770382fbbbd3a16f45aa19c94d34446193355a7cd655cdbb225465ec054692"
     },
     {
       "slot": "quarry-structures",
@@ -9447,18 +9573,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/scrap-shop.json",
         "apps/web/public/assets/impostors/scrap-shop-albedo.ktx2",
-        "apps/web/public/assets/impostors/scrap-shop-normal.ktx2"
+        "apps/web/public/assets/impostors/scrap-shop-normal.ktx2",
+        "apps/web/public/assets/impostors/scrap-shop-emissive.ktx2"
       ],
       "url": "/assets/impostors/scrap-shop.json",
-      "bytes": 717529,
+      "bytes": 781086,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "6f09d0b3943fc93704f038a04a28095b81578cb8eec1ef1787863da9beab4737",
+      "sourceSha256": "896f498a1cebecd29242132510980ff8cf04435d4ab522d5053be30535894905",
       "outputSha256": [
-        "9bca254942242b3090a5894b81759e218910df8d460fafb1ba0ddaf9afd39c97",
-        "d1ddfc274d208d52bf2687b7f19ebcdfddd1bc19dda70a5f4d5bfa92c0936a8e",
-        "df17f6fefa805288384021762672b53fb4fb259490be5ad78649588380d136be"
+        "0f55d1f1c39dc6be80fe7fd47b9919a09ff40cd974c540ca64d81a866980654b",
+        "aee27d759cf590e69c6189ccbbf84d70ffb4439d2a33360e83f4fa616a10ca0b",
+        "8120713bfe196a279ccc5a0f28df892e98e62d1d4f834a103b3163712140e3ad",
+        "77ae24dea0cb3e2eea7f4c69185a4f6b6c6cf285ff1efdbf8c8b40ce08af54f5"
       ],
-      "cacheKey": "3488bbf89693efb3e675db6a4bd27ebe0a603d2653fdfd0e4ad75b254dfd521a"
+      "cacheKey": "22e91ec0ef38a598e236e25ed64a9633b01de155153900383dda41016bba4925"
     },
     {
       "slot": "tree-broadleaf",
@@ -9523,18 +9651,20 @@
       "outputs": [
         "apps/web/public/assets/impostors/workshop-garage.json",
         "apps/web/public/assets/impostors/workshop-garage-albedo.ktx2",
-        "apps/web/public/assets/impostors/workshop-garage-normal.ktx2"
+        "apps/web/public/assets/impostors/workshop-garage-normal.ktx2",
+        "apps/web/public/assets/impostors/workshop-garage-emissive.ktx2"
       ],
       "url": "/assets/impostors/workshop-garage.json",
-      "bytes": 675401,
+      "bytes": 735968,
       "atlas": "2048 x 384, 16 x 3 views of 128",
-      "sourceSha256": "c62009f756d16e45edf750cbd35c4e8a1aa77bde8d69bc3c0948cfafbd569b77",
+      "sourceSha256": "bbac2032dc3278e020d7ae4568af6de3e9cf7c84176d47b3c1f389fb39aa22a4",
       "outputSha256": [
-        "52d3a7a54842b125d9991fc7a4914f733d1aa13462bd4a1d8ebbea28d0927fa8",
-        "fa05e12b6967f3231717584c39f2230a60b51808126b9648197a83f8c4b644d5",
-        "7ac79bb4997232b6c54dfb612911049844b7b02c3a5eb250a9f7c788eb309adb"
+        "459a73ba297af77e2570feb7a4edc4e79997938f947986d2a1b030d81a132295",
+        "611356d24b898e90efe2addf4c448c51d1d03786d9293e61108e3910ec3b58c6",
+        "34a26b9028cc71e58cdc82860c6f5e1a375f493b7b3d81b275ce19f9aca414bf",
+        "91969f8abb3c9813a1e54c50e56a716bae65bdb380b25edef63d354c56cba578"
       ],
-      "cacheKey": "4fc618c0db8347cf68797b700375f5ce30d6a74455eceb62c50ef3ff42d35fd5"
+      "cacheKey": "20c518b7d39a8a804089aec2d83beddcb5c57ef1909d059124d85af4abe029f9"
     }
   ],
   "unmapped": {

@@ -4,11 +4,13 @@ import {
   DEFAULT_BINDINGS,
   DEFAULT_VOLUME,
   INPUT_ACTIONS,
+  MAX_FPS_SETTINGS,
   MAX_KEYS_PER_ACTION,
   SETTINGS_STORAGE_KEY,
   createSettingsStore,
   defaultSettings,
   loadSettings,
+  maxFpsOf,
   parseSettings,
   saveSettings,
   type SettingsStorage,
@@ -43,6 +45,8 @@ describe('settings defaults', () => {
     expect(DEFAULT_BINDINGS.map).toEqual(['KeyM']);
     expect(DEFAULT_BINDINGS.journal).toEqual(['KeyJ']);
     expect(DEFAULT_BINDINGS.close).toEqual(['Escape']);
+    // Fishing has its own key (bug 87): E stays for everything else.
+    expect(DEFAULT_BINDINGS.ready).toEqual(['KeyT']);
     // No key means two things.
     const keys = INPUT_ACTIONS.flatMap((action) => DEFAULT_BINDINGS[action]);
     expect(new Set(keys).size).toBe(keys.length);
@@ -80,6 +84,18 @@ describe('parseSettings', () => {
     const parsed = parseSettings({ bindings: { forward: ['KeyI'] } }, FIRST_VISIT);
     expect(parsed.bindings.run).toEqual(['ShiftLeft', 'ShiftRight']);
     expect(parsed.bindings.forward).toEqual(['KeyI']);
+  });
+
+  it('moves a fish key stored at the old default F to T, and keeps a chosen one', () => {
+    expect(parseSettings({ bindings: { ready: ['KeyF'] } }, FIRST_VISIT).bindings.ready).toEqual([
+      'KeyT',
+    ]);
+    expect(parseSettings({ bindings: { ready: ['KeyG'] } }, FIRST_VISIT).bindings.ready).toEqual([
+      'KeyG',
+    ]);
+    expect(
+      parseSettings({ bindings: { ready: ['KeyF', 'KeyH'] } }, FIRST_VISIT).bindings.ready,
+    ).toEqual(['KeyF', 'KeyH']);
   });
 
   it('gives the fallback for anything that is not an object', () => {
@@ -174,5 +190,28 @@ describe('the rain detail', () => {
     expect(store.getState().rainDetail).toBe('reduced');
     const saved: unknown = JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '{}');
     expect(saved).toMatchObject({ rainDetail: 'reduced' });
+  });
+});
+
+describe('the frame rate cap', () => {
+  it('starts at 60 and keeps a stored choice, ignoring anything else', () => {
+    expect(FIRST_VISIT.maxFps).toBe('60');
+    expect(parseSettings({ maxFps: '30' }, FIRST_VISIT).maxFps).toBe('30');
+    expect(parseSettings({ maxFps: 'unlimited' }, FIRST_VISIT).maxFps).toBe('unlimited');
+    expect(parseSettings({ maxFps: 144 }, FIRST_VISIT).maxFps).toBe('60');
+    expect(parseSettings({ maxFps: '120' }, FIRST_VISIT).maxFps).toBe('60');
+  });
+
+  it('gives the cap in frames a second, null for unlimited', () => {
+    expect(MAX_FPS_SETTINGS.map(maxFpsOf)).toEqual([30, 60, null]);
+  });
+
+  it('is saved when the player changes it', () => {
+    const { storage, items } = memoryStorage();
+    const store = createSettingsStore(storage, FIRST_VISIT);
+    store.getState().setMaxFps('unlimited');
+    expect(store.getState().maxFps).toBe('unlimited');
+    const saved: unknown = JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '{}');
+    expect(saved).toMatchObject({ maxFps: 'unlimited' });
   });
 });

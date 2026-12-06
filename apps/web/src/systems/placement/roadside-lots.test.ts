@@ -26,8 +26,10 @@ import type { SolidGeometry } from '../collision/solid-shapes.ts';
 import { QUALITY_PRESETS } from '../quality.ts';
 import { CHUNK_METERS } from '../terrain/chunks.ts';
 import { lampPosts } from '../terrain/furniture.ts';
+import { biomeWeights, emptyWeights } from '../terrain/biomes.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { SCATTER_KINDS, SCATTER_STRIDE, scatterChunk } from '../terrain/scatter.ts';
+import { palmAllowed } from '../terrain/tree-mix.ts';
 import {
   TOWN_RADIUS_METERS,
   areaAt,
@@ -188,6 +190,17 @@ describe('the roadside lots', () => {
     }
     expect(wrong).toEqual([]);
   }, 60_000);
+
+  it('plants garden palms only on the City River urban bank, as the scatter does', () => {
+    const weights = emptyWeights();
+    const palms = pieces.filter((piece) => piece.model === 'tree-palm');
+    const astray = palms.filter(
+      (piece) => !palmAllowed(piece.x, piece.z, biomeWeights(piece.x, piece.z, weights)),
+    );
+    expect(astray.map((piece) => `${String(piece.x)},${String(piece.z)}`)).toEqual([]);
+    // The urban lots still grow garden trees: broadleaf where palms may not stand.
+    expect(pieces.some((piece) => piece.model === 'tree-broadleaf')).toBe(true);
+  });
 
   it('never lets two pieces overlap, and keeps buildings apart', () => {
     for (let i = 0; i < pieces.length; i += 1) {

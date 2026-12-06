@@ -3,6 +3,7 @@ import { use, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 
 import { useEngine } from '../host/engine-context.ts';
 import { useRetained } from '../host/retained.ts';
 import { drawBody, rememberPose, type SyncedBody } from './body-sync.ts';
+import { stepHooks } from './contact-filter.ts';
 import { FixedStepAccumulator, PHYSICS_STEP_SECONDS } from './fixed-step.ts';
 import { PhysicsContext, type PhysicsApi, type StepCallback } from './physics-context.ts';
 import { createWorld, loadRapier, type RapierWorld } from './rapier.ts';
@@ -79,13 +80,16 @@ export function Physics({
 
   useLayoutEffect(() => {
     if (api === null) return undefined;
+    // Contact pairs some colliders leave out (`contact-filter.ts`, the vehicle over a location's
+    // own ground); Rapier asks only for pairs whose collider has the hook switched on.
+    const step = stepHooks(api.rapier, api.world);
     const stepOnce = (world: RapierWorld): void => {
       for (const callback of api.beforeStep) callback.current(world);
       world.timestep = accumulator.timeStep;
-      world.step();
+      world.step(step.events, step.hooks);
       for (const callback of api.afterStep) callback.current(world);
     };
-    return frames.subscribe((_, delta) => {
+    const unsubscribe = frames.subscribe((_, delta) => {
       if (!api.alive()) return;
       const { paused: isPaused, interpolate: smooth } = settings.current;
       if (!isPaused) {
@@ -98,6 +102,10 @@ export function Physics({
       const alpha = accumulator.alpha(smooth, isPaused);
       for (const synced of api.synced) drawBody(synced, alpha);
     }, PHYSICS_PRIORITY);
+    return () => {
+      unsubscribe();
+      step.free();
+    };
   }, [api, frames, accumulator]);
 
   if (api === null) return null;

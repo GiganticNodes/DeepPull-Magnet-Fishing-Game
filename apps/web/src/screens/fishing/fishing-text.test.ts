@@ -12,7 +12,7 @@ import {
   waitLine,
 } from './fishing-text.ts';
 
-const KEYS = { throwKey: 'Space', magnetKey: 'Q', leaveKey: 'E' };
+const KEYS = { throwKey: 'Space', magnetKey: 'Q', leaveKey: 'T' };
 
 describe('the words of fishing in the world', () => {
   it('says why the throw at the marker cannot go, in one short line', () => {
@@ -28,7 +28,7 @@ describe('the words of fishing in the world', () => {
     expect(hintParts(KEYS, { busy: false, tools: 1 })).toEqual([
       { keys: ['Mouse'], label: 'Aim' },
       { keys: ['Space', 'Click'], label: 'Hold, let go to throw' },
-      { keys: ['E'], label: 'Leave' },
+      { keys: ['T'], label: 'Leave' },
     ]);
     expect(hintParts(KEYS, { busy: false, tools: 2 })).toContainEqual({
       keys: ['Q'],
@@ -38,7 +38,7 @@ describe('the words of fishing in the world', () => {
       { keys: ['Space', 'Click'], label: 'Tap to pull' },
     ]);
     expect(hintLine(KEYS, { busy: false, tools: 1 })).toBe(
-      'Mouse: Aim, Space or Click: Hold, let go to throw, E: Leave',
+      'Mouse: Aim, Space or Click: Hold, let go to throw, T: Leave',
     );
   });
 

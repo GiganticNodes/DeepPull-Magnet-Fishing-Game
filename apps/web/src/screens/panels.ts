@@ -40,6 +40,12 @@ export interface Whereabouts {
   readonly onTheRoad: boolean;
   /** True once the season is over. */
   readonly ended: boolean;
+  /**
+   * Where the player actually stands (Town, a lake's area, or `road`), when known. The open world
+   * lets a player walk away from the place the chain puts it at: fishing is offered only at that
+   * lake itself, never in Town or on the road.
+   */
+  readonly standing?: LocationId | 'road' | undefined;
 }
 
 /**
@@ -49,7 +55,8 @@ export interface Whereabouts {
 export function placePanels(where: Whereabouts): readonly GamePanel[] {
   if (where.ended) return ['season', 'museum'];
   if (where.onTheRoad) return [];
-  return where.location === 0 ? ['merchant', 'workshop', 'stall', 'board', 'museum'] : ['fishing'];
+  if (where.location === 0) return ['merchant', 'workshop', 'stall', 'board', 'museum'];
+  return where.standing === undefined || where.standing === where.location ? ['fishing'] : [];
 }
 
 /**

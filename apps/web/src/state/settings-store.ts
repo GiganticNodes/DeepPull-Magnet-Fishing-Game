@@ -73,9 +73,10 @@ export const DEFAULT_BINDINGS: Bindings = {
   journal: ['KeyJ'],
   close: ['Escape'],
   debug: ['F3'],
-  // Fishing in the world: F takes out the magnet at a fishing spot, Space (or the left mouse
-  // button over the world) is held to wind up and let go to throw, Q changes the magnet.
-  ready: ['KeyF'],
+  // Fishing in the world: T takes out the magnet at a lake's shore (and puts it away), Space
+  // (or the left mouse button over the world) is held to wind up and let go to throw, Q
+  // changes the magnet. E stays for doors, counters, characters, vehicles, and travel posts.
+  ready: ['KeyT'],
   throw: ['Space'],
   magnet: ['KeyQ'],
 };
@@ -91,6 +92,23 @@ const REDUCED_MOTION_SETTINGS: readonly ReducedMotionSetting[] = ['system', 'on'
 export type RainDetail = 'full' | 'reduced';
 export const RAIN_DETAILS = ['full', 'reduced'] as const satisfies readonly RainDetail[];
 
+/**
+ * The most frames a second the world draws. `60` (the default) keeps a 120, 144, or 240 Hz
+ * screen from drawing more frames than the game needs, `30` saves more power, `unlimited` draws
+ * every refresh of the screen.
+ */
+export type MaxFpsSetting = '30' | '60' | 'unlimited';
+export const MAX_FPS_SETTINGS = [
+  '30',
+  '60',
+  'unlimited',
+] as const satisfies readonly MaxFpsSetting[];
+
+/** The cap of a setting in frames a second, null for unlimited. */
+export function maxFpsOf(setting: MaxFpsSetting): number | null {
+  return setting === 'unlimited' ? null : Number(setting);
+}
+
 export interface Settings {
   /** Volume per channel, 0 to 1. */
   readonly volume: Readonly<Record<VolumeChannel, number>>;
@@ -99,6 +117,7 @@ export interface Settings {
   readonly bindings: Bindings;
   readonly reducedMotion: ReducedMotionSetting;
   readonly rainDetail: RainDetail;
+  readonly maxFps: MaxFpsSetting;
 }
 
 export const DEFAULT_VOLUME: Settings['volume'] = { music: 0.6, sfx: 0.8, ambience: 0.7 };
@@ -111,6 +130,7 @@ export function defaultSettings(quality: Quality): Settings {
     bindings: DEFAULT_BINDINGS,
     reducedMotion: 'system',
     rainDetail: 'full',
+    maxFps: '60',
   };
 }
 
@@ -132,6 +152,22 @@ function keyList(value: unknown): readonly string[] | undefined {
   return [...new Set(keys)].slice(0, MAX_KEYS_PER_ACTION);
 }
 
+/** The fish key's default of older builds: a stored value equal to it takes the new default. */
+const OLD_READY_DEFAULT = 'KeyF';
+
+/**
+ * The stored keys of an action as this build reads them. The fish key moved from F to T (bug 87):
+ * a stored fish key that is still the old default goes back to the new default, so a player who
+ * never rebound it gets T like everyone else.
+ */
+function storedKeys(
+  action: InputAction,
+  keys: readonly string[] | undefined,
+): readonly string[] | undefined {
+  if (action === 'ready' && keys?.length === 1 && keys[0] === OLD_READY_DEFAULT) return undefined;
+  return keys;
+}
+
 /**
  * Settings from stored JSON, checked field by field. A field that is missing or malformed
  * keeps its value from `fallback`, so a stored value from an older build never breaks a load.
@@ -142,6 +178,7 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
   const bindings = isRecord(raw.bindings) ? raw.bindings : {};
   const reducedMotion = REDUCED_MOTION_SETTINGS.find((setting) => setting === raw.reducedMotion);
   const rainDetail = RAIN_DETAILS.find((detail) => detail === raw.rainDetail);
+  const maxFps = MAX_FPS_SETTINGS.find((setting) => setting === raw.maxFps);
   return {
     volume: {
       music: clampVolume(volume.music, fallback.volume.music),
@@ -152,11 +189,12 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
     bindings: Object.fromEntries(
       INPUT_ACTIONS.map((action) => [
         action,
-        keyList(bindings[action]) ?? fallback.bindings[action],
+        storedKeys(action, keyList(bindings[action])) ?? fallback.bindings[action],
       ]),
     ) as Record<InputAction, readonly string[]>,
     reducedMotion: reducedMotion ?? fallback.reducedMotion,
     rainDetail: rainDetail ?? fallback.rainDetail,
+    maxFps: maxFps ?? fallback.maxFps,
   };
 }
 
@@ -206,6 +244,7 @@ export interface SettingsState extends Settings {
   readonly resetBindings: () => void;
   readonly setReducedMotion: (setting: ReducedMotionSetting) => void;
   readonly setRainDetail: (detail: RainDetail) => void;
+  readonly setMaxFps: (setting: MaxFpsSetting) => void;
 }
 
 function settingsOf(state: SettingsState): Settings {
@@ -215,6 +254,7 @@ function settingsOf(state: SettingsState): Settings {
     bindings: state.bindings,
     reducedMotion: state.reducedMotion,
     rainDetail: state.rainDetail,
+    maxFps: state.maxFps,
   };
 }
 
@@ -253,6 +293,9 @@ export function createSettingsStore(storage: SettingsStorage | undefined, fallba
     setRainDetail(rainDetail) {
       set({ rainDetail });
     },
+    setMaxFps(maxFps) {
+      set({ maxFps });
+    },
   }));
   store.subscribe((state) => {
     saveSettings(storage, settingsOf(state));
@@ -265,3 +308,8 @@ export const useSettingsStore = createSettingsStore(
   browserStorage(),
   defaultSettings(guessQuality(readDeviceHints())),
 );
+
+/** The frame rate cap the player chose, in frames a second; null for unlimited. */
+export function useMaxFps(): number | null {
+  return useSettingsStore((state) => maxFpsOf(state.maxFps));
+}

@@ -14,7 +14,7 @@ import { AmbientTraffic } from '../entities/traffic/AmbientTraffic.tsx';
 import { VehicleRig } from '../entities/vehicles/VehicleRig.tsx';
 import { DebugProbe } from '../screens/debug/DebugProbe.tsx';
 import { MapProbe } from '../screens/map/MapProbe.tsx';
-import { useSettingsStore } from '../state/settings-store.ts';
+import { useMaxFps, useSettingsStore } from '../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../state/world-store.ts';
 import { AudioRig } from '../systems/audio/AudioRig.tsx';
 import { DPR_STEPS } from '../systems/quality.ts';
@@ -30,6 +30,7 @@ import { SkyRig } from './sky/SkyRig.tsx';
 import { TownArea } from './town/TownArea.tsx';
 import { FoliageRig } from './world/FoliageRig.tsx';
 import { Region } from './world/Region.tsx';
+import { TravelPosts } from './world/TravelPosts.tsx';
 import { WorldMounted, WorldReadiness } from './WorldReadiness.tsx';
 
 /**
@@ -121,6 +122,7 @@ export interface WorldCanvasProps {
  * | `SkyRig` | `scenes/sky/SkyRig.tsx` |
  * | `Region` | `scenes/world/Region.tsx` |
  * | `TownArea` | `scenes/town/TownArea.tsx` |
+ * | `TravelPosts` (fast travel, ADR 0011) | `scenes/world/TravelPosts.tsx` |
  * | `LakeArea` (one per lake, `LAKE_IDS`) | `scenes/lake/LakeArea.tsx` |
  * | `VehicleRig` | `entities/vehicles/VehicleRig.tsx` |
  * | `PlayerRig` | `entities/player/PlayerRig.tsx` |
@@ -133,12 +135,15 @@ export interface WorldCanvasProps {
 export function WorldCanvas({ paused }: WorldCanvasProps) {
   // Antialiasing is fixed when the context is created: off on a device that starts at low.
   const [antialias] = useState(() => useSettingsStore.getState().quality !== 'low');
+  // At most 60 frames a second by default, whatever the screen's refresh rate (Settings, Graphics).
+  const maxFps = useMaxFps();
   return (
     <EngineCanvas
       paused={paused}
       antialias={antialias}
       dpr={[1, DPR_STEPS[0]]}
       toneMapping="aces"
+      maxFps={maxFps}
       clearColor={WORLD_COLORS.sky}
     >
       {/* First: it starts the downloads of the start set before anything else mounts. */}
@@ -153,6 +158,8 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
           <Region />
 
           <TownArea />
+          {/* The fast travel posts: their models, colliders, prompts, and arrival gate. */}
+          <TravelPosts />
           {LAKE_IDS.map((lakeId) => (
             <LakeArea key={lakeId} lakeId={lakeId} />
           ))}

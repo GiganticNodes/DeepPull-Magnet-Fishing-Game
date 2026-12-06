@@ -72,6 +72,11 @@ export const VEST_ARM_DEGREES: Readonly<Record<PlayerClip, number>> = {
   fish_ready: 18,
   fish_payout: 25,
   fish_lift: 32,
+  // The jump, not measured: the arms swing back and up through the push and spread a little in
+  // the air and on landing, like the run.
+  jump: 18,
+  fall: 18,
+  land: 16,
 };
 
 /** The vest angle of a clip in radians, 0 without a vest. */

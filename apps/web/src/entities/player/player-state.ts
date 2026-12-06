@@ -43,3 +43,21 @@ export function takeSpawnRequest(): SpawnPose | undefined {
   requestedSpawn = undefined;
   return pose;
 }
+
+let standAgain = false;
+
+/**
+ * Asks the on foot rig to stand the player up again where it walks, at the pending spawn request
+ * (`requestSpawn`), without leaving its feet for the vehicle first: a parked vehicle would
+ * otherwise be taken for a frame. For the debug jump; a no op while the player drives.
+ */
+export function requestStandAgain(): void {
+  standAgain = true;
+}
+
+/** Takes the pending stand again request, once. */
+export function takeStandAgain(): boolean {
+  const asked = standAgain;
+  standAgain = false;
+  return asked;
+}

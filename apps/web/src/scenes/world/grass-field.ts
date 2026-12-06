@@ -30,10 +30,13 @@ import {
   CLUMP_STRIDE,
   FULL_SHARE,
   EDGE_DENSITY,
+  GRASS_BEND,
+  GRASS_BREEZE,
   GRASS_CLUMP_TRIANGLES,
   GRASS_PRESETS,
   GRASS_SHARE_GLSL,
   GRASS_TILE_METERS,
+  GRASS_WAVE,
   chunkGround,
   chunkOfTile,
   clumpGeometry,
@@ -114,7 +117,7 @@ vec3 grassShape(vec3 posW, vec3 localPos, mat4 model) {
   // Waves of wind running over the meadow.
   float rise = clamp(localPos.y / ${CLUMP_HEIGHT.toFixed(3)}, 0.0, 1.0);
   float wave = sin(uFoliageWind.w * 1.9 - dot(root.xz, uFoliageWind.xy) * 0.45) * 0.5 + 0.5;
-  posW.xz += uFoliageWind.xy * (uFoliageWind.z * 0.09 * wave * rise * rise * length(model[1].xyz));
+  posW.xz += uFoliageWind.xy * (uFoliageWind.z * ${GRASS_WAVE.toFixed(3)} * wave * rise * rise * length(model[1].xyz));
   return root + (posW - root) * keep;
 }
 `;
@@ -180,8 +183,9 @@ export function createGrassMaterial(device: GraphicsDevice, macro: Texture | und
   chunks.set('transformVS', transformChunk(device));
   chunks.set('diffusePS', DIFFUSE_CHUNK);
   base.shaderChunksVersion = '2.8';
-  // Grass: base at 0, the clump's height, and the bend and breeze of a grass tuft.
-  base.setParameter('uFoliageShape', new Float32Array([0, CLUMP_HEIGHT, 0.65, 0.05]));
+  // Grass: base at 0, the clump's height, and the bend and breeze of a grass tuft (the clumps
+  // keep their reach with these off the roads: `clumpReach`).
+  base.setParameter('uFoliageShape', new Float32Array([0, CLUMP_HEIGHT, GRASS_BEND, GRASS_BREEZE]));
   base.setParameter('uLodCamera', LOD_CAMERA);
   if (macro !== undefined) base.setParameter('uGroundMacro', macro);
   base.update();

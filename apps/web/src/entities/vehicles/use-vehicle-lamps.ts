@@ -13,7 +13,7 @@ import {
   type LightConditions,
 } from '../../systems/driving/vehicle-lights.ts';
 import type { VehicleMachine } from '../../systems/driving/vehicle-step.ts';
-import { readMove } from '../../systems/input/input.ts';
+import { isHeld, readMove } from '../../systems/input/input.ts';
 import { morningFog } from '../../systems/time-of-day/clock.ts';
 import type { VehicleParts } from './vehicle-parts.ts';
 
@@ -60,6 +60,10 @@ export function useVehicleLamps(
         engine,
         pedals: machine.bodyMode === 'drive' ? readMove() : undefined,
         speed: vehicleTelemetry.speed,
+        brakesHeld: machine.bodyMode === 'drive' && isHeld('throw'),
+        // At the wheel, the gear and the brake pedal of the vehicle's own step.
+        gear: machine.bodyMode === 'drive' ? machine.intent.gear : undefined,
+        braking: machine.bodyMode === 'drive' ? machine.intent.braking : undefined,
       },
       CONDITIONS,
       delta,

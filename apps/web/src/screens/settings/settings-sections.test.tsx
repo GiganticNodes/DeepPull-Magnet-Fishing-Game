@@ -17,6 +17,7 @@ afterEach(() => {
   }
   settings.setQuality('medium');
   settings.setReducedMotion('system');
+  settings.setMaxFps('60');
 });
 
 /** The row of an action in the controls list. */
@@ -98,6 +99,18 @@ describe('GraphicsSettings', () => {
     const motion = screen.getByRole('group', { name: 'Reduced motion' });
     fireEvent.click(within(motion).getByRole('button', { name: 'On' }));
     expect(useSettingsStore.getState().reducedMotion).toBe('on');
+  });
+
+  it('caps the frame rate at 60 until the player chooses another cap', () => {
+    render(<GraphicsSettings />);
+    const cap = screen.getByRole('group', { name: 'Max FPS' });
+    expect(within(cap).getByRole('button', { name: '60' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.click(within(cap).getByRole('button', { name: 'Unlimited' }));
+    expect(useSettingsStore.getState().maxFps).toBe('unlimited');
+    fireEvent.click(within(cap).getByRole('button', { name: '30' }));
+    expect(useSettingsStore.getState().maxFps).toBe('30');
   });
 });
 

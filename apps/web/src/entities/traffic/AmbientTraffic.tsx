@@ -17,7 +17,7 @@ import { SKY } from '../../scenes/sky/sky-state.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { emitSound } from '../../systems/audio/sound-bus.ts';
 import { solidGroups } from '../../systems/collision/collision-groups.ts';
-import { joltSpin } from '../../systems/driving/crash.ts';
+import { crashSeverity, joltSpin } from '../../systems/driving/crash.ts';
 import { groundHeight } from '../../systems/driving/route.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
@@ -56,12 +56,13 @@ import {
 import {
   CRASH_ANGULAR_DAMPING,
   CRASH_LINEAR_DAMPING,
-  ramSeverity,
+  ramClosing,
   restPose,
   settled,
   type MovingBox,
   type RestPose,
 } from '../../systems/traffic/traffic-physics.ts';
+import { loosenCarBody, settleCarBody } from '../../systems/traffic/car-impact.ts';
 import {
   TRAFFIC_CAP,
   findSpawn,
@@ -94,8 +95,8 @@ import { preparePaint, setCarPaint } from './car-paint.ts';
  * go only out of the camera's view (`traffic-spawn.ts`).
  *
  * Each car is a kinematic box the walk and the vehicle meet. When the player's vehicle is about
- * to ram one, the box turns dynamic for a few seconds with crash damping (the vehicle's own crash
- * reaction plays the impact), then the car drives on from where it settled, or stays a wreck
+ * to ram one, the box turns dynamic for a few seconds with crash damping, so both masses meet
+ * and bounce (`car-impact.ts`; the vehicle's own crash reaction plays the impact), then the car drives on from where it settled, or stays a wreck
  * until it can go unseen. Headlamps glow from dusk with the street lamps, brake lamps whenever a
  * car brakes, and the wheels roll and steer.
  *
@@ -341,8 +342,7 @@ export function AmbientTraffic() {
       runtime.wreck = false;
       const body = runtime.body;
       if (body === undefined) return;
-      body.setBodyType(rapier.RigidBodyType.KinematicPositionBased, true);
-      body.enableCcd(false);
+      settleCarBody(rapier, body);
       TRANSLATION.x = 0;
       TRANSLATION.y = PARKED_Y;
       TRANSLATION.z = 0;
@@ -369,6 +369,7 @@ export function AmbientTraffic() {
         wreck,
         edge: car.edge,
         at: [car.x, car.z].map((value) => Math.round(value * 10) / 10),
+        heading: Math.round(car.heading * 100) / 100,
         speed: Math.round(car.speed * 10) / 10,
         braking: car.braking,
         blocker: car.blocker ?? null,
@@ -439,12 +440,57 @@ export function AmbientTraffic() {
     const limit = (most?: number) => {
       sim.limit = most ?? Infinity;
     };
-    const hook = { cars, put, near, clear, hold, limit };
+    // Knocks active car `index` loose the way a ram does (the same crash path: a dynamic body with
+    // crash damping, then it settles and drives on), sliding at (`vx`, `vz`) m/s and spinning
+    // `spin` rad/s; `at` first stands it at a place and heading (the middle of the junction).
+    const knock = (
+      index: number,
+      vx: number,
+      vz: number,
+      spin = 0,
+      at?: { x: number; z: number; heading: number },
+    ): boolean => {
+      const runtime = sim.runtimes[index];
+      const body = runtime?.body;
+      if (runtime === undefined || body === undefined || !runtime.car.active) return false;
+      const { car } = runtime;
+      if (at !== undefined) {
+        car.x = at.x;
+        car.z = at.z;
+        car.heading = at.heading;
+        restPose(car.spec, car.x, car.z, car.heading, groundHeight, runtime.pose);
+        quatFromEuler(runtime.rotation, runtime.pose.pitch, car.heading, runtime.pose.roll, 'YXZ');
+        body.setTranslation({ x: car.x, y: runtime.pose.y + 0.05, z: car.z }, true);
+        body.setRotation(runtime.rotation, true);
+      }
+      body.setBodyType(rapier.RigidBodyType.Dynamic, true);
+      body.setLinearDamping(CRASH_LINEAR_DAMPING);
+      body.setAngularDamping(CRASH_ANGULAR_DAMPING);
+      body.enableCcd(true);
+      body.setLinvel({ x: vx, y: 0, z: vz }, true);
+      body.setAngvel({ x: 0, y: spin, z: 0 }, true);
+      car.mode = 'crash';
+      car.speed = 0;
+      car.braking = false;
+      runtime.loose = 0;
+      runtime.wreck = false;
+      return true;
+    };
+    // Sends active car `index` across the junction by link `link` (one its lane leads to), for a
+    // check of one turn.
+    const route = (index: number, link: number): boolean => {
+      const car = sim.runtimes[index]?.car;
+      const lane = car?.active === true ? network.edges[car.edge] : undefined;
+      if (car === undefined || lane?.next.includes(link) !== true) return false;
+      car.next = link;
+      return true;
+    };
+    const hook = { cars, put, near, clear, hold, limit, knock, route };
     holder.deepPullTraffic = hook;
     return () => {
       if (holder.deepPullTraffic === hook) delete holder.deepPullTraffic;
     };
-  }, [sim, network, launch, retire]);
+  }, [sim, network, launch, retire, rapier]);
 
   // Before each step: the kinematic boxes move to the cars' poses; a car about to be rammed by
   // the player's vehicle turns dynamic first, so the two masses meet.
@@ -473,9 +519,9 @@ export function AmbientTraffic() {
         CAR_BOX.halfLength = car.spec.halfLength;
         CAR_BOX.vx = Math.sin(car.heading) * car.speed;
         CAR_BOX.vz = Math.cos(car.heading) * car.speed;
-        const severity = ramSeverity(VEHICLE_BOX, CAR_BOX, step);
-        if (severity > 0) {
-          knockLoose(runtime, body, severity);
+        const closing = ramClosing(VEHICLE_BOX, CAR_BOX, step);
+        if (closing > 0) {
+          knockLoose(runtime, body, closing);
           continue;
         }
       }
@@ -491,12 +537,11 @@ export function AmbientTraffic() {
     }
   });
 
-  function knockLoose(runtime: CarRuntime, body: RapierRigidBody, severity: number): void {
+  function knockLoose(runtime: CarRuntime, body: RapierRigidBody, closing: number): void {
     const { car } = runtime;
-    body.setBodyType(rapier.RigidBodyType.Dynamic, true);
-    body.setLinearDamping(CRASH_LINEAR_DAMPING);
-    body.setAngularDamping(CRASH_ANGULAR_DAMPING);
-    body.enableCcd(true);
+    // Rapier exchanges the momentum of both masses, with the bounce of a car to car hit.
+    loosenCarBody(rapier, body, closing);
+    const severity = crashSeverity(closing);
     VELOCITY.x = Math.sin(car.heading) * car.speed;
     VELOCITY.y = 0;
     VELOCITY.z = Math.cos(car.heading) * car.speed;
@@ -532,8 +577,7 @@ export function AmbientTraffic() {
       BODY_QUAT.set(rotation.x, rotation.y, rotation.z, rotation.w);
       BODY_QUAT.transformVector(Vec3.UP, UP);
       if (resumeDriving(car, network, UP.y)) {
-        body.setBodyType(rapier.RigidBodyType.KinematicPositionBased, true);
-        body.enableCcd(false);
+        settleCarBody(rapier, body);
         restPose(car.spec, car.x, car.z, car.heading, groundHeight, runtime.pose);
         quatFromEuler(runtime.rotation, runtime.pose.pitch, car.heading, runtime.pose.roll, 'YXZ');
         runtime.loose = 0;

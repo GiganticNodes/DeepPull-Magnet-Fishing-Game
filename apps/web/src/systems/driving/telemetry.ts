@@ -22,6 +22,17 @@ export interface VehicleTelemetry {
   topSpeed: number;
   /** The gear to show: `R`, `1` to `6`, or empty while the vehicle stands with nobody driving. */
   gear: string;
+  /** At the wheel: the engine's force on all wheels together this step, newtons (0 otherwise). */
+  engineForce: number;
+  /** At the wheel: the engine's revs as a share of the gear's end, 0 to 1 (0 otherwise). */
+  revs: number;
+  /** The climb along the nose: the sine of the angle the vehicle points up (negative downhill). */
+  slope: number;
+  /**
+   * At the wheel: the largest share of a tire's grip used by the drive and the bend this step,
+   * about 0 to 1 (past 1 the tire slides). 0 otherwise.
+   */
+  tireGrip: number;
 }
 
 /** The one vehicle of the world. */
@@ -35,6 +46,10 @@ export const vehicleTelemetry: VehicleTelemetry = {
   upright: 1,
   topSpeed: 0,
   gear: '',
+  engineForce: 0,
+  revs: 0,
+  slope: 0,
+  tireGrip: 0,
 };
 
 /** A vehicle farther than this from any road surface, outside the places, is lost. */

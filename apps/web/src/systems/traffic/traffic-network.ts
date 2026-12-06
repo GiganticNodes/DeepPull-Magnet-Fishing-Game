@@ -10,6 +10,8 @@ import {
   roadOf,
   type Place,
 } from '../world-layout.ts';
+import { TRAFFIC_CAR_SPECS } from './car-models.ts';
+import { footprintGap, type Footprint } from './footprint.ts';
 
 /**
  * The lanes the ambient traffic drives (presentation only, off chain): two lanes on every road
@@ -47,8 +49,22 @@ export const SPEED_LIMITS = { town: 8.3, settlement: 11.1, open: 15.3, single: 5
 export const BEND_ACCELERATION = 2.2;
 /** A settlement's speed limit starts this far before it, in meters. */
 const SETTLEMENT_MARGIN_METERS = 20;
-/** Two links whose paths come this close conflict: one car at a time between them. */
-const CONFLICT_METERS = 2.6;
+/**
+ * Two links conflict (one car at a time between them) when the body of the largest traffic car
+ * anywhere on one comes this close to its body anywhere on the other, in meters: room for the
+ * steering error of both cars (bug 88; before, only the center lines were compared, 2.6 m apart,
+ * and two vans turning left from opposite roads met in the middle).
+ */
+const CONFLICT_MARGIN_METERS = 0.5;
+/** The footprint a link reserves: the longest and the widest traffic car, in meters. */
+const RESERVED_HALF_LENGTH = Math.max(
+  ...Object.values(TRAFFIC_CAR_SPECS).map((spec) => spec.halfLength),
+);
+const RESERVED_HALF_WIDTH = Math.max(
+  ...Object.values(TRAFFIC_CAR_SPECS).map((spec) => spec.halfWidth),
+);
+/** The reserved footprint is laid along a link this many meters apart. */
+const SWEEP_STEP_METERS = 0.5;
 
 export type EdgeKind = 'lane' | 'link';
 
@@ -303,6 +319,27 @@ function single(zone: { start: number; end: number } | undefined, meters: number
   return zone !== undefined && meters >= zone.start && meters <= zone.end;
 }
 
+/**
+ * The footprint the largest traffic car covers along a link: its body laid every
+ * `SWEEP_STEP_METERS` with its middle on the link, facing along it.
+ */
+export function sweptFootprints(edge: TrafficEdge): Footprint[] {
+  const bodies: Footprint[] = [];
+  const point = createEdgePoint();
+  const steps = Math.max(1, Math.ceil(edge.length / SWEEP_STEP_METERS));
+  for (let step = 0; step <= steps; step += 1) {
+    pointOnEdge(edge, (edge.length * step) / steps, point, point.segment);
+    bodies.push({
+      x: point.x,
+      z: point.z,
+      heading: point.heading,
+      halfLength: RESERVED_HALF_LENGTH,
+      halfWidth: RESERVED_HALF_WIDTH,
+    });
+  }
+  return bodies;
+}
+
 function buildNetwork(): TrafficNetwork {
   type Draft = Omit<TrafficEdge, 'id' | 'along' | 'length' | 'next' | 'opposite' | 'zone'> & {
     next: number[];
@@ -404,7 +441,13 @@ function buildNetwork(): TrafficNetwork {
     if (start <= end) edges[index] = { ...edge, zone: { index: zoneIndex, start, end } };
   }
 
-  // Links that cross or merge conflict; links from the same lane follow one another anyway.
+  // Links whose swept bodies cross or merge conflict; links from the same lane follow one another
+  // anyway.
+  const swept = new Map<number, Footprint[]>();
+  for (const id of links) {
+    const edge = edges[id];
+    if (edge !== undefined) swept.set(id, sweptFootprints(edge));
+  }
   const conflicts = new Map<number, Set<number>>();
   for (const a of links) conflicts.set(a, new Set());
   for (const [i, a] of links.entries()) {
@@ -418,19 +461,10 @@ function buildNetwork(): TrafficNetwork {
           (edgeA.zs[0] ?? 0) - (edgeB.zs[0] ?? 0),
         ) < 0.5;
       if (sameStart) continue;
-      let close = false;
-      for (let p = 0; p < edgeA.xs.length && !close; p += 1) {
-        for (let q = 0; q < edgeB.xs.length; q += 1) {
-          const gap = Math.hypot(
-            (edgeA.xs[p] ?? 0) - (edgeB.xs[q] ?? 0),
-            (edgeA.zs[p] ?? 0) - (edgeB.zs[q] ?? 0),
-          );
-          if (gap < CONFLICT_METERS) {
-            close = true;
-            break;
-          }
-        }
-      }
+      const bodiesB = swept.get(b) ?? [];
+      const close = (swept.get(a) ?? []).some((bodyA) =>
+        bodiesB.some((bodyB) => footprintGap(bodyA, bodyB) < CONFLICT_MARGIN_METERS),
+      );
       if (close) {
         conflicts.get(a)?.add(b);
         conflicts.get(b)?.add(a);

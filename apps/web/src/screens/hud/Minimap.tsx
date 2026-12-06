@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 import { formatDistance } from '../../lib/format.ts';
 import { useNavigationStore } from '../../state/navigation-store.ts';
+import { useTravelPostStore } from '../../state/travel-post-store.ts';
 import { shownRemaining } from '../../systems/navigation/guidance.ts';
 import {
   createMapView,
@@ -73,7 +74,12 @@ const LAND_STYLE = { minRoadPixels: 3, buildingScale: 0.5 } as const;
 export function Minimap({ hidden }: { readonly hidden: boolean }) {
   useGuide();
   const locations = useMapLocations();
-  const pois = useMemo(() => pointsOfInterest(locations.spots), [locations.spots]);
+  // The travel posts this player marked show too (ADR 0011).
+  const markedPosts = useTravelPostStore((state) => state.marked);
+  const pois = useMemo(
+    () => pointsOfInterest(locations.spots, markedPosts),
+    [locations.spots, markedPosts],
+  );
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const distanceRef = useRef<HTMLSpanElement>(null);
   const distanceTextRef = useRef<HTMLSpanElement>(null);

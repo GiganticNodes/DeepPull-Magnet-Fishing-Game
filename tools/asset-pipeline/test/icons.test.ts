@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SourceAsset } from '../src/catalog.ts';
 import { parseIconCommand } from '../src/icons/cli.ts';
-import { findBlender, jobKey } from '../src/icons/run.ts';
+import { findBlender, jobKey, reportKey } from '../src/icons/run.ts';
 import {
   GROUP_CAMERAS,
   LAKE_CAMERAS,
@@ -174,6 +174,15 @@ describe('jobKey', () => {
     expect(await jobKey(turned, 'script')).not.toBe(await jobKey(job, 'script'));
     expect(await jobKey(job, 'other script')).not.toBe(await jobKey(job, 'script'));
     expect(jobInputs(job)).toEqual([job.source]);
+  });
+});
+
+describe('reportKey', () => {
+  it('takes the new key only for an icon drawn in this run', () => {
+    expect(reportKey(true, 'new', 'old')).toBe('new');
+    // Left out by --only, or not stale: the report keeps what the pictures were drawn from.
+    expect(reportKey(false, 'new', 'old')).toBe('old');
+    expect(reportKey(false, 'new', undefined)).toBe('');
   });
 });
 

@@ -152,7 +152,17 @@ function sameBudget(a: RenderBudget, b: RenderBudget): boolean {
  * except that on a screen of 60 Hz the budget comes back from 55 fps instead of 60, so a
  * computer that holds close to its refresh rate but not all of it (a busy machine, a browser
  * tab that misses a frame now and then) does not keep a budget it lowered for good.
+ *
+ * With a frame rate cap (`maxFps`, Settings, Graphics) the target is the cap, not the screen: a
+ * 144 Hz screen held at 60 is on target at 60 fps, even when the monitor measured more before
+ * the cap was set. A cap under 60 scales the 60 Hz bounds with it (30: 20 and 27.5).
  */
-export function adaptiveBounds(refreshRate: number): readonly [number, number] {
-  return refreshRate > 100 ? [60, 100] : [40, 55];
+export function adaptiveBounds(
+  refreshRate: number,
+  maxFps: number | null = null,
+): readonly [number, number] {
+  const target = maxFps === null ? refreshRate : Math.min(refreshRate, maxFps);
+  if (target > 100) return [60, 100];
+  if (maxFps !== null && maxFps < 60) return [(maxFps * 40) / 60, (maxFps * 55) / 60];
+  return [40, 55];
 }

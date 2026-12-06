@@ -1,25 +1,21 @@
-import { isLakeId, type LakeId } from '@deeppull/game-data';
+import type { LakeId } from '@deeppull/game-data';
 
 import { onInputReset } from '../input/input.ts';
+import type { ShoreFocus } from './shore-watch.ts';
 
 /**
- * The throw starts fishing at a fishing spot (bug 51). A player standing at a lake's fishing
- * spot who holds the throw key or clicks the world means to fish: the press does what E or F
- * does there (take out the magnet, or start the trip right at the shore), instead of nothing.
- * The press that starts fishing never throws by itself: the controls wait for its release
- * (`ThrowGate`).
+ * The throw starts fishing at a fishing spot (bug 51). A player standing at a lake's own fishing
+ * spot (its jetty or dock) who holds the throw key or clicks the world means to fish: the press
+ * does what the fish key does there (take out the magnet, or start the trip right at the
+ * shore), instead of nothing. Along the rest of the shore Space still jumps; the fish key works
+ * there (bug 87). The press that starts fishing never throws by itself: the controls wait for its
+ * release (`ThrowGate`).
  */
-
-/** The lake of a fishing spot's interactable id (`fishing:2`), or undefined. */
-export function spotLake(id: string | undefined): LakeId | undefined {
-  const lakeId = Number(/^fishing:(\d)$/.exec(id ?? '')?.[1]);
-  return isLakeId(lakeId) ? lakeId : undefined;
-}
 
 /** What decides whether a throw press starts fishing. */
 export interface SpotPress {
-  /** The interactable the player stands at. */
-  readonly focusedId: string | undefined;
+  /** The shore the player stands at (`shore-watch.ts`), undefined anywhere else. */
+  readonly shore: ShoreFocus | undefined;
   /** The lake the player fishes at, undefined while not fishing. */
   readonly fishingLake: LakeId | undefined;
   /** True while a panel covers the world: its keys and clicks are its own. */
@@ -29,7 +25,7 @@ export interface SpotPress {
 /** The lake whose fishing a throw press starts, or undefined when the press means nothing. */
 export function spotPressLake(press: SpotPress): LakeId | undefined {
   if (press.fishingLake !== undefined || press.panelOpen) return undefined;
-  return spotLake(press.focusedId);
+  return press.shore?.atSpot === true ? press.shore.lakeId : undefined;
 }
 
 /**

@@ -9,6 +9,7 @@ import { formatDuration } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import { townSetupLine } from '../../systems/interaction/town-trip.ts';
 import { fishingBusy, fishingLive, useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { activeTool } from '../../systems/fishing/magnet-choice.ts';
 import { castStage } from '../../systems/fishing/rig-stage.ts';
@@ -53,12 +54,20 @@ export function FishingHud() {
   );
 }
 
-/** The wait while the gear is set up after a trip started at the shore. */
+/** The wait while the gear is set up after a trip started at the shore, or a trip to Town. */
 function SetupWait() {
   const hereTrip = useWorldStore((state) => state.hereTrip);
   const now = useChainNow();
   if (hereTrip === undefined) return null;
   const left = secondsUntil(hereTrip.arrivalTime, now);
+  // A trip to Town started at a counter: the counters open on arrival.
+  if (hereTrip.to === 0) {
+    return (
+      <p className="dp-fishing-hud__setup" role="status">
+        {townSetupLine(left)}
+      </p>
+    );
+  }
   return (
     <p className="dp-fishing-hud__setup" role="status">
       {left > 0 ? `Setting up your gear: ${formatDuration(left)}` : 'Setting up your gear'}
@@ -133,7 +142,8 @@ function FishingLines() {
   const keys = {
     throwKey: keyLabel(bindings.throw[0] ?? 'Space'),
     magnetKey: keyLabel(bindings.magnet[0] ?? 'KeyQ'),
-    leaveKey: keyLabel(bindings.interact[0] ?? 'KeyE'),
+    // The fish key that took the magnet out puts it away (Escape too).
+    leaveKey: keyLabel(bindings.ready[0] ?? 'KeyT'),
   };
   const refusedNow = refused !== undefined && nowMs - refused.at < NOTICE_MS ? refused : undefined;
   const refusal = refusedNow === undefined || busy ? '' : refusalLine(refusedNow.blocker, now);

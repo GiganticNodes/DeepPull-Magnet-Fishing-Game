@@ -32,6 +32,7 @@ deep-pull/
 ├── pnpm-workspace.yaml           apps/*, packages/*, tools/*
 ├── turbo.json                    Task graph (section 2.5)
 ├── .npmrc                        pnpm settings (section 2.4)
+├── .env.example                  Template of the single git ignored root .env (section 5)
 ├── .nvmrc                        Node.js major version (24)
 ├── .gitattributes                Forces LF line endings
 ├── .editorconfig
@@ -165,7 +166,7 @@ Run everything from the repository root in PowerShell.
 
 ```powershell
 pnpm install                         # install all workspaces
-pnpm dev                             # web client against Sepolia (reads apps/web/.env.local)
+pnpm dev                             # web client against Sepolia (reads the root .env)
 pnpm build                           # turbo build for all workspaces
 pnpm test                            # turbo test for all workspaces
 pnpm lint                            # ESLint, Prettier check, solhint
@@ -181,7 +182,7 @@ pnpm --filter @deeppull/contracts reveal:showcase  # after it ends: reveal score
 pnpm --filter @deeppull/contracts reveal:live      # the same for the live season; run again until it reports complete
 pnpm --filter @deeppull/economy-sim start          # prints progression percentiles
 pnpm --filter @deeppull/asset-pipeline build       # compress models, render icons, normalize audio
-pnpm --filter @deeppull/demo-bot start             # plays demo and judge wallets (reads tools/demo-bot/.env)
+pnpm --filter @deeppull/demo-bot start             # plays demo and judge wallets (reads the root .env)
 
 python tools/economy-sim/reference/economy_sim_reference.py   # reference numbers of PRD section 9
 ```
@@ -192,7 +193,12 @@ Every script name above must exist in the matching `package.json`. Root scripts 
 
 ## 5. Environment variables
 
-Each workspace that needs variables keeps a committed `.env.example` and a git ignored `.env` (or `.env.local` for Vite).
+The repository has one settings file: a git ignored `.env` at the repository root, created from the committed root `.env.example` (`Copy-Item .env.example .env`). No workspace keeps its own `.env`, `.env.local`, or `.env.example` (ADR 0012).
+
+- Every consumer finds the root by walking up to `pnpm-workspace.yaml` through `@deeppull/config/env`, never with a fixed number of `..`. A variable set in the shell wins over the file, and an empty value means "not set".
+- Each Node tool loads only the names it reads (the asset pipeline never holds a bot wallet key, the bot never holds the ElevenLabs key).
+- Vite reads the root file (`envDir` in `apps/web/vite.config.ts`) and exposes only `VITE_` variables. Everything with that prefix is public. The `deeppull:client-env-guard` plugin stops the server and the build when the prefix is widened or a `VITE_` variable is named like a secret, and fails a build whose output holds the value of a secret from the file.
+- Contract deployment secrets are not in `.env`: they stay Hardhat configuration variables in the encrypted keystore, outside the repository (section 3.2).
 
 | Workspace | Variable | Purpose |
 |---|---|---|
@@ -201,8 +207,8 @@ Each workspace that needs variables keeps a committed `.env.example` and a git i
 | `tools/season-ops` | `SEPOLIA_RPC_URL`, `SEASON_OPS_PRIVATE_KEY`, `LOCAL_RPC_URL` | Set by the wrapper scripts of `packages/contracts` from the keystore, in the environment of the script only; no `.env` file |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
-| `tools/demo-bot` | `BOT_NETWORK`, `SEPOLIA_RPC_URL`, `LOCAL_RPC_URL`, `BOT_SEASON`, `BOT_PRIVATE_KEYS`, `BOT_TARGETS`, `BOT_FAST_FORWARD` | Demo and judge wallets (testnet only); see `tools/demo-bot/.env.example` |
-| `tools/asset-pipeline` | `BLENDER_PATH`, `FFMPEG_PATH`, `ELEVENLABS_API_KEY` | External tools |
+| `tools/demo-bot` | `BOT_NETWORK`, `SEPOLIA_RPC_URL`, `LOCAL_RPC_URL`, `BOT_SEASON`, `BOT_PRIVATE_KEYS`, `BOT_TARGETS`, `BOT_FAST_FORWARD` | Demo and judge wallets (testnet only); root `.env`, see `docs/runbooks/demo-wallets.md` |
+| `tools/asset-pipeline` | `BLENDER_PATH`, `FFMPEG_PATH`, `TOKTX_PATH`, `ELEVENLABS_API_KEY` | External tools and SFX generation; root `.env`, see `docs/runbooks/sfx-elevenlabs.md` |
 
 Contract addresses are not environment variables. They come from `packages/contracts/deployments/sepolia/<season>.json` through `@deeppull/fhe-client`.
 
@@ -213,8 +219,8 @@ Contract addresses are not environment variables. They come from `packages/contr
 - Line endings: `.gitattributes` sets `* text=auto eol=lf`. Do not commit CRLF.
 - Paths: use `path.join` and `path.resolve` in Node code. Never hard code `/` or `\` separators in scripts.
 - Enable long paths once, from an administrator shell: `git config --system core.longpaths true`.
-- Environment variables go in `.env` files loaded by `dotenv` or in Hardhat configuration variables, not in shell profiles.
-- External tools are referenced through environment variables: `BLENDER_PATH`, `FFMPEG_PATH`.
+- Environment variables go in the single root `.env` (section 5) or in Hardhat configuration variables, not in shell profiles.
+- External tools are referenced through environment variables: `BLENDER_PATH`, `FFMPEG_PATH`, `TOKTX_PATH`.
 - If a tool behaves differently on Windows, document the workaround in `README.md` under "Windows notes".
 - CI runs on `windows-latest` as well as `ubuntu-latest`; a change is not done if it only passes on one.
 
@@ -353,7 +359,7 @@ A task is done only when all of these are true:
 
 ## 14. Security and secrets
 
-- Never commit private keys, mnemonics, RPC keys, or API keys. Use Hardhat configuration variables and `.env` files that are listed in `.gitignore`, and keep a `.env.example` in each workspace.
+- Never commit private keys, mnemonics, RPC keys, or API keys. Use Hardhat configuration variables and the single root `.env` (listed in `.gitignore`), and keep its template in the root `.env.example` (section 5).
 - The deployer key is used only for deployment and pause. It has no power over outcomes (section 7 rule 15).
 - Demo and judge wallets are separate from the deployer, hold testnet ETH only, and their keys are shared only through the submission form.
 - A session key can only play the game for its wallet. Treat a leaked session key as a nuisance, not a breach, and keep it that way: never give session keys any other capability.

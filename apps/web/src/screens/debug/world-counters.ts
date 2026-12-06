@@ -1,3 +1,5 @@
+import type { Quality } from '../../systems/quality.ts';
+
 /**
  * What the world measures for the debug overlay (ADR 0003 "Measure", PRD 19 budgets). Code
  * inside the frame loop writes these fields directly, without React; the overlay reads them a
@@ -6,9 +8,9 @@
 export interface WorldCounters {
   /** Frames per second over the last measurement. */
   fps: number;
-  /** Draw calls of the last frame (`app.stats.drawCalls.total`). Budget: 300. */
+  /** Draw calls of the last frame (`app.stats.drawCalls.total`). Budget: `FRAME_BUDGETS`. */
   drawCalls: number;
-  /** Triangles drawn in the last frame (`triangle-counter.ts`). Budget: 500,000. */
+  /** Triangles drawn in the last frame (`triangle-counter.ts`). Budget: `FRAME_BUDGETS`. */
   triangles: number;
   /** Terrain chunks loaded now. Task 1 writes it. */
   loadedChunks: number;
@@ -33,5 +35,22 @@ export const worldCounters: WorldCounters = {
   canvasHeight: 0,
 };
 
-/** The budgets of PRD 19 per frame. */
-export const FRAME_BUDGET = { drawCalls: 300, triangles: 500_000 } as const;
+/** A per frame budget: draw calls and triangles. */
+export interface FrameBudget {
+  readonly drawCalls: number;
+  readonly triangles: number;
+}
+
+/**
+ * The per frame budget of each render preset (PRD 19, ADR 0007 point 5): medium keeps PRD 19's
+ * 300 draw calls and 500,000 triangles for the mid range laptop, high may use 500 and 1,500,000.
+ * Low has no number of its own and is held to medium's.
+ */
+export const FRAME_BUDGETS: Readonly<Record<Quality, FrameBudget>> = {
+  low: { drawCalls: 300, triangles: 500_000 },
+  medium: { drawCalls: 300, triangles: 500_000 },
+  high: { drawCalls: 500, triangles: 1_500_000 },
+};
+
+/** The budget of PRD 19 per frame: the medium preset's. */
+export const FRAME_BUDGET: FrameBudget = FRAME_BUDGETS.medium;

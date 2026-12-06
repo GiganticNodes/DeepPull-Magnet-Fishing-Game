@@ -5,7 +5,9 @@ import { forwardOf } from '../world-layout.ts';
 import {
   CLIMB_AUTHORED_BACK,
   CLIMB_AUTHORED_RISE,
+  CLIMB_GRAB_SHARE,
   CLIMB_MAX_ABOVE_WATER,
+  CLIMB_REACH_METERS,
   CLIMB_PUSH_SECONDS,
   CLIMB_ROOT_KEYS,
   CLIMB_SECONDS,
@@ -14,8 +16,10 @@ import {
   climbOrigin,
   climbRoot,
   nextClimbPush,
+  steepestRise,
   type Climb,
   type EdgeFacts,
+  WALK_MAX_SLOPE,
 } from './swim.ts';
 import { SWIM_WATERLINE_METERS } from './water-state.ts';
 
@@ -29,6 +33,7 @@ function dock(top = LEVEL + 0.45, more: Partial<EdgeFacts> = {}): EdgeFacts {
     feet: FEET,
     top: { y: top, flatness: 1 },
     near: undefined,
+    steepest: undefined,
     headroom: true,
     ...more,
   };
@@ -94,6 +99,89 @@ describe('the climb out clip', () => {
       // Here the origin stays put: the clip alone lifts the body.
       expect(origin.y).toBeCloseTo(climb.to.y, 9);
     }
+  });
+});
+
+describe('climbing a higher edge (bug 58)', () => {
+  it('lunges to the edge, then keeps the hands on the real top however high it is', () => {
+    for (const above of [0.3, 0.45, 0.8, 1.2, 1.35]) {
+      const climb: Climb = {
+        from: { x: 0, y: FEET, z: 0 },
+        to: { x: 0, y: LEVEL + above, z: 1.1 },
+        heading: 0,
+      };
+      // Treading where it swam at the start, standing on the top at the end.
+      const start = climbBody(climb, 0);
+      expect(start.y).toBeCloseTo(FEET, 9);
+      expect(start.z).toBeCloseTo(0, 9);
+      const end = climbBody(climb, 1);
+      expect(end.y).toBeCloseTo(climb.to.y, 9);
+      expect(end.z).toBeCloseTo(climb.to.z, 9);
+      // From the grab on, the clip's end place (where its hands are keyed) is the real top.
+      for (const share of [CLIMB_GRAB_SHARE, 0.3, 0.6, 0.9]) {
+        const origin = climbOrigin(climb, share);
+        expect(origin.y, `${above} m at ${share}`).toBeCloseTo(climb.to.y, 9);
+        expect(origin.z).toBeCloseTo(climb.to.z, 9);
+      }
+      // The body never drops back down once the hands are on the edge.
+      let last = climbBody(climb, CLIMB_GRAB_SHARE).y;
+      for (let share = CLIMB_GRAB_SHARE; share <= 1; share += 0.02) {
+        const now = climbBody(climb, share).y;
+        expect(now).toBeGreaterThanOrEqual(last - 1e-9);
+        last = now;
+      }
+    }
+  });
+
+  it('reaches ledges up to 1.35 m over the water, over a lip up to 1.8 m away', () => {
+    expect(CLIMB_MAX_ABOVE_WATER).toBeCloseTo(1.35, 9);
+    expect(CLIMB_REACH_METERS).toBeCloseTo(1.8, 9);
+    // The highest cut ledge of Quarry Lake.
+    expect(canClimb(dock(LEVEL + 1.34))).toBe(true);
+    expect(canClimb(dock(LEVEL + 1.4))).toBe(false);
+  });
+
+  it('climbs a bank too steep to walk, and walks up one the walk can climb', () => {
+    // A band of 60 degrees somewhere in the bank: climb out over it.
+    const steep = Math.tan((60 * Math.PI) / 180);
+    expect(canClimb(dock(LEVEL + 0.4, { near: LEVEL - 0.8, steepest: steep }))).toBe(true);
+    // No band steeper than 40 degrees: stand up and walk out.
+    const walkable = Math.tan((40 * Math.PI) / 180);
+    expect(canClimb(dock(LEVEL + 0.4, { near: LEVEL - 0.8, steepest: walkable }))).toBe(false);
+    expect(Math.atan(WALK_MAX_SLOPE)).toBeCloseTo((50 * Math.PI) / 180, 9);
+  });
+
+  it('finds the steepest band of a bank, not its average (bug 58, Quarry Lake)', () => {
+    // A quarry bank: a 63 degree band low down, then a gentle crest. From the first height to the
+    // last it averages only 47 degrees, which the walk would take for a way out.
+    const bank = [-1.25, -1.05, -0.84, -0.63, -0.5, -0.47, -0.37].map((y, index) => ({
+      along: 0.42 + index * 0.1,
+      y,
+    }));
+    const steepest = steepestRise(bank) ?? 0;
+    expect(steepest).toBeGreaterThan(WALK_MAX_SLOPE);
+    expect(steepest).toBeCloseTo((-0.63 + 1.25) / 0.3, 6);
+    // A gentle bank of 30 degrees everywhere.
+    const gentle = Array.from({ length: 12 }, (_, index) => ({
+      along: index * 0.1,
+      y: index * 0.1 * Math.tan(Math.PI / 6),
+    }));
+    expect(steepestRise(gentle)).toBeCloseTo(Math.tan(Math.PI / 6), 6);
+    // A dock over deep water: the bed, then the deck.
+    expect(
+      steepestRise([
+        { along: 0.4, y: -3 },
+        { along: 0.5, y: 0.4 },
+      ]),
+    ).toBeGreaterThan(10);
+    // A drop never counts, and one height is no profile.
+    expect(
+      steepestRise([
+        { along: 0, y: 0 },
+        { along: 0.5, y: -1 },
+      ]),
+    ).toBe(0);
+    expect(steepestRise([{ along: 0, y: 0 }])).toBeUndefined();
   });
 });
 

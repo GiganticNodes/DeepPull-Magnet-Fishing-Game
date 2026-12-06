@@ -15,8 +15,13 @@ import type { DiscreteAction, HeldAction, MoveAxes } from './input.ts';
  * | X (left) | Inventory |
  * | Y (top) | Map |
  * | View (Back) | Journal |
- * | Right bumper, held | Fishing: winds up the throw, let go to throw |
- * | Left bumper | Fishing: changes the magnet |
+ * | Right bumper, held | Fishing: winds up the throw, let go to throw (on foot: jumps) |
+ * | Left bumper | At a lake's shore: fishes, as T does. While fishing: changes the magnet |
+ *
+ * The left bumper is the pad's fish key (bug 90): on foot it is free, so wherever the fish
+ * prompt shows it takes the magnet out (or starts the trip right at the shore), and while
+ * fishing it changes the magnet as Q does. B puts the magnet away, as Escape does. The bumpers
+ * zoom the map while it is open, where the fish action does nothing (a panel covers the world).
  *
  * The browser has no events for a stick, so pads are polled once per animation frame, and only
  * while a pad is connected: with no pad the game pays nothing.
@@ -53,21 +58,72 @@ const BUTTON = {
   right: 15,
 } as const;
 
-/** The action of each face button. */
+/**
+ * What the buttons mean now: in the world (walking, swimming, driving) or while fishing. Only the
+ * left bumper changes between the two.
+ */
+export type PadContext = 'world' | 'fishing';
+
+/** The action of each face button in the world, on foot or at the wheel. */
 export const PAD_ACTIONS: ReadonlyMap<number, DiscreteAction> = new Map<number, DiscreteAction>([
   [BUTTON.a, 'interact'],
   [BUTTON.b, 'close'],
   [BUTTON.x, 'inventory'],
   [BUTTON.y, 'map'],
   [BUTTON.view, 'journal'],
-  [BUTTON.leftBumper, 'magnet'],
+  [BUTTON.leftBumper, 'ready'],
 ]);
+
+/** The action of each face button while fishing: the left bumper changes the magnet. */
+export const FISHING_PAD_ACTIONS: ReadonlyMap<number, DiscreteAction> = new Map<
+  number,
+  DiscreteAction
+>(
+  [...PAD_ACTIONS].map(([index, action]) => [
+    index,
+    index === BUTTON.leftBumper ? 'magnet' : action,
+  ]),
+);
 
 /** The held action of each button that counts while it is down. */
 export const PAD_HOLDS: ReadonlyMap<number, HeldAction> = new Map<number, HeldAction>([
   [BUTTON.leftStick, 'run'],
   [BUTTON.rightBumper, 'throw'],
 ]);
+
+/** The action of each mapped button in `context`. */
+export function padActions(context: PadContext): ReadonlyMap<number, DiscreteAction> {
+  return context === 'fishing' ? FISHING_PAD_ACTIONS : PAD_ACTIONS;
+}
+
+/** How each mapped button reads on screen, as printed on an Xbox-style pad. */
+const BUTTON_LABELS: ReadonlyMap<number, string> = new Map([
+  [BUTTON.a, 'A'],
+  [BUTTON.b, 'B'],
+  [BUTTON.x, 'X'],
+  [BUTTON.y, 'Y'],
+  [BUTTON.leftBumper, 'LB'],
+  [BUTTON.rightBumper, 'RB'],
+  [BUTTON.view, 'View'],
+  [BUTTON.leftStick, 'LS'],
+]);
+
+/**
+ * The pad button of an action in `context`, as it reads on screen (the fish prompt shows `LB`
+ * when the player last played with a pad), or undefined when no button fires it there.
+ */
+export function padButtonLabel(
+  action: DiscreteAction | HeldAction,
+  context: PadContext = 'world',
+): string | undefined {
+  for (const [index, mapped] of padActions(context)) {
+    if (mapped === action) return BUTTON_LABELS.get(index);
+  }
+  for (const [index, held] of PAD_HOLDS) {
+    if (held === action) return BUTTON_LABELS.get(index);
+  }
+  return undefined;
+}
 
 function clampAxis(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -135,14 +191,19 @@ export function padHolds(pad: PadState): ReadonlySet<HeldAction> {
   return holds;
 }
 
-/** The actions of the buttons that went down since the last poll: one per press. */
+/**
+ * The actions of the buttons that went down since the last poll: one per press, read in the
+ * context of the moment of the press.
+ */
 export function pressedActions(
   previous: ReadonlySet<number>,
   current: ReadonlySet<number>,
+  context: PadContext = 'world',
 ): DiscreteAction[] {
   const actions: DiscreteAction[] = [];
+  const mapped = padActions(context);
   for (const index of current) {
-    const action = PAD_ACTIONS.get(index);
+    const action = mapped.get(index);
     if (action !== undefined && !previous.has(index)) actions.push(action);
   }
   return actions;
@@ -154,6 +215,8 @@ export interface PadSink {
   readonly press: (action: DiscreteAction) => void;
   /** A held action went down or up: reported once per change. */
   readonly hold: (action: HeldAction, down: boolean) => void;
+  /** What the buttons mean now; the world when left out. Read only when a button goes down. */
+  readonly context?: () => PadContext;
 }
 
 /**
@@ -188,7 +251,11 @@ export function pollPads(
     y += move.y;
     const current = padPresses(pad);
     presses.set(index, current);
-    for (const action of pressedActions(previous.get(index) ?? new Set(), current)) {
+    const before = previous.get(index) ?? new Set<number>();
+    // The context is read only when a button went down, not on every frame.
+    const anyNew = [...current].some((button) => !before.has(button));
+    const context = anyNew ? (sink.context?.() ?? 'world') : 'world';
+    for (const action of pressedActions(before, current, context)) {
       sink.press(action);
     }
     for (const action of padHolds(pad)) holds.add(action);

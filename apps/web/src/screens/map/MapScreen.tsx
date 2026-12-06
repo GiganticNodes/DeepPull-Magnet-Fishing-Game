@@ -20,6 +20,7 @@ import {
   vehicleOf,
   type TravelOption,
 } from '../../systems/travel.ts';
+import { TravelPostRows } from '../fast-travel/TravelPostRows.tsx';
 import type { SheetPanelProps } from '../panels.ts';
 import { WorldMap } from './WorldMap.tsx';
 
@@ -150,6 +151,9 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
           </RowList>
         </>
       ) : null}
+
+      {/* The travel posts the player marked (ADR 0011): fast travel, with the same trip rules. */}
+      <TravelPostRows />
 
       <RowList label="Destinations">
         {travelOptions(profile, vehicleClass).map((option) => (

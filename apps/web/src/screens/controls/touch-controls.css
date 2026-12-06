@@ -62,6 +62,27 @@
   -webkit-user-select: none;
 }
 
+/* At a lake's shore the fish button sits above the hand, in reach of the same thumb. */
+.dp-touch-actions--fish {
+  grid-template-areas:
+    '. fish'
+    'throw map'
+    'bag act';
+}
+
+.dp-touch-actions__fish {
+  grid-area: fish;
+}
+
+.dp-touch-actions .dp-touch-actions__fish .dp-icon-button {
+  width: 60px;
+  height: 60px;
+  border: 2px solid var(--dp-brass);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dp-silt) 70%, transparent);
+  color: var(--dp-reed);
+}
+
 .dp-touch-actions__map {
   grid-area: map;
 }

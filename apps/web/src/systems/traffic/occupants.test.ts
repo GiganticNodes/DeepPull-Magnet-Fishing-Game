@@ -10,6 +10,7 @@ import {
   HEAD_CLEARANCE,
   LAP_WRISTS,
   MAX_HIP_LIFT,
+  MAX_SEAT_SLIDE,
   MIN_FIT_SCALE,
   OCCUPANT_MODELS,
   OCCUPANT_NEAR_METERS,
@@ -20,6 +21,7 @@ import {
   pickOccupants,
   seatFit,
   seatReach,
+  seatSlide,
 } from './occupants.ts';
 
 describe('who rides in the traffic', () => {
@@ -142,5 +144,15 @@ describe('fitting people into a seat', () => {
       }
       expect(seatReach(car, 'passenger', body)).toEqual({ targets: LAP_WRISTS, grip: false });
     }
+  });
+});
+
+describe('the seat of a short armed driver', () => {
+  it('slides forward by the shortfall of the hands, within its travel', () => {
+    expect(seatSlide(0)).toBe(0);
+    expect(seatSlide(0.004)).toBe(0);
+    expect(seatSlide(Number.NaN)).toBe(0);
+    expect(seatSlide(0.03)).toBeCloseTo(0.03, 6);
+    expect(seatSlide(0.5)).toBe(MAX_SEAT_SLIDE);
   });
 });

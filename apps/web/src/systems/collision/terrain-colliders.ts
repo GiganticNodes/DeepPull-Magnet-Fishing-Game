@@ -35,7 +35,12 @@ export function forgetTerrainCollider(world: RapierWorld, collider: RapierCollid
 
 /** True for a collider of the terrain's heightfield. Makes no call into Rapier. */
 export function isTerrainCollider(world: RapierWorld, collider: RapierCollider): boolean {
-  return TERRAIN.get(world)?.has(collider.handle) === true;
+  return isTerrainHandle(world, collider.handle);
+}
+
+/** True for the handle of a terrain collider (for physics hooks, which see handles only). */
+export function isTerrainHandle(world: RapierWorld, handle: number): boolean {
+  return TERRAIN.get(world)?.has(handle) === true;
 }
 
 /** Where the walk is: the mounted location it stands in, and whether it is over a channel. */

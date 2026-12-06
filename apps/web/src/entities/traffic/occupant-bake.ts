@@ -17,7 +17,7 @@ import {
 
 import { modelTracks, type LoadedModel } from '../../assets/loaders.ts';
 import { floatStream, levelOf } from '../../assets/model-levels.ts';
-import type { SeatReach, SeatedBody } from '../../systems/traffic/occupants.ts';
+import { seatSlide, type SeatReach, type SeatedBody } from '../../systems/traffic/occupants.ts';
 import { ModelAnimator } from '../characters/model-animator.ts';
 import {
   BONE_PREFIX,
@@ -55,6 +55,11 @@ export interface SeatedPart {
 export interface SeatedFigure extends SeatedBody {
   /** The parts of each level, nearer first (`SEATED_LEVELS`). */
   readonly levels: readonly (readonly SeatedPart[])[];
+  /**
+   * How far forward the seat slid for arms too short for the rim, in meters at scale 1
+   * (`seatSlide`); 0 for a passenger and for every driver who reaches.
+   */
+  readonly slide: number;
 }
 
 /**
@@ -278,19 +283,33 @@ export function bakeSeated(
       heights.length === 0 ? crown * 0.6 : heights.reduce((a, b) => a + b) / heights.length;
 
     const reach = reachFor({ crown, shoulder });
-    for (const [index, side] of (['Left', 'Right'] as const).entries()) {
-      const target = reach.targets[index];
-      if (target === undefined) continue;
-      // A held rim is reached by the knuckles: the wrist stays a palm's length back along the
-      // hand, which keeps the clip's grip.
-      const way = reach.grip ? handDirection(root, side) : undefined;
-      const back = way === undefined ? 0 : PALM_LENGTH;
-      reachArm(root, side, {
-        x: hip.x + target.x - (way?.x ?? 0) * back,
-        y: hip.y + target.y - (way?.y ?? 0) * back,
-        z: hip.z + target.z - (way?.z ?? 0) * back,
-      });
-    }
+    /** Reaches both hands for the targets with the seat `forward` meters on; the most short. */
+    const reachBoth = (forward: number): number => {
+      let short = 0;
+      for (const [index, side] of (['Left', 'Right'] as const).entries()) {
+        const target = reach.targets[index];
+        if (target === undefined) continue;
+        // A held rim is reached by the knuckles: the wrist stays a palm's length back along the
+        // hand, which keeps the clip's grip.
+        const way = reach.grip ? handDirection(root, side) : undefined;
+        const back = way === undefined ? 0 : PALM_LENGTH;
+        const wrist = {
+          x: hip.x + target.x - (way?.x ?? 0) * back,
+          y: hip.y + target.y - (way?.y ?? 0) * back,
+          z: hip.z + target.z - forward - (way?.z ?? 0) * back,
+        };
+        reachArm(root, side, wrist);
+        const hand = root.findByName(`${BONE_PREFIX}${side}Hand`);
+        if (hand === null) continue;
+        const at = hand.getPosition();
+        short = Math.max(short, Math.hypot(at.x - wrist.x, at.y - wrist.y, at.z - wrist.z));
+      }
+      return short;
+    };
+    // A driver whose arms end short of the rim slides the seat forward by the shortfall.
+    const slide = reach.grip ? seatSlide(reachBoth(0)) : 0;
+    if (slide > 0) reachBoth(slide);
+    else if (!reach.grip) reachBoth(0);
 
     const levels = SEATED_LEVELS.map((level) =>
       (byLevel.get(level) ?? []).flatMap((skinned) => {
@@ -299,7 +318,7 @@ export function bakeSeated(
       }),
     );
     if (levels.every((parts) => parts.length === 0)) return undefined;
-    return { levels, crown, shoulder };
+    return { levels, crown, shoulder, slide };
   } finally {
     root.destroy();
   }

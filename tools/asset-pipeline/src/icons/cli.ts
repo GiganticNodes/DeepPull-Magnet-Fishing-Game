@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 
 import * as gameData from '@deeppull/game-data';
 
+import { loadPipelineEnv } from '../env.ts';
 import { DEFAULT_PATHS, REPO_ROOT, WORKSPACE_ROOT } from '../paths.ts';
 import { runIcons, type IconOptions } from './run.ts';
 
@@ -93,6 +94,7 @@ export function parseIconCommand(
 }
 
 async function main(): Promise<number> {
+  loadPipelineEnv();
   const command = parseIconCommand(process.argv.slice(2), process.env, process.cwd());
   if (command.kind === 'help') {
     console.log(ICONS_HELP);

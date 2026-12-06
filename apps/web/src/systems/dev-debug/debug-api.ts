@@ -3,7 +3,11 @@ import type { AppBase } from 'playcanvas';
 
 import { loadTrackerOf } from '../../assets/load-tracker.ts';
 import { locationPath, type LocationSlug } from '../../assets/manifest.ts';
-import { playerState, requestSpawn } from '../../entities/player/player-state.ts';
+import {
+  playerState,
+  requestSpawn,
+  requestStandAgain,
+} from '../../entities/player/player-state.ts';
 import { isDebugVisible, setDebugVisible } from '../../screens/debug/debug-visibility.ts';
 import { compactCount, resolutionText } from '../../screens/debug/overlay-rows.ts';
 import { worldCounters } from '../../screens/debug/world-counters.ts';
@@ -30,6 +34,7 @@ import {
   type PinChange,
 } from './commands.ts';
 import { useDevCamera } from './dev-camera.ts';
+import { drawBreakdown, type DrawBreakdown } from './draw-probe.ts';
 import { lightingReport, type LightingReport } from './lighting-probe.ts';
 import { resolveSpot, spotList, type CustomSpot, type SpotTarget } from './spots.ts';
 
@@ -81,8 +86,13 @@ const LOCATION_TIMEOUT_MS = 30_000;
 const STAND_TIMEOUT_MS = 6_000;
 /** The player stands at the spot once within this distance of it. */
 const STAND_REACH_METERS = 1.5;
-/** How far beside the player `spawnVehicle` parks the vehicle, center to center. */
-const VEHICLE_BESIDE_METERS = 3.6;
+/**
+ * How far beside the player `spawnVehicle` parks the vehicle, center to center: its near side
+ * (half the widest vehicle, the trucks' 1.22 m) stays clear of the player, and within the
+ * Drive prompt's reach of the body (`BOARD_REACH_METERS`, 2.5 m) for every class. At 3.6 m the
+ * car's side stood 2.75 m away, so E at the spot never offered the car (final audit 77).
+ */
+const VEHICLE_BESIDE_METERS = 3;
 
 export interface JumpResult {
   readonly ok: boolean;
@@ -139,6 +149,7 @@ export interface DebugApi {
   readonly flags: (flags?: Partial<Record<FlagName, boolean>>) => Record<FlagName, boolean>;
   readonly aliases: () => Record<string, string>;
   readonly lighting: () => LightingReport;
+  readonly draws: (depth?: number, top?: number) => Promise<DrawBreakdown>;
 }
 
 type Holder = Record<string, unknown>;
@@ -222,14 +233,10 @@ export function createDebugApi(
     const { pose, y } = target;
     requestSpawn(y === undefined ? pose : { ...pose, y });
     const world = useWorldStore.getState();
-    if (world.mode === 'onFoot') {
-      // The on foot rig stands up whenever the player goes on foot: leave the ground for a frame
-      // or two (the body leaves the physics world), then stand up at the requested spot.
-      world.setMode('driving');
-      await until(() => !playerState.onFoot, 2_000);
-      await nextFrame();
-    }
-    useWorldStore.getState().setMode('onFoot');
+    // On foot the rig stands up again in place; never through driving, which would take a
+    // parked vehicle for a frame.
+    if (world.mode === 'onFoot') requestStandAgain();
+    else world.setMode('onFoot');
     return until(
       () =>
         playerState.onFoot &&
@@ -516,6 +523,7 @@ export function createDebugApi(
         ' | {position, look})',
       '  f3({settleMs, hide}) await: the debug overlay numbers; status(); flags({lampsOff, blockDriverDoor, rawWalk})',
       '  lighting(): the preset, the enabled lights, the clustered lighting settings, the sky light levels',
+      '  draws(depth = 2, top = 40) await: the draw calls and triangles of the next frame by node path, shadows apart',
       '  aliases: ' +
         Object.entries(ALIASES)
           .map(([key, name]) => `${key} = window.${name}`)
@@ -550,6 +558,7 @@ export function createDebugApi(
     flags,
     aliases,
     lighting: () => lightingReport(app),
+    draws: (depth, top) => drawBreakdown(app, depth, top),
     dispose: () => {
       vehicleClass.restore();
       useDevCamera.getState().setView({ kind: 'preset', preset: 'game' });

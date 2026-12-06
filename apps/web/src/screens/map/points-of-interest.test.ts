@@ -7,6 +7,7 @@ import {
   markShows,
   poiNear,
   pointsOfInterest,
+  postIdOf,
   reachablePoint,
 } from './points-of-interest.ts';
 
@@ -50,12 +51,23 @@ describe('points of interest', () => {
     expect(poiNear(pois, museum.x + 200, museum.z, 5)).toBeUndefined();
   });
 
+  it('marks only the travel posts the player marked, where each post stands', () => {
+    expect(pois.some((poi) => poi.kind === 'post')).toBe(false);
+    const marked = pointsOfInterest(new Map(), new Set(['town', 'forest-camp']));
+    const posts = marked.filter((poi) => poi.kind === 'post');
+    expect(posts.map((poi) => postIdOf(poi))).toEqual(['town', 'forest-camp']);
+    expect(posts.map((poi) => poi.label)).toEqual(['Town square', 'Forest camp']);
+    expect(new Set(marked.map((poi) => poi.id)).size).toBe(marked.length);
+  });
+
   it('shows the crowded marks only once there is room', () => {
     expect(markShows('merchant', 0.3)).toBe(false);
     expect(markShows('merchant', 1)).toBe(true);
     expect(markShows('fishing', 1)).toBe(false);
     expect(markShows('fishing', 2)).toBe(true);
     expect(markShows('landing', 0.05)).toBe(true);
+    expect(markShows('post', 0.2)).toBe(false);
+    expect(markShows('post', 0.5)).toBe(true);
   });
 });
 

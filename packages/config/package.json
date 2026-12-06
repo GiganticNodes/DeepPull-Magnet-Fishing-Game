@@ -2,9 +2,13 @@
   "name": "@deeppull/config",
   "version": "0.0.0",
   "private": true,
-  "description": "Shared TypeScript, ESLint, and Prettier presets and repository checks for Deep Pull",
+  "description": "Shared TypeScript, ESLint, and Prettier presets, repository checks, and the root .env loader for Deep Pull",
   "type": "module",
   "exports": {
+    "./env": {
+      "types": "./src/root-env.d.mts",
+      "default": "./src/root-env.mjs"
+    },
     "./eslint": "./eslint/base.mjs",
     "./eslint/react": "./eslint/react.mjs",
     "./prettier": "./prettier/index.mjs",

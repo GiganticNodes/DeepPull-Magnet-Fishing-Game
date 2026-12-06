@@ -77,9 +77,9 @@ const RUNNING_PHASES: readonly Exclude<TransactionPhase, 'idle' | 'done' | 'fail
 ];
 
 describe('player clips', () => {
-  it('names the twenty-nine clips of the player model', () => {
-    expect(PLAYER_CLIPS).toHaveLength(29);
-    expect(new Set(PLAYER_CLIPS).size).toBe(29);
+  it('names the thirty-two clips of the player model', () => {
+    expect(PLAYER_CLIPS).toHaveLength(32);
+    expect(new Set(PLAYER_CLIPS).size).toBe(32);
     expect(isPlayerClip('fish_ready')).toBe(true);
     expect(isPlayerClip('swim_fast')).toBe(true);
     expect(isPlayerClip('drive')).toBe(true);
@@ -89,7 +89,7 @@ describe('player clips', () => {
     expect(isPlayerClip('run')).toBe(false);
   });
 
-  it('plays the throw, getting in and out, the seat slide, climbing out, and the lift once; every other clip loops', () => {
+  it('plays the throw, getting in and out, the seat slide, climbing out, the lift, the jump, and the landing once; every other clip loops', () => {
     expect(PLAYER_CLIPS.filter(playsOnce)).toEqual([
       'cast',
       'enter_vehicle',
@@ -101,6 +101,8 @@ describe('player clips', () => {
       'shuffle_seat',
       'climb_out',
       'fish_lift',
+      'jump',
+      'land',
     ]);
   });
 });

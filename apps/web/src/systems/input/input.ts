@@ -6,7 +6,9 @@ import {
   type Bindings,
   type InputAction,
 } from '../../state/settings-store.ts';
-import { startGamepadPolling } from './gamepad.ts';
+import { noteInputDevice, pointerDevice } from '../../state/input-device-store.ts';
+import { useFishingStore } from '../fishing/fishing-store.ts';
+import { startGamepadPolling, type PadContext, type PadSink } from './gamepad.ts';
 
 /**
  * The one input system of the game (PRD 13.7). Keyboard, gamepad, and touch all write into the
@@ -56,9 +58,13 @@ const heldKeys = new Map<string, HeldAction>();
 /** Held actions of the devices without keys, per device: a pad's run button. */
 const deviceHeld = new Map<AnalogSource, Set<HeldAction>>();
 const handlers = new Map<DiscreteAction, Set<() => void>>();
+/** Listeners of the moment a held action goes down (`onHeldPress`). */
+const heldPressHandlers = new Map<HeldAction, Set<() => void>>();
 const analog = new Map<AnalogSource, MoveAxes>();
 /** What else lets go when everything is released: a camera drag, a map pan, the pad poller. */
 const resetListeners = new Set<() => void>();
+/** The holds on the game's input now (`holdInput`): while any is held, nothing plays. */
+const inputHolds = new Set<symbol>();
 
 /** The Shift keys: the only held keys whose state every later event reports (`shiftKey`). */
 const SHIFT_CODES: ReadonlySet<string> = new Set(['ShiftLeft', 'ShiftRight']);
@@ -78,6 +84,7 @@ function clampAxis(value: number): number {
  * clamped, so a key and a stick never give more than full speed.
  */
 export function readMove(): MoveAxes {
+  if (inputHolds.size > 0) return { x: 0, y: 0 };
   let x = (keyHolds('right') ? 1 : 0) - (keyHolds('left') ? 1 : 0);
   let y = (keyHolds('forward') ? 1 : 0) - (keyHolds('back') ? 1 : 0);
   for (const axes of analog.values()) {
@@ -89,6 +96,7 @@ export function readMove(): MoveAxes {
 
 /** True while the action is held down, on the keyboard or on any device. */
 export function isHeld(action: HeldAction): boolean {
+  if (inputHolds.size > 0) return false;
   if (keyHolds(action)) return true;
   for (const actions of deviceHeld.values()) if (actions.has(action)) return true;
   return false;
@@ -100,6 +108,7 @@ export function isHeld(action: HeldAction): boolean {
  */
 export function setHeldFrom(source: AnalogSource, action: HeldAction, down: boolean): void {
   const actions = deviceHeld.get(source) ?? new Set<HeldAction>();
+  if (down && !actions.has(action)) pressHeld(action);
   if (down) actions.add(action);
   else actions.delete(action);
   if (actions.size === 0) deviceHeld.delete(source);
@@ -133,8 +142,30 @@ export function onAction(action: DiscreteAction, handler: () => void): () => voi
   };
 }
 
+/**
+ * Runs `handler` each time a held action goes down, from any device: for a press that must not
+ * be missed between two reads of `isHeld`, such as the jump on Space (a tap can be shorter than
+ * a physics step). Key repeats are not presses.
+ *
+ * @returns A function that removes the handler.
+ */
+export function onHeldPress(action: HeldAction, handler: () => void): () => void {
+  const set = heldPressHandlers.get(action) ?? new Set();
+  set.add(handler);
+  heldPressHandlers.set(action, set);
+  return () => {
+    set.delete(handler);
+  };
+}
+
+function pressHeld(action: HeldAction): void {
+  if (inputHolds.size > 0) return;
+  for (const handler of [...(heldPressHandlers.get(action) ?? [])]) handler();
+}
+
 /** Fires a discrete action as if it was pressed: for gamepad buttons and touch buttons. */
 export function triggerAction(action: DiscreteAction): void {
+  if (inputHolds.size > 0) return;
   for (const handler of [...(handlers.get(action) ?? [])]) handler();
 }
 
@@ -148,6 +179,28 @@ export function releaseAll(): void {
   analog.clear();
   deviceHeld.clear();
   for (const listener of [...resetListeners]) listener();
+}
+
+/**
+ * Holds all input of the game until the returned function is called: the movement reads zero,
+ * held actions read up, and no action fires, from any device. For a screen that covers the
+ * world (fast travel, `systems/fast-travel`), so a key held under it never walks the player off
+ * the spot it was put on. Everything held is released first.
+ *
+ * @returns A function that ends this hold (other holds keep holding).
+ */
+export function holdInput(): () => void {
+  const hold = Symbol('input hold');
+  inputHolds.add(hold);
+  releaseAll();
+  return () => {
+    inputHolds.delete(hold);
+  };
+}
+
+/** True while a hold keeps the game's input from playing. */
+export function isInputHeld(): boolean {
+  return inputHolds.size > 0;
 }
 
 /**
@@ -212,10 +265,12 @@ export function handleKeyDown(event: KeyboardEvent, bindings: Bindings): void {
   if (action === undefined) return;
   // Tab moves focus in the page and F3 searches it; bound to the game they are the game's.
   event.preventDefault();
+  if (inputHolds.size > 0) return;
   if (isDiscrete(action)) {
     if (!event.repeat) triggerAction(action);
     return;
   }
+  if (!heldKeys.has(event.code)) pressHeld(action);
   heldKeys.set(event.code, action);
 }
 
@@ -227,15 +282,26 @@ export function handleKeyUp(event: KeyboardEvent): void {
   heldKeys.delete(event.code);
 }
 
-/** The gamepad writes into the same state as the keyboard. */
-const GAMEPAD_SINK = {
+/**
+ * The gamepad writes into the same state as the keyboard. Its buttons mean the fishing ones
+ * while the player fishes (the left bumper changes the magnet there and fishes elsewhere), and
+ * any push or press makes the pad the device the prompts show.
+ */
+export const GAMEPAD_SINK: PadSink = {
   move: (axes: MoveAxes) => {
+    if (axes.x !== 0 || axes.y !== 0) noteInputDevice('gamepad');
     setAnalogMove(axes, 'gamepad');
   },
-  press: triggerAction,
+  press: (action: DiscreteAction) => {
+    noteInputDevice('gamepad');
+    triggerAction(action);
+  },
   hold: (action: HeldAction, down: boolean) => {
+    if (down) noteInputDevice('gamepad');
     setHeldFrom('gamepad', action, down);
   },
+  context: (): PadContext =>
+    useFishingStore.getState().lakeId === undefined ? 'world' : 'fishing',
 };
 
 /** True for a drawn surface of the game (the world, the map): no browser menu opens over it. */
@@ -278,6 +344,7 @@ export function listenForInput(
 ): () => void {
   const { window: win, document: doc } = host;
   const down = (event: KeyboardEvent): void => {
+    if (!event.repeat && !isTypingTarget(event.target)) noteInputDevice('keyboard');
     handleKeyDown(event, bindings());
   };
   const up = (event: KeyboardEvent): void => {
@@ -291,6 +358,8 @@ export function listenForInput(
   };
   const pointer = (event: PointerEvent): void => {
     reconcileModifiers(event);
+    // A press, not a move: a mouse nudged on the desk keeps the pad's prompts.
+    if (event.type === 'pointerdown') noteInputDevice(pointerDevice(event.pointerType));
   };
   const focusIn = (event: FocusEvent): void => {
     // Keys no longer play while a text field has the focus.

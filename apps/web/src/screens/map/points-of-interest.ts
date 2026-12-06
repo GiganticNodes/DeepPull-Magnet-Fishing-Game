@@ -1,19 +1,21 @@
 import { LAKE_IDS, lakeById, type LakeId } from '@deeppull/game-data';
 
 import { TOWN_CHARACTER_POSES } from '../../scenes/town/town-layout.ts';
+import { TRAVEL_POSTS } from '../../systems/fast-travel/travel-posts.ts';
 import { REGION_BOUNDS, forwardOf, lakeSite, type Place } from '../../systems/world-layout.ts';
 
 /**
  * The places the maps mark with an icon (the HUD minimap and the full map): the counters of
- * Town and, at each lake, the end of its road and the fishing spot. Public world layout only:
+ * Town, at each lake, the end of its road and the fishing spot, and the travel posts the player
+ * marked (ADR 0011). Public world layout and this browser's marks only:
  * nothing here knows anything about a lakebed. Pure.
  */
 
 export type PoiKind =
-  'merchant' | 'workshop' | 'stall' | 'board' | 'museum' | 'fuel' | 'landing' | 'fishing';
+  'merchant' | 'workshop' | 'stall' | 'board' | 'museum' | 'fuel' | 'landing' | 'fishing' | 'post';
 
 export interface PointOfInterest {
-  /** Stable id: `merchant`, `landing-2`, `fishing-4`. */
+  /** Stable id: `merchant`, `landing-2`, `fishing-4`, `post-town`. */
   readonly id: string;
   readonly kind: PoiKind;
   /** The name a waypoint on it shows. */
@@ -34,6 +36,7 @@ export const POI_KIND_LABELS: Readonly<Record<PoiKind, string>> = {
   fuel: 'Fuel',
   landing: 'Lake road end',
   fishing: 'Fishing spot',
+  post: 'Travel post',
 };
 
 /** The counters of Town: where the person behind each one stands, which the player walks up to. */
@@ -97,11 +100,32 @@ function lakePois(fishingSpots: ReadonlyMap<LakeId, Place>): PointOfInterest[] {
   });
 }
 
-/** Every marked place of the region. */
+/** The travel posts the player marked, where each post stands (`travel-posts.ts`). */
+function postPois(markedPosts: ReadonlySet<string>): PointOfInterest[] {
+  return TRAVEL_POSTS.filter((post) => markedPosts.has(post.id)).map((post) => ({
+    id: `post-${post.id}`,
+    kind: 'post',
+    label: post.name,
+    x: post.pose.x,
+    z: post.pose.z,
+  }));
+}
+
+/**
+ * Every marked place of the region.
+ *
+ * @param markedPosts The ids of the travel posts this player marked: only those show.
+ */
 export function pointsOfInterest(
   fishingSpots: ReadonlyMap<LakeId, Place> = new Map(),
+  markedPosts: ReadonlySet<string> = new Set(),
 ): readonly PointOfInterest[] {
-  return [...townPois(), ...lakePois(fishingSpots)];
+  return [...townPois(), ...lakePois(fishingSpots), ...postPois(markedPosts)];
+}
+
+/** The travel post a mark stands for, if it is one: `post-town` gives `town`. */
+export function postIdOf(poi: PointOfInterest): string | undefined {
+  return poi.kind === 'post' ? poi.id.slice('post-'.length) : undefined;
 }
 
 /** The lake whose water square holds a point, if any (the fishing grid fills the square). */
@@ -172,6 +196,8 @@ export function poiNear(
 /** The counters of Town show from this zoom on (pixels per meter), the fishing spots from the next. */
 const TOWN_MARK_SCALE = 0.7;
 const FISHING_MARK_SCALE = 1.5;
+/** A lake's post stands 52 m up its road from the road's end: apart from its flag from here. */
+const POST_MARK_SCALE = 0.4;
 const TOWN_KINDS: ReadonlySet<PoiKind> = new Set<PoiKind>([
   'merchant',
   'workshop',
@@ -189,5 +215,6 @@ const TOWN_KINDS: ReadonlySet<PoiKind> = new Set<PoiKind>([
 export function markShows(kind: PoiKind, scale: number): boolean {
   if (TOWN_KINDS.has(kind)) return scale >= TOWN_MARK_SCALE;
   if (kind === 'fishing') return scale >= FISHING_MARK_SCALE;
+  if (kind === 'post') return scale >= POST_MARK_SCALE;
   return true;
 }

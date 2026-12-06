@@ -4,10 +4,25 @@ import type { Hex } from 'viem';
 import { TARGET_STAGES, isTargetStage, type TargetStage } from './targets.ts';
 
 /**
- * The settings of a bot run, read from the environment (`tools/demo-bot/.env`, loaded by Node's
- * `--env-file-if-exists`) and the command line. Error messages name the setting that is wrong
- * and never repeat its value: a value can be a private key or an RPC address with a key in it.
+ * The settings of a bot run, read from the environment (the root `.env` of the repository,
+ * loaded by `src/cli.ts`; a variable set in the shell wins) and the command line. Error messages
+ * name the setting that is wrong and never repeat its value: a value can be a private key or an
+ * RPC address with a key in it.
  */
+
+/**
+ * The settings the bot reads from the root `.env`. Nothing else of the file (the ElevenLabs key of
+ * the asset pipeline) is loaded into the bot.
+ */
+export const BOT_ENV_NAMES = [
+  'BOT_NETWORK',
+  'SEPOLIA_RPC_URL',
+  'LOCAL_RPC_URL',
+  'BOT_SEASON',
+  'BOT_PRIVATE_KEYS',
+  'BOT_TARGETS',
+  'BOT_FAST_FORWARD',
+] as const;
 
 /** The address of the local node when `LOCAL_RPC_URL` is not set, as in the contracts package. */
 export const DEFAULT_LOCAL_RPC_URL = 'http://127.0.0.1:8545';

@@ -106,6 +106,21 @@ export async function jobKey(job: IconJob, scriptHash: string): Promise<string> 
   );
 }
 
+/**
+ * The key the report keeps for an icon: the key of its inputs now only when this run drew it,
+ * else the key it had. A run with `--only` leaves every other icon as it was, so an icon whose
+ * inputs changed stays out of date and the next run draws it (before, `--only` wrote every
+ * icon's new key and so marked pictures it never drew as current). A failed redraw keeps the old
+ * key too, so the next run tries again.
+ */
+export function reportKey(
+  drawnNow: boolean,
+  fresh: string | undefined,
+  previous: string | undefined,
+): string {
+  return (drawnNow ? fresh : previous) ?? '';
+}
+
 /** Blender from `--blender`, `BLENDER_PATH`, the newest Windows install, or the PATH. */
 export function findBlender(
   explicit: string | undefined,
@@ -309,10 +324,11 @@ export async function runIcons(
       continue;
     }
     const measured = files.filter((file): file is IconFileEntry => file !== undefined);
-    // A failed redraw keeps the old pictures and the old key, so the next run tries again.
-    const key = failed.includes(job.id)
-      ? (previousById.get(job.id)?.key ?? '')
-      : (keys.get(job.id) ?? '');
+    const key = reportKey(
+      stale.some((drawn) => drawn.id === job.id) && !failed.includes(job.id),
+      keys.get(job.id),
+      previousById.get(job.id)?.key,
+    );
     entries.push({ id: job.id, group: job.group, kind: job.kind, key, files: measured });
     generated.push({
       id: job.id,

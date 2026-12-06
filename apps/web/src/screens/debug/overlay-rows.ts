@@ -1,12 +1,19 @@
 import { dprOf } from '../../systems/quality.ts';
-import { FRAME_BUDGET, type WorldCounters } from './world-counters.ts';
+import { FRAME_BUDGET, type FrameBudget, type WorldCounters } from './world-counters.ts';
 
 /**
- * What the debug overlay shows: each counter of the world against its PRD 19 budget. Pure.
+ * What the debug overlay shows: each counter of the world against the PRD 19 budget of the
+ * preset it renders with. Pure.
  */
 
 /** The frame rate a device must hold (PRD 19): 60 on a laptop, 30 on a phone. */
 export const FPS_FLOOR = { desktop: 60, phone: 30 } as const;
+
+/**
+ * How far under a frame rate cap the meter may read without a flag. The meter counts whole frames
+ * in windows of about half a second, so a world held at exactly 60 reads 58 to 62.
+ */
+export const FPS_CAP_READ_SLACK = 3;
 
 export interface OverlayRow {
   readonly key: keyof WorldCounters;
@@ -56,29 +63,39 @@ export function resolutionLowered(counters: Readonly<WorldCounters>): boolean {
  *
  * @param fpsFloor The frame rate this device must hold. A frame rate of 0 means nothing was
  *   measured yet and is not flagged.
+ * @param fpsCap The frame rate cap the player chose (Settings, Graphics), null for unlimited. It
+ *   shows after the frame rate (`60 / max 60`), and a cap under the floor lowers the floor to it.
+ * @param budget The draw call and triangle budget of the preset the world renders with
+ *   (`FRAME_BUDGETS`); medium's when not given.
  */
-export function overlayRows(counters: Readonly<WorldCounters>, fpsFloor: number): OverlayRow[] {
+export function overlayRows(
+  counters: Readonly<WorldCounters>,
+  fpsFloor: number,
+  fpsCap: number | null = null,
+  budget: FrameBudget = FRAME_BUDGET,
+): OverlayRow[] {
+  const fpsTarget = fpsCap === null ? fpsFloor : Math.min(fpsFloor, fpsCap) - FPS_CAP_READ_SLACK;
   return [
     {
       key: 'fps',
       label: 'fps',
       value: String(Math.round(counters.fps)),
-      budget: undefined,
-      over: counters.fps > 0 && counters.fps < fpsFloor,
+      budget: fpsCap === null ? undefined : `max ${String(fpsCap)}`,
+      over: counters.fps > 0 && counters.fps < fpsTarget,
     },
     {
       key: 'drawCalls',
       label: 'Calls',
       value: compactCount(counters.drawCalls),
-      budget: compactCount(FRAME_BUDGET.drawCalls),
-      over: counters.drawCalls > FRAME_BUDGET.drawCalls,
+      budget: compactCount(budget.drawCalls),
+      over: counters.drawCalls > budget.drawCalls,
     },
     {
       key: 'triangles',
       label: 'Tris',
       value: compactCount(counters.triangles),
-      budget: compactCount(FRAME_BUDGET.triangles),
-      over: counters.triangles > FRAME_BUDGET.triangles,
+      budget: compactCount(budget.triangles),
+      over: counters.triangles > budget.triangles,
     },
     {
       key: 'loadedChunks',

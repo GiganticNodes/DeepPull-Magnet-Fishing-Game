@@ -32,6 +32,14 @@ export interface LightInput {
   readonly pedals: MoveAxes | undefined;
   /** Forward speed, m/s; negative while rolling backward. */
   readonly speed: number;
+  /** True while the driver holds the brakes on with Space (`withBrakesHeld`). */
+  readonly brakesHeld?: boolean;
+  /**
+   * The gear and the brake pedal as the vehicle's own step set them (`drive-intent.ts`): when
+   * given, the lamps follow them instead of reading the keys and the speed.
+   */
+  readonly gear?: Gear | undefined;
+  readonly braking?: boolean | undefined;
 }
 
 /** The gear of the automatic gearbox: back engages reverse once (nearly) stopped. */
@@ -136,9 +144,15 @@ export function stepVehicleLights(
 ): LampLevels {
   const step = Math.max(0, delta);
   state.headWanted = headlampsWanted(state.headWanted, headlampDemand(conditions));
-  state.gear = input.engine ? nextGear(state.gear, input.pedals, input.speed) : 'drive';
+  state.gear = !input.engine
+    ? 'drive'
+    : (input.gear ?? nextGear(state.gear, input.pedals, input.speed));
   const head = input.engine && state.headWanted ? 1 : 0;
-  const brake = input.engine && braking(input.pedals, input.speed) ? 1 : 0;
+  const brake =
+    input.engine &&
+    (input.brakesHeld === true || (input.braking ?? braking(input.pedals, input.speed)))
+      ? 1
+      : 0;
   const reverse = input.engine && state.gear === 'reverse' ? 1 : 0;
   const { levels } = state;
   levels.head = rampLevel(levels.head, head, step, LAMP_ON_SECONDS.head, LAMP_OFF_SECONDS.head);

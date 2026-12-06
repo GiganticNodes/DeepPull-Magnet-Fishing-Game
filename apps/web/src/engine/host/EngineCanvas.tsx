@@ -23,6 +23,7 @@ import { MAX_FRAME_SECONDS } from '../physics/fixed-step.ts';
 import { LastView } from './camera-start.ts';
 import { CameraStack } from './camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from './engine-context.ts';
+import { FrameLimiter, limitFrames } from './frame-limiter.ts';
 import { FrameLoop } from './frame-loop.ts';
 import { runFrame } from './run-frame.ts';
 import { useRetained } from './retained.ts';
@@ -43,6 +44,11 @@ export interface EngineCanvasProps {
   /** The lowest and highest device pixel ratio (React Three Fiber's `dpr`). */
   readonly dpr?: readonly [number, number];
   readonly toneMapping?: ToneMapping;
+  /**
+   * The most frames a second the host draws, null for every refresh of the screen
+   * (`frame-limiter.ts`). It may change while the host runs.
+   */
+  readonly maxFps?: number | null;
   /** The color behind everything until a scene sets its own, `#rrggbb`. */
   readonly clearColor?: string;
   readonly className?: string;
@@ -72,6 +78,7 @@ interface EngineOptions {
 interface RunningEngine {
   readonly engine: Engine;
   setPaused(paused: boolean): void;
+  setMaxFps(maxFps: number | null): void;
   dispose(): void;
 }
 
@@ -146,6 +153,9 @@ function startEngine(
     runFrame({ frames, cameras, view }, state, delta);
   };
   app.on('update', onUpdate);
+  // The frame rate cap sits in front of the main loop: a skipped refresh runs no update at all.
+  const limiter = new FrameLimiter();
+  const unlimitFrames = limitFrames(app, limiter);
 
   const engine: Engine = {
     app,
@@ -178,7 +188,11 @@ function startEngine(
       if (paused) AppBase.cancelTick(app);
       else app.requestAnimationFrame();
     },
+    setMaxFps(maxFps: number | null) {
+      if (maxFps !== limiter.maxFps) limiter.setMaxFps(maxFps);
+    },
     dispose() {
+      unlimitFrames();
       app.off('update', onUpdate);
       stopWatchingCameras();
       fallback.destroy();
@@ -234,6 +248,7 @@ interface EngineHostProps {
   readonly canvas: HTMLCanvasElement;
   readonly antialias: boolean;
   readonly paused: boolean;
+  readonly maxFps: number | null;
   readonly options: EngineOptions;
   readonly children?: ReactNode;
 }
@@ -247,7 +262,7 @@ interface EngineHostProps {
  * hide (its frames stop while hidden) and is destroyed after every cleanup of the scene has run
  * (`useRetained`). `useApp` and `useParent` of `@playcanvas/react` keep working inside.
  */
-function EngineHost({ canvas, antialias, paused, options, children }: EngineHostProps) {
+function EngineHost({ canvas, antialias, paused, maxFps, options, children }: EngineHostProps) {
   const [host, setHost] = useState<Host | null>(null);
   // The options of the first render: a host is recreated rather than restyled.
   const initial = useRef(options);
@@ -266,6 +281,11 @@ function EngineHost({ canvas, antialias, paused, options, children }: EngineHost
       host.running.setPaused(true);
     };
   }, [host, paused]);
+
+  // The frame rate cap follows the prop while the host runs.
+  useLayoutEffect(() => {
+    host?.running.setMaxFps(maxFps);
+  }, [host, maxFps]);
 
   // The clear color may change while the host runs; the other options are fixed per host.
   useLayoutEffect(() => {
@@ -296,6 +316,7 @@ export function EngineCanvas({
   antialias = true,
   dpr = [1, 2],
   toneMapping = 'aces',
+  maxFps = null,
   clearColor = '#000000',
   className,
   children,
@@ -312,7 +333,13 @@ export function EngineCanvas({
     <>
       <canvas ref={setCanvas} className={className} style={CANVAS_STYLE} />
       {canvas === null ? null : (
-        <EngineHost canvas={canvas} antialias={antialias} paused={paused} options={options}>
+        <EngineHost
+          canvas={canvas}
+          antialias={antialias}
+          paused={paused}
+          maxFps={maxFps}
+          options={options}
+        >
           {children}
         </EngineHost>
       )}

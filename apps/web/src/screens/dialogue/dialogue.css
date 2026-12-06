@@ -1,20 +1,35 @@
 /*
- * The action prompt and the subtitles (docs/style-guide-ui.md, Layout): bottom center over the
- * world, above an open sheet, and clear of it. The wrapper has no box of its own, so it never
- * catches a click meant for the world.
+ * The subtitles and the prompts (docs/style-guide-ui.md, Layout): bottom center over the world,
+ * above an open sheet, and clear of it; the prompts of the interact key and of the fish key side
+ * by side under the line said. The column lets clicks through, so it never catches a click meant
+ * for the world; only the lines and the prompts take them.
  */
 
 .dp-talk {
-  display: contents;
-}
-
-.dp-subtitles,
-.dp-prompt {
   position: fixed;
   bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 64px);
   left: 50%;
   z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   translate: -50% 0;
+  pointer-events: none;
+}
+
+.dp-prompts {
+  display: flex;
+  gap: var(--dp-space-2);
+  justify-content: center;
+}
+
+.dp-subtitles:not(:empty) + .dp-prompts:not(:empty) {
+  margin-top: var(--dp-space-2);
+}
+
+.dp-subtitle,
+.dp-prompt {
+  pointer-events: auto;
 }
 
 .dp-subtitles {
@@ -90,6 +105,12 @@
   text-align: center;
 }
 
+/* A gamepad button (A, LB): a rounded cap, so it never reads as a keyboard key. */
+.dp-prompt__key--pad {
+  border-radius: 999px;
+  background: var(--dp-shoal);
+}
+
 .dp-subtitle__line:focus-visible,
 .dp-subtitle__skip:focus-visible,
 .dp-prompt:focus-visible {
@@ -113,8 +134,7 @@
  * line to that width (never narrower than a short line, and never past the left edge).
  */
 @media (width > 640px) {
-  .dp-app:has(.dp-sheet) .dp-subtitles,
-  .dp-app:has(.dp-sheet) .dp-prompt {
+  .dp-app:has(.dp-sheet) .dp-talk {
     left: max(
       calc(var(--dp-space-4) + 120px),
       calc((100vw - min(var(--dp-sheet-width), 100vw)) / 2)
@@ -132,8 +152,7 @@
  * it talks about.
  */
 @media (width > 640px) {
-  .dp-app:has(.dp-board > .dp-panel) .dp-subtitles,
-  .dp-app:has(.dp-board > .dp-panel) .dp-prompt {
+  .dp-app:has(.dp-board > .dp-panel) .dp-talk {
     left: max(
       calc(var(--dp-space-4) + 120px),
       calc((100vw - min(var(--dp-panel-width), 100vw)) / 2)
@@ -147,8 +166,7 @@
 
 /* An open bottom sheet takes the lower screen on a phone: speak from the top instead. */
 @media (width <= 640px) {
-  .dp-app:has(.dp-sheet) .dp-subtitles,
-  .dp-app:has(.dp-sheet) .dp-prompt {
+  .dp-app:has(.dp-sheet) .dp-talk {
     top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 72px);
     bottom: auto;
   }

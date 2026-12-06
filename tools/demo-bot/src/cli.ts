@@ -1,5 +1,6 @@
 import process from 'node:process';
 
+import { loadRootEnv, rootEnvFile } from '@deeppull/config/env';
 import {
   createNodeDecryption,
   gameNetwork,
@@ -12,7 +13,7 @@ import { createPublicClient, formatEther, http, type PublicClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 import { blockClock, fastForwardClock, type ChainClock } from './clock.ts';
-import { ConfigError, parseConfig, type BotConfig } from './config.ts';
+import { BOT_ENV_NAMES, ConfigError, parseConfig, type BotConfig } from './config.ts';
 import { parsePlayer } from './facts.ts';
 import { createGame } from './game.ts';
 import { describeError, walletLogger } from './log.ts';
@@ -138,6 +139,9 @@ async function play(
 }
 
 async function main(): Promise<void> {
+  // The single root `.env` (docs/adr/0012-single-root-env.md); a variable set in the shell wins.
+  const envFile = rootEnvFile(import.meta.dirname);
+  if (envFile !== undefined) loadRootEnv(process.env, envFile, BOT_ENV_NAMES);
   const config = parseConfig(process.env, process.argv.slice(2));
   const instance = seasonOf(config);
   const network = gameNetwork(config.network, config.rpcUrl);

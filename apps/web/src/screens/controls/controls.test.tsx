@@ -1,7 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { isHeld, onAction, readMove, releaseAll } from '../../systems/input/input.ts';
+import { useWorldStore } from '../../state/world-store.ts';
+import { useShoreStore } from '../../systems/fishing/shore-watch.ts';
+import {
+  handleKeyDown,
+  isHeld,
+  onAction,
+  readMove,
+  releaseAll,
+} from '../../systems/input/input.ts';
+import { DEFAULT_BINDINGS } from '../../state/settings-store.ts';
 import { JOYSTICK_DEADZONE, JOYSTICK_RUN_REACH, readJoystick } from './joystick.ts';
 import { TouchControls } from './TouchControls.tsx';
 
@@ -78,6 +87,36 @@ describe('TouchControls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Interact' }));
     expect(fired).toEqual(['map', 'inventory', 'interact']);
     for (const stop of stops) stop();
+  });
+
+  it('shows a fish button exactly where the fish prompt shows, and it does what T does', () => {
+    pointer(true);
+    useWorldStore.setState({ mode: 'onFoot', area: 2, focus: 'free' });
+    const fired: string[] = [];
+    const stop = onAction('ready', () => {
+      fired.push('ready');
+    });
+    useShoreStore.setState({ focus: undefined, labels: {} });
+    render(<TouchControls />);
+    expect(screen.queryByRole('button', { name: /Fish/ })).toBeNull();
+    cleanup();
+
+    useShoreStore.setState({
+      focus: { lakeId: 2, atSpot: false },
+      labels: { 2: 'Fish here (36 s to set up)' },
+    });
+    render(<TouchControls />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fish here (36 s to set up)' }));
+    handleKeyDown(new KeyboardEvent('keydown', { code: 'KeyT' }), DEFAULT_BINDINGS);
+    expect(fired).toEqual(['ready', 'ready']);
+    cleanup();
+
+    // At the wheel the button goes, as the prompt does.
+    useWorldStore.setState({ mode: 'driving' });
+    render(<TouchControls />);
+    expect(screen.queryByRole('button', { name: /Fish/ })).toBeNull();
+    useShoreStore.setState({ focus: undefined, labels: {} });
+    stop();
   });
 
   it('steers while a finger holds the pad and lets go when it lifts', () => {

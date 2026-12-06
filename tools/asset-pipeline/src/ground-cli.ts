@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 
+import { loadPipelineEnv } from './env.ts';
 import { runGroundTextures } from './ground/ground-textures.ts';
 import { parseCommand } from './options.ts';
 import { REPO_ROOT, displayPath } from './paths.ts';
@@ -13,6 +14,7 @@ import { detectToktx, runCommand } from './textures.ts';
  * `apps/web/src/assets/ground-textures.generated.json`; nothing else is touched.
  */
 async function main(): Promise<number> {
+  loadPipelineEnv();
   const command = parseCommand(process.argv.slice(2), process.env, process.cwd());
   if (command.kind === 'help') {
     console.log(command.text);

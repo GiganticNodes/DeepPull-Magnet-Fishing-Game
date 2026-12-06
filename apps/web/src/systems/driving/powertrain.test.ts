@@ -3,22 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { DIRECTION_CHANGE_SPEED, driveCommand } from './handling.ts';
 import {
   CHASSIS_LINEAR_DAMPING,
+  FREE_REV_KNEE,
   SURFACE_GRIP,
   coastDeceleration,
   createDrivetrain,
   enginePull,
+  freeSpeed,
   gearFor,
   gearLabel,
   gearTop,
-  governor,
+  levelRoadLoad,
+  revFade,
+  reverseFreeSpeed,
+  reversePull,
   steerLimit,
   stepDrivetrain,
+  tractionLimit,
   toKmh,
   torqueShape,
   type Drivetrain,
   type SurfaceGrip,
 } from './powertrain.ts';
+import { bumpsAt, withPatches } from './surface.ts';
 import { GRAVITY, VEHICLE_SPECS, wheelbase, type VehicleSpec } from './vehicle-specs.ts';
+import { headwindAt } from './wind.ts';
 
 const STEP = 1 / 60;
 const CAR = VEHICLE_SPECS[1];
@@ -30,6 +38,8 @@ const ALL = [CAR, PICKUP, TRUCK, CRANE];
 interface Run {
   /** Speed at each whole second, m/s. */
   readonly speeds: number[];
+  /** Speed every tenth of a second, m/s. */
+  readonly samples: number[];
   readonly drivetrain: Drivetrain;
   /** Seconds to reach each km/h asked for, Infinity if never. */
   readonly reach: (kmh: number) => number;
@@ -39,6 +49,10 @@ interface Run {
  * Drives a vehicle in a straight line as the physics step does, with the longitudinal forces
  * alone (the wheels' force or brake, gravity along a grade, and the chassis damping): the shape
  * of the speed curve without a Rapier world. `grade` is the rise over the run, uphill positive.
+ * With `field`, the ground has its patches and bumps along a straight line (as `vehicle-step.ts`
+ * reads them in the world), starting at that point and heading along +X. `wind` is a steady wind
+ * on the nose, m/s; with `breeze` the vehicle meets the gusts of `wind.ts` along +X from `field`
+ * (or the origin) instead.
  */
 function drive(
   spec: VehicleSpec,
@@ -48,6 +62,9 @@ function drive(
     readonly start?: number;
     readonly grade?: number;
     readonly ground?: SurfaceGrip;
+    readonly field?: { readonly x: number; readonly z: number };
+    readonly wind?: number;
+    readonly breeze?: boolean;
   } = {},
 ): Run {
   const throttle = options.throttle ?? 1;
@@ -55,14 +72,37 @@ function drive(
   const slope = Math.atan(options.grade ?? 0);
   const wheels = spec.axles.length * 2;
   const drivetrain = createDrivetrain();
-  drivetrain.topShare = ground.topShare;
-  drivetrain.rolling = ground.rolling;
+  Object.assign(drivetrain, {
+    rolling: ground.rolling,
+    roughness: ground.roughness,
+    traction: ground.traction,
+    slip: ground.slip,
+  });
   let speed = options.start ?? 0;
+  let meters = 0;
   const speeds = [speed];
+  const samples = [speed];
   const reached = new Map<number, number>();
   const steps = Math.round(seconds / STEP);
   for (let index = 1; index <= steps; index += 1) {
-    stepDrivetrain(drivetrain, spec, speed, throttle, ground, DIRECTION_CHANGE_SPEED, STEP);
+    const { field } = options;
+    const x = (field?.x ?? 0) + meters;
+    const z = field?.z ?? 0;
+    const wind =
+      options.breeze === true ? headwindAt(x, z, Math.PI / 2, index * STEP) : options.wind;
+    const here = field === undefined ? ground : withPatches(ground, x, z);
+    const bumps = field === undefined ? 1 : bumpsAt(x, z);
+    stepDrivetrain(
+      drivetrain,
+      spec,
+      speed,
+      throttle,
+      here,
+      DIRECTION_CHANGE_SPEED,
+      STEP,
+      bumps,
+      wind ?? 0,
+    );
     const command = driveCommand(spec, { x: 0, y: throttle }, speed, STEP, drivetrain);
     const accel = (command.engineForce * wheels) / spec.mass - GRAVITY * Math.sin(slope);
     speed += accel * STEP;
@@ -70,13 +110,15 @@ function drive(
     const braking = (command.brake * wheels) / spec.mass;
     if (braking > 0) speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - braking);
     speed /= 1 + STEP * CHASSIS_LINEAR_DAMPING;
+    meters += speed * STEP;
     if (index % 60 === 0) speeds.push(speed);
+    if (index % 6 === 0) samples.push(speed);
     const kmh = Math.floor(toKmh(speed));
     for (let mark = 10; mark <= kmh; mark += 10) {
       if (!reached.has(mark)) reached.set(mark, index * STEP);
     }
   }
-  return { speeds, drivetrain, reach: (kmh) => reached.get(kmh) ?? Infinity };
+  return { speeds, samples, drivetrain, reach: (kmh) => reached.get(kmh) ?? Infinity };
 }
 
 describe('drivetrain units', () => {
@@ -119,14 +161,50 @@ describe('engine pull', () => {
     }
   });
 
-  it('stops pulling at the governed speed', () => {
-    expect(governor(10, 30)).toBe(1);
-    expect(governor(30, 30)).toBe(0);
-    expect(governor(31, 30)).toBe(0);
-    expect(enginePull(CAR, CAR.topSpeed, CAR.gears.length)).toBe(0);
-    // On grass the governor holds the speed lower.
-    const grass = SURFACE_GRIP.grass.topShare;
-    expect(enginePull(CAR, CAR.topSpeed * grass, CAR.gears.length, grass)).toBe(0);
+  it('fades the pull smoothly toward the free revs instead of cutting it at a governor', () => {
+    expect(revFade(10, 30)).toBe(1);
+    expect(revFade(30 * FREE_REV_KNEE, 30)).toBe(1);
+    expect(revFade(30, 30)).toBe(0);
+    expect(revFade(31, 30)).toBe(0);
+    // Smooth: no step anywhere between the knee and the free revs.
+    for (let speed = 30 * FREE_REV_KNEE; speed < 30; speed += 0.05) {
+      expect(revFade(speed, 30) - revFade(speed + 0.05, 30)).toBeLessThan(0.02);
+      expect(revFade(speed + 0.05, 30)).toBeLessThanOrEqual(revFade(speed, 30));
+    }
+    for (const spec of ALL) {
+      // The engine still pulls at its top speed: there the pull meets the level road's load.
+      const top = enginePull(spec, spec.topSpeed, spec.gears.length);
+      expect(top).toBeGreaterThan(0);
+      expect(top / levelRoadLoad(spec, spec.topSpeed)).toBeCloseTo(1, 6);
+      // Its free revs lie past the top speed, so a descent or a tailwind runs on past it.
+      expect(freeSpeed(spec)).toBeGreaterThan(spec.topSpeed * 1.05);
+      expect(freeSpeed(spec)).toBeLessThan(spec.topSpeed * 1.25);
+      // Reverse too: a short gear whose pull meets the load at the reverse speed.
+      expect(reverseFreeSpeed(spec)).toBeGreaterThan(spec.reverseSpeed);
+      const back = reversePull(spec, -spec.reverseSpeed, SURFACE_GRIP.asphalt.traction);
+      expect(back / levelRoadLoad(spec, spec.reverseSpeed)).toBeCloseTo(1, 6);
+    }
+    // Off the asphalt the engine still pulls at any speed under the top: no lower cap there.
+    for (const ground of [SURFACE_GRIP.gravel, SURFACE_GRIP.grass]) {
+      for (const share of [0.5, 0.55, 0.6, 0.8, 0.9]) {
+        const speed = CAR.topSpeed * share;
+        expect(enginePull(CAR, speed, gearFor(CAR, speed), ground.traction)).toBeGreaterThan(500);
+      }
+    }
+  });
+
+  it('launches with less pull where the tires slip, the light car most', () => {
+    const grass = SURFACE_GRIP.grass.traction;
+    expect(enginePull(CAR, 0, 1, grass)).toBeLessThan(enginePull(CAR, 0, 1) * 0.95);
+    expect(enginePull(CAR, 0, 1, grass) / enginePull(CAR, 0, 1)).toBeCloseTo(
+      tractionLimit(CAR, grass) / (CAR.mass * CAR.acceleration),
+      6,
+    );
+    // The trucks' launch is held by their engines, not the grass.
+    expect(enginePull(CRANE, 0, 1, grass) / enginePull(CRANE, 0, 1)).toBeCloseTo(1, 6);
+    expect(drive(CAR, 20, { ground: SURFACE_GRIP.grass }).reach(30)).toBeGreaterThan(
+      drive(CAR, 20).reach(30),
+    );
   });
 
   it('gives a heavy truck less pull for its weight than the small car', () => {
@@ -175,16 +253,22 @@ describe('gearbox', () => {
     expect(gearLabel(drivetrain)).toBe('1');
   });
 
-  it('eases the felt ground toward the ground under the vehicle', () => {
+  it('eases the felt ground toward the ground under the vehicle, the bumps at once', () => {
     const drivetrain = createDrivetrain();
-    stepDrivetrain(drivetrain, CAR, 20, 1, SURFACE_GRIP.grass, 0.8, STEP);
-    expect(drivetrain.topShare).toBeLessThan(1);
-    expect(drivetrain.topShare).toBeGreaterThan(0.95);
+    const { grass } = SURFACE_GRIP;
+    stepDrivetrain(drivetrain, CAR, 20, 1, grass, 0.8, STEP, 1.3);
+    expect(drivetrain.roughness).toBeGreaterThan(0);
+    expect(drivetrain.roughness).toBeLessThan(grass.roughness * 0.1);
+    expect(drivetrain.traction).toBeLessThan(SURFACE_GRIP.asphalt.traction);
+    expect(drivetrain.bumps).toBe(1.3);
     for (let index = 0; index < 180; index += 1) {
-      stepDrivetrain(drivetrain, CAR, 20, 1, SURFACE_GRIP.grass, 0.8, STEP);
+      stepDrivetrain(drivetrain, CAR, 20, 1, grass, 0.8, STEP);
     }
-    expect(drivetrain.topShare).toBeCloseTo(SURFACE_GRIP.grass.topShare, 2);
-    expect(drivetrain.rolling).toBeCloseTo(SURFACE_GRIP.grass.rolling, 3);
+    expect(drivetrain.rolling).toBeCloseTo(grass.rolling, 3);
+    expect(drivetrain.roughness).toBeCloseTo(grass.roughness, 4);
+    expect(drivetrain.traction).toBeCloseTo(grass.traction, 2);
+    expect(drivetrain.slip).toBeCloseTo(grass.slip, 2);
+    expect(drivetrain.bumps).toBe(1);
   });
 });
 
@@ -240,20 +324,79 @@ describe('speed curve', () => {
       const start = 60 / 3.6;
       const down = drive(spec, 20, { throttle: 0, start, grade: -0.1 }).speeds.at(-1) ?? 0;
       expect(down).toBeGreaterThan(start);
-      // At full throttle downhill it runs past the governor, but the brakes cap it.
+      // At full throttle downhill it runs past its top speed, but the brakes cap it.
       const fast = drive(spec, 90, { grade: -0.12 }).speeds;
       expect(Math.max(...fast)).toBeGreaterThan(spec.topSpeed);
       expect(Math.max(...fast)).toBeLessThan(spec.topSpeed * 1.22);
     }
   });
 
-  it('is slower on grass and gravel than on asphalt', () => {
-    const asphalt = Math.max(...drive(CAR, 60).speeds);
-    const gravel = Math.max(...drive(CAR, 60, { ground: SURFACE_GRIP.gravel }).speeds);
-    const grass = Math.max(...drive(CAR, 60, { ground: SURFACE_GRIP.grass }).speeds);
-    expect(gravel).toBeLessThan(asphalt * 0.82);
-    expect(grass).toBeLessThan(asphalt * 0.57);
-    expect(grass).toBeGreaterThan(asphalt * 0.45);
+  it('settles slower on gravel and slower still on grass, each vehicle at its own pace', () => {
+    const settled = (spec: VehicleSpec, ground: SurfaceGrip) =>
+      drive(spec, 120, { ground }).speeds.at(-1) ?? 0;
+    const grassPaces = ALL.map((spec) => {
+      const asphalt = settled(spec, SURFACE_GRIP.asphalt);
+      const gravel = settled(spec, SURFACE_GRIP.gravel);
+      const grass = settled(spec, SURFACE_GRIP.grass);
+      expect(gravel).toBeLessThan(asphalt * 0.9);
+      expect(gravel).toBeGreaterThan(asphalt * 0.7);
+      expect(grass).toBeLessThan(gravel * 0.85);
+      expect(grass).toBeGreaterThan(asphalt * 0.5);
+      return grass;
+    });
+    // The pickup's large wheels ride a field better than the small car's and keep more of its
+    // top speed; the heavy trucks, short of power for their weight, are the slowest there.
+    const [car = 0, pickup = 0, truck = 0, crane = 0] = grassPaces;
+    expect(pickup).toBeGreaterThan(car);
+    expect(pickup / PICKUP.topSpeed).toBeGreaterThan(car / CAR.topSpeed);
+    expect(truck).toBeLessThan(car);
+    expect(crane).toBeLessThan(truck);
+    expect(new Set(grassPaces.map((pace) => toKmh(pace).toFixed(0))).size).toBe(ALL.length);
+  });
+
+  it('lets the hill and the throttle move the pace off the asphalt', () => {
+    for (const spec of ALL) {
+      for (const ground of [SURFACE_GRIP.gravel, SURFACE_GRIP.grass]) {
+        const level = drive(spec, 120, { ground }).speeds.at(-1) ?? 0;
+        const up = drive(spec, 120, { ground, grade: 0.06 }).speeds.at(-1) ?? 0;
+        const down = drive(spec, 120, { ground, grade: -0.06 }).speeds.at(-1) ?? 0;
+        const half = drive(spec, 120, { ground, throttle: 0.5 }).speeds.at(-1) ?? 0;
+        // At least 3.6 km/h apart each way.
+        expect(up).toBeLessThan(level - 1);
+        expect(down).toBeGreaterThan(level + 1);
+        expect(half).toBeLessThan(level - 1);
+      }
+    }
+    // Downhill on grass the car runs past the 60 km/h the old governor held it to.
+    const down = drive(CAR, 120, { ground: SURFACE_GRIP.grass, grade: -0.08 }).speeds.at(-1);
+    expect(toKmh(down ?? 0)).toBeGreaterThan(65);
+  });
+
+  it('never pins the speed to one number on rough ground', () => {
+    for (const spec of ALL) {
+      for (const ground of [SURFACE_GRIP.gravel, SURFACE_GRIP.grass]) {
+        // Across a field at full throttle, once settled: the last minute of two.
+        const run = drive(spec, 120, { ground, field: { x: 9_000, z: 300 } });
+        const kmh = run.samples.slice(-600).map(toKmh);
+        const mean = kmh.reduce((sum, value) => sum + value, 0) / kmh.length;
+        const spread = Math.sqrt(
+          kmh.reduce((sum, value) => sum + (value - mean) ** 2, 0) / kmh.length,
+        );
+        expect(Math.max(...kmh) - Math.min(...kmh)).toBeGreaterThan(2);
+        expect(spread).toBeGreaterThan(0.4);
+        // Small moves around the pace, never a jump.
+        expect(Math.max(...kmh) - Math.min(...kmh)).toBeLessThan(15);
+        // No stretch of a second at one value.
+        let longest = 1;
+        let current = 1;
+        for (let index = 1; index < kmh.length; index += 1) {
+          const same = Math.abs((kmh[index] ?? 0) - (kmh[index - 1] ?? 0)) < 0.01;
+          current = same ? current + 1 : 1;
+          longest = Math.max(longest, current);
+        }
+        expect(longest).toBeLessThan(10);
+      }
+    }
   });
 
   it('coasts down with engine braking and drag, and stops hard on the brakes', () => {
@@ -270,6 +413,80 @@ describe('speed curve', () => {
     const braked = drive(CAR, 3.3, { throttle: -1, start });
     expect(braked.speeds.at(-1)).toBeLessThan(1);
     expect(CAR.braking).toBeGreaterThan(9);
+  });
+});
+
+describe('top speed as a balance of pull and load', () => {
+  /** The pace after four minutes at full throttle, km/h. */
+  const settled = (spec: VehicleSpec, options: Parameters<typeof drive>[2] = {}) =>
+    toKmh(drive(spec, 240, options).speeds.at(-1) ?? 0);
+
+  it('settles each vehicle at its top speed on level asphalt in still air', () => {
+    for (const spec of ALL) {
+      expect(Math.abs(settled(spec) - toKmh(spec.topSpeed))).toBeLessThan(3);
+    }
+  });
+
+  it('settles lower uphill, higher downhill, lower at part throttle and into the wind', () => {
+    for (const spec of ALL) {
+      const level = settled(spec);
+      const up = settled(spec, { grade: 0.03 });
+      const steeper = settled(spec, { grade: 0.06 });
+      const down = settled(spec, { grade: -0.03 });
+      // A gentle hill moves the pace by a few km/h, a steeper one by more; never a wall.
+      expect(up).toBeLessThan(level - 2);
+      expect(up).toBeGreaterThan(level - 12);
+      expect(steeper).toBeLessThan(up - 2);
+      expect(down).toBeGreaterThan(level + 2);
+      expect(down).toBeLessThan(level + 12);
+      expect(settled(spec, { throttle: 0.8 })).toBeLessThan(level - 1);
+      expect(settled(spec, { throttle: 0.5 })).toBeLessThan(settled(spec, { throttle: 0.8 }) - 2);
+      // Three meters a second of wind on the nose or behind moves it by about a km/h.
+      expect(settled(spec, { wind: 3 })).toBeLessThan(level - 0.4);
+      expect(settled(spec, { wind: -3 })).toBeGreaterThan(level + 0.4);
+    }
+  });
+
+  it('gives a different pace for every grade: nothing holds one number', () => {
+    for (const spec of [CAR, TRUCK]) {
+      const paces = [-0.04, -0.02, -0.01, 0, 0.01, 0.02, 0.04].map((grade) =>
+        settled(spec, { grade }),
+      );
+      for (let index = 1; index < paces.length; index += 1) {
+        expect((paces[index - 1] ?? 0) - (paces[index] ?? 0)).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
+  it('lets the needle breathe at the top speed on a level road with the breeze', () => {
+    for (const spec of ALL) {
+      const run = drive(spec, 240, { breeze: true });
+      // The last minute, every tenth of a second.
+      const kmh = run.samples.slice(-600).map(toKmh);
+      const mean = kmh.reduce((sum, value) => sum + value, 0) / kmh.length;
+      expect(Math.abs(mean - toKmh(spec.topSpeed))).toBeLessThan(3);
+      // Small moves around the pace: more than a few tenths, never a jump.
+      expect(Math.max(...kmh) - Math.min(...kmh)).toBeGreaterThan(0.3);
+      expect(Math.max(...kmh) - Math.min(...kmh)).toBeLessThan(6);
+      // The needle never stands for ten seconds: every window of the minute moves (a vehicle's
+      // weight smooths the gusts, so a turn of the pace is slow but never a stop).
+      let stillest = Infinity;
+      for (let start = 0; start + 100 <= kmh.length; start += 10) {
+        const part = kmh.slice(start, start + 100);
+        stillest = Math.min(stillest, Math.max(...part) - Math.min(...part));
+      }
+      expect(stillest).toBeGreaterThan(0.02);
+    }
+  });
+
+  it('backs up to about its reverse speed and no further on the level', () => {
+    for (const spec of ALL) {
+      const back = toKmh(drive(spec, 30, { throttle: -1 }).speeds.at(-1) ?? 0);
+      expect(Math.abs(back + toKmh(spec.reverseSpeed))).toBeLessThan(1.5);
+      // Backing down a slope it runs a little faster: the gear fades, it does not cut.
+      const downslope = toKmh(drive(spec, 30, { throttle: -1, grade: 0.05 }).speeds.at(-1) ?? 0);
+      expect(downslope).toBeLessThan(back - 0.3);
+    }
   });
 });
 

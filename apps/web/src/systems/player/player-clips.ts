@@ -59,6 +59,11 @@ export const PLAYER_CLIPS = [
   'fish_ready',
   'fish_payout',
   'fish_lift',
+  // The jump on foot (`systems/player/jump.ts`): the wind-up, push, and rise; the fall, also
+  // off an edge; and the landing that takes the weight in the knees.
+  'jump',
+  'fall',
+  'land',
 ] as const;
 
 export type PlayerClip = (typeof PLAYER_CLIPS)[number];
@@ -297,7 +302,8 @@ export function selectPlayerClip(facts: PlayerFacts): PlayerClip {
  * True for a clip that plays once and then holds its last frame. The throw is one motion per
  * cast; its last frame is the first (the clips are seamless loops), the line held at the hip.
  * Getting in and out of a vehicle are one motion each, from the door to the seat and back, and
- * so are the slide to the passenger seat and climbing out of the water. Every other clip loops.
+ * so are the slide to the passenger seat, climbing out of the water, the jump, and the landing.
+ * Every other clip loops (the fall too, for a long drop).
  */
 const ONCE_CLIPS: ReadonlySet<PlayerClip> = new Set<PlayerClip>([
   'cast',
@@ -310,6 +316,8 @@ const ONCE_CLIPS: ReadonlySet<PlayerClip> = new Set<PlayerClip>([
   'shuffle_seat',
   'climb_out',
   'fish_lift',
+  'jump',
+  'land',
 ]);
 
 /** True for a clip that plays once and holds its last frame (`ONCE_CLIPS`). */

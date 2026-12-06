@@ -34,7 +34,7 @@ import {
   type MuseumMasks,
   type Plaque,
 } from '../../knowledge/museum.ts';
-import { useSettingsStore } from '../../state/settings-store.ts';
+import { useMaxFps, useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import {
   BOARD_ROWS,
@@ -504,11 +504,13 @@ function Exhibits() {
 export function MuseumInterior() {
   // Antialiasing is fixed when the context is created, as in the world.
   const [antialias] = useState(() => useSettingsStore.getState().quality !== 'low');
+  const maxFps = useMaxFps();
   return (
     <EngineCanvas
       antialias={antialias}
       dpr={[1, DPR_STEPS[0]]}
       toneMapping="aces"
+      maxFps={maxFps}
       clearColor={COLORS.background}
     >
       <HallLook />

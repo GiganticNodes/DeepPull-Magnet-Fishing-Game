@@ -3,6 +3,7 @@ import process from 'node:process';
 import * as gameData from '@deeppull/game-data';
 
 import { runPipeline } from './build.ts';
+import { loadPipelineEnv } from './env.ts';
 import { parseCommand } from './options.ts';
 
 /**
@@ -10,6 +11,7 @@ import { parseCommand } from './options.ts';
  * success, 1 when a file failed, 2 for a usage error.
  */
 async function main(): Promise<number> {
+  loadPipelineEnv();
   const command = parseCommand(process.argv.slice(2), process.env, process.cwd());
   if (command.kind === 'help') {
     console.log(command.text);

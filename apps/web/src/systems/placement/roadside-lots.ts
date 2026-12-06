@@ -15,9 +15,11 @@ import {
   townBuilding,
   type TownBuildingId,
 } from '../../scenes/town/town-layout.ts';
+import { biomeWeights, emptyWeights } from '../terrain/biomes.ts';
 import { groundHeight } from '../terrain/ground.ts';
 import { fenceLinePanels, lampPosts, roadSigns, roadsideLampPose } from '../terrain/furniture.ts';
 import { createRandom, type Random } from '../terrain/random.ts';
+import { palmAllowed } from '../terrain/tree-mix.ts';
 import {
   areaAt,
   bridgeOf,
@@ -812,6 +814,9 @@ interface LotDraw {
   readonly gap: number;
 }
 
+/** Scratch biome weights for the palm check of a garden tree. */
+const LOT_WEIGHTS = emptyWeights();
+
 function drawLot(plan: StylePlan, model: LotModelId, random: Random): LotDraw {
   const values = Array.from({ length: 16 }, () => random());
   const at = (index: number) => values[index] ?? 0;
@@ -993,11 +998,15 @@ function buildLot(context: LotContext, draw: LotDraw, meters: number): RoadsideL
 
   // A tree behind the house.
   if (draw.tree !== undefined) {
-    add(
-      draw.tree,
-      at(bx - ds * width * 0.25, frontZ - depth - 3.2, frame.heading + meters),
-      draw.treeScale,
-    );
+    const pose = at(bx - ds * width * 0.25, frontZ - depth - 3.2, frame.heading + meters);
+    // Palms are planted only along the City River's urban bank (`tree-mix.ts`), as in the
+    // scatter; anywhere else the garden grows a broadleaf, and no random draw moves.
+    const planted =
+      draw.tree === 'tree-palm' &&
+      !palmAllowed(pose.x, pose.z, biomeWeights(pose.x, pose.z, LOT_WEIGHTS))
+        ? 'tree-broadleaf'
+        : draw.tree;
+    add(planted, pose, draw.treeScale);
   }
 
   // A muddy farmyard, and a tent with a campfire by a forest cabin.

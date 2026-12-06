@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import type { TransactionFailure } from '../../chain/transaction-machine.ts';
 import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
+import type { FishingStance } from '../locations/location-data.ts';
 import type { Place } from '../world-layout.ts';
 import type { Aim } from './aim.ts';
 import { castStage, type CastProgress } from './rig-stage.ts';
@@ -87,6 +88,11 @@ interface FishingState {
   readonly lakeId: LakeId | undefined;
   /** When fishing started, in milliseconds (`performance.now()`). */
   readonly enteredAt: number;
+  /**
+   * Where the angler stands while fishing: the shore the player fished from (`shore-spot.ts`),
+   * or undefined for the location's own stance (its fishing spot).
+   */
+  readonly stance: FishingStance | undefined;
   /** The magnet the player chose; undefined picks the strongest usable one. */
   readonly tool: ToolClass | undefined;
   /** The magnet in use now and its level (the model the angler holds); undefined: none fits. */
@@ -102,6 +108,8 @@ interface FishingState {
   readonly refused: { readonly blocker: ThrowBlocker; readonly at: number } | undefined;
   /** A fishing spot that was used, waiting for the director to decide what it does. */
   readonly entryRequest: LakeId | undefined;
+  /** Where the player asked to fish from with `entryRequest`, undefined for the lake's stance. */
+  readonly entryStance: FishingStance | undefined;
   readonly notice: FishingNotice | undefined;
   readonly overlay: FishingOverlay;
   /** True while a scan or a map use of the player runs. */
@@ -109,7 +117,7 @@ interface FishingState {
   /** The last tug on a taut line, in milliseconds: the pull rhythm, visual only. */
   readonly tugAt: number;
 
-  readonly enter: (lakeId: LakeId, now: number) => void;
+  readonly enter: (lakeId: LakeId, now: number, stance?: FishingStance) => void;
   readonly leave: () => void;
   readonly chooseTool: (tool: ToolClass | undefined) => void;
   readonly setGear: (gear: FishingGear | undefined) => void;
@@ -119,7 +127,7 @@ interface FishingState {
   readonly takeThrowRequest: () => ThrowRequest | undefined;
   readonly refuse: (blocker: ThrowBlocker, at: number) => void;
   readonly setCast: (cast: FishingCast | undefined) => void;
-  readonly requestEntry: (lakeId: LakeId) => void;
+  readonly requestEntry: (lakeId: LakeId, stance?: FishingStance) => void;
   readonly takeEntryRequest: () => LakeId | undefined;
   readonly say: (text: string, at: number) => void;
   readonly setOverlay: (overlay: FishingOverlay) => void;
@@ -130,6 +138,7 @@ interface FishingState {
 const INITIAL = {
   lakeId: undefined,
   enteredAt: 0,
+  stance: undefined,
   tool: undefined,
   gear: undefined,
   aimedCell: undefined,
@@ -138,6 +147,7 @@ const INITIAL = {
   throwRequest: undefined,
   refused: undefined,
   entryRequest: undefined,
+  entryStance: undefined,
   notice: undefined,
   overlay: EMPTY_OVERLAY,
   toolBusy: false,
@@ -146,13 +156,21 @@ const INITIAL = {
 
 export const useFishingStore = create<FishingState>()((set, get) => ({
   ...INITIAL,
-  enter(lakeId, now) {
+  enter(lakeId, now, stance) {
     if (get().lakeId === lakeId) return;
-    set({ lakeId, enteredAt: now, aimedCell: undefined, refused: undefined, notice: undefined });
+    set({
+      lakeId,
+      enteredAt: now,
+      stance,
+      aimedCell: undefined,
+      refused: undefined,
+      notice: undefined,
+    });
   },
   leave() {
     set({
       lakeId: undefined,
+      stance: undefined,
       aimedCell: undefined,
       throwRequest: undefined,
       refused: undefined,
@@ -190,12 +208,12 @@ export const useFishingStore = create<FishingState>()((set, get) => ({
   setCast(cast) {
     set({ cast });
   },
-  requestEntry(entryRequest) {
-    set({ entryRequest });
+  requestEntry(entryRequest, entryStance) {
+    set({ entryRequest, entryStance });
   },
   takeEntryRequest() {
     const request = get().entryRequest;
-    if (request !== undefined) set({ entryRequest: undefined });
+    if (request !== undefined) set({ entryRequest: undefined, entryStance: undefined });
     return request;
   },
   say(text, at) {

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import { formatDistance } from '../../lib/format.ts';
 import { useNavigationStore } from '../../state/navigation-store.ts';
+import { useTravelPostStore } from '../../state/travel-post-store.ts';
+import { isTravelPostId, travelPostById } from '../../systems/fast-travel/travel-posts.ts';
 import { onInputReset } from '../../systems/input/input.ts';
 import { shownRemaining } from '../../systems/navigation/guidance.ts';
 import {
@@ -47,12 +49,14 @@ import {
   POI_ICON_PATHS,
   WAYPOINT_ICON_PATH,
 } from './map-icons.ts';
+import { TravelHereButton } from '../fast-travel/TravelPostRows.tsx';
 import { useMapLocations } from './map-locations.ts';
 import {
   POI_KIND_LABELS,
   markShows,
   poiNear,
   pointsOfInterest,
+  postIdOf,
   reachablePoint,
   type PoiKind,
   type PointOfInterest,
@@ -73,6 +77,7 @@ const LEGEND: readonly PoiKind[] = [
   'fuel',
   'landing',
   'fishing',
+  'post',
 ];
 
 const LEGEND_ICONS = Object.fromEntries(
@@ -140,8 +145,18 @@ interface PadMemory {
  */
 export function WorldMap() {
   const locations = useMapLocations();
-  const pois = useMemo(() => pointsOfInterest(locations.spots), [locations.spots]);
+  const markedPosts = useTravelPostStore((state) => state.marked);
+  const pois = useMemo(
+    () => pointsOfInterest(locations.spots, markedPosts),
+    [locations.spots, markedPosts],
+  );
   const waypoint = useNavigationStore((state) => state.waypoint);
+  // A pin on a marked travel post offers fast travel there (ADR 0011).
+  const pinnedPost =
+    waypoint === undefined
+      ? undefined
+      : pois.find((poi) => poi.kind === 'post' && poi.x === waypoint.x && poi.z === waypoint.z);
+  const pinnedPostId = pinnedPost === undefined ? undefined : postIdOf(pinnedPost);
   const setWaypoint = useNavigationStore((state) => state.setWaypoint);
   const clearWaypoint = useNavigationStore((state) => state.clearWaypoint);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -583,6 +598,9 @@ export function WorldMap() {
             <PinIcon />
             <span className="dp-worldmap__pin-name">{waypoint.label ?? 'Waypoint'}</span>
             <span ref={distanceRef} className="dp-worldmap__pin-distance" />
+            {pinnedPostId !== undefined && isTravelPostId(pinnedPostId) ? (
+              <TravelHereButton post={travelPostById(pinnedPostId)} />
+            ) : null}
             <Button
               tone="quiet"
               onClick={() => {

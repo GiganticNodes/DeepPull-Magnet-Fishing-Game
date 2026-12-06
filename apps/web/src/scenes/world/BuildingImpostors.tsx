@@ -3,6 +3,7 @@ import type { Material, StandardMaterial } from 'playcanvas';
 import { Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { impostorSlotOf, modelSlotOf, type ModelSlotId } from '../../assets/manifest.ts';
+import { setNightGlow } from '../../assets/night-glow.ts';
 import { useImpostor, type LoadedImpostor } from '../../assets/impostors.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { InstanceBatch } from '../../engine/scene/instance-batch.ts';
@@ -271,11 +272,23 @@ function ModelFar({
   return null;
 }
 
-/** The night glow of the baked windows, once per frame for every impostor material. */
+/**
+ * The night glow of the windows, once per frame: the impostors' baked windows and the models'
+ * own night lights (`assets/night-glow.ts`) by the same number, so near and far match.
+ */
 function WindowGlow() {
+  const { app } = useEngine();
   useFrame(() => {
-    setImpostorGlow(SKY.lampGlow * WINDOW_GLOW_INTENSITY);
+    const glow = SKY.lampGlow * WINDOW_GLOW_INTENSITY;
+    setImpostorGlow(glow);
+    setNightGlow(app.graphicsDevice, glow);
   });
+  useLayoutEffect(
+    () => () => {
+      setNightGlow(app.graphicsDevice, 0);
+    },
+    [app],
+  );
   return null;
 }
 

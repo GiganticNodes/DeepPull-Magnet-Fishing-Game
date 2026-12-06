@@ -33,10 +33,94 @@ export interface Profile {
   readonly strips: readonly (keyof typeof ROAD_COLORS | 'mark')[];
 }
 
-/** Paint dashes are this long, with gaps as long. */
-const DASH_METERS = 6;
-/** No center marks this close to the junction, where the roads overlap. */
+/**
+ * Paint dashes are this long, with gaps as long, in the same phase on every road: a dash covers
+ * `[2k * DASH_METERS, (2k + 1) * DASH_METERS)` road meters (the aprons fade the same dashes).
+ */
+export const DASH_METERS = 6;
+/** No center marks this close to the junction, where the roads overlap (the plain paint). */
 const MARK_FROM_METERS = 24;
+/** Width of the painted edge line of the asphalt, inside the road's edge, in meters. */
+export const EDGE_LINE_METERS = 0.2;
+/** Half the width of the painted center line of the asphalt, in meters. */
+export const CENTER_MARK_HALF_METERS = 0.08;
+
+/** A stretch of a road in meters from the town junction, `from` before `to`. */
+export interface RoadSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Where the asphalt of one road is painted, in road meters; left and right as seen facing the
+ * lake. The ribbon is cut at every end of a span, so paint starts and stops exactly where the
+ * plan says, not at the road's sample points. Only the asphalt takes paint.
+ */
+export interface RoadPaint {
+  /** The edge line of each side. */
+  readonly edge: { readonly left: readonly RoadSpan[]; readonly right: readonly RoadSpan[] };
+  /**
+   * Where the shoulder and the edge line strip of a side lie inside another road's carriageway
+   * (a junction's crossing): they are drawn as plain asphalt there.
+   */
+  readonly paved: { readonly left: readonly RoadSpan[]; readonly right: readonly RoadSpan[] };
+  /** The center line: its dashes, and solid stretches. */
+  readonly center: readonly RoadSpan[];
+  /** The stop bars across the lane of each side, from the center line to the edge line. */
+  readonly stop: { readonly left: readonly RoadSpan[]; readonly right: readonly RoadSpan[] };
+}
+
+/** The paint of every road: what the ribbon draws on its asphalt. */
+export type RoadPaintPlan = (lakeId: LakeId) => RoadPaint;
+
+/** The dashes of the center line over `[from, to]` road meters, in the shared phase. */
+export function centerDashes(from: number, to: number): RoadSpan[] {
+  const dashes: RoadSpan[] = [];
+  const first = Math.floor(from / (2 * DASH_METERS));
+  for (let k = first; k * 2 * DASH_METERS < to; k += 1) {
+    const start = Math.max(from, k * 2 * DASH_METERS);
+    const end = Math.min(to, (k * 2 + 1) * DASH_METERS);
+    if (end > start) dashes.push({ from: start, to: end });
+  }
+  return dashes;
+}
+
+/**
+ * The paint of a road on its own, without its junctions and the ways in beside it: edge lines
+ * along the whole road and center dashes away from the junction. The world's plan is
+ * `worldRoadPaint` (`road-markings.ts`).
+ */
+export function plainRoadPaint(lakeId: LakeId): RoadPaint {
+  const length = roadOf(lakeId).at(-1)?.meters ?? 0;
+  const whole = [{ from: 0, to: length }];
+  return {
+    edge: { left: whole, right: whole },
+    paved: { left: [], right: [] },
+    center: centerDashes(MARK_FROM_METERS, length),
+    stop: { left: [], right: [] },
+  };
+}
+
+/** True when `meters` lies inside one of the spans. */
+export function inSpans(spans: readonly RoadSpan[], meters: number): boolean {
+  return spans.some((span) => meters >= span.from && meters < span.to);
+}
+
+/**
+ * The strip each surface draws outside its edge (the road's width), in meters: the gravel
+ * shoulder of the asphalt, the verge of a track, the edge planks of the deck. Everything that
+ * keeps off the drawn road (the grass blades) keeps off these too.
+ */
+export const ROAD_SHOULDERS: Readonly<Record<RoadSurface, number>> = {
+  asphalt: 1,
+  track: 0.8,
+  deck: 0.3,
+};
+
+/** The surface of a road of this width off the bridge span. */
+export function surfaceOfWidth(width: number): Exclude<RoadSurface, 'deck'> {
+  return width > (WIDE_ROAD_METERS + NARROW_ROAD_METERS) / 2 ? 'asphalt' : 'track';
+}
 
 /** The surface at a point of a road. */
 export function surfaceOf(lakeId: LakeId, point: RoadPoint): RoadSurface {
@@ -44,28 +128,38 @@ export function surfaceOf(lakeId: LakeId, point: RoadPoint): RoadSurface {
   if (bridge !== undefined && point.meters >= bridge.start && point.meters <= bridge.end) {
     return 'deck';
   }
-  return point.width > (WIDE_ROAD_METERS + NARROW_ROAD_METERS) / 2 ? 'asphalt' : 'track';
+  return surfaceOfWidth(point.width);
 }
 
 /** The cross section of a road surface of this width. */
 export function profileOf(surface: RoadSurface, width: number): Profile {
   const half = width / 2;
+  const outer = half + ROAD_SHOULDERS[surface];
   switch (surface) {
     case 'asphalt':
       return {
-        offsets: [-(half + 1), -half, -(half - 0.2), -0.08, 0.08, half - 0.2, half, half + 1],
+        offsets: [
+          -outer,
+          -half,
+          -(half - EDGE_LINE_METERS),
+          -CENTER_MARK_HALF_METERS,
+          CENTER_MARK_HALF_METERS,
+          half - EDGE_LINE_METERS,
+          half,
+          outer,
+        ],
         heights: [-0.025, 0, 0.012, 0.06, 0.06, 0.012, 0, -0.025],
         strips: ['gravel', 'line', 'asphalt', 'mark', 'asphalt', 'line', 'gravel'],
       };
     case 'track':
       return {
-        offsets: [-(half + 0.8), -half, -0.95, -0.35, 0.35, 0.95, half, half + 0.8],
+        offsets: [-outer, -half, -0.95, -0.35, 0.35, 0.95, half, outer],
         heights: [-0.025, 0, 0.02, 0.035, 0.035, 0.02, 0, -0.025],
         strips: ['verge', 'dirt', 'rut', 'grassStrip', 'rut', 'dirt', 'verge'],
       };
     case 'deck':
       return {
-        offsets: [-(half + 0.3), -half, -(half - 0.25), -0.08, 0.08, half - 0.25, half, half + 0.3],
+        offsets: [-outer, -half, -(half - 0.25), -0.08, 0.08, half - 0.25, half, outer],
         heights: [0.02, 0.02, 0.04, 0.05, 0.05, 0.04, 0.02, 0.02],
         strips: ['plankEdge', 'plankEdge', 'plank', 'plank', 'plank', 'plankEdge', 'plankEdge'],
       };
@@ -98,19 +192,76 @@ function tangentAt(road: readonly RoadPoint[], index: number): { x: number; z: n
   return { x: dx / length, z: dz / length };
 }
 
-/** The color of a strip on the segment that starts `meters` along its road. */
+/**
+ * The color of strip `edge` (its index in the cross section) of a piece of road around `meters`,
+ * on the segment `segment` of its road. The asphalt takes the paint plan: edge lines, the center
+ * line, stop bars, and plain asphalt where a side lies inside a junction's crossing.
+ */
 function stripColor(
   strip: Profile['strips'][number],
+  edge: number,
   surface: RoadSurface,
+  paint: RoadPaint,
   meters: number,
   segment: number,
 ): Rgb {
-  if (strip === 'mark') {
-    const dash = meters >= MARK_FROM_METERS && Math.floor(meters / DASH_METERS) % 2 === 0;
-    return surface === 'asphalt' && dash ? LINEAR.line : LINEAR.asphalt;
+  if (surface === 'asphalt') {
+    // Strips of the asphalt, left to right: shoulder, line, lane, mark, lane, line, shoulder.
+    const side = edge < 3 ? 'left' : 'right';
+    switch (edge) {
+      case 0:
+      case 6:
+        return inSpans(paint.paved[side], meters) ? LINEAR.asphalt : LINEAR.gravel;
+      case 1:
+      case 5:
+        return inSpans(paint.edge[side], meters) && !inSpans(paint.paved[side], meters)
+          ? LINEAR.line
+          : LINEAR.asphalt;
+      case 2:
+      case 4:
+        return inSpans(paint.stop[side], meters) ? LINEAR.line : LINEAR.asphalt;
+      case 3:
+        return inSpans(paint.center, meters) ? LINEAR.line : LINEAR.asphalt;
+    }
   }
+  if (strip === 'mark') return LINEAR.asphalt;
   if (strip === 'plank' && segment % 2 === 1) return LINEAR.plankEdge;
   return LINEAR[strip];
+}
+
+/** Every road meter where the paint of a road starts or stops, sorted. */
+function paintCuts(paint: RoadPaint): number[] {
+  const cuts = new Set<number>();
+  const add = (spans: readonly RoadSpan[]) => {
+    for (const span of spans) {
+      cuts.add(span.from);
+      cuts.add(span.to);
+    }
+  };
+  add(paint.edge.left);
+  add(paint.edge.right);
+  add(paint.paved.left);
+  add(paint.paved.right);
+  add(paint.center);
+  add(paint.stop.left);
+  add(paint.stop.right);
+  return [...cuts].sort((a, b) => a - b);
+}
+
+/** A cross section between two others, `share` of the way from `a` to `b`. */
+function lerpSection(
+  a: readonly SectionEdge[],
+  b: readonly SectionEdge[],
+  share: number,
+): SectionEdge[] {
+  return a.map((edge, index) => {
+    const other = b[index] ?? edge;
+    return {
+      x: edge.x + (other.x - edge.x) * share,
+      y: edge.y + (other.y - edge.y) * share,
+      z: edge.z + (other.z - edge.z) * share,
+    };
+  });
 }
 
 /**
@@ -225,10 +376,15 @@ export function roadSections(lakeId: LakeId): readonly (readonly SectionEdge[])[
   });
 }
 
-/** Builds the ribbons of every road, without the stretches of `gaps`. */
+/**
+ * Builds the ribbons of every road, without the stretches of `gaps`, painted by `paint`. A
+ * segment is cut wherever the paint starts or stops inside it; the cut sections lie on the
+ * straight lines between the segment's own sections, so the surface keeps its shape.
+ */
 export function buildRoadMesh(
   lakeIds: readonly LakeId[] = LAKE_IDS,
   gaps: readonly RoadGap[] = [],
+  paint: RoadPaintPlan = plainRoadPaint,
 ): RoadMesh {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -242,6 +398,8 @@ export function buildRoadMesh(
   for (const lakeId of lakeIds) {
     const road = roadOf(lakeId);
     const sections = roadSections(lakeId);
+    const plan = paint(lakeId);
+    const cuts = paintCuts(plan);
     for (let index = 0; index < road.length - 1; index += 1) {
       const point = road[index];
       const here = sections[index];
@@ -258,23 +416,43 @@ export function buildRoadMesh(
           piece.keeps === 'next' ? cutSection(lakeId, point, after, piece.from, after) : here;
         const end =
           piece.keeps === 'here' ? cutSection(lakeId, point, after, piece.to, point) : next;
-        const meters = point.meters + (after.meters - point.meters) * piece.from;
-        for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
-          const a = start[edge];
-          const a1 = start[edge + 1];
-          const b = end[edge];
-          const b1 = end[edge + 1];
-          const strip = profile.strips[edge];
-          if (a === undefined || a1 === undefined || b === undefined || b1 === undefined) continue;
-          if (strip === undefined) continue;
-          const color = stripColor(strip, surface, meters, index);
-          // Counter clockwise seen from above: (a, a1, b) and (a1, b1, b).
-          vertex(a.x, a.y, a.z, color);
-          vertex(a1.x, a1.y, a1.z, color);
-          vertex(b.x, b.y, b.z, color);
-          vertex(a1.x, a1.y, a1.z, color);
-          vertex(b1.x, b1.y, b1.z, color);
-          vertex(b.x, b.y, b.z, color);
+        const span = after.meters - point.meters;
+        const from = point.meters + span * piece.from;
+        const to = point.meters + span * piece.to;
+        // The piece is cut wherever the paint starts or stops inside it.
+        const stops = [from, ...cuts.filter((cut) => cut > from && cut < to), to];
+        for (let part = 0; part < stops.length - 1; part += 1) {
+          const partFrom = stops[part] ?? from;
+          const partTo = stops[part + 1] ?? to;
+          const length = to - from;
+          const first =
+            part === 0
+              ? start
+              : lerpSection(start, end, length > 0 ? (partFrom - from) / length : 0);
+          const last =
+            part === stops.length - 2
+              ? end
+              : lerpSection(start, end, length > 0 ? (partTo - from) / length : 1);
+          const meters = (partFrom + partTo) / 2;
+          for (let edge = 0; edge < ROAD_EDGES - 1; edge += 1) {
+            const a = first[edge];
+            const a1 = first[edge + 1];
+            const b = last[edge];
+            const b1 = last[edge + 1];
+            const strip = profile.strips[edge];
+            if (a === undefined || a1 === undefined || b === undefined || b1 === undefined) {
+              continue;
+            }
+            if (strip === undefined) continue;
+            const color = stripColor(strip, edge, surface, plan, meters, index);
+            // Counter clockwise seen from above: (a, a1, b) and (a1, b1, b).
+            vertex(a.x, a.y, a.z, color);
+            vertex(a1.x, a1.y, a1.z, color);
+            vertex(b.x, b.y, b.z, color);
+            vertex(a1.x, a1.y, a1.z, color);
+            vertex(b1.x, b1.y, b1.z, color);
+            vertex(b.x, b.y, b.z, color);
+          }
         }
       }
     }

@@ -1,19 +1,22 @@
 import type { Quality } from '../quality.ts';
 import { insideConvex, roadsideLots, type LotPaving } from '../placement/roadside-lots.ts';
-import { areaAt, nearChannel, roadEdgeDistance } from '../world-layout.ts';
+import { NARROW_ROAD_METERS, areaAt, nearChannel, nearestRoad } from '../world-layout.ts';
 import { CELL_METERS as TERRAIN_CELL, CHUNK_CELLS, CHUNK_METERS } from './chunks.ts';
 import { HIGH_GROUND } from './ground-shading.ts';
 import { clamp, createRandom, hashUnit, smoothstep } from './random.ts';
+import { ROAD_SHOULDERS, surfaceOfWidth } from './road-mesh.ts';
 import { sampleIndex, surfaceHeight, type TerrainChunk } from './terrain-chunk.ts';
 
 /**
  * The grass blades near the camera (ADR 0007 point 8, presentation only): clumps of blades on
  * the open ground within a radius of the camera that follows the graphics preset, thinning with
  * distance so the ground has volume close by and the textured ground carries it farther out.
- * Clumps never grow on roads, lot paving, buildings, in Town, in the channels, under water, on
- * the banks and beds, or on bare steep ground; near a road edge or a paving strip they get
- * shorter, so the verge flattens instead of ending in a wall. Everything here is pure and
- * deterministic: the same tile always holds the same clumps.
+ * Clumps never grow on roads and their drawn shoulders or verges, lot paving, buildings, in
+ * Town, in the channels, under water, on the banks and beds, or on bare steep ground. Near a
+ * road or a paving strip they get shorter and smaller, so the verge flattens instead of ending
+ * in a wall, and no blade tip ever reaches the edge: a clump's room is measured against its
+ * blades' lean plus everything the shader may bend them by (`clumpReach`). Everything here is
+ * pure and deterministic: the same tile always holds the same clumps.
  */
 
 export interface GrassPreset {
@@ -80,10 +83,74 @@ export interface GroundSample {
 
 /** Ground lower than this is the creek bed or a lake: no blades. */
 const WET_GROUND = -0.3;
-/** Blades stand this far back from a road edge, and reach full height this far. */
-export const ROAD_KEEP: readonly [number, number] = [0.2, 1.1];
+/**
+ * Blades stand this far back from the outer edge of a drawn road (its shoulder or verge
+ * included, `ROAD_SHOULDERS`), and reach full height this far.
+ */
+export const ROAD_KEEP: readonly [number, number] = [0.1, 1.3];
 /** The same for the edge of a paving strip or a building. */
 export const PAVING_KEEP: readonly [number, number] = [0.1, 0.6];
+
+/**
+ * How far a blade may move in the field's shader (`grass-field.ts`), per meter of the clump's
+ * height: the push of a body (`uFoliageShape.z`, capped at this share of the height), the
+ * breeze's sway (`uFoliageShape.w`, at the full breeze strength of 1), and the waves of wind over
+ * the meadow (`GRASS_WAVE` meters per unit of vertical scale).
+ */
+export const GRASS_BEND = 0.65;
+export const GRASS_BREEZE = 0.05;
+export const GRASS_WAVE = 0.09;
+/** No blade tip comes closer than this to a road or paving edge, in meters. */
+export const BLADE_GAP = 0.05;
+/** A clump that would have to shrink below this scale to keep off an edge is left out. */
+export const MIN_CLUMP_SCALE = 0.35;
+/**
+ * Where a road or paving edge shortens the blades, a clump shorter than this stretch is left out
+ * instead of lying flat as a dark rosette: toward the verge the grass gets fewer as well as
+ * shorter, the tall clumps standing longest.
+ */
+export const EDGE_MIN_STRETCH = 0.3;
+
+/** The farthest a blade tip reaches from its clump's root on the ground at scale 1. */
+let clumpSpan: number | undefined;
+
+/** The widest a blade of the clump leans or spreads from the root, at scale 1, in meters. */
+export function clumpSpan1(): number {
+  if (clumpSpan !== undefined) return clumpSpan;
+  const { positions } = clumpGeometry();
+  let span = 0;
+  for (let index = 0; index < positions.length; index += 3) {
+    span = Math.max(span, Math.hypot(positions[index] ?? 0, positions[index + 2] ?? 0));
+  }
+  clumpSpan = span;
+  return span;
+}
+
+/**
+ * The farthest any blade tip of a clump reaches on the ground from its root, in meters, with
+ * `scale` its horizontal size and `height` the stretch of its blades (its vertical scale is
+ * `scale * height`): the lean and spread of the blades plus everything the shader may add per
+ * meter of vertical scale (a body's push and the breeze, both shares of the clump's height, and
+ * the waves of wind).
+ */
+export function clumpReach(scale: number, height: number): number {
+  const sway = CLUMP_HEIGHT * (GRASS_BEND + GRASS_BREEZE) + GRASS_WAVE;
+  return scale * (clumpSpan1() + height * sway);
+}
+
+/** A clump's horizontal scale (the least and the spread) and its blades' stretch at full cover. */
+export const CLUMP_SCALE: readonly [number, number] = [0.8, 0.45];
+export const CLUMP_STRETCH: readonly [number, number] = [0.7, 0.55];
+
+/** The largest blade reach any clump can have. */
+export function maxClumpReach(): number {
+  return clumpReach(CLUMP_SCALE[0] + CLUMP_SCALE[1], CLUMP_STRETCH[0] + CLUMP_STRETCH[1]);
+}
+
+/** Paving and buildings are looked up this far: past it no clump has to shrink for them. */
+function pavingRoomCap(): number {
+  return Math.max(PAVING_KEEP[1], maxClumpReach() + BLADE_GAP);
+}
 
 /** The paving strips and buildings of the roadside lots, in cells, built once. */
 interface Footprint {
@@ -154,7 +221,7 @@ function footprints(): Map<number, Footprint[]> {
   if (footprintCells !== undefined) return footprintCells;
   const cells = new Map<number, Footprint[]>();
   const add = (footprint: Footprint) => {
-    const margin = PAVING_KEEP[1];
+    const margin = pavingRoomCap();
     for (
       let column = Math.floor((footprint.minX - margin) / CELL_METERS);
       column <= Math.floor((footprint.maxX + margin) / CELL_METERS);
@@ -180,10 +247,13 @@ function footprints(): Map<number, Footprint[]> {
   return cells;
 }
 
-/** Distance from a point to the nearest lot paving strip or building, capped at the keep. */
-export function pavingDistance(x: number, z: number): number {
+/**
+ * Distance from a point to the nearest lot paving strip or building (negative inside), capped at
+ * `cap` (the keep by default; at most the reach of the largest clump plus `BLADE_GAP`).
+ */
+export function pavingDistance(x: number, z: number, cap = PAVING_KEEP[1]): number {
   const list = footprints().get(cellKey(Math.floor(x / CELL_METERS), Math.floor(z / CELL_METERS)));
-  let nearest = PAVING_KEEP[1];
+  let nearest = Math.min(cap, pavingRoomCap());
   if (list === undefined) return nearest;
   for (const footprint of list) {
     if (
@@ -200,24 +270,78 @@ export function pavingDistance(x: number, z: number): number {
 }
 
 /**
- * How tall the grass grows at a point, 0 (none) to 1 (full): nothing in Town, on roads, in the
- * channels, on lot paving or buildings, in the water, on the banks and beds, or on bare steep
- * ground; shorter toward a road or paving edge, on soil, and on the high ground of the rim.
+ * The shoulder a road of this width draws outside its edge. Only a road at the narrow width is
+ * a track for sure; a road narrowing between the widths may be drawn with either shoulder over
+ * a segment (the ribbon blends the two sections), so it takes the wider one.
  */
-export function grassCover(x: number, z: number, ground: GroundSample): number {
+function shoulderOfWidth(width: number): number {
+  if (width <= NARROW_ROAD_METERS + 1e-6) return ROAD_SHOULDERS[surfaceOfWidth(width)];
+  return Math.max(ROAD_SHOULDERS.asphalt, ROAD_SHOULDERS.track);
+}
+
+/**
+ * How far a point is from the outer edge of the nearest drawn road, its shoulder or verge
+ * included (`road-mesh.ts`): negative on it, `Infinity` past `ROAD_QUERY_METERS`.
+ */
+export function ribbonDistance(x: number, z: number): number {
+  const road = nearestRoad(x, z);
+  return road.edge === Infinity ? Infinity : road.edge - shoulderOfWidth(road.width);
+}
+
+/** The room the last `coverAt` measured: distance to the nearest road or paving edge. */
+let measuredRoom = Infinity;
+/** The share of the cover the road and paving edges left at the last `coverAt`: 1 off them. */
+let measuredEdge = 1;
+
+/**
+ * `grassCover`, and the room a clump at the point has before its blades would reach a drawn
+ * road (shoulder included) or lot paving, left in `measuredRoom` when the cover is above 0.
+ */
+function coverAt(x: number, z: number, ground: GroundSample): number {
+  measuredRoom = Infinity;
+  measuredEdge = 1;
   if (ground.height < WET_GROUND) return 0;
   if (ground.slope > 0.42) return 0;
   let cover = (1 - smoothstep(0.3, 0.7, ground.soil)) * (1 - smoothstep(0.22, 0.42, ground.slope));
   cover *= 1 - 0.8 * smoothstep(HIGH_GROUND[0] + 6, HIGH_GROUND[1], ground.height);
   if (cover <= 0.02) return 0;
   if (areaAt(x, z) === 0) return 0;
-  const road = roadEdgeDistance(x, z);
-  if (road < ROAD_KEEP[1]) cover *= smoothstep(ROAD_KEEP[0], ROAD_KEEP[1], road);
+  const road = ribbonDistance(x, z);
+  if (road < ROAD_KEEP[1]) measuredEdge = smoothstep(ROAD_KEEP[0], ROAD_KEEP[1], road);
+  cover *= measuredEdge;
   if (cover <= 0.02) return 0;
   if (nearChannel(x, z, 0.4)) return 0;
-  const paving = pavingDistance(x, z);
-  if (paving < PAVING_KEEP[1]) cover *= smoothstep(PAVING_KEEP[0], PAVING_KEEP[1], paving);
-  return cover <= 0.02 ? 0 : cover;
+  const paving = pavingDistance(x, z, pavingRoomCap());
+  if (paving < PAVING_KEEP[1]) {
+    const edge = smoothstep(PAVING_KEEP[0], PAVING_KEEP[1], paving);
+    measuredEdge *= edge;
+    cover *= edge;
+  }
+  if (cover <= 0.02) return 0;
+  measuredRoom = Math.min(road, paving);
+  return cover;
+}
+
+/**
+ * How tall the grass grows at a point, 0 (none) to 1 (full): nothing in Town, on roads and
+ * their shoulders, in the channels, on lot paving or buildings, in the water, on the banks and
+ * beds, or on bare steep ground; shorter toward a road or paving edge, on soil, and on the high
+ * ground of the rim.
+ */
+export function grassCover(x: number, z: number, ground: GroundSample): number {
+  return coverAt(x, z, ground);
+}
+
+/**
+ * The size a clump may keep at a point with `room` meters to the nearest road or paving edge:
+ * `scale` when its blades (`clumpReach`) stay `BLADE_GAP` short of the edge, else shrunk until
+ * they do, or 0 when that is less than `MIN_CLUMP_SCALE`. Near a verge the clumps get smaller
+ * and fewer instead of ending in a wall.
+ */
+export function fittedScale(scale: number, height: number, room: number): number {
+  if (clumpReach(scale, height) + BLADE_GAP <= room) return scale;
+  const fit = (room - BLADE_GAP) / clumpReach(1, height);
+  return fit >= MIN_CLUMP_SCALE ? fit : 0;
 }
 
 /** Numbers per clump in a tile: x, y, z, heading, scale, height, and rank. */
@@ -268,6 +392,9 @@ const TILE_SEED = 0x6a55;
  * first `n` are the clumps a lower share draws. Candidates sit on a jittered grid; each takes
  * its height and footing from `ground` and its cover from `grassCover`, and is dropped where
  * nothing grows. `heading` turns the clump, `scale` sizes it, `height` stretches its blades.
+ * Near a road or paving edge a clump is shrunk until its blades, bent as far as the shader may
+ * bend them, stay off the edge (`fittedScale`), and left out when that or the edge's shortening
+ * leaves too little of it.
  */
 export function tileClumps(
   column: number,
@@ -289,13 +416,18 @@ export function tileClumps(
       const x = originX + (i + random()) * cell;
       const z = originZ + (j + random()) * cell;
       const heading = random() * Math.PI * 2;
-      const scale = 0.8 + random() * 0.45;
+      const scale = CLUMP_SCALE[0] + random() * CLUMP_SCALE[1];
       const tall = random();
       const rank = random();
       const sample = ground(x, z);
-      const cover = grassCover(x, z, sample);
+      const cover = coverAt(x, z, sample);
       if (cover <= 0) continue;
-      clumps.push([x, sample.height, z, heading, scale, cover * (0.7 + tall * 0.55), rank]);
+      const height = cover * (CLUMP_STRETCH[0] + tall * CLUMP_STRETCH[1]);
+      if (measuredEdge < 1 && height < EDGE_MIN_STRETCH) continue;
+      // No blade root or tip on a road, its shoulder, or paving, however the blades sway.
+      const size = fittedScale(scale, height, measuredRoom);
+      if (size <= 0) continue;
+      clumps.push([x, sample.height, z, heading, size, height, rank]);
     }
   }
   clumps.sort((a, b) => (a[6] ?? 0) - (b[6] ?? 0));

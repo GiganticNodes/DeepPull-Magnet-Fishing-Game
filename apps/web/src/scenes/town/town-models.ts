@@ -1,3 +1,4 @@
+import { PAVING_TOP, WAY_TOP } from '../../systems/terrain/ground-layers.ts';
 import { TOWN_RADIUS_METERS, headingOf, placeOf } from '../../systems/world-layout.ts';
 import {
   TOWN_COLORS,
@@ -35,8 +36,12 @@ import {
  * device (the scene turns the parts into meshes, `MeshEntity`).
  */
 
-/** The town square's paving and its paths lie just above the ground and under the roads. */
-const PAVING_HEIGHT = 0.02;
+/**
+ * The town square's paving lies just above the ground and under the roads that cross it; its
+ * paths start under its edge, so the two never share a surface (`ground-layers.ts`).
+ */
+const PAVING_HEIGHT = PAVING_TOP;
+const PATH_HEIGHT = WAY_TOP;
 const PATH_WIDTH = 2.6;
 
 /** The buildings whose fronts get a path from the square. */
@@ -62,7 +67,11 @@ export function merchantCounterFallback(): Part[] {
   return placeParts(merchantCounterParts(), [-x, 0, -(back + front) / 2]);
 }
 
-/** A flat strip from the edge of the square to the front of a building. */
+/**
+ * A flat strip from under the edge of the square to the front of a building. It starts a meter
+ * inside the square's outline (its sides are well inside the inscribed circle there), one layer
+ * lower, so the square's edge draws the joint and no grass shows between them.
+ */
 function pathTo(building: TownBuilding): Part {
   const front = localToWorld(building.pose, 0, building.depth / 2);
   const dx = front.x - TOWN.x;
@@ -73,7 +82,7 @@ function pathTo(building: TownBuilding): Part {
   const middle = start + length / 2;
   return {
     shape: 'box',
-    size: [PATH_WIDTH, PAVING_HEIGHT, length],
+    size: [PATH_WIDTH, PATH_HEIGHT, length],
     at: [TOWN.x + (dx / distance) * middle, 0, TOWN.z + (dz / distance) * middle],
     turn: headingOf(dx, dz),
     color: TOWN_COLORS.path,

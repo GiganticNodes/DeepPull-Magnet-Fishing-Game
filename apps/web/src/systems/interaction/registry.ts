@@ -4,7 +4,7 @@ import { headingOf, type Place, type Pose } from '../world-layout.ts';
 
 /**
  * What the player on foot can walk up to and use with the interact key (open world plan ruling
- * 4): the characters of Town, the angler, and the fishing spot of every lake. Scenes register
+ * 4): the characters of Town, the angler, the vehicle, and the travel posts. Scenes register
  * their interactables here; the on foot player picks the one it faces in its frame loop, the
  * prompt shows it, and the interact action runs it.
  *
@@ -13,13 +13,13 @@ import { headingOf, type Place, type Pose } from '../world-layout.ts';
  */
 
 export interface Interactable {
-  /** Unique among the registered interactables: `character:merchant`, `fishing:1`. */
+  /** Unique among the registered interactables: `character:merchant`, `vehicle`. */
   readonly id: string;
   /** Where the player walks up to, on the ground. */
   readonly position: Place;
   /** How close the player has to stand, in meters. */
   readonly radius: number;
-  /** A word or two for the prompt: `Merchant`, `Fish`. */
+  /** A word or two for the prompt: `Merchant`, `Drive`. */
   readonly label: string;
   /**
    * True when the player reaches it within `radius` whatever way it faces: a parked vehicle,

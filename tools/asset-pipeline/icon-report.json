@@ -884,19 +884,19 @@
       "id": "crane-truck",
       "group": "vehicles",
       "kind": "model",
-      "key": "c69cae5458a1cd53130ab0dc31b085a6e1a98cfc827c409dc65d5c7e427aef65",
+      "key": "3235f88e62e9446025363510f52fefca57ee8c4e0b5f06a68becc3c1e751874c",
       "files": [
         {
           "file": "apps/web/public/assets/icons/vehicles/crane-truck-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9014
+          "bytes": 9036
         },
         {
           "file": "apps/web/public/assets/icons/vehicles/crane-truck-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4266
+          "bytes": 4300
         }
       ]
     },
@@ -1124,19 +1124,19 @@
       "id": "heavy-truck",
       "group": "vehicles",
       "kind": "model",
-      "key": "7fccc3e9b5c7ada7fd241df01e0522dffb3b6d3cabb0eccb426598da3e05dbd3",
+      "key": "598edf8eb99688d8c1660af8664c9762128afbecba55833bf25de34d567193ff",
       "files": [
         {
           "file": "apps/web/public/assets/icons/vehicles/heavy-truck-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9988
+          "bytes": 10038
         },
         {
           "file": "apps/web/public/assets/icons/vehicles/heavy-truck-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4550
+          "bytes": 4544
         }
       ]
     },
@@ -2144,19 +2144,19 @@
       "id": "lake-forest-lake",
       "group": "lakes",
       "kind": "lake",
-      "key": "12730b95cf303758806def730efb31e97e178afe3439cc6826f5c55cb54fd0e4",
+      "key": "1aa7ba1fcd4c9c06b2f8f0664a2002d8dc30b9021c0f36d9434ff7a5ad79ccf7",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 5550
+          "bytes": 5544
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-128.webp",
           "width": 128,
           "height": 96,
-          "bytes": 2372
+          "bytes": 2362
         }
       ]
     },
@@ -2164,19 +2164,19 @@
       "id": "lake-quarry-lake",
       "group": "lakes",
       "kind": "lake",
-      "key": "ce027cdfeabe025ec64272063e6a6bc94f56be97d7bb205d1b4d9f77eba38730",
+      "key": "bfdca7e8d8e631defc3e7d000b301f58ef5470ad8343922b841c42156c0217c8",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 4358
+          "bytes": 4518
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-quarry-lake-128.webp",
           "width": 128,
           "height": 96,
-          "bytes": 1862
+          "bytes": 1972
         }
       ]
     },
@@ -2524,19 +2524,19 @@
       "id": "paint-metallic",
       "group": "cosmetics",
       "kind": "model",
-      "key": "212cb50558d1f2c8cc5474c2472827712f9048e55bfac1a10c93b94d727a1361",
+      "key": "75532d821240bd1d6931e2f7405f4490b9b4242a3095fe1f33b88ae32a274281",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9002
+          "bytes": 9068
         },
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-metallic-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 3976
+          "bytes": 3932
         }
       ]
     },
@@ -2544,19 +2544,19 @@
       "id": "paint-pattern",
       "group": "cosmetics",
       "kind": "model",
-      "key": "688044138378cbc3ea523bc226422e76d4413de88087677c13a2c3bbef4db45c",
+      "key": "b9725a62f3bb4399a43c3e8dbdaa66527154dfc56c6b444a17d2c73d4d16f0b1",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9716
+          "bytes": 9796
         },
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-pattern-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4332
+          "bytes": 4328
         }
       ]
     },
@@ -2564,19 +2564,19 @@
       "id": "paint-solid-color",
       "group": "cosmetics",
       "kind": "model",
-      "key": "5456016a232696d868bafa60198fdf893c0dc38d71d38201be13eab81bf2af1d",
+      "key": "1c8b99d5239b0d90f5420bd3f384851da24bb54581cc70e21b884c95a28230bc",
       "files": [
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9312
+          "bytes": 9324
         },
         {
           "file": "apps/web/public/assets/icons/cosmetics/paint-solid-color-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4120
+          "bytes": 4074
         }
       ]
     },
@@ -2584,19 +2584,19 @@
       "id": "pickup",
       "group": "vehicles",
       "kind": "model",
-      "key": "b64f9847b62335d8355a0a046920a0e3bad079b69db86ec05a34a91f7f9034d6",
+      "key": "1268bc1344294e4a1de5a1955e9309a1b3114cf8e331116c9f2192796dddd57a",
       "files": [
         {
           "file": "apps/web/public/assets/icons/vehicles/pickup-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9114
+          "bytes": 9128
         },
         {
           "file": "apps/web/public/assets/icons/vehicles/pickup-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4024
+          "bytes": 4016
         }
       ]
     },
@@ -2704,19 +2704,19 @@
       "id": "starter-car",
       "group": "vehicles",
       "kind": "model",
-      "key": "d020de554b59d0a1fa857bad93f217fb9d37ef849bc72f9fd50ab5a01c888dfa",
+      "key": "bde99a04d51541c3c767e1d022ef11c917c0062381ee1bdba1bc6194b7139ea7",
       "files": [
         {
           "file": "apps/web/public/assets/icons/vehicles/starter-car-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 10962
+          "bytes": 10926
         },
         {
           "file": "apps/web/public/assets/icons/vehicles/starter-car-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4582
+          "bytes": 4606
         }
       ]
     },
@@ -2724,19 +2724,19 @@
       "id": "tow-truck",
       "group": "vehicles",
       "kind": "model",
-      "key": "36e9e466575a813781a09feb98cc7814fcca7ce3723c5a656408a4efdbf0ad4f",
+      "key": "8aad1c74d9659ab99258a76551ff659ad962213918837f5ad7126184814b7c65",
       "files": [
         {
           "file": "apps/web/public/assets/icons/vehicles/tow-truck-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 9506
+          "bytes": 9498
         },
         {
           "file": "apps/web/public/assets/icons/vehicles/tow-truck-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4230
+          "bytes": 4222
         }
       ]
     },
@@ -2762,6 +2762,6 @@
     }
   ],
   "missing": [],
-  "totalBytes": 1506984,
-  "largestBytes": 1012508
+  "totalBytes": 1507380,
+  "largestBytes": 1012862
 }

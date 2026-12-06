@@ -6,7 +6,8 @@ import type { TrafficCarSpec } from './car-models.ts';
  * kinematic: it rests on its four wheels, pitched and rolled by the ground under them. When the
  * player's vehicle is about to hit it harder than a nudge (`CRASH_MIN_SPEED` of the vehicle's
  * own crash model, `systems/driving/crash.ts`), it turns into a dynamic body for a short while,
- * so Rapier pushes it by the two masses, and it settles with crash damping. Pure.
+ * so Rapier pushes both by the two masses with the bounce of a car to car hit (`car-impact.ts`),
+ * and it settles with crash damping. Pure.
  */
 
 /** Damping of a car knocked loose: it slides, rocks, and comes to rest within a few seconds. */
@@ -22,6 +23,10 @@ export const CRASH_MAX_SECONDS = 8;
 const RAM_LOOKAHEAD_STEPS = 2;
 /** And within this margin around both boxes, in meters. */
 const RAM_MARGIN_METERS = 0.12;
+/** The bounce of a car to car hit at walking pace and at speed, and how fast it fades (m/s). */
+export const RESTITUTION_SLOW = 0.42;
+export const RESTITUTION_FAST = 0.1;
+const RESTITUTION_FADE = 4.5;
 
 /** A box on the ground: its middle, its yaw (heading 0 faces +Z), and its half sizes. */
 export interface GroundBox {
@@ -129,11 +134,11 @@ export interface MovingBox extends GroundBox {
 const AHEAD: GroundBox = { x: 0, z: 0, heading: 0, halfWidth: 0, halfLength: 0 };
 
 /**
- * How hard the player's vehicle is about to ram a car, as the severity of the vehicle's crash
- * model (0 for no ram): the boxes meet within `RAM_LOOKAHEAD_STEPS` steps of `step` seconds at
+ * How fast the player's vehicle is about to ram a car, in m/s along the line between their
+ * middles (0 for no ram): the boxes meet within `RAM_LOOKAHEAD_STEPS` steps of `step` seconds at
  * their relative velocity, and the vehicle closes in faster than `CRASH_MIN_SPEED`.
  */
-export function ramSeverity(vehicle: MovingBox, car: MovingBox, step: number): number {
+export function ramClosing(vehicle: MovingBox, car: MovingBox, step: number): number {
   const rvx = vehicle.vx - car.vx;
   const rvz = vehicle.vz - car.vz;
   const dx = car.x - vehicle.x;
@@ -150,7 +155,27 @@ export function ramSeverity(vehicle: MovingBox, car: MovingBox, step: number): n
   AHEAD.halfWidth = vehicle.halfWidth;
   AHEAD.halfLength = vehicle.halfLength;
   if (!boxesOverlap(AHEAD, car, RAM_MARGIN_METERS)) return 0;
-  return crashSeverity(closing);
+  return closing;
+}
+
+/**
+ * How hard the player's vehicle is about to ram a car, as the severity of the vehicle's crash
+ * model (0 for no ram, `ramClosing`).
+ */
+export function ramSeverity(vehicle: MovingBox, car: MovingBox, step: number): number {
+  return crashSeverity(ramClosing(vehicle, car, step));
+}
+
+/**
+ * The bounce of two cars that meet at `closing` m/s (the coefficient of restitution): the
+ * crumple zones soak up nearly all of a fast hit, while a parking lot knock springs back. Crash
+ * reconstruction data put it near 0.4 at walking pace and near 0.1 from about 40 km/h up.
+ */
+export function impactRestitution(closing: number): number {
+  const speed = Math.max(0, closing);
+  return (
+    RESTITUTION_FAST + (RESTITUTION_SLOW - RESTITUTION_FAST) * Math.exp(-speed / RESTITUTION_FADE)
+  );
 }
 
 /** True when a knocked car has come to rest, or has been loose long enough. */

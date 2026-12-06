@@ -73,6 +73,7 @@ import {
   type RigStage,
 } from '../../systems/fishing/rig-stage.ts';
 import { cellOpen, openAimNear } from '../../systems/fishing/fresh-aim.ts';
+import { markerBrightness } from '../../systems/fishing/marker-look.ts';
 import { ThrowGate } from '../../systems/fishing/spot-throw.ts';
 import { markerTone, type MarkerTone } from '../../systems/fishing/throw-check.ts';
 import { isHeld, readMove } from '../../systems/input/input.ts';
@@ -81,6 +82,7 @@ import { waterSurfaceAt } from '../../systems/locations/water-surface.ts';
 import { forwardOf, lakeSite } from '../../systems/world-layout.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { flatRingMesh, icosahedronMesh, meshEntity, unlitMaterial } from '../lake/lake-meshes.ts';
+import { SKY } from '../sky/sky-state.ts';
 import { trackFishingPointer, type FishingPointer } from './fishing-pointer.ts';
 import { ROPE_SIDES, ropeIndices, ropeTube } from './rope-mesh.ts';
 import { SpotThrow } from './SpotThrow.tsx';
@@ -164,6 +166,7 @@ interface RigParts {
   readonly ropeNormals: Float32Array;
   readonly marks: Entity;
   readonly marksMesh: Mesh;
+  readonly marksMaterial: StandardMaterial;
 }
 
 /** What the frame loop remembers between frames. */
@@ -196,7 +199,9 @@ function RigAt({
   const { app, canvas } = useEngine();
   const parent = useParent();
   const reducedMotion = useReducedMotion();
-  const stance = mounted.stance;
+  // The shore the player fishes from, else the location's own stance (`shore-spot.ts`).
+  const shoreStance = useFishingStore((state) => state.stance);
+  const stance = shoreStance ?? mounted.stance;
   const site = useMemo<AimSite | undefined>(
     () =>
       stance === undefined
@@ -320,6 +325,7 @@ function RigAt({
       ropeNormals,
       marks,
       marksMesh,
+      marksMaterial,
     });
     return () => {
       setParts(undefined);
@@ -439,8 +445,16 @@ function RigAt({
       const grow = step.state.charging ? 0.85 + 0.3 * fishingLive.power : 1;
       const scale = (refused ? 1.4 : grow) * pulse;
       parts.marker.setLocalScale(scale, 1, scale);
-      parts.markerMaterial.emissive.fromString(TONE_COLORS[tone]);
+      // Unlit: it follows the night (`marker-look.ts`) instead of shining like a lamp.
+      const bright = markerBrightness(SKY.lampGlow);
+      const emissive = parts.markerMaterial.emissive.fromString(TONE_COLORS[tone]);
+      emissive.set(emissive.r * bright, emissive.g * bright, emissive.b * bright, 1);
       parts.markerMaterial.update();
+      const marks = parts.marksMaterial.emissive;
+      if (Math.abs(marks.r - bright) > 0.004) {
+        marks.set(bright, bright, bright, 1);
+        parts.marksMaterial.update();
+      }
     }
 
     // The quiet marks near the aim: rebuilt only when what they show changes.

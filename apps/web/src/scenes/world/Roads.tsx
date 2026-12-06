@@ -13,6 +13,7 @@ import {
   buildApronMesh,
   mergeRoadMeshes,
 } from '../../systems/terrain/road-apron.ts';
+import { buildCornerMesh, worldRoadPaint } from '../../systems/terrain/road-markings.ts';
 import { buildRoadMesh, type RoadGap } from '../../systems/terrain/road-mesh.ts';
 import { buildRoadCollider } from '../../systems/terrain/road-surface.ts';
 import { bridgeOf } from '../../systems/world-layout.ts';
@@ -58,8 +59,17 @@ export function Roads() {
       creekMounted && span !== undefined ? [{ lakeId: 1, start: span.start, end: span.end }] : [];
     return apronCut(gaps);
   }, [creekMounted]);
+  // The asphalt is painted by the world's plan (`road-markings.ts`): edge lines that turn at
+  // the junction corners and break at the ways in, center lines from the stop bars.
   const road = useMemo(
-    () => mergeRoadMeshes(buildRoadMesh(LAKE_IDS, cut.gaps), buildApronMesh(cut.aprons)),
+    () =>
+      mergeRoadMeshes(
+        mergeRoadMeshes(
+          buildRoadMesh(LAKE_IDS, cut.gaps, worldRoadPaint),
+          buildApronMesh(cut.aprons),
+        ),
+        buildCornerMesh(),
+      ),
     [cut],
   );
   const collider = useMemo(() => {

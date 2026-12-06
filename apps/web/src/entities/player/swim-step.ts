@@ -34,6 +34,7 @@ import { headingOf, type Place } from '../../systems/world-layout.ts';
 import { turnToward, walkVelocity } from './on-foot.ts';
 import { playerState } from './player-state.ts';
 import { createWaterProbe, type WaterProbe } from './water-probe.ts';
+import { WayOutStep } from './way-out-step.ts';
 import { WalkMover } from '../../systems/player/walk-move.ts';
 
 /**
@@ -91,6 +92,8 @@ export class SwimStep {
   private readonly probe: WaterProbe;
   /** The swim's step through the character controller, kinematic solids held off. */
   private readonly mover: WalkMover;
+  /** The hint toward the nearest way out for a player stuck at a shore (bug 58). */
+  private readonly wayOut: WayOutStep;
   private vy = 0;
   private push = 0;
   private climb: { readonly path: Climb; seconds: number } | undefined;
@@ -105,6 +108,7 @@ export class SwimStep {
   constructor(world: RapierWorld, rapier: Rapier) {
     this.probe = createWaterProbe(world, rapier);
     this.mover = new WalkMover(world);
+    this.wayOut = new WayOutStep(this.probe);
     this.climbPrompt = {
       id: 'water:climb-out',
       position: this.promptAt,
@@ -128,6 +132,7 @@ export class SwimStep {
     this.climb = undefined;
     this.climbAt = undefined;
     this.requested = false;
+    this.wayOut.reset();
     playerWater.climbSeconds = -1;
     playerWater.mode = 'dry';
     playerWater.level = Number.NaN;
@@ -203,6 +208,13 @@ export class SwimStep {
       : undefined;
     this.push =
       this.climbAt === undefined ? 0 : nextClimbPush(this.push, inputHeading, motion.heading, dt);
+    // Pushing against a shore with no way up here: a hint toward the nearest way out.
+    if (water === undefined) this.wayOut.reset();
+    else {
+      const deep = mode === 'swim' || mode === 'deep' || mode === 'wade';
+      const climbable = this.climbAt !== undefined;
+      this.wayOut.step(water, from, moving, deep, climbable, motion.yaw, body.keep, rigid, dt);
+    }
     if (this.climbAt !== undefined && (this.requested || this.push >= CLIMB_PUSH_SECONDS)) {
       this.climb = { path: this.climbAt, seconds: 0 };
       this.requested = false;

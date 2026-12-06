@@ -1,13 +1,28 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { findRepoRoot, serverSecretValues } from '@deeppull/config/env';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, resolveEnvPrefix, type Plugin } from 'vite';
 
+import {
+  clientNamesProblem,
+  clientPrefixProblem,
+  leakedSecretNames,
+  viteEnvFileNames,
+} from './src/lib/client-env-guard.ts';
 import { devOnlyMarkersIn } from './src/systems/dev-debug/production-guard.ts';
 import hosting from './vercel.json' with { type: 'json' };
+
+/**
+ * The folder of the single `.env` of the repository (docs/adr/0012-single-root-env.md): the
+ * repository root, found by walking up to `pnpm-workspace.yaml`. A host that builds this folder
+ * alone (no workspace file above it) falls back to this folder and its own environment.
+ */
+const CONFIG_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
+const ENV_DIRECTORY = findRepoRoot(CONFIG_DIRECTORY) ?? CONFIG_DIRECTORY;
 
 /**
  * The folder of the build that holds only content-hashed files: scripts, styles, the Zama SDK
@@ -81,7 +96,7 @@ const BASIS_FILES: Readonly<Record<string, string>> = {
  * build. It lives in `vendor/`, not in `public/`, because the models in `public/` come from the
  * asset pipeline.
  */
-const BASIS_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'vendor', 'basis');
+const BASIS_DIRECTORY = path.join(CONFIG_DIRECTORY, 'vendor', 'basis');
 
 /**
  * Serves the transcoder at `/basis/`: from `vendor/basis` in the dev server, and as files of the
@@ -142,8 +157,55 @@ function noDevDebug(): Plugin {
   };
 }
 
+/**
+ * Keeps the secrets of the root `.env` (the ElevenLabs key, the bot wallet keys) out of the game
+ * client (`src/lib/client-env-guard.ts`). Every server and build stops when Vite would expose more
+ * than `VITE_` variables or when a client variable is named like a secret, and a build fails when
+ * any emitted file holds the value of a secret from the `.env` files Vite read. Errors name the
+ * variable, never its value.
+ */
+function clientEnvGuard(envDirectory: string): Plugin {
+  let secrets: readonly { name: string; value: string }[] = [];
+  return {
+    name: 'deeppull:client-env-guard',
+    configResolved(config) {
+      const { envPrefix } = config;
+      const prefixes = resolveEnvPrefix(envPrefix === undefined ? {} : { envPrefix });
+      const problem = clientPrefixProblem(prefixes) ?? clientNamesProblem(Object.keys(config.env));
+      if (problem !== undefined) throw new Error(problem);
+      secrets = viteEnvFileNames(config.mode)
+        .map((name) => path.join(envDirectory, name))
+        .filter((file) => existsSync(file))
+        .flatMap((file) => serverSecretValues(readFileSync(file, 'utf8')));
+    },
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        const text =
+          file.type === 'chunk'
+            ? file.code
+            : typeof file.source === 'string'
+              ? file.source
+              : Buffer.from(file.source).toString('latin1');
+        const leaked = leakedSecretNames(text, secrets);
+        if (leaked.length > 0) {
+          this.error(
+            `${file.fileName} holds the value of ${leaked.join(', ')} from the root .env.`,
+          );
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), hostingHeaders(), basisTranscoder(), noDevDebug()],
+  envDir: ENV_DIRECTORY,
+  plugins: [
+    react(),
+    hostingHeaders(),
+    basisTranscoder(),
+    noDevDebug(),
+    clientEnvGuard(ENV_DIRECTORY),
+  ],
   build: {
     assetsDir: HASHED_ASSETS_DIRECTORY,
   },

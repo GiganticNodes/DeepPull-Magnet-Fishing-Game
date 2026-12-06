@@ -21,7 +21,7 @@ import { pushThroughAnimals } from '../animals/animal-bodies.ts';
 import { noteClosedEdge } from '../../state/edge-hint-store.ts';
 import { mountedLocationOf, type MountedLocation } from '../../state/location-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
-import { fishingLive } from '../../systems/fishing/fishing-store.ts';
+import { fishingLive, useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { trackDrag } from '../../systems/input/drag.ts';
 import { isHeld, readMove, type MoveAxes } from '../../systems/input/input.ts';
 import { LEAVE_TALK_METERS, useConversationStore } from '../../systems/interaction/conversation.ts';
@@ -30,7 +30,6 @@ import {
   registeredInteractables,
   useInteractionStore,
 } from '../../systems/interaction/registry.ts';
-import { registerFishingSpots } from '../../systems/interaction/spots.ts';
 import { canWalkUp } from '../../systems/interaction/use-interaction.ts';
 import {
   STEP_METERS,
@@ -73,7 +72,7 @@ import { nextPace, RUN_SPEED } from './pace.ts';
 import { traceCamera } from './camera-trace.ts';
 import { PlayerFigure } from './PlayerFigure.tsx';
 import { PlayerModel } from './PlayerModel.tsx';
-import { playerState, takeSpawnRequest, type SpawnPose } from './player-state.ts';
+import { playerState, takeSpawnRequest, takeStandAgain, type SpawnPose } from './player-state.ts';
 import { channelGround } from '../../systems/locations/water-surface.ts';
 import { isSwimming, playerWater, waterTopSpeed } from '../../systems/player/water-state.ts';
 import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
@@ -84,6 +83,8 @@ import { SwimStep } from './swim-step.ts';
 import { GroundSpeed } from '../../systems/player/ground-speed.ts';
 import { CameraHeight } from '../../systems/player/camera-height.ts';
 import { WALK_OFFSET_METERS, WalkMover } from '../../systems/player/walk-move.ts';
+import { airVelocity } from '../../systems/player/jump.ts';
+import { JumpStep } from './jump-step.ts';
 
 /**
  * The third person camera: meters behind the player, its pitch, and its height of aim (shared
@@ -302,6 +303,9 @@ export function PlayerRig() {
   const mover = useMemo(() => new WalkMover(world), [world]);
   /** The ground speed the body really covers, for the gait (`ground-speed.ts`). */
   const groundSpeed = useMemo(() => new GroundSpeed(), []);
+  /** The jump on Space, and Space's climb out of the water (bug 58, `jump-step.ts`). */
+  const leap = useMemo(() => new JumpStep(), []);
+  useEffect(() => leap.listen(), [leap]);
 
   /** Height of the location's surface under a point, from `top` down; undefined over nothing. */
   const surfaceUnder = (
@@ -348,8 +352,6 @@ export function PlayerRig() {
     };
   }, [world]);
 
-  useEffect(() => registerFishingSpots(), []);
-
   // A location that mounts joins the scene queries at the next step: the step after it, the
   // player is checked for its ground cutting through the body.
   useEffect(
@@ -381,6 +383,13 @@ export function PlayerRig() {
       if (body.current !== null) setBodyEnabled(world, body.current, false);
     }
   }, [world, onFoot, area, swim]);
+
+  /** Stands the player up again where it walks (`requestStandAgain`, the debug jump). */
+  const standAgain = (state: Motion) => {
+    useConversationStore.getState().endTalk();
+    swim.reset();
+    state.spawnPending = true;
+  };
 
   // Using what the player faces needs dry land: a swimmer who tries gets a short hint.
   useEffect(
@@ -422,12 +431,19 @@ export function PlayerRig() {
     if (nowMode !== 'onFoot' || nowArea === 'road') return;
     const dt = physics.timestep;
     const state = motion.current;
+    if (takeStandAgain()) standAgain(state);
     if (state.spawnPending) {
       standUp(physicsApi, rigid, nowArea, state, groundAt);
       groundSpeed.reset();
       mover.reset();
+      leap.reset();
+      kcc.enableSnapToGround(0.4);
       return;
     }
+    // Space: fishing at a spot, the climb out of the water, or a jump (`space-key.ts`).
+    leap.takePress(swim.canClimb, () => {
+      swim.climbPrompt.onInteract();
+    });
     const mounted = mountedLocationOf(nowArea);
     const from = rigid.translation();
     groundSpeed.note(from.x, from.z, dt);
@@ -436,17 +452,20 @@ export function PlayerRig() {
     const walkGround = walkGroundAt(loadedNow(), from, nowArea);
     const location = walkGround.location;
 
-    // Fishing: the angler stands at the stance of the location, on its deck or ground, facing
-    // the grid; afterwards a player who was lifted onto a high deck steps back down.
+    // Fishing: the angler stands where it fishes from (the shore it stood at, or the stance of
+    // the location on its deck or ground), facing the grid; afterwards a player who was lifted
+    // onto a high deck steps back down.
     const stance = mounted?.stance;
-    if (useWorldStore.getState().focus === 'fishing' && mounted !== undefined && stance) {
+    const fishFrom = useFishingStore.getState().stance ?? stance;
+    if (useWorldStore.getState().focus === 'fishing' && mounted !== undefined && fishFrom) {
       state.holding ??= { from: { x: from.x, y: from.y, z: from.z } };
-      NEXT.x = stance.x;
-      NEXT.z = stance.z;
-      NEXT.y = surfaceUnder(mounted, stance.x, stance.y + FOOTING_RISE, stance.z) ?? stance.y;
+      NEXT.x = fishFrom.x;
+      NEXT.z = fishFrom.z;
+      NEXT.y =
+        surfaceUnder(mounted, fishFrom.x, fishFrom.y + FOOTING_RISE, fishFrom.z) ?? fishFrom.y;
       rigid.setNextKinematicTranslation(NEXT);
       // The angler turns to the aim of the throw.
-      state.heading = fishingLive.aiming ? fishingLive.heading : stance.heading;
+      state.heading = fishingLive.aiming ? fishingLive.heading : fishFrom.heading;
       rigid.setNextKinematicRotation(turnTo(state.heading));
       state.fallSpeed = 0;
       state.velocity = { x: 0, z: 0 };
@@ -494,13 +513,23 @@ export function PlayerRig() {
     filter.state.channel = walkGround.channel;
     // Swimming and climbing out move the body themselves; wading walks slower, by the depth.
     const swimBody = { rigid, capsule, controller: kcc, keep: filter.keep };
-    if (swim.step(swimBody, state, axes, isHeld('run'), dt)) return;
+    if (swim.step(swimBody, state, axes, isHeld('run'), dt)) {
+      leap.reset();
+      return;
+    }
+    // The jump leaves the ground after its wind-up (`jump.ts`); a landing holds the pace back.
+    const launch = leap.begin(kcc, dt);
+    if (launch > 0) state.fallSpeed = -launch;
     // A bush, reeds, or tall grass hold the walk back a little (`foliage-slow.ts`).
     const topSpeed =
       waterTopSpeed(playerWater.mode, state.pace, WALK_SPEED, RUN_SPEED) *
-      foliageWalkFactor(from.x, from.y, from.z);
+      foliageWalkFactor(from.x, from.y, from.z) *
+      leap.pace;
     const wanted = walkVelocity(axes, state.yaw, topSpeed);
-    const velocity = approachVelocity(state.velocity, wanted, dt);
+    // In the air the feet push nothing: the body keeps its speed and barely steers.
+    const velocity = leap.airborne
+      ? airVelocity(state.velocity, wanted, dt)
+      : approachVelocity(state.velocity, wanted, dt);
     state.velocity = velocity;
     state.fallSpeed = Math.min(state.fallSpeed + GRAVITY * dt, TERMINAL_SPEED);
     DESIRED.x = velocity.x * dt;
@@ -511,7 +540,11 @@ export function PlayerRig() {
     // The vehicle's ramps onto a raised forecourt are not for the walk (`WALK_GROUPS`); a parked
     // vehicle or a car of the traffic never holds the walk on the spot (`walk-move.ts`).
     const moved = mover.move(kcc, capsule, DESIRED, dt, filter.keep);
-    if (moved.grounded) state.fallSpeed = 0;
+    const descent = state.fallSpeed;
+    // Grounded only stops a fall: a jump rising off the ground keeps its speed up.
+    if (moved.grounded && state.fallSpeed >= 0) state.fallSpeed = 0;
+    // A rising head that meets a beam or a deck stops rising.
+    if (state.fallSpeed < 0 && moved.y < DESIRED.y * 0.5) state.fallSpeed = 0;
 
     const target = { x: from.x + moved.x, z: from.z + moved.z };
     let confined: Place;
@@ -568,6 +601,7 @@ export function PlayerRig() {
     NEXT.z = confined.z;
     NEXT.y = Math.max(from.y + moved.y, floor);
     if (NEXT.y === floor) state.fallSpeed = 0;
+    leap.settle(kcc, moved.grounded || NEXT.y === floor, descent);
     rigid.setNextKinematicTranslation(NEXT);
 
     // Face the way of walking; standing at a character, face the character. The gait follows
@@ -589,6 +623,7 @@ export function PlayerRig() {
     if (rigid === null || !playerState.onFoot) return;
     const state = motion.current;
     const { area: nowArea } = useWorldStore.getState();
+    if (takeStandAgain()) standAgain(state);
     // Placed here too, so a paused physics world still shows the player where it stands up.
     if (state.spawnPending && nowArea !== 'road') {
       standUp(physicsApi, rigid, nowArea, state, groundAt);

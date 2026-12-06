@@ -6,6 +6,7 @@ import process from 'node:process';
 import * as gameData from '@deeppull/game-data';
 
 import { readGenerationManifest } from './catalog.ts';
+import { loadPipelineEnv } from './env.ts';
 import { formatJson, writeIfChanged } from './files.ts';
 import { runImpostors, type ImpostorJob } from './impostor/impostors.ts';
 import { impostorLayoutOf } from './impostor/layout.ts';
@@ -26,6 +27,7 @@ import { listModelSlots, readWebManifest } from './web-manifest.ts';
  * runs the same step, so either one reproduces the bakes.
  */
 async function main(): Promise<number> {
+  loadPipelineEnv();
   const command = parseCommand(process.argv.slice(2), process.env, process.cwd());
   if (command.kind === 'help') {
     console.log(command.text);

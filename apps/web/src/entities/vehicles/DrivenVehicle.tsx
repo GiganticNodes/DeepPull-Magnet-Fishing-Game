@@ -1,22 +1,26 @@
 import type { ToolClass } from '@deeppull/game-data';
 import type { Entity } from 'playcanvas';
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import { useFrame } from '../../engine/host/engine-context.ts';
 import { useRetained } from '../../engine/host/retained.ts';
 import { quatFromEuler } from '../../engine/math/euler.ts';
 import { CuboidCollider } from '../../engine/physics/colliders.tsx';
+import { addContactFilter } from '../../engine/physics/contact-filter.ts';
 import { liveColliders } from '../../engine/physics/live-collider.ts';
 import { useBeforePhysicsStep, usePhysics } from '../../engine/physics/physics-context.ts';
 import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 import { RigidBody } from '../../engine/physics/RigidBody.tsx';
 import { Group } from '../../engine/scene/Group.tsx';
 
+import { useLocationStore } from '../../state/location-store.ts';
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
+import { isTerrainCollider, isTerrainHandle } from '../../systems/collision/terrain-colliders.ts';
 import { useDriveStore } from '../../systems/driving/drive-store.ts';
 import { CHASSIS_LINEAR_DAMPING } from '../../systems/driving/powertrain.ts';
 import { onGround, parkingPose, type GroundPose } from '../../systems/driving/route.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
+import { vehicleLeavesTerrain } from '../../systems/driving/vehicle-ground.ts';
 import { drivePhase, placementFor } from '../../systems/driving/trip-machine.ts';
 import { setUpWheels, type VehicleController } from '../../systems/driving/vehicle-controller.ts';
 import {
@@ -114,8 +118,26 @@ export function DrivenVehicle({
   // bitwise or of two flags is typed as a plain number, so the flag type is named.
   const filterFlags = (rapier.QueryFilterFlags.EXCLUDE_DYNAMIC |
     rapier.QueryFilterFlags.EXCLUDE_SENSORS) as FilterFlags;
-  // Nor a disabled body: the player's walking capsule waits at the driver's door.
-  const wheelFilter = useMemo(() => liveColliders(world), [world]);
+  // Nor a disabled body: the player's walking capsule waits at the driver's door. Nor the
+  // region's heightfield where a location or a channel brings its own ground under the whole
+  // vehicle (`vehicle-ground.ts`): there the hull leaves it out too, through the contact filter.
+  const ground = useRef({ terrainOff: false, hull: new Set<number>(), body: -1 });
+  const wheelFilter = useMemo(() => {
+    const live = liveColliders(world);
+    const state = ground.current;
+    return (collider: Parameters<typeof live>[0]) =>
+      live(collider) && !(state.terrainOff && isTerrainCollider(world, collider));
+  }, [world]);
+  useEffect(() => {
+    const state = ground.current;
+    return addContactFilter(world, (a, b) => {
+      if (!state.terrainOff) return true;
+      const hullAndTerrain =
+        (state.hull.has(a) && isTerrainHandle(world, b)) ||
+        (state.hull.has(b) && isTerrainHandle(world, a));
+      return !hullAndTerrain;
+    });
+  }, [world]);
 
   // Kept through Suspense hides like the body it drives (`useRetained`, ADR 0010), removed on
   // unmount while the world still exists.
@@ -141,6 +163,24 @@ export function DrivenVehicle({
   useBeforePhysicsStep((stepWorld) => {
     const chassis = body.current;
     if (chassis === null) return;
+    const state = ground.current;
+    if (state.body !== chassis.handle || chassis.numColliders() !== state.hull.size) {
+      // The hull's colliders ask the contact filter (outside the step, where Rapier may be asked);
+      // looked at again when the hull's collider mounts after the body.
+      state.body = chassis.handle;
+      state.hull.clear();
+      for (let index = 0; index < chassis.numColliders(); index += 1) {
+        const collider = chassis.collider(index);
+        collider.setActiveHooks(rapier.ActiveHooks.FILTER_CONTACT_PAIRS);
+        state.hull.add(collider.handle);
+      }
+    }
+    const at = chassis.translation();
+    state.terrainOff = vehicleLeavesTerrain(
+      useLocationStore.getState().loaded,
+      { x: at.x, z: at.z },
+      spec.length / 2,
+    );
     stepVehicle({
       chassis,
       controller: controller.current,

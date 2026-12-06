@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { FrameLimiter } from '../engine/host/frame-limiter.ts';
+import { PerformanceSampler, type PerformanceEvent } from '../engine/host/performance-sampler.ts';
 import {
   AdaptiveQuality,
   COOLDOWN_MS,
@@ -112,5 +114,32 @@ describe('adaptive quality', () => {
   it('recovers on a 60 Hz screen from 55 fps', () => {
     expect(adaptiveBounds(64)).toEqual([40, 55]);
     expect(adaptiveBounds(144)).toEqual([60, 100]);
+  });
+
+  it('takes a frame rate cap as the target, not the screen', () => {
+    expect(adaptiveBounds(144, 60)).toEqual([40, 55]);
+    expect(adaptiveBounds(144, null)).toEqual([60, 100]);
+    expect(adaptiveBounds(240, 30)).toEqual([20, 27.5]);
+    expect(adaptiveBounds(60, 30)).toEqual([20, 27.5]);
+  });
+
+  it('keeps the budget of a 144 Hz screen capped at 60, measured fast before the cap', () => {
+    const sampler = new PerformanceSampler({ bounds: (rate) => adaptiveBounds(rate, 60) });
+    const limiter = new FrameLimiter(null);
+    const period = 1_000 / 144;
+    const events: PerformanceEvent[] = [];
+    const refreshes = (from: number, to: number): void => {
+      for (let index = Math.ceil(from / period); index * period < to; index += 1) {
+        const now = index * period;
+        if (limiter.admit(now)) events.push(...sampler.sample(now));
+      }
+    };
+    // Unlimited for 5 s (the monitor measures 144), then the cap of 60 for 20 s.
+    refreshes(0, 5_000);
+    limiter.setMaxFps(60);
+    events.length = 0;
+    refreshes(5_000, 25_000);
+    expect(events).not.toContain('decline');
+    expect(events).toContain('incline');
   });
 });

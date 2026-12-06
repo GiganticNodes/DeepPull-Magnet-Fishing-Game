@@ -2,25 +2,36 @@ import { quatFromEuler, type QuatLike } from '../../engine/math/euler.ts';
 import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapier.ts';
 
 import { useWorldStore } from '../../state/world-store.ts';
-import { readMove, type MoveAxes } from '../input/input.ts';
+import { isHeld, readMove, type MoveAxes } from '../input/input.ts';
 import { forwardOf, tripLength } from '../world-layout.ts';
 import { isBoarding } from './boarding.ts';
+import { crashFeedback } from './crash.ts';
 import { useDriveStore, type DriveState } from './drive-store.ts';
 import {
+  createDriveIntent,
+  intentCommand,
+  resetDriveIntent,
+  stepDriveIntent,
+  type DriveIntent,
+} from './drive-intent.ts';
+import {
   DIRECTION_CHANGE_SPEED,
-  driveCommand,
   hasInput,
   steerToward,
   throttleOf,
+  withBrakesHeld,
 } from './handling.ts';
 import {
   createDrivetrain,
   gearFor,
   gearLabel,
+  gearTop,
   stepDrivetrain,
   type Drivetrain,
 } from './powertrain.ts';
-import { surfaceGripAt } from './surface.ts';
+import { slopeOfRotation } from './hill.ts';
+import { bumpsAt, groundUnderWheels } from './surface.ts';
+import { headwindAt } from './wind.ts';
 import {
   groundHeight,
   headingOfRotation,
@@ -51,7 +62,13 @@ import {
   type DrivePhase,
   type FollowAnchor,
 } from './trip-machine.ts';
-import { applyCommand, releaseWheels, type VehicleController } from './vehicle-controller.ts';
+import {
+  applyCommand,
+  releaseWheels,
+  setGroundSlip,
+  tireGripUsed,
+  type VehicleController,
+} from './vehicle-controller.ts';
 import {
   DRIVE_METERS_PER_SECOND,
   TOW_TRUCK,
@@ -92,6 +109,8 @@ export interface VehicleMachine {
   stalled: boolean;
   /** The gear, an upshift under way, and the ground the tires feel (`powertrain.ts`). */
   drivetrain: Drivetrain;
+  /** The driver's foot and the gearbox's direction: brake, stop, then reverse (`drive-intent.ts`). */
+  intent: DriveIntent;
 }
 
 export function createVehicleMachine(rescues: number): VehicleMachine {
@@ -108,6 +127,7 @@ export function createVehicleMachine(rescues: number): VehicleMachine {
     spin: 0,
     stalled: false,
     drivetrain: createDrivetrain(),
+    intent: createDriveIntent(),
   };
 }
 
@@ -196,6 +216,10 @@ function switchBody(context: VehicleStep, from: BodyMode | undefined, to: BodyMo
   const { chassis, bodyTypes, controller, spec, machine } = context;
   if (to === 'drive') {
     chassis.setBodyType(bodyTypes.dynamic, true);
+    // A driver taking the wheel starts in the forward gear with the foot off the brake.
+    resetDriveIntent(machine.intent);
+    // The gearbox feels the hill it stands on at once, not the last one it climbed.
+    machine.drivetrain.slope = slopeOfRotation(chassis.rotation());
     // Taking the wheel from "Drive for me" keeps the vehicle rolling.
     const speed = from === 'follow' ? DRIVE_METERS_PER_SECOND : 0;
     const forward = forwardOf(headingOfRotation(chassis.rotation()));
@@ -261,16 +285,60 @@ function steer(context: VehicleStep): number {
   machine.stalled = drive.stalled;
   // Bushes and reeds hold it back a little more (`foliage-slow.ts`).
   const held = foliageVehicleDrive(drive, at.x, at.y, at.z, spec.width, spec.length);
-  // The gearbox and the ground: asphalt, gravel, or grass (`surface.ts`).
+  // The gearbox, the ground under each wheel (asphalt, paving, gravel, or grass, with its patches
+  // and bumps, `surface.ts`), and the breeze on the nose (`wind.ts`). Nothing caps the speed:
+  // the pull fades toward the engine's free revs and meets the load.
   const { drivetrain } = machine;
   const throttle = throttleOf(input);
-  const ground = surfaceGripAt(at.x, at.z);
-  stepDrivetrain(drivetrain, spec, speed, throttle, ground, DIRECTION_CHANGE_SPEED, step);
-  const command = inWater(driveCommand(spec, input, speed, step, drivetrain), spec, held, step);
+  const rotation = context.chassis.rotation();
+  const heading = headingOfRotation(rotation);
+  const ground = groundUnderWheels(spec, at.x, at.z, heading);
+  const bumps = bumpsAt(at.x, at.z);
+  const wind = headwindAt(at.x, at.z, heading, context.now);
+  stepDrivetrain(
+    drivetrain,
+    spec,
+    speed,
+    throttle,
+    ground,
+    DIRECTION_CHANGE_SPEED,
+    step,
+    bumps,
+    wind,
+    slopeOfRotation(rotation),
+  );
+  // Right after a crash the tires slide for a moment (`crash.ts`, `tireGripAfterCrash`).
+  const grip = drivetrain.slip * crashFeedback.tireGrip;
+  setGroundSlip(controller, spec, wheelPlacements(spec).length, grip);
+  // Brake to a stop before the gearbox changes direction (`drive-intent.ts`); the speedometer's
+  // `R` follows the gear it engaged.
+  stepDriveIntent(machine.intent, throttle, speed, step);
+  drivetrain.reverse = machine.intent.gear === 'reverse';
+  const pedals = intentCommand(spec, machine.intent, input, speed, step, drivetrain);
+  const driven = inWater(pedals, spec, held, step);
+  // Space at the wheel holds the brakes on (`space-key.ts`); boarding keeps the vehicle still.
+  const command = !isBoarding() && isHeld('throw') ? withBrakesHeld(spec, driven, step) : driven;
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
+  readDrive(controller, spec, drivetrain, command.engineForce, speed, step);
   return speed;
+}
+
+/** The drive's readout for the telemetry (the speedometer's revs, the debug probes). */
+function readDrive(
+  controller: VehicleController,
+  spec: VehicleSpec,
+  drivetrain: Drivetrain,
+  engineForce: number,
+  speed: number,
+  step: number,
+): void {
+  const wheels = wheelPlacements(spec).length;
+  const end = drivetrain.reverse ? spec.reverseSpeed : gearTop(spec, drivetrain.gear);
+  vehicleTelemetry.engineForce = engineForce * wheels;
+  vehicleTelemetry.revs = Math.min(1, Math.abs(speed) / Math.max(0.1, end));
+  vehicleTelemetry.tireGrip = tireGripUsed(controller, wheels, step);
 }
 
 /** Tells the world where the vehicle is, and whether it reached its destination. */
@@ -294,6 +362,12 @@ function report(context: VehicleStep, phase: DrivePhase, speed: number): void {
       : speed > 0.1
         ? String(gearFor(context.spec, speed))
         : '';
+  vehicleTelemetry.slope = slopeOfRotation(rotation);
+  if (machine.bodyMode !== 'drive') {
+    vehicleTelemetry.engineForce = 0;
+    vehicleTelemetry.revs = 0;
+    vehicleTelemetry.tireGrip = 0;
+  }
   if (machine.bodyMode === 'drive') {
     machine.pose = onGround({ x: position.x, z: position.z, heading });
     if (position.y < groundHeight(position.x, position.z) - FALL_METERS) {

@@ -4,6 +4,7 @@ import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from 'r
 
 import { useEngine } from '../host/engine-context.ts';
 import { assignRef, useStableArray } from '../host/refs.ts';
+import { setShadowCasting } from './shadow-casting.ts';
 import { resolveMaterial, type MaterialSource } from './shared-material.ts';
 import { resolveMesh, type MeshSource } from './shared-mesh.ts';
 import { applyPosition, applyRotation, applyScale, type TransformProps } from './transform.ts';
@@ -150,7 +151,7 @@ export const MeshEntity = forwardRef<Entity | null, MeshEntityProps>(function Me
   useLayoutEffect(() => {
     const render = entity?.render;
     if (render === undefined) return;
-    render.castShadows = castShadows;
+    setShadowCasting(render, castShadows);
     render.receiveShadows = receiveShadows;
   }, [entity, castShadows, receiveShadows]);
 

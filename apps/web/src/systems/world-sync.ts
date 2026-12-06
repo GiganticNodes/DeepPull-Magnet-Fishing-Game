@@ -239,8 +239,9 @@ function sameTrip(trip: Trip | undefined, facts: ChainFacts): trip is Trip {
  *   `arrivalTime` and, when the gate is `vehicle`, the vehicle has reached the area.
  * - Otherwise the mode stays what the player chose (for example, at the wheel in Town).
  *
- * - A trip asked for from the shore of its destination (`here`) keeps the player where it stands:
- *   the world only notes it (`hereTrip`) until the arrival settles the player there.
+ * - A trip asked for from the shore of its destination (`here`), or at a Town counter for Town,
+ *   keeps the player where it stands: the world only notes it (`hereTrip`) until the arrival
+ *   settles the player there.
  *
  * @param start Where the current trip began, when the player's events were read.
  * @param here The lake the player asked a trip to while standing at its shore, if any.
@@ -261,7 +262,7 @@ export function syncWorld(
     }
     const shore = view.hereTrip;
     if (shore?.to === facts.location && shore.arrivalTime === facts.arrivalTime) return view;
-    if (here !== undefined && here !== 0 && here === facts.location && view.trip === undefined) {
+    if (here !== undefined && here === facts.location && view.trip === undefined) {
       return { ...view, hereTrip: { to: facts.location, arrivalTime: facts.arrivalTime } };
     }
     return {

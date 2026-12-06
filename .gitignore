@@ -6,7 +6,7 @@ coverage/
 *.tsbuildinfo
 *.log
 
-# Environment and secrets (keep a committed .env.example per workspace)
+# Environment and secrets: one git ignored .env at the repository root, template .env.example (ADR 0012)
 .env
 .env.*
 !.env.example

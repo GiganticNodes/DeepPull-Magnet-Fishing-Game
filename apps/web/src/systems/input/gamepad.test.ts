@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_BINDINGS } from '../../state/settings-store.ts';
 import {
+  FISHING_PAD_ACTIONS,
   PAD_ACTIONS,
   PAD_HOLDS,
+  padActions,
+  padButtonLabel,
   STICK_DEADZONE,
   padHolds,
   padMove,
@@ -11,6 +15,7 @@ import {
   pressedActions,
   startGamepadPolling,
   stickAxes,
+  type PadContext,
   type PadState,
 } from './gamepad.ts';
 
@@ -68,8 +73,19 @@ describe('gamepad sticks', () => {
 });
 
 describe('gamepad buttons', () => {
-  it('map A, B, X, Y, View, and the left bumper to interact, close, inventory, map, journal, and magnet', () => {
+  it('map A, B, X, Y, View, and the left bumper to interact, close, inventory, map, journal, and fish', () => {
     expect([...PAD_ACTIONS.entries()]).toEqual([
+      [0, 'interact'],
+      [1, 'close'],
+      [2, 'inventory'],
+      [3, 'map'],
+      [8, 'journal'],
+      [4, 'ready'],
+    ]);
+  });
+
+  it('change the magnet with the left bumper while fishing, and keep every other button', () => {
+    expect([...FISHING_PAD_ACTIONS.entries()]).toEqual([
       [0, 'interact'],
       [1, 'close'],
       [2, 'inventory'],
@@ -77,6 +93,28 @@ describe('gamepad buttons', () => {
       [8, 'journal'],
       [4, 'magnet'],
     ]);
+    expect(padActions('world')).toBe(PAD_ACTIONS);
+    expect(padActions('fishing')).toBe(FISHING_PAD_ACTIONS);
+  });
+
+  it('fire the fish action from the left bumper in the world and the magnet while fishing', () => {
+    const lb = new Set([4]);
+    expect(pressedActions(new Set(), lb)).toEqual(['ready']);
+    expect(pressedActions(new Set(), lb, 'world')).toEqual(['ready']);
+    expect(pressedActions(new Set(), lb, 'fishing')).toEqual(['magnet']);
+    // B puts the magnet away while fishing, as Escape does.
+    expect(pressedActions(new Set(), new Set([1]), 'fishing')).toEqual(['close']);
+  });
+
+  it('name the buttons of the prompts as printed on the pad', () => {
+    expect(padButtonLabel('ready')).toBe('LB');
+    expect(padButtonLabel('interact')).toBe('A');
+    expect(padButtonLabel('close')).toBe('B');
+    expect(padButtonLabel('magnet', 'fishing')).toBe('LB');
+    expect(padButtonLabel('magnet')).toBeUndefined();
+    expect(padButtonLabel('throw')).toBe('RB');
+    expect(padButtonLabel('run')).toBe('LS');
+    expect(padButtonLabel('debug')).toBeUndefined();
   });
 
   it('holds the fishing throw while the right bumper is down', () => {
@@ -90,6 +128,72 @@ describe('gamepad buttons', () => {
     expect(pressedActions(new Set(), down)).toEqual(['interact', 'map']);
     expect(pressedActions(down, down)).toEqual([]);
     expect(pressedActions(new Set([0]), new Set([0, 1]))).toEqual(['close']);
+  });
+});
+
+describe('gamepad bindings across contexts', () => {
+  const contexts: readonly PadContext[] = ['world', 'fishing'];
+
+  it('give each action of a context one button at most, and no button two meanings', () => {
+    for (const context of contexts) {
+      const actions = [...padActions(context).values()];
+      expect(new Set(actions).size).toBe(actions.length);
+      // A button that fires an action never also holds one (run, throw).
+      for (const index of padActions(context).keys()) expect(PAD_HOLDS.has(index)).toBe(false);
+    }
+    const holds = [...PAD_HOLDS.values()];
+    expect(new Set(holds).size).toBe(holds.length);
+  });
+
+  it('leave the sticks, the triggers, and the d-pad to moving, in every context', () => {
+    // Triggers 6 and 7 drive, 12 to 15 are the d-pad, 11 is the map's pin button.
+    for (const context of contexts) {
+      for (const index of [6, 7, 11, 12, 13, 14, 15]) {
+        expect(padActions(context).has(index)).toBe(false);
+        expect(PAD_HOLDS.has(index)).toBe(false);
+      }
+    }
+  });
+
+  it('can fish in the world, and change the magnet, throw, and leave while fishing', () => {
+    expect([...padActions('world').values()]).toContain('ready');
+    expect([...padActions('world').values()]).not.toContain('magnet');
+    const fishing = [...padActions('fishing').values()];
+    expect(fishing).toContain('magnet');
+    expect(fishing).toContain('close');
+    // The left bumper never leaves fishing by accident: it changes the magnet there.
+    expect(fishing).not.toContain('ready');
+    expect([...PAD_HOLDS.values()]).toContain('throw');
+  });
+
+  it('give the pad every discrete action of the keyboard that plays, except the debug overlay', () => {
+    const keyboardDiscrete = Object.keys(DEFAULT_BINDINGS).filter(
+      (action) => !['forward', 'back', 'left', 'right', 'run', 'throw', 'debug'].includes(action),
+    );
+    const onPad = new Set([...PAD_ACTIONS.values(), ...FISHING_PAD_ACTIONS.values()]);
+    for (const action of keyboardDiscrete) expect(onPad.has(action as never)).toBe(true);
+  });
+});
+
+describe('pollPads context', () => {
+  it('reads the context only when a button goes down, and fires the action of that context', () => {
+    const context = vi.fn((): PadContext => 'fishing');
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn(), context };
+    const first = pollPads([pad([0, 0], { 4: 1 })], new Map(), { x: 0, y: 0 }, sink);
+    expect(sink.press).toHaveBeenCalledExactlyOnceWith('magnet');
+    expect(context).toHaveBeenCalledTimes(1);
+
+    context.mockClear();
+    sink.press.mockClear();
+    pollPads([pad([0, 0], { 4: 1 })], first.presses, first.move, sink);
+    expect(context).not.toHaveBeenCalled();
+    expect(sink.press).not.toHaveBeenCalled();
+  });
+
+  it('fishes from the left bumper when the sink gives no context', () => {
+    const sink = { move: vi.fn(), press: vi.fn(), hold: vi.fn() };
+    pollPads([pad([0, 0], { 4: 1 })], new Map(), { x: 0, y: 0 }, sink);
+    expect(sink.press).toHaveBeenCalledExactlyOnceWith('ready');
   });
 });
 

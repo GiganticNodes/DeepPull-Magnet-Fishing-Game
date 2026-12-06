@@ -12,6 +12,7 @@ import { useRetiredKeySweep } from '../chain/retired-keys.ts';
 import { useRecordBookLoader } from '../chain/use-record-book.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
 import { useRecordBookStore } from '../state/record-book.ts';
+import { browserTravelPostStorage, useTravelPostStore } from '../state/travel-post-store.ts';
 import { browserWildlifeStorage, useWildlifeStore } from '../state/wildlife-store.ts';
 import { ConnectScreen } from './connect/ConnectScreen.tsx';
 import { JudgeBanner } from './connect/JudgeBanner.tsx';
@@ -89,12 +90,15 @@ export function GameScreens() {
       leave();
       leaveBook();
       useWildlifeStore.getState().leave();
+      useTravelPostStore.getState().leave();
     } else {
       const scope = playerScope(instance.chainId, instance.game, address);
       enter(scope);
       enterBook(scope);
       // The species this player has seen: not confidential, kept in this browser.
       useWildlifeStore.getState().enter(scope, browserWildlifeStorage());
+      // The travel posts this player marked (ADR 0011): not confidential, kept in this browser.
+      useTravelPostStore.getState().enter(scope, browserTravelPostStorage());
     }
   }, [address, instance.chainId, instance.game, enter, leave, enterBook, leaveBook]);
 

@@ -22,15 +22,20 @@ import {
 } from '../../systems/fishing/fishing-store.ts';
 import { keepPlayerOnShoreArrival } from '../../systems/fishing/here-arrival.ts';
 import { activeTool, nextTool } from '../../systems/fishing/magnet-choice.ts';
-import { spotLake } from '../../systems/fishing/spot-throw.ts';
+import { shoreSpotNow, useShoreStore, watchShore } from '../../systems/fishing/shore-watch.ts';
 import { throwBlocker } from '../../systems/fishing/throw-check.ts';
 import { spotLabel, spotOffer, type SpotOffer } from '../../systems/fishing/trip-here.ts';
 import { usableTools } from '../../systems/fishing-flow.ts';
 import { onAction, useAction } from '../../systems/input/input.ts';
-import { useInteractionStore } from '../../systems/interaction/registry.ts';
-import { setFishingSpotLabel } from '../../systems/interaction/spots.ts';
+import type { FishingStance } from '../../systems/locations/location-data.ts';
 import { vehicleOf } from '../../systems/travel.ts';
 import { offerLine, waitLine } from './fishing-text.ts';
+
+/** The stance at the shore of `lakeId` the player stands at now, if any (`shore-spot.ts`). */
+function shoreStanceAt(lakeId: LakeId): FishingStance | undefined {
+  const spot = shoreSpotNow();
+  return spot?.lakeId === lakeId ? spot.stance : undefined;
+}
 
 /** A press of the leave key this soon after fishing began is the press that began it. */
 const ENTRY_GRACE_MS = 350;
@@ -44,9 +49,11 @@ usePlayerStore.subscribe((state, previous) => {
 });
 
 /**
- * The chain side of fishing in the world, mounted once on the game board. It decides what each
- * fishing spot offers (fish, start the trip right there, or why neither), starts fishing or the
- * trip, and leaves fishing on E or Escape when nothing is under way. While the player fishes,
+ * The chain side of fishing in the world, mounted once on the game board. It decides what the
+ * shore of each lake offers (fish, start the trip right there, or why neither), starts fishing
+ * or the trip on the fish key (T), and leaves fishing on T or Escape when nothing is under way.
+ * The angler fishes from where it stands on the shore (`systems/fishing/shore-spot.ts`). While
+ * the player fishes,
  * `FishingSession` checks and sends the casts. The rig in the world draws what the fishing store
  * holds; nothing here decides an outcome.
  */
@@ -70,30 +77,35 @@ export function FishingDirector() {
   const vehicleName = vehicleByClass(vehicleOf(profile)).name;
   useEffect(() => {
     for (const [lakeId, offer] of offers) {
-      setFishingSpotLabel(lakeId, spotLabel(offer, { vehicle: vehicleName }));
+      useShoreStore.getState().setLabel(lakeId, spotLabel(offer, { vehicle: vehicleName }));
     }
   }, [offers, vehicleName]);
   useEffect(
     () => () => {
-      for (const lakeId of LAKE_IDS) setFishingSpotLabel(lakeId, undefined);
+      for (const lakeId of LAKE_IDS) useShoreStore.getState().setLabel(lakeId, undefined);
     },
     [],
   );
 
+  // Where the player stands at a lake's shore, for the fish prompt.
+  useEffect(() => watchShore(), []);
+
   // A player who arrives at the shore it set off from stays where it stands.
   useEffect(() => keepPlayerOnShoreArrival(), []);
 
-  /** The lake whose fishing starts by itself once its shore trip arrives. */
-  const autoEnter = useRef<LakeId | undefined>(undefined);
+  /** The lake whose fishing starts by itself once its shore trip arrives, and where from. */
+  const autoEnter = useRef<
+    { readonly lakeId: LakeId; readonly stance: FishingStance | undefined } | undefined
+  >(undefined);
   const latest = useRef({ offers, profile });
   latest.current = { offers, profile };
 
   const startTrip = useCallback(
-    async (lakeId: LakeId): Promise<void> => {
+    async (lakeId: LakeId, stance: FishingStance | undefined): Promise<void> => {
       if (isBusy(travelTx.machine.getState())) return;
       const vehicleClass = vehicleOf(latest.current.profile);
       useWorldStore.getState().setHereRequest(lakeId);
-      autoEnter.current = lakeId;
+      autoEnter.current = { lakeId, stance };
       const outcome = await runTransaction(travelTx.machine, {
         action: 'travel',
         submit: () => client.write(account, 'travel', [lakeId, vehicleClass]),
@@ -123,27 +135,33 @@ export function FishingDirector() {
           return;
         }
         const store = useFishingStore.getState();
+        const asked = store.entryStance;
         const lakeId = store.takeEntryRequest();
         const offer = lakeId === undefined ? undefined : latest.current.offers.get(lakeId);
         if (lakeId === undefined || offer === undefined) return;
+        // The angler fishes from the shore it stands at; the dock's button asks without one.
+        const stance = asked ?? shoreStanceAt(lakeId);
         const at = performance.now();
         if (offer.kind === 'fish') {
-          store.enter(lakeId, at);
+          store.enter(lakeId, at, stance);
           return;
         }
         store.say(offerLine(offer, lakeById(lakeId).name), at);
-        if (offer.kind === 'trip') void startTrip(lakeId);
+        if (offer.kind === 'trip') void startTrip(lakeId, stance);
       }),
     [startTrip],
   );
 
   // The shore trip arrived: fishing starts where the player stands.
   useEffect(() => {
-    const lakeId = autoEnter.current;
-    if (lakeId === undefined || hereTrip !== undefined) return;
+    const pending = autoEnter.current;
+    if (pending === undefined || hereTrip !== undefined) return;
+    const { lakeId } = pending;
     if (area === lakeId && offers.get(lakeId)?.kind === 'fish') {
       autoEnter.current = undefined;
-      useFishingStore.getState().enter(lakeId, performance.now());
+      // From the shore the player stands at now, else from where it asked for the trip.
+      const stance = shoreStanceAt(lakeId) ?? pending.stance;
+      useFishingStore.getState().enter(lakeId, performance.now(), stance);
     }
   }, [area, hereTrip, offers]);
 
@@ -155,23 +173,15 @@ export function FishingDirector() {
     }
   }, [fishingLake, offers, area]);
 
-  // F at a fishing spot takes out the magnet, like E there.
-  useAction(
-    'ready',
-    useCallback(() => {
-      if (useFishingStore.getState().lakeId !== undefined) return;
-      const lakeId = spotLake(useInteractionStore.getState().focused?.id);
-      if (lakeId !== undefined) useFishingStore.getState().requestEntry(lakeId);
-    }, []),
-  );
-
-  // E or Escape leaves fishing, unless a cast, a scan, or a map use is under way.
+  // The fish key (T) at a lake's shore takes out the magnet there, or starts the trip right at
+  // the shore. While fishing it puts the magnet away, as Escape does, unless a cast, a scan, or
+  // a map use is under way.
   useEffect(() => {
-    const leave = (key: 'interact' | 'close') => () => {
+    const leave = (key: 'ready' | 'close'): void => {
       const state = useFishingStore.getState();
       const at = performance.now();
       if (state.lakeId === undefined || at - state.enteredAt < ENTRY_GRACE_MS) return;
-      // Escape closes an open sheet first; E belongs to the sheet while one is open.
+      // Escape closes an open sheet first; the keys belong to the sheet while one is open.
       if (usePlayerStore.getState().panel !== undefined) return;
       if (key === 'close' && at - panelClosedAt < PANEL_GRACE_MS) return;
       if (fishingBusy(state, at)) {
@@ -180,10 +190,21 @@ export function FishingDirector() {
       }
       state.leave();
     };
-    const stopInteract = onAction('interact', leave('interact'));
-    const stopClose = onAction('close', leave('close'));
+    const stopReady = onAction('ready', () => {
+      const state = useFishingStore.getState();
+      if (state.lakeId !== undefined) {
+        leave('ready');
+        return;
+      }
+      if (usePlayerStore.getState().panel !== undefined) return;
+      const spot = shoreSpotNow();
+      if (spot !== undefined) state.requestEntry(spot.lakeId, spot.stance);
+    });
+    const stopClose = onAction('close', () => {
+      leave('close');
+    });
     return () => {
-      stopInteract();
+      stopReady();
       stopClose();
     };
   }, []);

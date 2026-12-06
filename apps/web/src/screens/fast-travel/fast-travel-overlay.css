@@ -1,0 +1,71 @@
+/*
+ * The dark screen of fast travel (ADR 0011): the page color over everything but the loading
+ * screen, the destination's name, one line, and a thin brass bar for the travel time. It fades
+ * in before the player moves and fades out once the destination is whole.
+ */
+.dp-fast-travel {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  background: var(--dp-silt);
+  color: var(--dp-reed);
+  pointer-events: auto;
+  opacity: 1;
+  transition:
+    opacity 420ms var(--dp-ease-out),
+    visibility 0s linear 0s;
+}
+
+.dp-fast-travel--clear {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 420ms var(--dp-ease-out),
+    visibility 0s linear 420ms;
+}
+
+.dp-fast-travel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  width: min(320px, calc(100vw - 2 * var(--dp-space-8)));
+}
+
+.dp-fast-travel__title {
+  margin: 0;
+  font: var(--dp-weight-strong) var(--dp-text-xl) / 1.2 var(--dp-font);
+  text-align: center;
+}
+
+.dp-fast-travel__track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--dp-shoal);
+}
+
+.dp-fast-travel__fill {
+  height: 100%;
+  background: var(--dp-brass);
+  transition: width 250ms linear;
+}
+
+.dp-fast-travel__line {
+  margin: 0;
+  min-height: 1.3em;
+  color: var(--dp-haze);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-fast-travel,
+  .dp-fast-travel--clear,
+  .dp-fast-travel__fill {
+    transition-duration: 0s;
+    transition-delay: 0s;
+  }
+}

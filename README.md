@@ -23,9 +23,12 @@ Run everything from the repository root. The commands work in PowerShell and in 
 
 ```powershell
 pnpm install
+Copy-Item .env.example .env   # the single settings file of the repository, git ignored
 pnpm build
 pnpm test
 ```
+
+All settings live in one git ignored `.env` at the repository root, created from the committed `.env.example`: the web client (`VITE_` variables), the asset pipeline (`FFMPEG_PATH`, `BLENDER_PATH`, `TOKTX_PATH`, `ELEVENLABS_API_KEY`), and the demo bot (`BOT_*`, `SEPOLIA_RPC_URL`, `LOCAL_RPC_URL`). No workspace has its own `.env`. A variable set in the shell wins over the file. Only `VITE_` variables reach the browser, and the build fails if a secret of the file shows up in the bundle (ADR 0012). Contract deployment secrets are not in `.env`: they stay in the encrypted Hardhat keystore (see Contracts).
 
 ## Commands
 
@@ -45,7 +48,7 @@ This is a pnpm workspace monorepo orchestrated by Turborepo. The full target lay
 
 | Workspace             | Package                 | Purpose                                                                         |
 | --------------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `packages/config`     | `@deeppull/config`      | Shared TypeScript, ESLint, and Prettier presets and the repository text check   |
+| `packages/config`     | `@deeppull/config`      | Shared presets, the repository text check, and the root `.env` loader           |
 | `packages/game-data`  | `@deeppull/game-data`   | Single source of truth for items, lakes, odds, prices, and the generated tables |
 | `tools/economy-sim`   | `@deeppull/economy-sim` | Economy simulator: per cast analytics and the progression of PRD section 9      |
 | `tools/season-ops`    | `@deeppull/season-ops`  | Season reveal and Sepolia smoke test, run through the contracts wrappers        |
@@ -163,7 +166,7 @@ The local node encrypts nothing, and the client says so in its header. It is a d
 
 ### Sepolia
 
-Copy `apps/web/.env.example` to `apps/web/.env.local` and set `VITE_SEPOLIA_RPC_URL` (empty: the public endpoint of the SDK preset) and `VITE_DEFAULT_SEASON` (`live` or `showcase`). The client opens a Sepolia season once its deployment file exists under `packages/contracts/deployments/sepolia/`.
+In the root `.env`, set `VITE_SEPOLIA_RPC_URL` (empty: the public endpoint of the SDK preset) and `VITE_DEFAULT_SEASON` (`live` or `showcase`). The client opens a Sepolia season once its deployment file exists under `packages/contracts/deployments/sepolia/`.
 
 ## Decryption in Node scripts
 
@@ -233,7 +236,7 @@ pnpm test
 `@deeppull/demo-bot` plays the demo and judge wallets of PRD section 18.3 to a target stage (`rope`, `heavyTruck`, `craneDetector3`) through the same contract functions as any player. It waits for arrival, the minimum cast interval, and the cell cooldown like a player, decrypts only its own wallet's values, and logs addresses and transaction hashes, never a key or a decrypted value. Its policy reuses the lake rating of `@deeppull/economy-sim`.
 
 ```powershell
-Copy-Item tools/demo-bot/.env.example tools/demo-bot/.env   # then fill in the keys and targets
+# fill in BOT_PRIVATE_KEYS and BOT_TARGETS in the root .env first
 pnpm --filter @deeppull/demo-bot status                     # public state of every wallet
 pnpm --filter @deeppull/demo-bot start                      # play every wallet to its stage
 pnpm --filter @deeppull/demo-bot start --fast-forward       # local node only: skip waits

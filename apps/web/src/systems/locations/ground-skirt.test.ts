@@ -103,7 +103,7 @@ describe('the ground skirt', () => {
         skirt.position[vertex * 3 + 2] ?? 0,
       );
       const height = skirt.position[vertex * 3 + 1] ?? 0;
-      if (radius <= SKIRT_OPTIONS.radius + 1e-3) expect(height).toBeCloseTo(0.2, 6);
+      if (radius <= SKIRT_OPTIONS.radius + 0.01) expect(height).toBeCloseTo(0.2, 6);
       else expect(height).toBeCloseTo(0.2 - SKIRT_OPTIONS.drop, 6);
     }
     // Every face points up.
@@ -128,7 +128,7 @@ describe('the ground skirt', () => {
     for (let vertex = 0; vertex < skirt.position.length / 3; vertex += 1) {
       const x = skirt.position[vertex * 3] ?? 0;
       const z = skirt.position[vertex * 3 + 2] ?? 0;
-      if (Math.hypot(x, z) <= SKIRT_OPTIONS.radius + 1e-3) continue;
+      if (Math.hypot(x, z) <= SKIRT_OPTIONS.radius + 0.01) continue;
       outer += 1;
       const onCircle = (x * SKIRT_OPTIONS.radius) / far;
       expect(skirt.position[vertex * 3 + 1]).toBeCloseTo(
@@ -137,6 +137,39 @@ describe('the ground skirt', () => {
       );
     }
     expect(outer).toBeGreaterThan(0);
+  });
+
+  it('turns the step from a sunken rim up to the terrain toward the location', () => {
+    // Bridge Creek's rim lies 0.18 m under the terrain's edge: the skirt rises from the rim to
+    // the arc in a near vertical step. A face of it turned outward is culled from inside, and
+    // the sky showed under the terrain's edge through it (the dashed line along the seam).
+    const skirt = buildGroundSkirt(coarseDisc(1.5, 75, -0.18), SKIRT_OPTIONS, () => 0);
+    if (skirt === undefined) throw new Error('The disc has a rim.');
+    const { position, index } = skirt;
+    const at = (vertex: number, axis: number): number => position[vertex * 3 + axis] ?? 0;
+    let steps = 0;
+    for (let corner = 0; corner + 2 < index.length; corner += 3) {
+      const [a, b, c] = [index[corner] ?? 0, index[corner + 1] ?? 0, index[corner + 2] ?? 0];
+      const ys = [at(a, 1), at(b, 1), at(c, 1)];
+      // Only the step: faces from the rim's height up to the arc's, inside the outer ring.
+      const radii = [a, b, c].map((vertex) => Math.hypot(at(vertex, 0), at(vertex, 2)));
+      if (Math.max(...radii) > SKIRT_OPTIONS.radius + 0.01) continue;
+      if (Math.min(...ys) > -0.17 || Math.max(...ys) < -0.01) continue;
+      steps += 1;
+      const e1 = [0, 1, 2].map((axis) => at(b, axis) - at(a, axis));
+      const e2 = [0, 1, 2].map((axis) => at(c, axis) - at(a, axis));
+      const [e1x = 0, e1y = 0, e1z = 0] = e1;
+      const [e2x = 0, e2y = 0, e2z = 0] = e2;
+      const normal = [e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x];
+      const [nx = 0, ny = 0, nz = 0] = normal;
+      const length = Math.hypot(nx, ny, nz);
+      const middle = [0, 2].map((axis) => (at(a, axis) + at(b, axis) + at(c, axis)) / 3);
+      const [mx = 0, mz = 0] = middle;
+      // Facing in, toward the center, and a little up: drawn from anywhere inside.
+      expect((-(nx * mx) - nz * mz) / (length * Math.hypot(mx, mz))).toBeGreaterThan(0.9);
+      expect(ny / length).toBeGreaterThan(1e-4);
+    }
+    expect(steps).toBeGreaterThan(300);
   });
 
   it('carries the attributes of the rim along each edge', () => {

@@ -62,6 +62,8 @@ const NAMED_MODELS = {
     'sign-weight-limit',
     'sign-narrow-road',
     'sign-direction',
+    // The fast travel posts (ADR 0011, `scenes/world/TravelPosts.tsx`).
+    'travel-post',
     'canoe',
     'camping-tent',
     'campfire',

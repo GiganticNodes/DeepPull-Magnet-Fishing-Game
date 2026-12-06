@@ -84,8 +84,12 @@ export function occupantLevel(distance: number, ahead: number, quality: Quality)
   return distance < OCCUPANT_NEAR_METERS ? 0 : 1;
 }
 
-/** The gap a seated head keeps under the roof, in meters. */
-export const HEAD_CLEARANCE = 0.03;
+/**
+ * The gap a seated head keeps under the roof, in meters: the top of a hat included, so the
+ * angler's brim stays clear of the sedan's roof liner (it was 3 cm, and the brim read as
+ * touching the roof's edge through the side windows).
+ */
+export const HEAD_CLEARANCE = 0.05;
 /** The smallest scale a person is drawn at to fit under a low roof. */
 export const MIN_FIT_SCALE = 0.85;
 
@@ -107,6 +111,24 @@ export function fitScale(crown: number, headroom: number): number {
 export const MAX_HIP_LIFT = 0.3;
 /** A driver's hands hold the rim this far under the shoulders, in meters. */
 export const HANDS_UNDER_SHOULDERS = 0.03;
+
+/**
+ * How far a driver's seat slides forward at most, in meters at scale 1: a short armed driver
+ * sits closer to the wheel, as people do, instead of reaching for it with the hands in the air.
+ */
+export const MAX_SEAT_SLIDE = 0.08;
+/** Shortfalls under this, in meters, leave the seat where it is. */
+export const SEAT_SLIDE_SLACK = 0.005;
+
+/**
+ * How far forward a driver's seat slides for hands that end `shortfall` meters short of the
+ * rim once the arms are stretched (the most of either hand): 0 within the slack, else the
+ * shortfall up to `MAX_SEAT_SLIDE`.
+ */
+export function seatSlide(shortfall: number): number {
+  if (!(shortfall > SEAT_SLIDE_SLACK)) return 0;
+  return Math.min(MAX_SEAT_SLIDE, shortfall);
+}
 
 /** The body of one seated person: what the seat fitting reads of the posed figure. */
 export interface SeatedBody {

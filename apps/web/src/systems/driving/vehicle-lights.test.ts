@@ -198,3 +198,35 @@ describe('lensPair', () => {
     expect(lensPair([], 1)).toHaveLength(0);
   });
 });
+
+describe('lamps that follow the vehicle step (drive-intent.ts)', () => {
+  it('keep the reverse lamps dark while S brakes, and light them once the gearbox reverses', () => {
+    // S at speed: the keys alone would read braking; the step says the gear is still drive.
+    const braking = run(
+      { engine: true, pedals: BACK, speed: 0.5, gear: 'drive', braking: true },
+      DAY,
+      0.5,
+    );
+    expect(braking.levels.brake).toBe(1);
+    expect(braking.levels.reverse).toBe(0);
+    // Without the step's gear the old rule engages reverse under the change speed at once.
+    expect(run({ engine: true, pedals: BACK, speed: 0.5 }, DAY, 0.5).levels.reverse).toBe(1);
+    const reversing = run(
+      { engine: true, pedals: BACK, speed: -2, gear: 'reverse', braking: false },
+      DAY,
+      0.5,
+    );
+    expect(reversing.levels.reverse).toBe(1);
+    expect(reversing.levels.brake).toBe(0);
+  });
+
+  it('go dark with the engine off whatever the step said', () => {
+    const state = run(
+      { engine: false, pedals: BACK, speed: -2, gear: 'reverse', braking: true },
+      DAY,
+    );
+    expect(state.gear).toBe('drive');
+    expect(state.levels.brake).toBe(0);
+    expect(state.levels.reverse).toBe(0);
+  });
+});

@@ -356,6 +356,9 @@ export function createImpostorMaterial(
   // As the glTF models' materials: the occlusion dims the sky's reflection too, else the pictures
   // stand brighter and flatter than their models (bug 52).
   material.occludeSpecular = SPECOCC_AO;
+  // The models shade their inner crown with their own shadows, which a picture never receives:
+  // the baked occlusion dims the sun on it too, else the pictures stood about 11 % brighter.
+  material.occludeDirect = true;
   material.alphaTest = data.alphaCutoff;
   material.cull = CULLFACE_NONE;
   // Turns on the occlusion chunk, which reads the baked occlusion instead of this texel.

@@ -7,10 +7,12 @@ import type { Whereabouts } from '../panels.ts';
 import { SwimHint } from '../hud/SwimHint.tsx';
 import { TutorialGuide } from '../tutorial/TutorialGuide.tsx';
 import { ActionPrompt } from './ActionPrompt.tsx';
+import { FishPrompt } from './FishPrompt.tsx';
 import { Subtitles } from './Subtitles.tsx';
 
 /**
- * The people of the world on screen: the action prompt at what the player faces, the subtitles
+ * The people of the world on screen: the action prompt at what the player faces, the fish
+ * prompt at a lake's shore, the subtitles
  * of everything said, the characters' answers and reactions, the tutorial, and the hint at the
  * closed edge of a place the player has not traveled to, and the hint for a swimmer who tries
  * something that needs dry land. Mount it once on
@@ -25,7 +27,10 @@ export function DialogueLayer({ where }: { readonly where: Whereabouts }) {
       <TutorialGuide />
       <div className="dp-talk">
         <Subtitles />
-        <ActionPrompt />
+        <div className="dp-prompts">
+          <ActionPrompt />
+          <FishPrompt />
+        </div>
       </div>
       <EdgeHint />
       <SwimHint />

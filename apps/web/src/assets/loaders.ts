@@ -11,6 +11,7 @@ import {
   type LocationSlug,
   type ModelSlotId,
 } from './manifest.ts';
+import { markNightLights } from './night-glow.ts';
 
 /**
  * Loads the models of the manifest into the engine (ADR 0010). Only the lazily loaded world
@@ -90,6 +91,8 @@ export function loadModel(app: AppBase, url: string): Promise<LoadedModel | unde
           resolve(undefined);
           return;
         }
+        // A model's night lights (lit windows) follow the night, never the day (`night-glow.ts`).
+        markNightLights(app.graphicsDevice, resource);
         resolve(resource);
       });
     });

@@ -1,5 +1,6 @@
 import type { Entity, RenderComponent } from 'playcanvas';
 
+import { setShadowCasting } from '../engine/scene/shadow-casting.ts';
 import { LevelSwitch } from './model-levels.ts';
 
 /**
@@ -31,9 +32,12 @@ export function shadowLevelFor(shown: number, levels: number, distance: number):
   return coarser < levels ? coarser : -1;
 }
 
-/** Sets `castShadows` on render components, touching only those that change. */
+/**
+ * Sets `castShadows` on render components, touching only those that change. Levels switched
+ * off stay out of the shadow pass (`setShadowCasting`).
+ */
 function setCasting(renders: readonly RenderComponent[], cast: boolean): void {
-  for (const render of renders) if (render.castShadows !== cast) render.castShadows = cast;
+  for (const render of renders) setShadowCasting(render, cast);
 }
 
 /**

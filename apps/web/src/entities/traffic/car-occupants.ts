@@ -197,7 +197,7 @@ export class CarOccupants {
     const seat = seatOf(seats, role);
     const { lift, scale } = seatFit(seats, figure);
     SEAT_MATRIX.setTRS(
-      SEAT_AT.set(seat.x, seat.y + lift, seat.z),
+      SEAT_AT.set(seat.x, seat.y + lift, seat.z + figure.slide * scale),
       Quat.IDENTITY,
       SEAT_SCALE.set(scale, scale, scale),
     );

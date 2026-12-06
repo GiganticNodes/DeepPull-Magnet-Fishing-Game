@@ -2,8 +2,10 @@ import { Button, Row, RowList } from '@deeppull/ui';
 import { useId } from 'react';
 
 import {
+  MAX_FPS_SETTINGS,
   RAIN_DETAILS,
   useSettingsStore,
+  type MaxFpsSetting,
   type RainDetail,
   type ReducedMotionSetting,
 } from '../../state/settings-store.ts';
@@ -27,6 +29,12 @@ const MOTION_LABELS: Readonly<Record<ReducedMotionSetting, string>> = {
 const RAIN_DETAIL_LABELS: Readonly<Record<RainDetail, string>> = {
   full: 'Full',
   reduced: 'Reduced',
+};
+
+const MAX_FPS_LABELS: Readonly<Record<MaxFpsSetting, string>> = {
+  '30': '30',
+  '60': '60',
+  unlimited: 'Unlimited',
 };
 
 /** A row of buttons of which one is chosen. */
@@ -56,9 +64,10 @@ function Choice<T extends string>(props: {
 }
 
 /**
- * The graphics quality (ADR 0003: low, medium, high), reduced motion (PRD 19), and the rain
- * detail (fewer rain streaks and splashes on any quality). The world may render below the
- * chosen quality while frames drop, never above it.
+ * The graphics quality (ADR 0003: low, medium, high), reduced motion (PRD 19), the rain detail
+ * (fewer rain streaks and splashes on any quality), and the most frames a second the world draws
+ * (60 by default, so a fast screen does not spend power on frames the game does not need). The
+ * world may render below the chosen quality while frames drop, never above it.
  */
 export function GraphicsSettings() {
   const titleId = useId();
@@ -68,6 +77,8 @@ export function GraphicsSettings() {
   const setReducedMotion = useSettingsStore((state) => state.setReducedMotion);
   const rainDetail = useSettingsStore((state) => state.rainDetail);
   const setRainDetail = useSettingsStore((state) => state.setRainDetail);
+  const maxFps = useSettingsStore((state) => state.maxFps);
+  const setMaxFps = useSettingsStore((state) => state.setMaxFps);
   return (
     <section className="dp-settings-section" aria-labelledby={titleId}>
       <h3 id={titleId} className="dp-section">
@@ -107,6 +118,18 @@ export function GraphicsSettings() {
               labels={RAIN_DETAIL_LABELS}
               chosen={rainDetail}
               onChoose={setRainDetail}
+            />
+          }
+        />
+        <Row
+          label="Max FPS"
+          action={
+            <Choice
+              label="Max FPS"
+              options={MAX_FPS_SETTINGS}
+              labels={MAX_FPS_LABELS}
+              chosen={maxFps}
+              onChoose={setMaxFps}
             />
           }
         />

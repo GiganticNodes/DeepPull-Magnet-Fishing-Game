@@ -44,7 +44,14 @@ export const useSwimHintStore = create<SwimHintState>((set, get) => ({
 
 /** Shows the hint for what the player tried, unless the same hint is up already. */
 export function noteSwimBlocked(blocked: SwimBlocked, now = performance.now()): void {
-  const text = swimHintText(blocked);
+  noteSwimHint(swimHintText(blocked), now);
+}
+
+/**
+ * Shows a hint of the swim in its own words (the way out of the water, `way-out.ts`), unless
+ * the same hint is up already.
+ */
+export function noteSwimHint(text: string, now = performance.now()): void {
   const current = useSwimHintStore.getState().hint;
   if (current?.text === text && now - current.shownAt < SWIM_HINT_SHOW_MS) return;
   useSwimHintStore.setState({ hint: { text, shownAt: now } });

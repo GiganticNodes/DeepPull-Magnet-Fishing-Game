@@ -1,12 +1,18 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { useWorldStore } from '../../state/world-store.ts';
 import { triggerAction } from '../../systems/input/input.ts';
 import { isDebugVisible, setDebugVisible } from './debug-visibility.ts';
 import { DebugOverlay } from './DebugOverlay.tsx';
 import { FPS_WINDOW_MS, createFrameMeter } from './frame-meter.ts';
 import { FPS_FLOOR, compactCount, overlayRows } from './overlay-rows.ts';
-import { FRAME_BUDGET, worldCounters, type WorldCounters } from './world-counters.ts';
+import {
+  FRAME_BUDGET,
+  FRAME_BUDGETS,
+  worldCounters,
+  type WorldCounters,
+} from './world-counters.ts';
 
 function counters(values: Partial<WorldCounters> = {}): WorldCounters {
   return {
@@ -77,6 +83,46 @@ describe('overlay rows', () => {
     expect(overlayRows(counters({ fps: 0 }), FPS_FLOOR.desktop)[0]?.over).toBe(false);
   });
 
+  it('measure draw calls and triangles against the budget of the rendered preset', () => {
+    // ADR 0007 point 5: medium keeps PRD 19, high may use 500 calls and 1.5M triangles.
+    expect(FRAME_BUDGET).toEqual(FRAME_BUDGETS.medium);
+    expect(FRAME_BUDGETS.low).toEqual(FRAME_BUDGETS.medium);
+    const busy = counters({ drawCalls: 364, triangles: 905_000 });
+    const flagged = (budget = FRAME_BUDGET) =>
+      overlayRows(busy, FPS_FLOOR.desktop, null, budget)
+        .filter((row) => row.over)
+        .map((row) => row.key);
+    expect(flagged()).toEqual(['drawCalls', 'triangles']);
+    expect(flagged(FRAME_BUDGETS.high)).toEqual([]);
+    const high = overlayRows(busy, FPS_FLOOR.desktop, null, FRAME_BUDGETS.high);
+    expect(high.map((row) => row.budget)).toEqual([undefined, '500', '1.5M', undefined, undefined]);
+    expect(
+      overlayRows(
+        counters({ triangles: 1_500_001 }),
+        FPS_FLOOR.desktop,
+        null,
+        FRAME_BUDGETS.high,
+      ).find((row) => row.key === 'triangles')?.over,
+    ).toBe(true);
+  });
+
+  it('show the frame rate cap and measure against it', () => {
+    const fps = (value: number, floor: number, cap: number | null) =>
+      overlayRows(counters({ fps: value }), floor, cap)[0];
+    // Held at the cap of 60: the meter reads a little either side, nothing is flagged.
+    expect(fps(58, FPS_FLOOR.desktop, 60)).toMatchObject({
+      value: '58',
+      budget: 'max 60',
+      over: false,
+    });
+    expect(fps(45, FPS_FLOOR.desktop, 60)?.over).toBe(true);
+    // A cap of 30 is the player's choice: 30 is on target, 20 is slow.
+    expect(fps(30, FPS_FLOOR.desktop, 30)).toMatchObject({ budget: 'max 30', over: false });
+    expect(fps(20, FPS_FLOOR.desktop, 30)?.over).toBe(true);
+    // Unlimited: no cap shown, the floor as before.
+    expect(fps(59, FPS_FLOOR.desktop, null)).toMatchObject({ budget: undefined, over: true });
+  });
+
   it('show the render resolution and flag it when the adaptation lowered it', () => {
     const row = (values: Partial<WorldCounters>) =>
       overlayRows(counters(values), FPS_FLOOR.desktop).find((entry) => entry.key === 'pixelRatio');
@@ -117,6 +163,7 @@ describe('frame meter', () => {
 
 describe('DebugOverlay', () => {
   it('shows and hides with the debug key, and renders nothing while hidden', () => {
+    useWorldStore.setState({ quality: 'medium' });
     const { container } = render(<DebugOverlay />);
     expect(container.innerHTML).toBe('');
     Object.assign(worldCounters, counters({ drawCalls: 340 }));
@@ -127,6 +174,13 @@ describe('DebugOverlay', () => {
     const calls = screen.getByText('Calls').closest('div');
     expect(calls?.className).toContain('dp-debug__row--over');
     expect(calls?.textContent).toBe('Calls340 / 300');
+    // On high the same frame is within its budget.
+    act(() => {
+      useWorldStore.setState({ quality: 'high' });
+    });
+    const high = screen.getByText('Calls').closest('div');
+    expect(high?.className).not.toContain('dp-debug__row--over');
+    expect(high?.textContent).toBe('Calls340 / 500');
     act(() => {
       triggerAction('debug');
     });

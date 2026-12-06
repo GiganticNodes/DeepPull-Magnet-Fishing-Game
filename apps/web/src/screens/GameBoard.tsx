@@ -11,11 +11,13 @@ import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
 import { fishingBusy, useFishingStore } from '../systems/fishing/fishing-store.ts';
 import { useInputCapture } from '../systems/input/input.ts';
+import { useStandingArea } from '../systems/interaction/standing-area.ts';
 import { locationOf } from '../systems/travel.ts';
 import { focusOf } from '../systems/world-sync.ts';
 import { NoticeBoard } from './board/NoticeBoard.tsx';
 import { TouchControls } from './controls/TouchControls.tsx';
 import { CreditsScreen } from './credits/CreditsScreen.tsx';
+import { FastTravelOverlay } from './fast-travel/FastTravelOverlay.tsx';
 import { DialogueLayer } from './dialogue/DialogueLayer.tsx';
 import { Dock } from './dock/Dock.tsx';
 import { FishingDirector } from './fishing/FishingDirector.tsx';
@@ -77,7 +79,9 @@ export function GameBoard() {
   const onRoadInWorld = useWorldStore((store) => store.area === 'road');
   const traveling = remaining > 0 || onRoadInWorld;
   const onTheRoad = traveling && !ended;
-  const where = { location, onTheRoad, ended };
+  // Fishing is offered at the lake itself only, wherever the chain puts the player.
+  const standing = useStandingArea();
+  const where = { location, onTheRoad, ended, standing };
   const panels = availablePanels(where);
   const open = panel !== undefined && panels.includes(panel) ? panel : undefined;
   const shown = useShownPanel(open);
@@ -134,6 +138,8 @@ export function GameBoard() {
       <Speedometer />
       <FishingDirector />
       <FishingHud />
+      {/* Fast travel from the map (ADR 0011): its director and its dark screen. */}
+      <FastTravelOverlay />
       {shown === 'merchant' ? <MerchantScreen {...sheet('merchant')} /> : null}
       {shown === 'workshop' ? <WorkshopScreen {...sheet('workshop')} /> : null}
       {shown === 'stall' ? <MarketStall {...sheet('stall')} /> : null}

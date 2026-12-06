@@ -5,8 +5,8 @@
   "description": "Scripted player for the Deep Pull demo and judge wallets: plays through the same contract functions as any player",
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/cli.ts",
-    "status": "node --env-file-if-exists=.env src/cli.ts --status",
+    "start": "node src/cli.ts",
+    "status": "node src/cli.ts --status",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."

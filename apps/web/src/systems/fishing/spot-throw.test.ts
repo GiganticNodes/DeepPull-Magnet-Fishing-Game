@@ -5,7 +5,6 @@ import {
   CLICK_MS,
   CLICK_SLOP_PX,
   ThrowGate,
-  spotLake,
   spotPressLake,
   trackWorldClick,
   type ClickTarget,
@@ -64,19 +63,16 @@ function setup() {
 }
 
 describe('the throw at a fishing spot', () => {
-  it('reads the lake of a fishing spot id', () => {
-    expect(spotLake('fishing:1')).toBe(1);
-    expect(spotLake('fishing:4')).toBe(4);
-    expect(spotLake('fishing:9')).toBeUndefined();
-    expect(spotLake('character:merchant')).toBeUndefined();
-    expect(spotLake(undefined)).toBeUndefined();
-  });
-
   it('starts fishing only at a spot, while not fishing, with no panel open', () => {
-    const at = { focusedId: 'fishing:2', fishingLake: undefined, panelOpen: false };
+    const at = {
+      shore: { lakeId: 2 as const, atSpot: true },
+      fishingLake: undefined,
+      panelOpen: false,
+    };
     expect(spotPressLake(at)).toBe(2);
-    expect(spotPressLake({ ...at, focusedId: 'vehicle:own' })).toBeUndefined();
-    expect(spotPressLake({ ...at, focusedId: undefined })).toBeUndefined();
+    // Along the rest of the shore Space jumps: the fish key fishes there.
+    expect(spotPressLake({ ...at, shore: { lakeId: 2, atSpot: false } })).toBeUndefined();
+    expect(spotPressLake({ ...at, shore: undefined })).toBeUndefined();
     expect(spotPressLake({ ...at, fishingLake: 2 })).toBeUndefined();
     expect(spotPressLake({ ...at, panelOpen: true })).toBeUndefined();
   });

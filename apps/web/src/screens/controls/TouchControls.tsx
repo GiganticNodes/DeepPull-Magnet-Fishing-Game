@@ -1,8 +1,10 @@
-import { BagIcon, IconButton, MapIcon, createIcon } from '@deeppull/ui';
+import { BagIcon, IconButton, MagnetIcon, MapIcon, createIcon } from '@deeppull/ui';
 import { useEffect, useRef, type PointerEvent } from 'react';
 
+import { useWorldStore } from '../../state/world-store.ts';
 import { useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { setAnalogMove, setHeldFrom, triggerAction } from '../../systems/input/input.ts';
+import { useFishPrompt } from '../dialogue/prompt-key.ts';
 import { readJoystick } from './joystick.ts';
 import { useCoarsePointer } from './use-coarse-pointer.ts';
 import './touch-controls.css';
@@ -19,10 +21,11 @@ const HandIcon = createIcon(
 );
 
 /**
- * The throw button while fishing: hold to wind up the throw, let go to throw (the throw action
- * held from the touch source). Lost releases end the hold too.
+ * The Space button (the throw action held from the touch source): while fishing hold to wind up
+ * the throw and let go to throw; on foot it jumps or climbs out of the water, at the wheel it
+ * holds the brakes (`systems/input/space-key.ts`). Lost releases end the hold too.
  */
-function ThrowButton() {
+function ThrowButton({ label }: { readonly label: string }) {
   const release = (): void => {
     setHeldFrom('touch', 'throw', false);
   };
@@ -40,7 +43,7 @@ function ThrowButton() {
         onPointerCancel={release}
         onLostPointerCapture={release}
       >
-        Throw
+        {label}
       </button>
     </span>
   );
@@ -126,18 +129,39 @@ function Joystick() {
 
 /**
  * The controls of a touch screen (PRD 13.7): the joystick at the bottom left, and interact,
- * inventory, and map at the bottom right, each at least 44px. They show on touch devices only
- * and sit under the sheets, which cover them while a panel is open.
+ * inventory, and map at the bottom right, each at least 44px. At a lake's shore a fish button
+ * joins them, shown exactly while the fish prompt is (bug 90), and does what T does. They show
+ * on touch devices only and sit under the sheets, which cover them while a panel is open.
  */
 export function TouchControls() {
   const touch = useCoarsePointer();
   const fishing = useFishingStore((state) => state.lakeId !== undefined);
+  const driving = useWorldStore((state) => state.mode === 'driving');
+  const fishPrompt = useFishPrompt();
   if (!touch) return null;
   return (
     <>
       <Joystick />
-      <div className="dp-touch-actions" role="group" aria-label="Touch controls">
-        {fishing ? <ThrowButton /> : null}
+      <div
+        className={
+          fishPrompt === undefined ? 'dp-touch-actions' : 'dp-touch-actions dp-touch-actions--fish'
+        }
+        role="group"
+        aria-label="Touch controls"
+      >
+        {fishPrompt === undefined ? null : (
+          <span className="dp-touch-actions__fish">
+            <IconButton
+              label={fishPrompt}
+              icon={<MagnetIcon />}
+              onClick={() => {
+                // The fish key's action: take the magnet out here, or start the trip here.
+                triggerAction('ready');
+              }}
+            />
+          </span>
+        )}
+        <ThrowButton label={fishing ? 'Throw' : driving ? 'Brake' : 'Jump'} />
         <span className="dp-touch-actions__map">
           <IconButton
             label="Map"
@@ -158,10 +182,11 @@ export function TouchControls() {
         </span>
         <span className="dp-touch-actions__interact">
           <IconButton
-            label="Interact"
+            label={fishing ? 'Stop fishing' : 'Interact'}
             icon={<HandIcon />}
             onClick={() => {
-              triggerAction('interact');
+              // While fishing the hand puts the magnet away, as the fish key does.
+              triggerAction(fishing ? 'ready' : 'interact');
             }}
           />
         </span>

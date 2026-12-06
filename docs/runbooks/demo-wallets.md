@@ -42,11 +42,13 @@ Send Sepolia ETH to each address from a faucet or another testnet wallet. Every 
 
 ## 3. Configure the bot
 
+The bot reads the single `.env` at the repository root (git ignored, ADR 0012). If it does not exist yet:
+
 ```powershell
-Copy-Item tools/demo-bot/.env.example tools/demo-bot/.env
+Copy-Item .env.example .env
 ```
 
-Fill in `tools/demo-bot/.env` (git ignored):
+Fill in the demo bot section of the root `.env` (the bot loads only these names):
 
 ```dotenv
 BOT_NETWORK=sepolia
@@ -77,7 +79,7 @@ $env:BOT_PRIVATE_KEYS = '<local test keys>'; $env:BOT_TARGETS = 'rope,heavyTruck
 pnpm --filter @deeppull/demo-bot start --fast-forward
 ```
 
-Variables set in the shell win over `.env`. Never use a judge key on the local node. Accounts 2 and up of the public Hardhat test mnemonic hold test ETH on every local node and are not used by `dev:local` (account 0 deploys, account 1 is the client's test wallet); this prints their keys:
+Variables set in the shell win over the root `.env`. Never use a judge key on the local node. Accounts 2 and up of the public Hardhat test mnemonic hold test ETH on every local node and are not used by `dev:local` (account 0 deploys, account 1 is the client's test wallet); this prints their keys:
 
 ```powershell
 pnpm --filter @deeppull/demo-bot exec node --input-type=module -e "import { toHex } from 'viem'; import { mnemonicToAccount } from 'viem/accounts'; for (const index of [2, 3]) { const account = mnemonicToAccount('test test test test test test test test test test test junk', { addressIndex: index }); console.log(toHex(account.getHdKey().privateKey)); }"

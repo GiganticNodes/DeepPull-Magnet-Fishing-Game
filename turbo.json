@@ -11,6 +11,8 @@
     },
     "@deeppull/web#build": {
       "dependsOn": ["^build", "@deeppull/asset-pipeline#build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env*"],
+      "env": ["VITE_*"],
       "outputs": ["dist/**"]
     },
     "codegen": {

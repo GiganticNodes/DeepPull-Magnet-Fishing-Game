@@ -156,9 +156,13 @@ describe('a trip started at the shore of its lake', () => {
     const other = syncWorld(standingAt(0, 1_000), facts(2, arrival, 1_004), 'chain', undefined, 1);
     expect(other.area).toBe('road');
     expect(other.hereTrip).toBeUndefined();
-    // Town is never a shore.
+    // A trip to Town asked for at a Town counter keeps the player there too.
     const home = syncWorld(standingAt(1, 1_000), facts(0, arrival, 1_004), 'chain', undefined, 0);
-    expect(home.area).toBe('road');
+    expect(home.area).toBe(1);
+    expect(home.hereTrip).toEqual({ to: 0, arrivalTime: arrival });
+    // Without the request a trip home is driven.
+    const driven = syncWorld(standingAt(1, 1_000), facts(0, arrival, 1_004), 'chain', undefined);
+    expect(driven.area).toBe('road');
   });
 });
 

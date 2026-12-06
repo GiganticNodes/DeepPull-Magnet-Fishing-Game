@@ -3,8 +3,8 @@ import {
   coastDeceleration,
   drivePull,
   drivetrainAt,
-  governor,
   resistance,
+  reversePull,
   steerLimit,
   type Drivetrain,
 } from './powertrain.ts';
@@ -35,8 +35,6 @@ export const DIRECTION_CHANGE_SPEED = 0.8;
 /** A vehicle slower than this with nothing pressed is held by its brakes. */
 export const HOLD_SPEED = 0.5;
 const HOLD_DECELERATION = 4;
-/** Reverse has a short gear: less force than the forward launch. */
-const REVERSE_FORCE_SHARE = 0.6;
 /**
  * Past this share of the top speed (a long descent), the brakes step in whatever is pressed:
  * a vehicle gains speed downhill, but never so much that a bend throws it off the road.
@@ -58,7 +56,8 @@ function perWheel(spec: VehicleSpec, force: number): number {
   return force / (spec.axles.length * 2);
 }
 
-function brakeImpulse(spec: VehicleSpec, deceleration: number, step: number): number {
+/** The braking impulse of each wheel for one step that gives a deceleration, m/s². */
+export function brakeImpulse(spec: VehicleSpec, deceleration: number, step: number): number {
   return perWheel(spec, deceleration * spec.mass * step);
 }
 
@@ -104,12 +103,10 @@ export function driveCommand(
         steering,
       };
     }
-    const pull =
-      -throttle *
-      spec.mass *
-      spec.acceleration *
-      REVERSE_FORCE_SHARE *
-      governor(speed, spec.reverseSpeed * drivetrain.topShare);
+    // The short reverse gear, held by the tires on the ground and faded toward its free revs;
+    // the drag and the rough ground slow it.
+    // Backing up a hill (nose down) is a climb for the reverse gear.
+    const pull = -throttle * reversePull(spec, speed, drivetrain.traction, -drivetrain.slope);
     // Backward: the pull drives back, the drag pushes forward against it.
     const force = -pull + (speed < 0 ? resistance(spec, speed, drivetrain) : 0);
     return { engineForce: perWheel(spec, force), brake: 0, steering };
@@ -117,6 +114,20 @@ export function driveCommand(
   const deceleration =
     Math.abs(speed) < HOLD_SPEED ? HOLD_DECELERATION : coastDeceleration(spec, speed, drivetrain);
   return { engineForce: 0, brake: brakeImpulse(spec, deceleration, step), steering };
+}
+
+/**
+ * The command with the brakes held on (Space at the wheel, `systems/input/space-key.ts`): no
+ * engine force, and every wheel braking at least as hard as the full pedal (`spec.braking`),
+ * whatever the movement keys ask. The steering stays the driver's.
+ */
+export function withBrakesHeld(
+  spec: VehicleSpec,
+  command: DriveCommand,
+  step: number,
+): DriveCommand {
+  const brake = Math.max(command.brake, brakeImpulse(spec, spec.braking, step));
+  return { engineForce: 0, brake, steering: command.steering };
 }
 
 /** Turns the wheels from `current` toward `target` at the vehicle's steering rate. */

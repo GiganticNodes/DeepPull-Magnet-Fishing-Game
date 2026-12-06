@@ -5,10 +5,13 @@ import {
   actionOfKey,
   handleKeyDown,
   handleKeyUp,
+  holdInput,
   isHeld,
+  isInputHeld,
   isTypingTarget,
   movesFocus,
   onAction,
+  onHeldPress,
   readMove,
   releaseAll,
   setAnalogMove,
@@ -94,6 +97,37 @@ describe('input', () => {
     stop();
     handleKeyDown(key('KeyE'), DEFAULT_BINDINGS);
     expect(interact).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds every input while a hold is on, from every device, until each hold ends', () => {
+    const interact = vi.fn();
+    const press = vi.fn();
+    const stopInteract = onAction('interact', interact);
+    const stopJump = onHeldPress('throw', press);
+    handleKeyDown(key('KeyW'), DEFAULT_BINDINGS);
+    const first = holdInput();
+    const second = holdInput();
+    expect(isInputHeld()).toBe(true);
+    // What was held lets go, and nothing new gets through.
+    expect(readMove()).toEqual({ x: 0, y: 0 });
+    handleKeyDown(key('KeyD'), DEFAULT_BINDINGS);
+    handleKeyDown(key('KeyE'), DEFAULT_BINDINGS);
+    setAnalogMove({ x: 1, y: 1 });
+    setHeldFrom('gamepad', 'throw', true);
+    triggerAction('interact');
+    expect(readMove()).toEqual({ x: 0, y: 0 });
+    expect(isHeld('throw')).toBe(false);
+    expect(interact).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+    first();
+    expect(isInputHeld()).toBe(true);
+    second();
+    expect(isInputHeld()).toBe(false);
+    setHeldFrom('gamepad', 'throw', false);
+    triggerAction('interact');
+    expect(interact).toHaveBeenCalledTimes(1);
+    stopInteract();
+    stopJump();
   });
 
   it('ignores keys typed into a form control and keys with a modifier', () => {

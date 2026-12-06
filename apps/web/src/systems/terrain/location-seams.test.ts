@@ -114,7 +114,7 @@ describe('the edge between a location skirt and the region terrain', () => {
         const y = position[vertex * 3 + 1] ?? 0;
         const z = position[vertex * 3 + 2] ?? 0;
         // The outer ring, past the circle: it sinks from the arc on the circle, `drop` above it.
-        if (Math.hypot(x, z) <= SKIRT_OPTIONS.radius + 1e-3) continue;
+        if (Math.hypot(x, z) <= SKIRT_OPTIONS.radius + 0.01) continue;
         const scale = SKIRT_OPTIONS.radius / far;
         // The ground plane turns with the frame: its (x, z) is the frame point (-x, z).
         const edge = frameToWorld(frame, -x * scale, z * scale);

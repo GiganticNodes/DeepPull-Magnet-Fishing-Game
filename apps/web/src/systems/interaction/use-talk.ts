@@ -18,6 +18,8 @@ import { useTutorialStore } from '../tutorial/tutorial-store.ts';
 import { useConversationStore } from './conversation.ts';
 import { counterAccess } from './counter-access.ts';
 import { useSubtitleStore } from './subtitles.ts';
+import { townTripStartedLine } from './town-trip.ts';
+import { useTownTrip } from './use-town-trip.ts';
 import {
   EMPTY_TALK_MEMORY,
   bestTierSold,
@@ -33,8 +35,10 @@ const CLAIM_ACTION = 'claimMission';
 /**
  * Answers the talk requests of the characters: the counter opens, and the character says its
  * line. A counter that does not work where the chain puts the player (another place, a trip
- * under way, the season over) stays shut, and the HUD says why (`counter-access.ts`). The
- * angler repeats the open tutorial step, or gives the next tip. Mount it once.
+ * under way, the season over) stays shut, and the HUD says why (`counter-access.ts`); while the
+ * chain has the player at another place, the press starts the trip to Town right there
+ * (`use-town-trip.ts`). The angler repeats the open tutorial step, or gives the next tip. Mount
+ * it once.
  */
 export function useTalkRequests(where: Whereabouts): void {
   const { location, onTheRoad, ended } = where;
@@ -44,13 +48,24 @@ export function useTalkRequests(where: Whereabouts): void {
   const openPanel = usePlayerStore((state) => state.openPanel);
   const memory = useRef(EMPTY_TALK_MEMORY);
   const answered = useRef(0);
+  const townTrip = useTownTrip();
+  const startTownTrip = townTrip.start;
+  const tripRef = useRef(townTrip.offer);
+  tripRef.current = townTrip.offer;
 
   useEffect(() => {
     if (request === undefined || request.serial === answered.current) return;
     answered.current = request.serial;
     const access = counterAccess(request.id, { location, onTheRoad, ended });
+    const trip = tripRef.current;
     if (access.kind === 'open') openPanel(access.panel);
-    else if (access.kind === 'closed') showPlaceHint(0, access.hint, performance.now());
+    else if (access.kind === 'closed' && access.reason === 'away' && trip.kind === 'trip') {
+      // One press makes the trip official: the counters open once it arrives.
+      startTownTrip(request.id);
+      showPlaceHint(0, townTripStartedLine(trip.seconds), performance.now());
+    } else if (access.kind === 'closed' && access.reason === 'away' && trip.kind === 'blocked') {
+      startTownTrip(request.id);
+    } else if (access.kind === 'closed') showPlaceHint(0, access.hint, performance.now());
     if (request.id === 'angler' && useTutorialStore.getState().replay() !== undefined) return;
     const line = openingLine(
       request.id,
@@ -63,7 +78,7 @@ export function useTalkRequests(where: Whereabouts): void {
     );
     memory.current = line.memory;
     useSubtitleStore.getState().say([{ speaker: request.id, text: line.text, hold: false }], 'now');
-  }, [request, profile, now, openPanel, location, onTheRoad, ended]);
+  }, [request, profile, now, openPanel, location, onTheRoad, ended, startTownTrip]);
 }
 
 function say(speaker: CharacterId, text: string): void {

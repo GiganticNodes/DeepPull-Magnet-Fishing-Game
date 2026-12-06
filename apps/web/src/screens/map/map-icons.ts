@@ -24,6 +24,8 @@ export const POI_ICON_PATHS: Readonly<Record<PoiKind, string>> = {
   landing: 'M6.5 21V4M6.5 4.5h11l-2.5 4 2.5 4h-11',
   // A fish hook.
   fishing: 'M14.5 3.5v10a4.5 4.5 0 0 1-9 0V11l3 2.5M14.5 3.5 12 6',
+  // A roofed board on a post: a travel post.
+  post: 'M4 9 12 4l8 5M6.5 9.5h11v6h-11zM12 15.5V21M9 21h6',
 };
 
 /** The parked vehicle. */

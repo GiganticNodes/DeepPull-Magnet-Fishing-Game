@@ -19,6 +19,7 @@ export {
 } from './host/engine-context.ts';
 export { CameraStack } from './host/camera-stack.ts';
 export { FrameLoop, type FrameCallback } from './host/frame-loop.ts';
+export { FrameLimiter, limitFrames } from './host/frame-limiter.ts';
 export {
   PerformanceSampler,
   type PerformanceEvent,
@@ -83,6 +84,13 @@ export {
 } from './physics/colliders.tsx';
 export { drawBody, rememberPose, syncedBody, type SyncedBody } from './physics/body-sync.ts';
 export { forgetBody, liveColliders, setBodyEnabled } from './physics/live-collider.ts';
+export {
+  addContactFilter,
+  keepsContact,
+  stepHooks,
+  type ContactPairFilter,
+  type StepHooks,
+} from './physics/contact-filter.ts';
 
 // Scene: entities with three style transforms, shared meshes, and the look of the scene.
 export { Group, MeshEntity, type GroupProps, type MeshEntityProps } from './scene/Group.tsx';
@@ -101,6 +109,7 @@ export {
   type TransformProps,
 } from './scene/transform.ts';
 export { aimLight, useClearColor, useFog, type LinearFog } from './scene/scene-look.ts';
+export { setShadowCasting } from './scene/shadow-casting.ts';
 export { createEnvironmentAtlas, releaseEnvironment, useEnvironment } from './scene/environment.ts';
 export {
   DEFAULT_TEXEL_BUDGET,

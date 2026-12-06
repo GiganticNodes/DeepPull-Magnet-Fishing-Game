@@ -175,6 +175,13 @@ export function buildGroundSkirt(
     const start = Math.atan2(az, ax);
     const sweep = wrapAngle(Math.atan2(bz, bx) - start);
     const steps = Math.max(1, Math.ceil((Math.abs(sweep) * options.radius) / options.arcStep));
+    // The arc's corners stand just outside the circle (0.9 mm at 1 m steps), so its straight
+    // edges touch the circle instead of cutting inside it. With the corners on the circle, the
+    // arc stood straight over the rim's corners wherever the rim lies lower than the terrain's
+    // edge (Bridge Creek's, by 0.18 m): the step from rim to arc was an exactly vertical wall,
+    // which "facing up" could not turn, so half its faces faced out and were culled, and a
+    // grazing view across the seam saw the sky under the terrain's edge as a dashed bright line.
+    const reach = options.radius / Math.cos(Math.abs(sweep) / steps / 2);
     const first = vertex(ax, ay, az, a, b, 0);
     const last = vertex(bx, by, bz, a, b, 1);
     const arc: number[] = [];
@@ -185,8 +192,8 @@ export function buildGroundSkirt(
       const rimHeight = ay + (by - ay) * t;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
-      const x = cos * options.radius;
-      const z = sin * options.radius;
+      const x = cos * reach;
+      const z = sin * reach;
       const height = arcHeight === undefined ? rimHeight : arcHeight(x, z, rimHeight);
       arc.push(vertex(x, height, z, a, b, t));
       const far = options.radius + options.outset;

@@ -54,6 +54,7 @@ import {
 } from '../../systems/player/water-state.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { poseRunLean } from '../../systems/player/run-lean.ts';
+import { jumpClip, playerJump } from '../../systems/player/jump.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { playerHands } from './hand-anchor.ts';
 import { PlayerAnimator } from './player-animator.ts';
@@ -64,6 +65,8 @@ import { setWet, wetMaterialsOf } from './wet-look.ts';
 const SPEED_DAMPING = 12;
 /** How fast the vest arm angle follows a change of clip, so the arms never jump. */
 const ARM_DAMPING = 8;
+/** The jump, the fall, and the landing blend in fast: the body leaves and meets the ground quickly. */
+const AIR_FADE_SECONDS = 0.08;
 
 /** The figure and what it wears cast shadows, and receive none, as the three meshes did. */
 const SHADOWS = { castShadows: true, receiveShadows: false } as const;
@@ -291,9 +294,20 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     // Standing up out of the vehicle, the figure starts from the driver figure's last pose for a
     // frame and blends from it into its own clip (`figureHandoff`).
     const handoff = direction === undefined ? takeFigureHandoff() : undefined;
+    // On foot in the air: the jump, the fall, and the landing (`systems/player/jump.ts`), only
+    // with the model's own clips (without them the gait goes on).
+    const jumping =
+      direction === undefined && water === undefined && (clip === 'walk' || clip === 'idle')
+        ? jumpClip(playerJump, motion.walking)
+        : undefined;
+    const air = jumping !== undefined && animator.has(jumping.clip) ? jumping : undefined;
     if (handoff !== undefined) {
       animator.play(handoff.clip, 0);
       animator.seek(handoff.clip, handoff.time);
+    } else if (air !== undefined) {
+      animator.play(air.clip, AIR_FADE_SECONDS);
+      if (air.time >= 0) animator.seek(air.clip, air.time);
+      else animator.setTimeScale(air.clip, 1);
     } else {
       animator.play(water?.clip ?? clip, direction?.fade ?? CROSS_FADE_SECONDS);
     }

@@ -1,6 +1,18 @@
 import { carWheelbase, rearAxle, type TrafficCarSpec } from './car-models.ts';
 import { MAX_STEER, moveCar, wrapAngle } from './car-motion.ts';
+import { WAIT_SETBACK_METERS, turnSteer } from './junction-turns.ts';
 import { kTurnStep, startKTurn, type KTurn } from './k-turn.ts';
+import {
+  beginRejoin,
+  createRejoin,
+  createTrack,
+  findTrack,
+  pickOpenLink,
+  rejoinStep,
+  rerouteHeld,
+  wayFree,
+  type Rejoin,
+} from './rejoin.ts';
 import {
   BACK_OFF_METERS,
   CLOSE_START_METERS,
@@ -61,7 +73,8 @@ export function createObstacle(): Obstacle {
   return { x: 0, z: 0, radius: 0, speed: 0, kind: 'car', owner: -1, group: -1 };
 }
 
-export type CarMode = 'drive' | 'turn' | 'crash';
+/** `rejoin`: getting back onto its path after a knock or out of a shut junction (`rejoin.ts`). */
+export type CarMode = 'drive' | 'turn' | 'rejoin' | 'crash';
 
 /** Path samples ahead of a car: this many, this far apart. */
 export const PATH_SAMPLES = 24;
@@ -124,6 +137,8 @@ export interface CarState {
   backOff: number;
   /** The turn in legs at the end of a lane. */
   readonly turn: KTurn;
+  /** The legs back onto its path (`rejoin.ts`). */
+  readonly rejoin: Rejoin;
   /** Path samples of this frame: points ahead along the lane, with the shift. */
   readonly pathX: Float64Array;
   readonly pathZ: Float64Array;
@@ -172,6 +187,7 @@ export function createCar(index: number, spec: TrafficCarSpec): CarState {
       bound: 0,
       target: -1,
     },
+    rejoin: createRejoin(),
     pathX: new Float64Array(PATH_SAMPLES),
     pathZ: new Float64Array(PATH_SAMPLES),
   };
@@ -252,9 +268,13 @@ const PASS_SPEED = 3;
 /** A car held this long by something that does not move turns around, in seconds. */
 export const GIVE_UP_SECONDS = 40;
 
+/** A knocked car waits this long before it drives on, in seconds. */
+export const RESUME_HOLD_SECONDS = 2.5;
+
 // Scratch values: cars step one at a time.
 const POINT = createEdgePoint();
 const PROJECTION = createProjection();
+const TRACK = createTrack();
 
 function approach(value: number, target: number, rate: number): number {
   if (value < target) return Math.min(target, value + rate);
@@ -462,7 +482,7 @@ function oncomingClear(car: CarState, world: TrafficWorld, from: number, to: num
   const edge = edgeOf(world.network, car.edge);
   for (const other of world.cars) {
     if (other === car || !other.active) continue;
-    if (other.edge !== edge.opposite && other.mode !== 'turn') continue;
+    if (other.edge !== edge.opposite && other.mode !== 'turn' && other.mode !== 'rejoin') continue;
     projectOnEdge(edge, other.x, other.z, PROJECTION);
     if (PROJECTION.s + other.spec.halfLength > from && PROJECTION.s - other.spec.halfLength < to) {
       if (Math.abs(PROJECTION.lateral) < 6) return false;
@@ -641,13 +661,19 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
 
   // The stop line of the junction: stop, wait a moment, go when the way is free.
   if (edge.end === 'junction' && !car.granted) {
-    const toLine = edge.length - car.s - spec.halfLength - 0.3;
+    // Set back from where the links begin, clear of the turns into this road (`junction-turns.ts`).
+    const toLine = edge.length - car.s - spec.halfLength - WAIT_SETBACK_METERS;
     target = Math.min(target, stopSpeed(toLine, COMFORT_BRAKE));
     if (toLine < AT_LINE_METERS && Math.abs(car.speed) < 0.3) {
       if (car.arrivedAt < 0) car.arrivedAt = time;
-      // The road it meant to take jammed meanwhile: take another.
-      if (car.next >= 0 && leadsIntoJam(world, car.next)) {
-        car.next = pickNext(world, edge, world.random());
+      // The road it meant to take jammed meanwhile, or something stands in its way across (the
+      // player's vehicle parked in the exit): take another, or wait at the line.
+      const nextLink = car.next >= 0 ? network.edges[car.next] : undefined;
+      if (
+        nextLink !== undefined &&
+        (leadsIntoJam(world, car.next) || !wayFree(car, world, nextLink, 0))
+      ) {
+        car.next = pickOpenLink(car, world, edge, world.random());
       }
       if (
         time - car.arrivedAt >= STOP_HOLD_SECONDS &&
@@ -704,7 +730,9 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
     // A car turning around in front gets room to swing back; one pulling out to pass leaves
     // room behind it to see what it passes and pull out too.
     const ahead = obstacle.owner >= 0 ? world.cars[obstacle.owner] : undefined;
-    const roomy = ahead !== undefined && (ahead.mode === 'turn' || ahead.avoidTarget !== 0);
+    const roomy =
+      ahead !== undefined &&
+      (ahead.mode === 'turn' || ahead.mode === 'rejoin' || ahead.avoidTarget !== 0);
     const room = hit.distance - (roomy ? TURN_KEEP_METERS : STOP_GAPS[obstacle.kind]);
     const limit = stopSpeed(room, COMFORT_BRAKE);
     if (limit < target) {
@@ -725,6 +753,8 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
       events.honk = true;
     }
     if (car.avoidTarget === 0) tryPass(car, world, edge, hit);
+    // Shut in the junction by something standing in its way: another way across, or back out.
+    if (rerouteHeld(car, world, obstacle)) return;
     // A wait that does not end: two cars that block each other, one backs off.
     if (shouldBackOff(car, world)) {
       car.backOff = BACK_OFF_METERS;
@@ -772,8 +802,11 @@ function drive(car: CarState, world: TrafficWorld, dt: number, events: CarEvents
   car.speed = Math.max(0, car.speed);
   car.braking = car.speed < before - 0.5 * dt || (car.speed < 0.2 && target < 0.2);
 
-  // Steering: a point ahead on the path, farther at speed.
-  pursue(car, steerX, steerZ, dt);
+  // Steering: through the junction the rear axle follows the turn's own curve (`junction-turns.ts`);
+  // elsewhere a point ahead on the path, farther at speed.
+  const turnWheels = car.avoidTarget === 0 ? turnSteer(car, edge) : Number.NaN;
+  if (Number.isNaN(turnWheels)) pursue(car, steerX, steerZ, dt);
+  else car.steer = approach(car.steer, turnWheels, STEER_RATE * dt);
   moveCar(car, dt);
 
   // Where the car is now along its edge, and on to the next one past the end.
@@ -797,53 +830,39 @@ export function stepCar(car: CarState, world: TrafficWorld, dt: number, events: 
     return;
   }
   if (car.mode === 'turn') kTurnStep(car, world, dt);
+  else if (car.mode === 'rejoin') rejoinStep(car, world, dt, junctionFree);
   else drive(car, world, dt, events);
   trackStuck(car, dt);
 }
 
 /**
- * After a crash the car drives on when it stands upright near a lane that runs its way: it is
- * put on that lane and waits a moment. Returns false when no lane is near (it stays a wreck).
+ * After a crash the car drives on when it stands upright near a lane or a junction link: it is
+ * put on the nearest one that runs its way (`findTrack`), waits a moment, and steers back onto it,
+ * backing and turning in a few legs when it was knocked across (`rejoin.ts`). On a link it holds
+ * the junction until it is across. Returns false when nothing is near (it stays a wreck).
  */
 export function resumeDriving(car: CarState, network: TrafficNetwork, upright: number): boolean {
-  if (upright < 0.85) return false;
-  let best = -1;
-  let bestS = 0;
-  let bestSegment = 0;
-  let bestDistance = 4;
-  for (const edge of network.edges) {
-    if (edge.kind !== 'lane') continue;
-    projectOnEdge(edge, car.x, car.z, PROJECTION);
-    if (PROJECTION.s < 0 || PROJECTION.s > edge.length) continue;
-    const distance = Math.abs(PROJECTION.lateral);
-    if (distance >= bestDistance) continue;
-    pointOnEdge(edge, PROJECTION.s, POINT, PROJECTION.segment);
-    if (Math.abs(wrapAngle(POINT.heading - car.heading)) > Math.PI / 3) continue;
-    best = edge.id;
-    car.lateral = PROJECTION.lateral;
-    bestS = PROJECTION.s;
-    bestSegment = PROJECTION.segment;
-    bestDistance = distance;
-  }
-  if (best < 0) return false;
+  if (upright < 0.85 || !findTrack(car, network, TRACK)) return false;
   car.mode = 'drive';
-  car.edge = best;
-  car.s = bestS;
-  car.segment = bestSegment;
+  car.edge = TRACK.edge;
+  car.s = TRACK.s;
+  car.segment = TRACK.segment;
+  car.lateral = TRACK.lateral;
   car.next = -1;
   car.speed = 0;
   car.steer = 0;
   car.avoid = 0;
   car.avoidTarget = 0;
   car.arrivedAt = -1;
-  car.granted = false;
+  car.granted = edgeOf(network, TRACK.edge).kind === 'link';
   car.zoneClaim = -1;
   car.blockedFor = 0;
   car.blocker = undefined;
   car.waitOn = -1;
   car.stuckFor = 0;
   car.backOff = 0;
-  car.hold = 2.5;
+  // A moment to collect itself; less when it has to manoeuvre anyway.
+  car.hold = beginRejoin(car, TRACK.error) ? RESUME_HOLD_SECONDS / 2 : RESUME_HOLD_SECONDS;
   return true;
 }
 

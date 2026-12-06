@@ -23,7 +23,7 @@ Everything that was true under ADR 0003 still is: no React state in frame callba
 | `<color attach="background" args={[c]} />`                           | `useClearColor(c)`                                                                                                                                                                      |
 | `<fog attach="fog" args={[c, near, far]} />`                         | `useFog({ color, near, far })`                                                                                                                                                          |
 
-Frame callbacks run from the lowest priority up. Physics steps at `PHYSICS_PRIORITY` (-50), so default callbacks (0) see this frame's bodies, as they did in React Three Fiber. The callback always calls the latest closure, so it may read props without memoization.
+`<EngineCanvas maxFps={60}>` caps the frames a second the host draws (`host/frame-limiter.ts`, null for every refresh): on a faster screen whole refreshes are skipped before PlayCanvas's `tick`, so a frame callback's `delta` covers the skipped time and nothing speeds up or slows down. Frame callbacks run from the lowest priority up. Physics steps at `PHYSICS_PRIORITY` (-50), so default callbacks (0) see this frame's bodies, as they did in React Three Fiber. The callback always calls the latest closure, so it may read props without memoization.
 
 The host's own fallback camera renders until a `PerspectiveCamera makeDefault` mounts; the latest claim renders and an unmounted one hands the view back. A camera entity hangs under the scene root.
 

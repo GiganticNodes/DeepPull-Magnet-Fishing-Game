@@ -40,6 +40,8 @@ export const NAMED_SLOT_ASSETS: Readonly<Record<string, string>> = {
   // reference sheet (no PRD 15.3 sheet was generated for these two slots).
   'C-205': 'tree-palm',
   'C-206': 'sign-direction',
+  // The fast travel posts (ADR 0011), built with the kit without a reference sheet.
+  'C-208': 'travel-post',
   // Town (group 3).
   'A-022': 'scrap-shop',
   'A-023': 'workshop-garage',

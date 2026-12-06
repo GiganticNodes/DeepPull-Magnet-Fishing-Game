@@ -321,6 +321,7 @@ The client sends `travel` when the player sets off; the 3D drive at normal speed
 - Fuel is public. A full Quarry round trip (5 km) costs 50, 150, or 400 coins by vehicle, a few percent of what the trip earns. In the reference simulation a full progression spends about 2,500 coins on fuel.
 - **Towing**: if the tank cannot cover the way back to Town, `towToTown()` brings the vehicle home at twice the minimum travel time and charges the tow fee from the encrypted balance (saturating at zero).
 - **No dead end**: the starter car needs no fuel and casting costs no coins, so a player with an empty wallet can always fish again.
+- **Travel posts** (ADR 0011): seven posts stand in the world (Town square, one on each lake's road, and two road hubs). Walking up to one marks it ("Mark this spot"); marks are kept in the browser per wallet and season, are not confidential, and show on the map and the minimap. "Travel here" on the map moves the player and the vehicle to a marked post behind a dark screen. When the post belongs to another chain location, it sends the normal `travel` transaction above (same fuel, permit, and vehicle rules) and waits until `arrivalTime` ("Travelling... N s"); the client never sets the location. It is refused while fishing, swimming, getting in or out, during a pending transaction or a trip, and while the vehicle moves.
 
 ### 8.4 Casting and outcome resolution
 
@@ -1101,9 +1102,9 @@ No positions are synced and no confidential value is ever shown for another play
 
 ### 13.7 Input and devices
 
-- Desktop: WASD or arrows to drive and to walk on foot, Shift held while walking to run, mouse to aim casts, E to interact, Tab for inventory, M for the map. Every key can be remapped in Settings.
+- Desktop: WASD or arrows to drive and to walk on foot, Shift held while walking to run, mouse to aim casts, E to interact, T to fish (at any shore of a lake: take out the magnet, or put it away), Tab for inventory, M for the map. Every key can be remapped in Settings.
 - Mobile: virtual joystick, tap to aim, large touch targets.
-- Gamepad: supported for driving and casting; on foot the left stick walks and pressing it in while walking runs.
+- Gamepad (standard mapping): supported for driving, walking, and fishing. The left stick or the d-pad walks and steers, pressing the stick in while walking runs, the triggers drive and brake. A interacts, B closes (and puts the magnet away), X opens the inventory, Y the map, View the journal. The left bumper fishes wherever the T prompt shows (the prompt then shows LB); while fishing it changes the magnet, and the right bumper is held to wind up and let go to throw (on foot it jumps). The action prompt and the fish prompt show the pad's buttons (A, LB) after the player last used a pad.
 
 ---
 

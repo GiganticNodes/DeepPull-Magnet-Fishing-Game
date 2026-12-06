@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { PerformanceMonitor } from '../engine/host/PerformanceMonitor.tsx';
 import { useEngine, useFrame } from '../engine/host/engine-context.ts';
-import { useSettingsStore } from '../state/settings-store.ts';
+import { useMaxFps, useSettingsStore } from '../state/settings-store.ts';
 import { useWorldStore } from '../state/world-store.ts';
 import { AdaptiveQuality, adaptiveBounds, type Verdict } from '../systems/adaptive-quality.ts';
 import type { RenderBudget } from '../systems/quality.ts';
@@ -20,7 +20,9 @@ const FIT_PRIORITY = -1_900;
  * the screen; when they recover, the budget comes back in the reverse order, never above the
  * player's setting. `AdaptiveQuality` holds the hysteresis, so a short hitch while turning or
  * running changes nothing. Every frame the canvas takes the pixel ratio of the budget on the
- * screen it is on now, so a window moved to another screen or a browser zoom stays sharp.
+ * screen it is on now, so a window moved to another screen or a browser zoom stays sharp. Under a
+ * frame rate cap (Settings, Graphics) the cap is the target: 60 fps on a 144 Hz screen capped at
+ * 60 is on target, not a decline (`adaptiveBounds`); a new cap starts a fresh measurement.
  */
 export function AdaptiveBudget() {
   const engine = useEngine();
@@ -31,6 +33,13 @@ export function AdaptiveBudget() {
         quality: useWorldStore.getState().quality,
       }),
     [],
+  );
+  const maxFps = useMaxFps();
+  const bounds = useMemo(
+    () =>
+      (refreshRate: number): readonly [number, number] =>
+        adaptiveBounds(refreshRate, maxFps),
+    [maxFps],
   );
 
   const apply = (next: RenderBudget | undefined): void => {
@@ -55,7 +64,7 @@ export function AdaptiveBudget() {
 
   return (
     <PerformanceMonitor
-      bounds={adaptiveBounds}
+      bounds={bounds}
       onDecline={() => {
         onVerdict('decline');
       }}
