@@ -1,8 +1,11 @@
 import { LAKE_IDS, type LakeId } from '@deeppull/game-data';
 
-import { distanceToOutline, lotAccessZones, type AccessZone } from '../placement/access.ts';
+import { linearColor } from '../../engine/math/color.ts';
+import { LOT_PAVING_COLORS } from '../../scenes/world/roadside-paving.ts';
+import { distanceToOutline, pavingOutline } from '../placement/access.ts';
+import type { GroundSpot } from '../placement/footing.ts';
 import { roadJunctions, type Junction } from '../placement/junctions.ts';
-import { roadsideLots } from '../placement/roadside-lots.ts';
+import { roadsideLots, type LotPaving } from '../placement/roadside-lots.ts';
 import { WAIT_SETBACK_METERS } from '../traffic/junction-turns.ts';
 import { STOP_LINE_METERS } from '../traffic/traffic-network.ts';
 import { forwardOf, pointAlong, roadLength, roadOf, type Place } from '../world-layout.ts';
@@ -19,6 +22,7 @@ import {
   type RoadPaint,
   type RoadPaintPlan,
   type RoadSpan,
+  type ShoulderSpan,
 } from './road-mesh.ts';
 import { roadSurfaceHeight } from './road-surface.ts';
 
@@ -27,9 +31,10 @@ import { roadSurfaceHeight } from './road-surface.ts';
  * as real roads are. An edge line runs along each side of the carriageway and stops where the
  * road meets another: at a junction it leaves the edge where the corner's curve begins and turns
  * around the corner on that curve to the edge of the next road, so no line crosses the mouth of
- * a road or the crossing, and the shoulders of a road inside the crossing are asphalt. Beside a
- * driveway, a forecourt, or a farmyard that opens onto the road, the line breaks over the opening.
- * The center line starts at the stop bar of each road's lane into a junction (where the cars
+ * a road or the crossing, and the shoulders of a road inside the crossing are asphalt. Nowhere
+ * else does an edge line break: a driveway, a footpath, a forecourt, or a farmyard meets the road
+ * over an unbroken line, as on a rural road, and only the gravel shoulder gives way to its surface
+ * between the line and the lot. The center line starts at the stop bar of each road's lane into a junction (where the cars
  * wait, `traffic-network.ts`), solid on the approach, dashed beyond. The ribbon (`road-mesh.ts`)
  * draws the plan; the corners are their own small pieces (`buildCornerMesh`). Pure and
  * deterministic.
@@ -50,16 +55,24 @@ export const STOP_BAR_FROM_METERS =
   STOP_LINE_METERS + WAIT_SETBACK_METERS - STOP_BAR_CLEARANCE_METERS - STOP_BAR_METERS;
 /** The center line is solid from the stop bar to this far from the junction, then dashed. */
 const SOLID_APPROACH_TO_METERS = 18;
-/** Ways in of these kinds open the road's edge: vehicles cross the line there. */
-const OPENING_KINDS: ReadonlySet<AccessZone['kind']> = new Set([
-  'driveway',
-  'forecourt',
-  'farmyard',
-]);
-/** A way in this close to the road's edge or its shoulder breaks the edge line there. */
-export const OPENING_REACH_METERS = 0.3;
-/** The edge is probed for openings this often along the road, in meters. */
-const OPENING_STEP_METERS = 0.25;
+/** The surface each kind of way in is drawn in (`roadside-paving.ts`), as linear colors. */
+export const WAY_COLORS: Readonly<Record<LotPaving['kind'], Rgb>> = {
+  driveway: linearColor(LOT_PAVING_COLORS.driveway),
+  path: linearColor(LOT_PAVING_COLORS.path),
+  forecourt: linearColor(LOT_PAVING_COLORS.forecourt),
+  farmyard: linearColor(LOT_PAVING_COLORS.farmyard),
+};
+/** Where two ways overlap, the upper layer shows (`ground-layers.ts`): the paving over the ways. */
+const WAY_LAYER: Readonly<Record<LotPaving['kind'], number>> = {
+  driveway: 0,
+  path: 0,
+  farmyard: 0,
+  forecourt: 1,
+};
+/** The shoulder is probed for ways in this often along the road, in meters. */
+const WAY_STEP_METERS = 0.25;
+/** Each end of a way across the shoulder is found to within this, in meters. */
+const WAY_END_METERS = 0.002;
 /** Paint shorter than this between two breaks is left off, in meters. */
 export const MIN_PAINT_METERS = 1.5;
 /** A corner piece lies this far over the ribbons under it, in meters. */
@@ -324,99 +337,131 @@ export function paintBetween(from: number, to: number, breaks: readonly RoadSpan
   return painted.filter((span) => span.to - span.from >= MIN_PAINT_METERS);
 }
 
-/** The ways in that open a road's edge, bucketed on a grid for the probes along the roads. */
-interface OpeningGrid {
+/** A lot's way in that may cross a road's shoulder: its surface and the ground it covers. */
+export interface RoadWay {
+  readonly kind: LotPaving['kind'];
+  readonly outline: readonly GroundSpot[];
+}
+
+/** The ways in of the roadside lots: driveways, footpaths, forecourts, and farmyards. */
+export function roadWays(): readonly RoadWay[] {
+  return roadsideLots().flatMap((lot) =>
+    lot.paving.map((paving) => ({ kind: paving.kind, outline: pavingOutline(paving) })),
+  );
+}
+
+/** The ways in, bucketed on a grid for the probes along the roads. */
+interface WayGrid {
   readonly cell: number;
-  readonly cells: ReadonlyMap<string, readonly AccessZone[]>;
+  readonly cells: ReadonlyMap<string, readonly RoadWay[]>;
 }
 
 const GRID_CELL_METERS = 16;
 
-function openingGrid(zones: readonly AccessZone[]): OpeningGrid {
-  const cells = new Map<string, AccessZone[]>();
-  const reach = OPENING_REACH_METERS;
-  for (const zone of zones) {
-    const xs = zone.outline.map((point) => point.x);
-    const zs = zone.outline.map((point) => point.z);
-    const minI = Math.floor((Math.min(...xs) - reach) / GRID_CELL_METERS);
-    const maxI = Math.floor((Math.max(...xs) + reach) / GRID_CELL_METERS);
-    const minJ = Math.floor((Math.min(...zs) - reach) / GRID_CELL_METERS);
-    const maxJ = Math.floor((Math.max(...zs) + reach) / GRID_CELL_METERS);
+function wayGrid(ways: readonly RoadWay[]): WayGrid {
+  const cells = new Map<string, RoadWay[]>();
+  for (const way of ways) {
+    const xs = way.outline.map((point) => point.x);
+    const zs = way.outline.map((point) => point.z);
+    const minI = Math.floor(Math.min(...xs) / GRID_CELL_METERS);
+    const maxI = Math.floor(Math.max(...xs) / GRID_CELL_METERS);
+    const minJ = Math.floor(Math.min(...zs) / GRID_CELL_METERS);
+    const maxJ = Math.floor(Math.max(...zs) / GRID_CELL_METERS);
     for (let i = minI; i <= maxI; i += 1) {
       for (let j = minJ; j <= maxJ; j += 1) {
         const key = `${i},${j}`;
         const list = cells.get(key);
-        if (list === undefined) cells.set(key, [zone]);
-        else list.push(zone);
+        if (list === undefined) cells.set(key, [way]);
+        else list.push(way);
       }
     }
   }
   return { cell: GRID_CELL_METERS, cells };
 }
 
-function opensAt(grid: OpeningGrid, point: Place): boolean {
+/** The way drawn on top at a point (the paving over the ways), or undefined off every way. */
+function wayAt(grid: WayGrid, point: Place): RoadWay | undefined {
   const list = grid.cells.get(
     `${Math.floor(point.x / grid.cell)},${Math.floor(point.z / grid.cell)}`,
   );
-  if (list === undefined) return false;
-  return list.some(
-    (zone) => distanceToOutline(zone.outline, point.x, point.z) <= OPENING_REACH_METERS,
-  );
-}
-
-/** The ways in of the roadside lots that open onto a road: driveways, forecourts, farmyards. */
-export function roadOpenings(): readonly AccessZone[] {
-  return roadsideLots()
-    .flatMap(lotAccessZones)
-    .filter((zone) => OPENING_KINDS.has(zone.kind));
+  let top: RoadWay | undefined;
+  for (const way of list ?? []) {
+    if (distanceToOutline(way.outline, point.x, point.z) > 0) continue;
+    if (top === undefined || WAY_LAYER[way.kind] > WAY_LAYER[top.kind]) top = way;
+  }
+  return top;
 }
 
 /**
- * The stretches of each side of a road where a way in opens its edge: wherever one comes within
- * `OPENING_REACH_METERS` of the edge, the middle, or the outer edge of the shoulder.
+ * Where the ways in cross each shoulder of a road, read along the middle of the shoulder: each
+ * stretch in the surface of the way on top there. The ends are found to `WAY_END_METERS`.
  */
-export function openingBreaks(
+export function wayMouths(
   lakeId: LakeId,
-  zones: readonly AccessZone[] = roadOpenings(),
-): Record<Side, RoadSpan[]> {
-  const grid = openingGrid(zones);
+  ways: readonly RoadWay[] = roadWays(),
+): Record<Side, ShoulderSpan[]> {
+  const grid = wayGrid(ways);
   const length = roadLength(lakeId);
-  const breaks: Record<Side, RoadSpan[]> = { left: [], right: [] };
   const shoulder = ROAD_SHOULDERS.asphalt;
-  for (let meters = 0; meters <= length; meters += OPENING_STEP_METERS) {
-    const pose = pointAlong(lakeId, meters);
-    const right = rightOf(forwardOf(pose.heading));
-    const half = roadWidthAt(lakeId, meters) / 2;
-    for (const [side, sign] of [
-      ['left', -1],
-      ['right', 1],
-    ] as const) {
-      const open = [half, half + shoulder / 2, half + shoulder].some((offset) =>
-        opensAt(grid, {
-          x: pose.x + right.x * sign * offset,
-          z: pose.z + right.z * sign * offset,
-        }),
-      );
-      if (open) {
-        breaks[side].push({
-          from: meters - OPENING_STEP_METERS / 2,
-          to: meters + OPENING_STEP_METERS / 2,
-        });
+  const mouths: Record<Side, ShoulderSpan[]> = { left: [], right: [] };
+  for (const [side, sign] of [
+    ['left', -1],
+    ['right', 1],
+  ] as const) {
+    const probe = (meters: number) => {
+      const pose = pointAlong(lakeId, meters);
+      const right = rightOf(forwardOf(pose.heading));
+      const offset = sign * (roadWidthAt(lakeId, meters) / 2 + shoulder / 2);
+      return wayAt(grid, { x: pose.x + right.x * offset, z: pose.z + right.z * offset });
+    };
+    // Where the way under the probe changes between two road meters.
+    const change = (from: number, to: number, before: RoadWay | undefined) => {
+      let low = from;
+      let high = to;
+      while (high - low > WAY_END_METERS) {
+        const middle = (low + high) / 2;
+        if (probe(middle) === before) low = middle;
+        else high = middle;
       }
+      return (low + high) / 2;
+    };
+    let current = probe(0);
+    let start = 0;
+    let previous = 0;
+    for (
+      let meters = Math.min(length, WAY_STEP_METERS);
+      ;
+      meters = Math.min(length, meters + WAY_STEP_METERS)
+    ) {
+      const way = probe(meters);
+      if (way !== current) {
+        const at = change(previous, meters, current);
+        if (current !== undefined) {
+          mouths[side].push({ from: start, to: at, color: WAY_COLORS[current.kind] });
+        }
+        current = way;
+        start = at;
+      }
+      previous = meters;
+      if (meters >= length) break;
+    }
+    if (current !== undefined) {
+      mouths[side].push({ from: start, to: length, color: WAY_COLORS[current.kind] });
     }
   }
-  return { left: mergeSpans(breaks.left), right: mergeSpans(breaks.right) };
+  return mouths;
 }
 
-/** The paint of one road from the junctions and the openings beside it. */
+/** The paint of one road from the junctions and the ways in beside it. */
 export function roadPaintOf(
   lakeId: LakeId,
   corners: readonly JunctionCorner[] = junctionCorners(),
   junctions: readonly Junction[] = roadJunctions(),
-  zones: readonly AccessZone[] = roadOpenings(),
+  ways: readonly RoadWay[] = roadWays(),
 ): RoadPaint {
   const length = roadLength(lakeId);
-  const lineBreaks: Record<Side, RoadSpan[]> = openingBreaks(lakeId, zones);
+  // The edge lines break only where a junction's corner curve takes over.
+  const lineBreaks: Record<Side, RoadSpan[]> = { left: [], right: [] };
   const paved: Record<Side, RoadSpan[]> = { left: [], right: [] };
   for (const corner of corners) {
     for (const road of corner.roads) {
@@ -448,6 +493,7 @@ export function roadPaintOf(
       left: paintBetween(0, length, lineBreaks.left),
       right: paintBetween(0, length, lineBreaks.right),
     },
+    shoulder: wayMouths(lakeId, ways),
     paved: { left: mergeSpans(paved.left), right: mergeSpans(paved.right) },
     center: mergeSpans([...dashes, ...solid]),
     stop: { left: mergeSpans(stop.left), right: mergeSpans(stop.right) },

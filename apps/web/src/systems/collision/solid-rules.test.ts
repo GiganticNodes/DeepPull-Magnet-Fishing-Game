@@ -83,18 +83,21 @@ describe('solid rules', () => {
     expect(shape.top).toBe(6);
   });
 
-  it('measure a sign by the box of its post and face', () => {
+  it('measure a sign by its post, not the face or the arms over the ground (bug 96)', () => {
     const sign = joinGeometry(
       cylinderGeometry(0, 0, 0.05, 0, 2.2),
-      boxGeometry([-0.45, 1.6, -0.03], [0.45, 2.2, 0.03]),
+      boxGeometry([-0.45, 1.3, -0.03], [0.45, 2.2, 0.03]),
     );
-    const shape = solidOf(rule('sign-weight-limit'), sign);
-    expect(shape?.kind).toBe('box');
-    if (shape?.kind !== 'box') return;
-    expect(shape.minX).toBeCloseTo(-0.45, 5);
-    expect(shape.maxX).toBeCloseTo(0.45, 5);
-    expect(shape.bottom).toBeCloseTo(0, 5);
-    expect(shape.top).toBeCloseTo(2.2, 5);
+    for (const id of ['sign-weight-limit', 'sign-narrow-road', 'sign-direction'] as const) {
+      const shape = solidOf(rule(id), sign);
+      expect(shape?.kind, id).toBe('cylinder');
+      if (shape?.kind !== 'cylinder') return;
+      expect(Math.hypot(shape.x, shape.z), id).toBeLessThan(0.02);
+      expect(shape.radius, id).toBeLessThanOrEqual(0.2);
+      expect(shape.bottom, id).toBeCloseTo(0, 5);
+      expect(shape.top, id).toBeCloseTo(2.2, 5);
+    }
+    expect(LOCATION_ASSET_SOLIDS.get('A-020')).toBe(SLOT_SOLIDS['sign-weight-limit']);
   });
 
   it('give nothing for a model without triangles in the band', () => {

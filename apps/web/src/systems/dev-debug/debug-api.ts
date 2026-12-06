@@ -33,6 +33,14 @@ import {
   type CameraPlacement,
   type PinChange,
 } from './commands.ts';
+import {
+  collidersNear,
+  devPhysics,
+  vehicleContacts,
+  type ColliderEntry,
+  type LoggedContact,
+  type VehicleContact,
+} from './collider-probe.ts';
 import { useDevCamera } from './dev-camera.ts';
 import { drawBreakdown, type DrawBreakdown } from './draw-probe.ts';
 import { lightingReport, type LightingReport } from './lighting-probe.ts';
@@ -150,6 +158,14 @@ export interface DebugApi {
   readonly aliases: () => Record<string, string>;
   readonly lighting: () => LightingReport;
   readonly draws: (depth?: number, top?: number) => Promise<DrawBreakdown>;
+  readonly colliders: (
+    radius?: number,
+    at?: { readonly x: number; readonly z: number },
+    options?: { readonly ground?: boolean },
+  ) => readonly ColliderEntry[] | string;
+  readonly contacts: () => readonly VehicleContact[] | string;
+  readonly showColliders: (on?: boolean, radius?: number) => string;
+  readonly contactLog: (on?: boolean) => readonly LoggedContact[];
 }
 
 type Holder = Record<string, unknown>;
@@ -524,6 +540,9 @@ export function createDebugApi(
       '  f3({settleMs, hide}) await: the debug overlay numbers; status(); flags({lampsOff, blockDriverDoor, rawWalk})',
       '  lighting(): the preset, the enabled lights, the clustered lighting settings, the sky light levels',
       '  draws(depth = 2, top = 40) await: the draw calls and triangles of the next frame by node path, shadows apart',
+      '  colliders(radius = 15, {x, z}?, {ground}?): the Rapier colliders around the player or the vehicle, nearest first',
+      '  contacts(): what the vehicle touches now; contactLog(on?): the non-ground contacts while driving (returns the log, on/off clears it)',
+      '  showColliders(on = true, radius = 15): the collider debug draw (magenta lines) around the player or the vehicle',
       '  aliases: ' +
         Object.entries(ALIASES)
           .map(([key, name]) => `${key} = window.${name}`)
@@ -531,6 +550,54 @@ export function createDebugApi(
     ].join('\n');
 
   const aliases = () => ({ ...ALIASES });
+
+  /** Where the physics commands look: the vehicle while the player drives, else the player. */
+  const probeCenter = () =>
+    useWorldStore.getState().mode === 'driving' && vehicleTelemetry.present
+      ? { x: vehicleTelemetry.x, y: vehicleTelemetry.y, z: vehicleTelemetry.z }
+      : { x: playerState.x, y: playerState.y, z: playerState.z };
+
+  const vehicleAt = () =>
+    vehicleTelemetry.present
+      ? { x: vehicleTelemetry.x, y: vehicleTelemetry.y, z: vehicleTelemetry.z }
+      : undefined;
+
+  const colliders = (
+    radius = 15,
+    at?: { readonly x: number; readonly z: number },
+    options?: { readonly ground?: boolean },
+  ) => {
+    const physics = devPhysics.current;
+    if (physics === undefined) return 'no physics world';
+    const center = at === undefined ? probeCenter() : { x: at.x, y: probeCenter().y, z: at.z };
+    const vehicle = vehicleAt();
+    return collidersNear(physics.world, center, radius, {
+      skipGround: options?.ground !== true,
+      ...(vehicle === undefined ? {} : { vehicle }),
+    });
+  };
+
+  const contacts = () => {
+    const physics = devPhysics.current;
+    const vehicle = vehicleAt();
+    if (physics === undefined) return 'no physics world';
+    if (vehicle === undefined) return 'no vehicle in the world';
+    return vehicleContacts(physics.world, vehicle);
+  };
+
+  const showColliders = (on = true, radius = 15) => {
+    devPhysics.drawRadius = on ? Math.max(1, radius) : 0;
+    return on ? `colliders drawn within ${String(radius)} m` : 'collider draw off';
+  };
+
+  const contactLog = (on?: boolean) => {
+    const log = [...devPhysics.log];
+    if (on !== undefined) {
+      devPhysics.logging = on;
+      devPhysics.log.length = 0;
+    }
+    return log;
+  };
 
   return {
     help,
@@ -559,7 +626,13 @@ export function createDebugApi(
     aliases,
     lighting: () => lightingReport(app),
     draws: (depth, top) => drawBreakdown(app, depth, top),
+    colliders,
+    contacts,
+    showColliders,
+    contactLog,
     dispose: () => {
+      devPhysics.drawRadius = 0;
+      devPhysics.logging = false;
       vehicleClass.restore();
       useDevCamera.getState().setView({ kind: 'preset', preset: 'game' });
     },

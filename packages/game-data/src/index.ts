@@ -18,4 +18,5 @@ export * from './tools.ts';
 export * from './types.ts';
 export * from './validate.ts';
 export * from './vehicles.ts';
+export * from './voice-lines.ts';
 export * from './world.ts';

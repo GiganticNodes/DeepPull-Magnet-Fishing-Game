@@ -1,6 +1,6 @@
 # Sound effects and voices with ElevenLabs
 
-This runbook covers the audio that Deep Pull generates with ElevenLabs: sound effects (PRD section 16) through the Sound Effects API, and the characters' spoken lines through text to speech. It holds the full inventory of what the game needs. Nothing has been generated yet: no audio file exists in the repository, and `AVAILABLE_SOUNDS` in `apps/web/src/assets/manifest.ts` is empty, so every slot plays silence.
+This runbook covers the audio that Deep Pull generates with ElevenLabs: sound effects (PRD section 16) through the Sound Effects API, and the characters' spoken lines through text to speech. The inventory of what the game needs lives in data: sound effects, barks, and ambience in `tools/asset-pipeline/src/elevenlabs/sfx-inventory.ts` (prompts, lengths, loops, variations), spoken lines in `packages/game-data/src/voice-lines.ts` (`VOICE_LINES`, built from the dialogue), voices in `tools/asset-pipeline/src/elevenlabs/voice-cast.ts`. The tables of sections 3.2 and 5 mirror them for reading. Nothing has been generated yet (section 4.1): no audio file exists, and `AVAILABLE_SOUNDS` in `apps/web/src/assets/manifest.ts` is empty, so every slot plays silence.
 
 ## 1. The API key
 
@@ -17,11 +17,11 @@ The same file holds `FFMPEG_PATH`, `BLENDER_PATH`, and `TOKTX_PATH` (and the set
 - **Sound effects**: ElevenLabs Sound Effects on the paid plan is allowed. Use the API's loop option for continuous sounds. Frequent sounds get 3 or 4 variations, picked at random at runtime (`pickVariation` in `apps/web/src/systems/audio/slots.ts`).
 - **Music**: CC0 only (FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0). Eleven Music is not used unless the account is on the Pro plan or higher. The seven music slots in section 6 are not generated with ElevenLabs.
 - **Where files go**: raw ElevenLabs output goes to `assets-src/audio/sfx/` (ambience loops to `assets-src/audio/ambience/`, voice lines to `assets-src/audio/voice/`, downloaded music to `assets-src/audio/music/`). Raw files are never shipped directly.
-- **Processing**: the asset pipeline converts every file to MP3 at 44.1 kHz and normalizes it with FFmpeg `loudnorm`: SFX true peaks at or below -1 dBTP, music around -16 LUFS integrated. Ambience and voice have no target in CLAUDE.md yet; proposal: ambience around -20 LUFS integrated (under the SFX), voice around -16 LUFS with peaks at or below -1 dBTP. Confirm before the first batch.
-- **Output**: the pipeline writes to `apps/web/public/assets/audio/<sfx|ambience|music>/`, named by slot: `<id>.mp3`, or `<id>-1.mp3` to `<id>-N.mp3` for a slot with variations (`SOUND_SLOTS` in `manifest.ts`). Then the slot id is added to `AVAILABLE_SOUNDS`.
+- **Processing**: the asset pipeline converts every file to MP3 at 44.1 kHz and normalizes it with FFmpeg `loudnorm`: SFX are peak normalized (true peaks at -1.5 dBTP, under the -1 dBTP ceiling, so a quiet tick stays quieter than a crash), ambience around -20 LUFS integrated (under the SFX), voice lines and barks around -16 LUFS, music around -16 LUFS; every file keeps its true peak at or below -1 dBTP after MP3 encoding (`src/elevenlabs/process.ts` measures the encoded file and lowers the gain if it overshoots). One-shots are trimmed of leading and trailing silence; loops are left whole so they loop as the API made them.
+- **Output**: the pipeline writes to `apps/web/public/assets/audio/<sfx|ambience|voice|music>/`, named by slot: `<id>.mp3`, or `<id>-1.mp3` to `<id>-N.mp3` for a slot with variations (`SOUND_SLOTS` in `manifest.ts`), and lists the complete ids in `apps/web/src/assets/available-sounds.generated.json`.
 - **Credits**: every generated file gets a line in `CREDITS.md` (source ElevenLabs, generation date, plan, product: Sound Effects or text to speech) and its license notes go to `assets-src/licenses/elevenlabs.md`.
 - **Privacy rule** (CLAUDE.md section 9): a sound may follow only public state or the player's own decrypted result. `systems/audio/cues.ts` already keeps to it; new triggers must too.
-- **Prompt style**: PRD 16.1 gives "bright, clean, slightly cartoony, game ready" as an example descriptor, while ADR 0007 sets grounded realism for the whole game. Proposal, to confirm with the developer: end every SFX prompt with the same suffix, `Realistic, clean, close-miked, dry, no music, no speech, game ready.` (drop `no speech` for the barks). Musical stingers (the six tier jingles and fanfares) keep a short, warm, acoustic character.
+- **Prompt style** (confirmed by the developer, 2026-12-06): every SFX prompt ends with `Realistic, clean, close-miked, dry, no music, no speech, game ready.`; the barks drop `no speech`; the musical stingers (the six tier jingles, the plaque and mission fanfares, the set and badge chimes) end with `Short, warm, acoustic, clean, dry, no speech, game ready.` (`STYLE_SUFFIX` in `sfx-inventory.ts`).
 
 ## 3. Character voices
 
@@ -30,16 +30,16 @@ The developer decided (2026-12-05) that characters are voiced in two parts:
 1. **Barks**: short non-verbal sounds (a hum, a "hm?", a chuckle, a whistle, a small greeting sound) from the Sound Effects API, played when the player walks up to a character. They are the `bark-*` rows of the inventory.
 2. **Spoken lines**: every subtitle line of `packages/game-data/src/dialogue.ts` is spoken in full through ElevenLabs text to speech, with one consistent voice per character (the same voice id for all of that character's lines).
 
-Open points for the developer before any voice ships:
+The developer confirmed (2026-12-06) realistic voices and a separate voice channel. Open points before any voice ships:
 
-- **Terms**: check the ElevenLabs terms of your plan for text to speech output used in a game that is published, redistributed, and stored in a public repository. This runbook states no license facts about text to speech; read them from ElevenLabs' official terms for your plan and record the result in `assets-src/licenses/elevenlabs.md`. Voices from the Voice Library can carry their own conditions: check the voice you pick.
+- **Terms**: commercial rights come only with a paid plan (section 4.1 and `assets-src/licenses/elevenlabs.md`). Only premade voices are used; the generator refuses any voice of another category, and never clones one.
 - **ADR and PRD**: PRD section 16 lists only SFX and music sources, and CLAUDE.md section 10 asks for an ADR for anything that is not CC0 beyond what is already specified. Spoken lines need an ADR (`docs/adr/0011-...`) and a PRD 16 update before they ship.
-- **Volume channel**: Settings has music, SFX, and ambience volumes (PRD section 14). Voice either plays on the SFX channel or gets a fourth `voice` channel (a PRD change). Undecided.
+- **Volume channel**: a fourth `voice` channel with its own Settings slider (developer decision, 2026-12-06; a PRD section 14 change made with the wiring).
 - **Wiring**: no voice playback exists in the client yet. The subtitle code needs to play the line's file when it shows the line.
 
 ### 3.1 Cast
 
-The seven characters of `apps/web/src/entities/characters/roster.ts` (PRD 5.4). Suggested voice descriptions, to match each character's model when picking a voice:
+The seven characters of `apps/web/src/entities/characters/roster.ts` (PRD 5.4). The voice descriptions guided the pick of one ElevenLabs premade voice each (`VOICE_CAST` in `voice-cast.ts`, genders from the character models): Merchant Callum, Mechanic Matilda, Fuel attendant Will, Curator George, Street vendor Laura, Kid Jessica (the premade set has no child voice: the nearest young, bright voice, a little faster; a Voice Library child voice can replace it), Angler Bill.
 
 | Character      | Where                   | Suggested voice                                                                                                                      |
 | -------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -53,7 +53,7 @@ The seven characters of `apps/web/src/entities/characters/roster.ts` (PRD 5.4). 
 
 ### 3.2 Lines to voice
 
-Every line of `DIALOGUE` and `TUTORIAL_SCRIPT` in `packages/game-data/src/dialogue.ts`, with the values the code fills in (zone names, the 15 minute cooldown). **71 lines** in all: Merchant 12, Mechanic 12, Fuel attendant 6, Curator 7, Street vendor 4, Kid 10, Angler 8, and the tutorial 12 (Angler 10, Mechanic 1, Curator 1). By voice: Angler 18, Merchant 12, Mechanic 13, Kid 10, Curator 8, Fuel attendant 6, Street vendor 4. The generation script must read the lines from `@deeppull/game-data`, not from this table, and regenerate a line whose text changed.
+Every line of `DIALOGUE` and `TUTORIAL_SCRIPT` in `packages/game-data/src/dialogue.ts`, with the values the code fills in (zone names, the 15 minute cooldown). **71 lines** in all: Merchant 12, Mechanic 12, Fuel attendant 6, Curator 7, Street vendor 4, Kid 10, Angler 8, and the tutorial 12 (Angler 10, Mechanic 1, Curator 1). By voice: Angler 18, Merchant 12, Mechanic 13, Kid 10, Curator 8, Fuel attendant 6, Street vendor 4. The generator reads them from `VOICE_LINES` of `@deeppull/game-data`, not from this table, and regenerates a line whose text, voice, or settings changed.
 
 | ID                        | Character      | When                        | Text                                                                |
 | ------------------------- | -------------- | --------------------------- | ------------------------------------------------------------------- |
@@ -129,17 +129,30 @@ Every line of `DIALOGUE` and `TUTORIAL_SCRIPT` in `packages/game-data/src/dialog
 | `vo-tut-upgrade-1`        | Mechanic       | Tutorial step 9, upgrade    | Magnet level 2 lifts heavier finds. Come see me in the workshop.    |
 | `vo-tut-museum-1`         | Curator        | Tutorial step 10, museum    | Bring me your best find. Registered pieces go on the wall.          |
 
-## 4. Planned generation script (not built yet)
+## 4. Generation script
 
-Building it is a separate task. The design:
+Built in `tools/asset-pipeline/src/elevenlabs/` (`api.ts` client on Node `fetch`, `plan.ts`, `manifest.ts` jobs and report, `process.ts` FFmpeg, `run.ts`, `cli.ts`; tests in `test/elevenlabs.test.ts`). From the repository root:
 
-- **Where**: a new `audio` command in `tools/asset-pipeline` (`pnpm --filter @deeppull/asset-pipeline audio`), with `--only <id,...>`, `--force`, and `--dry-run` like the `icons` command.
-- **Inventory as data**: the sound inventory of section 5 moves into a typed module (prompt, seconds, loop, variations, channel per slot id), and a test checks that its ids match `NAMED_SOUNDS` in `apps/web/src/assets/manifest.ts` one to one. Voice lines come straight from `DIALOGUE` and `TUTORIAL_SCRIPT` of `@deeppull/game-data`, with the voice id per character in the same module.
-- **Calls**: it reads `ELEVENLABS_API_KEY` from the root `.env` (already loaded by `src/env.ts`), calls the Sound Effects API for SFX and ambience (prompt plus the style suffix, duration, loop flag, one request per variation) and the text to speech API for voice lines. Check the current ElevenLabs API reference for endpoint names, parameters, duration limits, and output formats when building it; do not copy them from memory. It never logs the key or the request headers, and it stops on the first authentication or quota error.
-- **Raw output**: writes each result to `assets-src/audio/<sfx|ambience|voice>/<id>[-n].<ext>` and a report (`tools/asset-pipeline/audio-report.json`) with the prompt or text, a hash of it, the settings, and the date, so an unchanged entry is never paid for twice and a changed prompt or line is regenerated.
-- **Normalize**: runs FFmpeg (`FFMPEG_PATH`) to MP3 at 44.1 kHz with `loudnorm` to the targets of section 2, trims leading silence of one-shots, and writes `apps/web/public/assets/audio/<channel>/`.
-- **Finish**: lists the ids whose files are all present so they can be added to `AVAILABLE_SOUNDS`, and prints the `CREDITS.md` lines to add.
+```powershell
+pnpm --filter @deeppull/asset-pipeline audio:plan                       # plan tier, credit balance, commercial use
+pnpm --filter @deeppull/asset-pipeline sfx:generate -- --dry-run        # plan and credit estimate, calls nothing
+pnpm --filter @deeppull/asset-pipeline sfx:generate                     # sound effects, barks, ambience
+pnpm --filter @deeppull/asset-pipeline voice:generate                   # the 71 spoken lines
+pnpm --filter @deeppull/asset-pipeline audio:build                      # FFmpeg into apps/web/public/assets/audio/
+```
+
+Every command takes `--only <ids>` (slot ids, file names such as `splash-2`, or voice line ids), `--force`, and `--dry-run`.
+
+- **Plan check first**: before any paid request the generator reads `GET /v1/user/subscription` and stops (exit code 2) when the plan does not license commercial use (Free, or pay as you go on the free tier) or when the estimate of the batch exceeds the remaining credits. It prints only the tier, the balance, and the commercial flag.
+- **Costs** (ElevenLabs docs, read 2026-12-06): Sound Effects 40 credits per second of requested duration (capabilities page; the API takes 0.5 to 30 s, so shorter targets are requested at 0.5 s and trimmed), text to speech 1 credit per character on `eleven_multilingual_v2` (help center). The run logs the running estimate and reads the account counter before and after.
+- **Models**: `eleven_text_to_sound_v3` (v2 is deprecated), prompt influence 0.5, output `mp3_44100_128`; `eleven_multilingual_v2` with a fixed seed and settings per voice.
+- **Idempotent**: `tools/asset-pipeline/audio-report.json` records every paid file with a hash of its prompt or text, settings, voice, and model; a file whose hash matches and whose raw file exists is skipped, so a crash or a quota stop resumes where it was without paying twice. 429 and 5xx are retried with backoff (and `retry-after`); 401, 403, and quota errors stop the run. The key is only ever in the request header; every printed error is redacted.
+- **Raw output**: `assets-src/audio/<sfx|ambience|voice>/<file>.mp3` (untracked). The build writes `apps/web/public/assets/audio/<channel>/<file>.mp3` (untracked) and the committed list `apps/web/src/assets/available-sounds.generated.json`.
 - **Review**: the developer listens to every file before it is marked available (the same rule as the visual review of models).
+
+### 4.1 Plan check of 2026-12-06: stopped before generating
+
+The account's plan reads `payg` (pay as you go on the free tier): 10,000 credits a month, 0 used, no overage allowed, voice limit 3. ElevenLabs' billing docs give commercial rights only on paid plans (the Free plan: non-commercial use with attribution), and pay as you go keeps the underlying tier. The whole batch is estimated at about 25,700 credits: 245 sound effect files (22,440) and 71 spoken lines (3,256 characters). So nothing was generated and no credit was spent. To go on: a paid plan with commercial rights and enough credits (Starter has 30,000 a month, Creator 121,000), then run the commands above; the generator checks again by itself.
 
 ## 5. Sound inventory
 
@@ -147,15 +160,15 @@ One row per sound. **Slot**: `Wired` means the slot exists in `NAMED_SOUNDS` and
 
 ### 5.1 Character barks (Sound Effects API, non-verbal)
 
-| ID                    | Trigger                               | Draft prompt                                                                   | Seconds | Type     | Var. | Slot | File |
-| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------ | ------- | -------- | ---- | ---- | ---- |
-| `bark-merchant`       | Player walks up to the merchant       | Older male trader clears his throat and gives a pleased "hmm!", no words       | 1.0     | One-shot | 3    | New  | No   |
-| `bark-mechanic`       | Player walks up to the mechanic       | Mechanic gives a short friendly "hey" grunt and wipes hands on a rag, no words | 1.0     | One-shot | 3    | New  | No   |
-| `bark-fuel-attendant` | Player walks up to the fuel attendant | Relaxed short whistle and a friendly "mm-hm", no words                         | 1.0     | One-shot | 3    | New  | No   |
-| `bark-curator`        | Player walks up to the curator        | Soft spoken older person, a polite delighted "oh!" and a small hum, no words   | 1.0     | One-shot | 3    | New  | No   |
-| `bark-street-vendor`  | Player walks up to the street vendor  | Cheerful seller's bright inviting hum and a short laugh, no words              | 1.0     | One-shot | 3    | New  | No   |
-| `bark-kid`            | Player walks up to the kid            | Child of eleven, an excited little gasp and giggle, no words                   | 1.0     | One-shot | 3    | New  | No   |
-| `bark-angler`         | Player walks up to the angler         | Calm older angler, a low content "hm" and a slow exhale, no words              | 1.2     | One-shot | 3    | New  | No   |
+| ID                    | Trigger                               | Draft prompt                                                                                             | Seconds | Type     | Var. | Slot | File |
+| --------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------- | -------- | ---- | ---- | ---- |
+| `bark-merchant`       | Player walks up to the merchant       | Older male trader clears his throat and gives a pleased "hmm!", no words                                 | 1.0     | One-shot | 3    | New  | No   |
+| `bark-mechanic`       | Player walks up to the mechanic       | Woman mechanic in her thirties gives a short friendly "hey" grunt and wipes her hands on a rag, no words | 1.0     | One-shot | 3    | New  | No   |
+| `bark-fuel-attendant` | Player walks up to the fuel attendant | Relaxed man gives a short whistle and a friendly "mm-hm", no words                                       | 1.0     | One-shot | 3    | New  | No   |
+| `bark-curator`        | Player walks up to the curator        | Soft spoken older man, a polite delighted "oh!" and a small hum, no words                                | 1.0     | One-shot | 3    | New  | No   |
+| `bark-street-vendor`  | Player walks up to the street vendor  | Cheerful woman street seller, a bright inviting hum and a short laugh, no words                          | 1.0     | One-shot | 3    | New  | No   |
+| `bark-kid`            | Player walks up to the kid            | Boy of eleven, an excited little gasp and giggle, no words                                               | 1.0     | One-shot | 3    | New  | No   |
+| `bark-angler`         | Player walks up to the angler         | Calm older angler, a low content "hm" and a slow exhale, no words                                        | 1.2     | One-shot | 3    | New  | No   |
 
 ### 5.2 Player and people
 
@@ -301,14 +314,14 @@ One row per sound. **Slot**: `Wired` means the slot exists in `NAMED_SOUNDS` and
 | `animal-chicken-squawk` | Chicken hit or flees                          | Startled hen squawking and flapping                         | 1.2     | One-shot | 2    | New   | No   |
 | `animal-buffalo`        | Water buffalo flees or is bumped              | Water buffalo low grunt and snort                           | 1.5     | One-shot | 1    | Wired | No   |
 | `animal-dog`            | Dog idle bark near the player                 | Medium sized dog barking twice, outdoors                    | 1.2     | One-shot | 3    | New   | No   |
-| `animal-dog-yelp`       | Dog hit or bumped (it is silent today)        | Dog's short startled yelp, no injury sounds                 | 0.8     | One-shot | 2    | New   | No   |
+| `animal-dog-yelp`       | Dog hit or bumped (it is silent today)        | A dog's short startled yelp, no injury sounds               | 0.8     | One-shot | 2    | New   | No   |
 | `animal-cat`            | Cat idle near the player                      | House cat meowing once                                      | 1.0     | One-shot | 3    | New   | No   |
 | `animal-cat-hiss`       | Cat bumped or startled                        | Cat hissing and a short angry yowl                          | 1.0     | One-shot | 1    | New   | No   |
 | `animal-deer`           | Deer startles                                 | Deer alarm bark in a forest                                 | 1.0     | One-shot | 2    | New   | No   |
 | `animal-mouse-deer`     | Mouse deer startles                           | Tiny forest animal squeak and a quick scurry through leaves | 0.8     | One-shot | 2    | New   | No   |
-| `animal-eagle`          | Eagle overhead or bumped                      | Eagle's high piercing call echoing over a valley            | 1.5     | One-shot | 2    | New   | No   |
+| `animal-eagle`          | Eagle overhead or bumped                      | An eagle's high piercing call echoing over a valley         | 1.5     | One-shot | 2    | New   | No   |
 | `animal-macaque`        | Macaque flees (uses `bird-calls` today)       | Macaque monkey chattering and a short screech               | 1.5     | One-shot | 2    | New   | No   |
-| `animal-kingfisher`     | Kingfisher near Bridge Creek                  | Kingfisher's sharp high whistle call over a stream          | 1.0     | One-shot | 2    | New   | No   |
+| `animal-kingfisher`     | Kingfisher near Bridge Creek                  | A kingfisher's sharp high whistle call over a stream        | 1.0     | One-shot | 2    | New   | No   |
 | `bird-calls`            | Songbirds in trees                            | A few songbirds chirping in a tree                          | 2.0     | One-shot | 3    | Wired | No   |
 | `wing-flaps`            | A bird takes off                              | Bird taking off, quick wing flaps                           | 1.0     | One-shot | 1    | Wired | No   |
 | `twig-snap`             | A deer or mouse deer bolts                    | Twig snapping under a hoof, rustle of leaves                | 0.6     | One-shot | 1    | Wired | No   |

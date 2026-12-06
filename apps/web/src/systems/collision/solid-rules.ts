@@ -90,8 +90,26 @@ const POST: SolidRule = {
   size: 'thin',
 };
 
+/**
+ * A sign on a post (a junction's finger-post, a road sign): the post alone, measured below the
+ * lowest arm, plate, or board, as a street lamp collides by its column and not its arm. Their
+ * box from the ground up stopped a vehicle in the empty space under a signpost's arms, 1.2 m
+ * beside the post (bug 96). The hulls reach no higher than 1.4 m, so the arms and plates (from
+ * about 1.3 m up) never meet a hull; a person walks under them, as under a real one.
+ */
+const SIGN_POST: SolidRule = {
+  shape: 'trunk',
+  band: [0.4, 1.1],
+  quantile: 0.9,
+  searchRadius: 0.35,
+  minRadius: 0.08,
+  maxRadius: 0.2,
+  height: 4,
+  size: 'thin',
+};
+
 const ROCK: SolidRule = { shape: 'hull', slices: 6, size: 'bulk' };
-/** Signs, benches, fence panels, pumps, stalls: their box at walking height. */
+/** Benches, fence panels, pumps, stalls: their box at walking height. */
 const FURNITURE: SolidRule = { shape: 'box', band: [0.2, 2.0], size: 'thin' };
 /** Buildings: their walls at walking height, above any step or slab that the player climbs. */
 const BUILDING: SolidRule = { shape: 'walls', band: [0.4, 2.0], size: 'bulk' };
@@ -125,9 +143,9 @@ export const SLOT_SOLIDS: Readonly<Partial<Record<ModelSlotId, SolidRule>>> = {
   'lamp-post': POST,
   bench: FURNITURE,
   fence: FURNITURE,
-  'sign-weight-limit': FURNITURE,
-  'sign-narrow-road': FURNITURE,
-  'sign-direction': FURNITURE,
+  'sign-weight-limit': SIGN_POST,
+  'sign-narrow-road': SIGN_POST,
+  'sign-direction': SIGN_POST,
   'fuel-pump': FURNITURE,
   'scrap-shop': BUILDING,
   'workshop-garage': BUILDING,
@@ -204,7 +222,7 @@ export const LOCATION_ASSET_SOLIDS: ReadonlyMap<string, SolidRule> = new Map<str
   ['B-076', TREE], // birch tree
   ['A-013', ROCK], // boulder, also the pebbles of the prompts (too low to collide)
   ['A-014', ROCK], // rock cluster
-  ['A-020', FURNITURE], // weight limit road sign
+  ['A-020', SIGN_POST], // weight limit road sign
 ]);
 
 /** The road furniture drawn from the placeholder meshes of `scenes/world/prop-geometries.ts`. */

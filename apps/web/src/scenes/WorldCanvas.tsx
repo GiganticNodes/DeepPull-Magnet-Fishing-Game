@@ -41,6 +41,11 @@ const DevDebug = import.meta.env.DEV
   ? lazy(() => import('./DevDebug.tsx').then((module) => ({ default: module.DevDebug })))
   : undefined;
 
+/** The physics side of the debug API (colliders, contacts, debug draw), inside `Physics`. */
+const DevPhysicsProbe = import.meta.env.DEV
+  ? lazy(() => import('./DevDebug.tsx').then((module) => ({ default: module.DevPhysicsProbe })))
+  : undefined;
+
 /** How the overview camera looks at a place: meters behind it and above it. */
 const VIEW_OFFSETS = {
   town: { back: 80, up: 90 },
@@ -182,6 +187,12 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
 
           {/* The plants bend away from the player, the vehicle, and the animals. */}
           <FoliageRig />
+
+          {DevPhysicsProbe === undefined ? null : (
+            <Suspense fallback={null}>
+              <DevPhysicsProbe />
+            </Suspense>
+          )}
 
           {/* Last: mounts once nothing above it suspends, for the loading screen. */}
           <WorldMounted />

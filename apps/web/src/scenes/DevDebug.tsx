@@ -3,9 +3,16 @@ import { useEffect, useRef } from 'react';
 
 import { useEngine, useFrame } from '../engine/host/engine-context.ts';
 import { PerspectiveCamera } from '../engine/host/PerspectiveCamera.tsx';
+import { useAfterPhysicsStep, usePhysics } from '../engine/physics/physics-context.ts';
 import { playerState } from '../entities/player/player-state.ts';
 import { useWorldStore } from '../state/world-store.ts';
 import { vehicleTelemetry } from '../systems/driving/telemetry.ts';
+import {
+  CONTACT_LOG_LIMIT,
+  debugLines,
+  devPhysics,
+  vehicleContacts,
+} from '../systems/dev-debug/collider-probe.ts';
 import { cameraPlacement } from '../systems/dev-debug/commands.ts';
 import { installDebugApi } from '../systems/dev-debug/debug-api.ts';
 import { useDevCamera } from '../systems/dev-debug/dev-camera.ts';
@@ -92,4 +99,60 @@ export function DevDebug() {
   const { app } = useEngine();
   useEffect(() => installDebugApi(app), [app]);
   return <DevCamera />;
+}
+
+/** Where the probe looks: the vehicle while the player drives, else the player. */
+function probeCenter() {
+  const driving = useWorldStore.getState().mode === 'driving' && vehicleTelemetry.present;
+  return driving
+    ? { x: vehicleTelemetry.x, y: vehicleTelemetry.y, z: vehicleTelemetry.z }
+    : { x: playerState.x, y: playerState.y, z: playerState.z };
+}
+
+/**
+ * The physics side of the development debug API (`systems/dev-debug/collider-probe.ts`): hands
+ * the physics world to `__deepPullDebug.colliders()` and the other physics commands, draws the
+ * colliders around the player or the vehicle while `showColliders` is on, and logs what the
+ * vehicle touches besides the ground while `contactLog` is on. Mounted inside `Physics` by
+ * `WorldCanvas`, in development builds only.
+ */
+export function DevPhysicsProbe() {
+  const physics = usePhysics();
+  const { app } = useEngine();
+
+  useEffect(() => {
+    devPhysics.current = { world: physics.world, rapier: physics.rapier };
+    return () => {
+      if (devPhysics.current?.world === physics.world) devPhysics.current = undefined;
+    };
+  }, [physics]);
+
+  useAfterPhysicsStep((world) => {
+    if (!devPhysics.logging || !vehicleTelemetry.present) return;
+    const vehicle = { x: vehicleTelemetry.x, y: vehicleTelemetry.y, z: vehicleTelemetry.z };
+    for (const contact of vehicleContacts(world, vehicle)) {
+      if (contact.ground && contact.other.shape === 'heightfield') continue;
+      devPhysics.log.push({
+        ...contact,
+        at: Math.round(performance.now()),
+        vehicle: {
+          x: Number(vehicle.x.toFixed(2)),
+          y: Number(vehicle.y.toFixed(2)),
+          z: Number(vehicle.z.toFixed(2)),
+        },
+        speed: Number(vehicleTelemetry.speed.toFixed(2)),
+      });
+    }
+    if (devPhysics.log.length > CONTACT_LOG_LIMIT) {
+      devPhysics.log.splice(0, devPhysics.log.length - CONTACT_LOG_LIMIT);
+    }
+  });
+
+  useFrame(() => {
+    if (devPhysics.drawRadius <= 0 || !physics.alive()) return;
+    const { positions, colors } = debugLines(physics.world, probeCenter(), devPhysics.drawRadius);
+    if (positions.length > 0) app.drawLineArrays(positions, colors, false);
+  });
+
+  return null;
 }

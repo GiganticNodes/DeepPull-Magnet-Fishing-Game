@@ -51,6 +51,12 @@ export interface RoadSpan {
   readonly to: number;
 }
 
+/** A stretch of a road's shoulder drawn in another surface's color, in road meters. */
+export interface ShoulderSpan extends RoadSpan {
+  /** Linear color of the surface. */
+  readonly color: Rgb;
+}
+
 /**
  * Where the asphalt of one road is painted, in road meters; left and right as seen facing the
  * lake. The ribbon is cut at every end of a span, so paint starts and stops exactly where the
@@ -59,6 +65,14 @@ export interface RoadSpan {
 export interface RoadPaint {
   /** The edge line of each side. */
   readonly edge: { readonly left: readonly RoadSpan[]; readonly right: readonly RoadSpan[] };
+  /**
+   * Where a way in (a lot's driveway, footpath, forecourt, or farmyard) crosses the gravel
+   * shoulder of a side up to the edge line: the shoulder takes the way's surface there.
+   */
+  readonly shoulder: {
+    readonly left: readonly ShoulderSpan[];
+    readonly right: readonly ShoulderSpan[];
+  };
   /**
    * Where the shoulder and the edge line strip of a side lie inside another road's carriageway
    * (a junction's crossing): they are drawn as plain asphalt there.
@@ -95,6 +109,7 @@ export function plainRoadPaint(lakeId: LakeId): RoadPaint {
   const whole = [{ from: 0, to: length }];
   return {
     edge: { left: whole, right: whole },
+    shoulder: { left: [], right: [] },
     paved: { left: [], right: [] },
     center: centerDashes(MARK_FROM_METERS, length),
     stop: { left: [], right: [] },
@@ -195,7 +210,8 @@ function tangentAt(road: readonly RoadPoint[], index: number): { x: number; z: n
 /**
  * The color of strip `edge` (its index in the cross section) of a piece of road around `meters`,
  * on the segment `segment` of its road. The asphalt takes the paint plan: edge lines, the center
- * line, stop bars, and plain asphalt where a side lies inside a junction's crossing.
+ * line, stop bars, plain asphalt where a side lies inside a junction's crossing, and the surface of
+ * a way in where it crosses the shoulder.
  */
 function stripColor(
   strip: Profile['strips'][number],
@@ -210,8 +226,11 @@ function stripColor(
     const side = edge < 3 ? 'left' : 'right';
     switch (edge) {
       case 0:
-      case 6:
-        return inSpans(paint.paved[side], meters) ? LINEAR.asphalt : LINEAR.gravel;
+      case 6: {
+        if (inSpans(paint.paved[side], meters)) return LINEAR.asphalt;
+        const way = paint.shoulder[side].find((span) => meters >= span.from && meters < span.to);
+        return way?.color ?? LINEAR.gravel;
+      }
       case 1:
       case 5:
         return inSpans(paint.edge[side], meters) && !inSpans(paint.paved[side], meters)
@@ -240,6 +259,8 @@ function paintCuts(paint: RoadPaint): number[] {
   };
   add(paint.edge.left);
   add(paint.edge.right);
+  add(paint.shoulder.left);
+  add(paint.shoulder.right);
   add(paint.paved.left);
   add(paint.paved.right);
   add(paint.center);
