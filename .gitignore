@@ -19,6 +19,10 @@ coverage/
 *.blend1
 assets-src/build/
 
+# Python bytecode (Blender kit, economy reference simulation)
+__pycache__/
+*.pyc
+
 # Operating system
 .DS_Store
 Thumbs.db

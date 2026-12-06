@@ -93,6 +93,22 @@
         font-weight: 400;
       }
 
+      .dp-boot__details {
+        margin: 0 0 16px;
+        font-size: 14px;
+        opacity: 0.8;
+      }
+
+      .dp-boot__details summary {
+        cursor: pointer;
+      }
+
+      .dp-boot__detail {
+        margin: 8px 0 0;
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+      }
+
       .dp-boot__note {
         font-size: 14px;
         opacity: 0.7;
@@ -112,10 +128,21 @@
     </style>
     <!--
       The boot guard: a plain script that runs before any module of the client. Until main.tsx
-      starts (it sets __deepPullBoot.started), a module that fails to load or throws while it is
-      evaluated switches the boot screen to its failed state at once, instead of leaving an empty
-      page. After 15 s without the game it shows the reload and reset buttons. It logs the path of
-      the failing file only, never the page address (a judge link holds a key) nor an error message.
+      starts (it sets __deepPullBoot.started), only a failure that stops the game from starting
+      counts: the entry script (main.tsx in development) or a module it imports fails to load, or
+      a module of it throws while it is evaluated. Errors of browser extensions (wallets inject
+      scripts and reject promises of their own), failed images or sounds, and other stray errors
+      and rejections are logged to the console and never stop the start. After the start the
+      client reports a crash that no error boundary caught (`reportClientFailure` in boot.ts).
+
+      A failure first tries one automatic reload, at most once every five minutes per tab
+      (sessionStorage), so it can never loop. Before it, the browser forgets the files of an
+      earlier dev server session (`clearHttpCache` below, vite.config.ts `devHttpCache`): Vite
+      served each dependency file for a year, and such a file can import versions that the new
+      session refuses (504) or serves twice (two copies of React). When the
+      reload was already used, the failed screen shows at once, with a Details line (the error and
+      its file, never a page address with its fragment nor anything that looks like a key: a judge
+      link holds one). After 15 s without the game it shows the reload and reset buttons.
       Tested by src/app/boot-guard.test.ts.
     -->
     <script>
@@ -124,11 +151,43 @@
         var guard = { started: false, failed: false };
         window.__deepPullBoot = guard;
 
-        function show(state) {
+        var RETRY_KEY = 'deeppull:boot-retry';
+        var RETRY_INTERVAL_MS = 5 * 60 * 1000;
+        var CLEAR_CACHE_PATH = '/__deeppull/clear-http-cache';
+        /** The last uncaught error of a file of the site before the start, for the Details line. */
+        var lastPageError = null;
+        /** The boot screen as the page shipped it, to show it again once React replaced it. */
+        var bootTemplate = null;
+
+        function bootScreen() {
           var boot = document.querySelector('#root > .dp-boot');
+          if (boot === null && bootTemplate !== null) {
+            var root = document.getElementById('root');
+            if (root !== null) {
+              boot = bootTemplate.cloneNode(true);
+              root.replaceChildren(boot);
+            }
+          }
+          return boot;
+        }
+
+        function show(state) {
+          var boot = state === 'slow' ? document.querySelector('#root > .dp-boot') : bootScreen();
           if (boot !== null) boot.setAttribute('data-state', state);
         }
 
+        function rememberBootScreen() {
+          var boot = document.querySelector('#root > .dp-boot');
+          if (boot !== null && bootTemplate === null) bootTemplate = boot.cloneNode(true);
+        }
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', rememberBootScreen);
+        } else {
+          rememberBootScreen();
+        }
+
+        /** The path of a URL: no origin, no query, no fragment. */
         function pathOf(url) {
           try {
             return new URL(url, location.href).pathname;
@@ -137,46 +196,221 @@
           }
         }
 
-        function fail(what) {
-          if (guard.started || guard.failed) return;
+        function sameOrigin(url) {
+          try {
+            return new URL(url, location.href).origin === location.origin;
+          } catch (error) {
+            return false;
+          }
+        }
+
+        /**
+         * A text that is safe to log and to show: every URL becomes its path (a judge link keeps
+         * its key in the fragment), and long hexadecimal or base64 runs (keys, signatures) are
+         * hidden.
+         */
+        function sanitize(text) {
+          return String(text)
+            .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"`)<>]+/gi, function (url) {
+              return pathOf(url);
+            })
+            .replace(/#\S*/g, '')
+            .replace(/(0x)?[0-9a-f]{32,}/gi, '[hidden]')
+            .replace(/[A-Za-z0-9+/_-]{48,}={0,2}/g, '[hidden]')
+            .slice(0, 300);
+        }
+
+        function describeError(event) {
+          var message =
+            typeof event.message === 'string' && event.message !== '' ? event.message : 'Error';
+          var where =
+            typeof event.filename === 'string' && event.filename !== ''
+              ? pathOf(event.filename)
+              : '';
+          if (where !== '' && typeof event.lineno === 'number' && event.lineno > 0) {
+            where += ':' + event.lineno;
+          }
+          return where === '' ? message : message + ' (' + where + ')';
+        }
+
+        function retryAllowed() {
+          try {
+            var last = Number(window.sessionStorage.getItem(RETRY_KEY));
+            return !(last > 0 && Date.now() - last < RETRY_INTERVAL_MS);
+          } catch (error) {
+            // Without session storage a retry could loop: never retry.
+            return false;
+          }
+        }
+
+        /** True in the Vite development server, which serves its client at /@vite/client. */
+        function devServer() {
+          return document.querySelector('script[src$="/@vite/client"]') !== null;
+        }
+
+        function settled(promise) {
+          return promise.then(
+            function () {
+              return undefined;
+            },
+            function () {
+              return undefined;
+            },
+          );
+        }
+
+        /**
+         * Makes the browser forget the files that an earlier dev server session served: it asks
+         * the development server for `Clear-Site-Data: "cache"` (CLEAR_CACHE_PATH, the disk
+         * cache), and loads every versioned file (`?v=`) this page used again with
+         * `cache: 'reload'`, which also replaces the copies the tab keeps in memory (a cleared
+         * disk cache alone leaves those, and a reload would run them again). The built game has
+         * content-hashed file names without `?v=`, so there this does nothing. Resolves after at
+         * most 8 s.
+         */
+        function clearHttpCache() {
+          if (typeof window.fetch !== 'function') return Promise.resolve();
+          var pending = [];
+          if (devServer())
+            pending.push(settled(window.fetch(CLEAR_CACHE_PATH, { cache: 'no-store' })));
+          try {
+            var seen = {};
+            var entries = performance.getEntriesByType('resource');
+            for (var index = 0; index < entries.length && pending.length < 400; index += 1) {
+              var url = new URL(entries[index].name, location.href);
+              if (url.origin !== location.origin || !url.searchParams.has('v')) continue;
+              if (seen[url.href] === true) continue;
+              seen[url.href] = true;
+              pending.push(settled(window.fetch(url.href, { cache: 'reload' })));
+            }
+          } catch (error) {
+            // No resource timing: the disk cache is cleared all the same.
+          }
+          return Promise.race([
+            Promise.all(pending),
+            new Promise(function (resolve) {
+              setTimeout(resolve, 8000);
+            }),
+          ]);
+        }
+
+        guard.reloadPage = function () {
+          location.reload();
+        };
+
+        /**
+         * Reloads once after a failure that a fresh load can fix (an outdated cached file, a
+         * dependency that Vite optimized again, a dropped request). Returns false when the reload
+         * was already used within RETRY_INTERVAL_MS: the caller then shows the failed screen.
+         */
+        function recover(detail) {
+          if (guard.recovering) return true;
+          if (!retryAllowed()) return false;
+          try {
+            window.sessionStorage.setItem(RETRY_KEY, String(Date.now()));
+          } catch (error) {
+            return false;
+          }
+          guard.recovering = true;
+          console.warn('Deep Pull: the start failed (' + sanitize(detail) + '). Reloading once.');
+          clearHttpCache().then(function () {
+            guard.reloadPage();
+          });
+          return true;
+        }
+
+        function showFailed(detail) {
+          var text = sanitize(detail);
           guard.failed = true;
-          console.error('Deep Pull: the game could not start (' + what + ').');
+          console.error('Deep Pull: the game could not start (' + text + ').');
           show('failed');
+          var details = document.querySelector('#root > .dp-boot .dp-boot__detail');
+          if (details !== null) details.textContent = text;
+        }
+
+        /** A failure that stops the game: reload once, or show the failed screen. */
+        function fail(detail) {
+          if (guard.failed) return;
+          if (!recover(detail)) showFailed(detail);
+        }
+
+        guard.fail = fail;
+        guard.recover = recover;
+        guard.sanitize = sanitize;
+
+        /** The entry script of the client: a script file of the site that is not Vite's own. */
+        function entryScript(target) {
+          if (!(target instanceof HTMLScriptElement) || target.src === '') return false;
+          return sameOrigin(target.src) && pathOf(target.src).indexOf('/@') !== 0;
+        }
+
+        function ignored(what) {
+          console.warn('Deep Pull: ignored before the start (' + sanitize(what) + ').');
         }
 
         window.addEventListener(
           'error',
           function (event) {
+            if (guard.started) return;
             var target = event.target;
-            if (target instanceof HTMLScriptElement) {
-              fail('the script ' + pathOf(target.src) + ' did not load');
-            } else if (target instanceof HTMLLinkElement) {
-              if (/stylesheet|modulepreload/.test(target.rel)) {
-                fail('the file ' + pathOf(target.href) + ' did not load');
-              }
+            if (entryScript(target)) {
+              fail(
+                'the file ' +
+                  pathOf(target.src) +
+                  ' or a module it imports did not load: a request failed, was blocked, or got an outdated cached file',
+              );
+            } else if (target instanceof Element) {
+              // A failed image, sound, style sheet, preload, or a script of an extension.
+              var source = target.getAttribute('src') || target.getAttribute('href') || '';
+              ignored('a ' + target.tagName.toLowerCase() + ' did not load: ' + pathOf(source));
             } else if (
               typeof event.filename === 'string' &&
-              event.filename.indexOf(location.origin + '/') === 0
+              sameOrigin(event.filename) &&
+              event.filename !== ''
             ) {
-              fail('an error in ' + pathOf(event.filename));
+              // Fatal only if it stops the entry script from starting (see the load listener).
+              lastPageError = describeError(event);
+              ignored(lastPageError);
+            } else {
+              ignored('an error of a browser extension or of no file: ' + describeError(event));
             }
           },
           true,
         );
 
-        // A wallet extension runs its own scripts in the page; their rejections are not the game's.
-        function fromExtension(reason) {
-          var stack = reason !== null && typeof reason === 'object' ? reason.stack : undefined;
-          return typeof stack === 'string' && /[a-z-]+-extension:\/\//.test(stack);
-        }
+        // A module script fires "load" after it ran, also when one of its modules threw. If the
+        // client did not start by then, the start failed. ("load" never reaches the window.)
+        document.addEventListener(
+          'load',
+          function (event) {
+            if (guard.started || !entryScript(event.target)) return;
+            if (lastPageError !== null) fail(lastPageError);
+          },
+          true,
+        );
+
+        var MODULE_LOAD =
+          /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i;
 
         window.addEventListener('unhandledrejection', function (event) {
-          if (fromExtension(event.reason)) return;
-          fail('a promise of the start was rejected');
+          if (guard.started) return;
+          var reason = event.reason;
+          var message =
+            reason !== null && typeof reason === 'object' && typeof reason.message === 'string'
+              ? reason.message
+              : String(reason);
+          if (MODULE_LOAD.test(message)) {
+            // A module of the start did not load: a reload fixes it; if that was used, the
+            // entry script's own failure shows the failed screen.
+            if (!recover(message)) ignored('a rejected promise: ' + message);
+            return;
+          }
+          // A wallet extension or a library: the start goes on.
+          ignored('a rejected promise: ' + message);
         });
 
         setTimeout(function () {
-          if (!guard.failed) show('slow');
+          if (!guard.failed && !guard.started) show('slow');
         }, 15000);
 
         /*
@@ -212,7 +446,8 @@
           } catch (error) {
             // Same as above.
           }
-          var pending = [];
+          // The development server also forgets its files in the browser's HTTP cache.
+          var pending = [clearHttpCache()];
           try {
             if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
               pending.push(
@@ -275,10 +510,16 @@
       <div class="dp-boot" role="status">
         <h1 class="dp-boot__title">Deep Pull</h1>
         <p class="dp-boot__starting">Starting the game.</p>
-        <p class="dp-boot__failed">
-          The game could not start. Reload the page. If this keeps happening, reset the local game
-          data, then reload.
-        </p>
+        <div class="dp-boot__failed">
+          <p>
+            The game could not start. Reload the page. If this keeps happening, reset the local game
+            data, then reload.
+          </p>
+          <details class="dp-boot__details">
+            <summary>Details</summary>
+            <p class="dp-boot__detail"></p>
+          </details>
+        </div>
         <div class="dp-boot__late">
           <p class="dp-boot__slow">
             The game is taking long to start. If nothing changes, reload the page.

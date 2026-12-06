@@ -13,6 +13,11 @@ import {
   leakedSecretNames,
   viteEnvFileNames,
 } from './src/lib/client-env-guard.ts';
+import {
+  CLEAR_HTTP_CACHE_PATH,
+  devCacheControl,
+  isDependencyCachePath,
+} from './src/lib/dev-http-cache.ts';
 import { devOnlyMarkersIn } from './src/systems/dev-debug/production-guard.ts';
 import hosting from './vercel.json' with { type: 'json' };
 
@@ -133,6 +138,52 @@ function basisTranscoder(): Plugin {
 }
 
 /**
+ * Keeps the browser from running files of an earlier dev server session. Vite serves each
+ * pre-bundled dependency as `immutable` for a year at a `?v=` address that can stay the same from
+ * one optimize run to the next, while the file's own imports of shared chunks carry a `?v=` of
+ * the run. A browser that cached such a file then asks for a chunk version the new session
+ * refuses (504 "Outdated Optimize Dep": the game never starts) or serves a second time (two
+ * copies of React: the game crashes), and a normal reload keeps the cached file. Here every
+ * pre-bundled file is sent `no-cache` instead: the browser checks its ETag on each load (a 304
+ * when unchanged). The development server also answers CLEAR_HTTP_CACHE_PATH with
+ * `Clear-Site-Data: "cache"`, so the boot guard can clear files cached by older sessions.
+ */
+function devHttpCache(): Plugin {
+  return {
+    name: 'deeppull:dev-http-cache',
+    apply: 'serve',
+    configureServer(server) {
+      const { root, cacheDir } = server.config;
+      server.middlewares.use((request, response, next) => {
+        const url = new URL(request.url ?? '/', 'http://dev.invalid');
+        if (url.pathname === CLEAR_HTTP_CACHE_PATH) {
+          response.statusCode = 204;
+          response.setHeader('Cache-Control', 'no-store');
+          response.setHeader('Clear-Site-Data', '"cache"');
+          response.end();
+          return;
+        }
+        let pathname = url.pathname;
+        try {
+          pathname = decodeURIComponent(pathname);
+        } catch {
+          // A malformed address is not a dependency file: Vite answers it.
+        }
+        if (isDependencyCachePath(pathname, root, cacheDir)) {
+          const setHeader = response.setHeader.bind(response);
+          response.setHeader = (name, value) =>
+            setHeader(
+              name,
+              name.toLowerCase() === 'cache-control' ? devCacheControl(String(value), true) : value,
+            );
+        }
+        next();
+      });
+    },
+  };
+}
+
+/**
  * Fails a production build that still holds the development debug API (`window.__deepPullDebug`,
  * `src/systems/dev-debug/production-guard.ts`): it must stay in development builds only.
  */
@@ -199,10 +250,15 @@ function clientEnvGuard(envDirectory: string): Plugin {
 
 export default defineConfig({
   envDir: ENV_DIRECTORY,
+  // Not Vite's default `node_modules/.vite`: browsers kept the dependency files served from there
+  // as `immutable` for a year before `devHttpCache`, and those copies break a later session. A
+  // new folder gives every dependency file a new address, so no such copy is ever asked for.
+  cacheDir: 'node_modules/.vite-deeppull',
   plugins: [
     react(),
     hostingHeaders(),
     basisTranscoder(),
+    devHttpCache(),
     noDevDebug(),
     clientEnvGuard(ENV_DIRECTORY),
   ],

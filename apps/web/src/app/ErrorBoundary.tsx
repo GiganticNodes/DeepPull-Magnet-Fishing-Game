@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { isModuleLoadFailure, recoverModuleLoad } from './boot.ts';
 import { CrashScreen } from './CrashScreen.tsx';
 
 interface ErrorBoundaryProps {
@@ -44,6 +45,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       crashReport(error, import.meta.env.DEV),
       info.componentStack ?? '',
     );
+    // A lazy part of the client did not load (an outdated cached file, a dependency the dev
+    // server optimized again): one automatic reload fixes it; the crash screen shows meanwhile.
+    if (isModuleLoadFailure(error)) recoverModuleLoad(window, error, import.meta.env.DEV);
   }
 
   override render(): ReactNode {
