@@ -1285,7 +1285,7 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 | Area | Requirement |
 |---|---|
 | Performance | 60 fps on a mid range laptop with integrated graphics, 30 fps on a mid range phone; at most 300 draw calls and 500,000 triangles per frame on the medium preset, 500 draw calls and 1,500,000 triangles on the high preset (ADR 0007) |
-| Memory | At most 1.2 GB per browser tab on the high preset (desktop) and 600 MB on the low preset (phone), shown by the debug overlay |
+| Memory | At most 1.2 GB per browser tab on the high preset (desktop) and 600 MB on the low preset (phone), shown by the debug overlay. Measured on December 6, 2026 (section 21, item 11): 1.3 to 1.6 GB in Town and a plateau of 1.70 to 1.81 GB after visiting the lakes, over the budget; the low preset uses the same RAM as high |
 | Loading | Initial payload at most 12 MB compressed; lake and region assets streamed on demand |
 | Browser support | Latest Chrome, Edge, Firefox, Safari (desktop and mobile) with WebGL2 |
 | Wallet UX | One wallet transaction and one signature to start a season; no wallet popup during play (optional gas top ups excepted) |
@@ -1328,6 +1328,20 @@ These must be measured early and their results written back into this PRD, `HCU.
 8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%.
 9. Availability and quality of each Quaternius animal species.
 10. License terms of any AI generated mesh before use.
+11. Memory per browser tab (section 19, ADR 0007 point 5). Measured on December 6, 2026 in headed Chrome on Windows with the GPU on, canvas 1920x1080, as the sum of the private working set of every Chrome process of the tab; VRAM counted separately. Development build on the local chain, without the Zama SDK WASM and worker (they add to these numbers on Sepolia). Full tables, top consumers, proposed savings, and their risks: `docs/perf/memory-2026-12-06.md`. The savings are not implemented yet.
+
+    | Scenario | Total RAM | VRAM (dedicated) |
+    |---|---|---|
+    | Connect screen | 0.26 GB | 0.18 GB |
+    | Town, low preset | 1.39 GB | 0.22 GB |
+    | Town, medium preset | 1.42 GB | 0.30 GB |
+    | Town, high preset | 1.29 GB (1.56 to 1.60 GB with audio running) | 0.33 GB |
+    | Driving in Town with traffic | 1.42 to 1.45 GB | 0.38 to 0.39 GB |
+    | At the lakes and back in Town after them | 1.46 to 1.70 GB | 0.38 to 0.51 GB |
+    | Museum interior | 1.34 to 1.36 GB | 0.45 to 0.53 GB |
+    | Peak | 1.81 GB | 0.53 GB |
+
+    Leak check (12 minutes on high, every location visited): total RAM plateaus at about 1.70 to 1.81 GB after 5 minutes, with a slope of about 7 MB per minute over the second half and no runaway leak; a location's assets stay loaded after the player leaves it. Against the budget: 0.1 to 0.6 GB over 1.2 GB on high (0.1 to 0.4 GB after loading Town, 0.5 to 0.6 GB after the lakes), and the low preset at about 1.3 to 1.4 GB is far over 600 MB. Still open: the same measurement on Sepolia with a production build, and on a phone.
 
 ---
 

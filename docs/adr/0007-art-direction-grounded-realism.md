@@ -44,3 +44,7 @@ Flat shading never made the game lighter (a flat shaded mesh needs more vertices
 - Own texture sets for every model cost about 3.5 MB of GPU memory per 1024 set and about 0.9 MB per 512 set after KTX2: roughly 280 MB if all 199 modeled assets were loaded at once, which streaming by area never does. Static meshes of different assets can no longer merge into one draw call by material; repeated assets still instance.
 - Today's flat placeholders are temporary and are replaced as the asset batches arrive.
 - Music and ambience stream instead of being decoded whole, so audio stays out of the memory budget.
+
+## Measured
+
+- 2026-12-06: the development build uses about 1.3 to 1.6 GB of RAM in Town and plateaus at 1.70 to 1.81 GB after visiting the lakes, over the 1.2 GB of point 5; the low preset loads the same assets as high. Decoded audio (up to 160 MB) is in the tab today. The decision is unchanged. Details and proposed savings: [`docs/perf/memory-2026-12-06.md`](../perf/memory-2026-12-06.md), summary in PRD 21, item 11.
