@@ -6,6 +6,7 @@ import { quatFromEuler } from '../../engine/math/euler.ts';
 import type { PhysicsApi } from '../../engine/physics/physics-context.ts';
 import type { RapierCollider, RapierColliderDesc } from '../../engine/physics/rapier.ts';
 import type { WorldSolid } from '../../systems/collision/solid-placement.ts';
+import { tagCollider, untagCollider } from '../../systems/audio/impact-material.ts';
 import { solidOf, type SolidRule } from '../../systems/collision/solid-rules.ts';
 import type { SolidGeometry, SolidShape } from '../../systems/collision/solid-shapes.ts';
 import {
@@ -220,12 +221,18 @@ export class SolidSet {
   /** Makes the collider of a key once; a solid Rapier cannot build is remembered as none. */
   add(key: string, solid: WorldSolid, groups: number): void {
     if (this.held.has(key)) return;
-    this.held.set(key, createSolidCollider(this.physics, solid, groups) ?? null);
+    const collider = createSolidCollider(this.physics, solid, groups);
+    // The key names the model: the crash sound reads its material (`impact-material.ts`).
+    if (collider !== undefined) tagCollider(collider.handle, key);
+    this.held.set(key, collider ?? null);
   }
 
   delete(key: string): void {
     const collider = this.held.get(key);
-    if (collider !== undefined && collider !== null) removeColliderSafely(this.physics, collider);
+    if (collider !== undefined && collider !== null) {
+      untagCollider(collider.handle);
+      removeColliderSafely(this.physics, collider);
+    }
     this.held.delete(key);
   }
 

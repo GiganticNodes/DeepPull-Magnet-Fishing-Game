@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { guessQuality, isQuality, readDeviceHints, type Quality } from '../systems/quality.ts';
 
 /**
- * The player's settings: volume per channel, graphics quality, key bindings, and reduced
+ * The player's settings: the master volume and the volume per channel, graphics quality, key bindings, and reduced
  * motion. They are conveniences of this browser and hold nothing confidential, so they are kept
  * in `localStorage` under one versioned key (open world plan ruling 7). Every read and write is
  * guarded: a private window, blocked storage, or a full quota leaves the defaults in place and
@@ -13,11 +13,13 @@ import { guessQuality, isQuality, readDeviceHints, type Quality } from '../syste
 /** The storage key. A change of shape gets a new version, and old values are dropped. */
 export const SETTINGS_STORAGE_KEY = 'deeppull:settings:v1';
 
-export type VolumeChannel = 'music' | 'sfx' | 'ambience';
+/** `voice`: the characters' spoken lines and barks (PRD 14, ADR 0013). */
+export type VolumeChannel = 'music' | 'sfx' | 'ambience' | 'voice';
 export const VOLUME_CHANNELS = [
   'music',
   'sfx',
   'ambience',
+  'voice',
 ] as const satisfies readonly VolumeChannel[];
 
 /** What a key can do. Task 7's input system resolves keys to these actions. */
@@ -110,6 +112,8 @@ export function maxFpsOf(setting: MaxFpsSetting): number | null {
 }
 
 export interface Settings {
+  /** The volume of everything, 0 to 1, over the channels. */
+  readonly master: number;
   /** Volume per channel, 0 to 1. */
   readonly volume: Readonly<Record<VolumeChannel, number>>;
   /** The preset the player chose. The world may render below it when frames drop. */
@@ -118,19 +122,52 @@ export interface Settings {
   readonly reducedMotion: ReducedMotionSetting;
   readonly rainDetail: RainDetail;
   readonly maxFps: MaxFpsSetting;
+  /**
+   * Whether small talk that is spoken also shows as text. Lines without a recording and lines
+   * the player must read (the tutorial) always show.
+   */
+  readonly subtitles: boolean;
 }
 
-export const DEFAULT_VOLUME: Settings['volume'] = { music: 0.6, sfx: 0.8, ambience: 0.7 };
+/**
+ * The channel volumes of a first visit (audio v2): the world quieter and balanced, effects and
+ * ambience well under the characters' voices. The mixer trims each channel further
+ * (`systems/audio/audio-mix.ts`).
+ */
+export const DEFAULT_VOLUME: Settings['volume'] = {
+  music: 0.5,
+  sfx: 0.7,
+  ambience: 0.5,
+  voice: 0.9,
+};
+
+/** The master volume of a first visit. */
+export const DEFAULT_MASTER = 0.8;
+
+/**
+ * The version of the mix the stored volumes were set under. Stored settings of an older mix
+ * keep every volume the player moved; a volume still at the old default takes the new one.
+ */
+export const MIX_VERSION = 2;
+/** The channel defaults of the first mix (before audio v2). */
+export const OLD_DEFAULT_VOLUME: Settings['volume'] = {
+  music: 0.6,
+  sfx: 0.8,
+  ambience: 0.7,
+  voice: 0.9,
+};
 
 /** The settings of a first visit, with the quality guessed from the device. */
 export function defaultSettings(quality: Quality): Settings {
   return {
+    master: DEFAULT_MASTER,
     volume: DEFAULT_VOLUME,
     quality,
     bindings: DEFAULT_BINDINGS,
     reducedMotion: 'system',
     rainDetail: 'full',
     maxFps: '60',
+    subtitles: true,
   };
 }
 
@@ -141,6 +178,20 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 function clampVolume(value: unknown, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * A stored channel volume as this build reads it: from an older mix, a volume the player never
+ * moved from the old default takes the new default (`MIX_VERSION`).
+ */
+function storedVolume(
+  channel: VolumeChannel,
+  value: unknown,
+  oldMix: boolean,
+  fallback: Settings['volume'],
+): number {
+  if (oldMix && value === OLD_DEFAULT_VOLUME[channel]) return fallback[channel];
+  return clampVolume(value, fallback[channel]);
 }
 
 /** Key codes as a short list without repeats; anything else gives undefined. */
@@ -179,11 +230,14 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
   const reducedMotion = REDUCED_MOTION_SETTINGS.find((setting) => setting === raw.reducedMotion);
   const rainDetail = RAIN_DETAILS.find((detail) => detail === raw.rainDetail);
   const maxFps = MAX_FPS_SETTINGS.find((setting) => setting === raw.maxFps);
+  const oldMix = raw.mixVersion !== MIX_VERSION;
   return {
+    master: clampVolume(raw.master, fallback.master),
     volume: {
-      music: clampVolume(volume.music, fallback.volume.music),
-      sfx: clampVolume(volume.sfx, fallback.volume.sfx),
-      ambience: clampVolume(volume.ambience, fallback.volume.ambience),
+      music: storedVolume('music', volume.music, oldMix, fallback.volume),
+      sfx: storedVolume('sfx', volume.sfx, oldMix, fallback.volume),
+      ambience: storedVolume('ambience', volume.ambience, oldMix, fallback.volume),
+      voice: storedVolume('voice', volume.voice, oldMix, fallback.volume),
     },
     quality: isQuality(raw.quality) ? raw.quality : fallback.quality,
     bindings: Object.fromEntries(
@@ -195,6 +249,7 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
     reducedMotion: reducedMotion ?? fallback.reducedMotion,
     rainDetail: rainDetail ?? fallback.rainDetail,
     maxFps: maxFps ?? fallback.maxFps,
+    subtitles: typeof raw.subtitles === 'boolean' ? raw.subtitles : fallback.subtitles,
   };
 }
 
@@ -216,7 +271,7 @@ export function loadSettings(storage: SettingsStorage | undefined, fallback: Set
 export function saveSettings(storage: SettingsStorage | undefined, settings: Settings): boolean {
   if (storage === undefined) return false;
   try {
-    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ ...settings, mixVersion: MIX_VERSION }));
     return true;
   } catch {
     return false;
@@ -233,6 +288,8 @@ export function browserStorage(): SettingsStorage | undefined {
 }
 
 export interface SettingsState extends Settings {
+  /** Sets the master volume, clamped to 0 to 1. */
+  readonly setMaster: (value: number) => void;
   /** Sets the volume of a channel, clamped to 0 to 1. */
   readonly setVolume: (channel: VolumeChannel, value: number) => void;
   readonly setQuality: (quality: Quality) => void;
@@ -245,16 +302,19 @@ export interface SettingsState extends Settings {
   readonly setReducedMotion: (setting: ReducedMotionSetting) => void;
   readonly setRainDetail: (detail: RainDetail) => void;
   readonly setMaxFps: (setting: MaxFpsSetting) => void;
+  readonly setSubtitles: (on: boolean) => void;
 }
 
 function settingsOf(state: SettingsState): Settings {
   return {
+    master: state.master,
     volume: state.volume,
     quality: state.quality,
     bindings: state.bindings,
     reducedMotion: state.reducedMotion,
     rainDetail: state.rainDetail,
     maxFps: state.maxFps,
+    subtitles: state.subtitles,
   };
 }
 
@@ -268,6 +328,9 @@ function settingsOf(state: SettingsState): Settings {
 export function createSettingsStore(storage: SettingsStorage | undefined, fallback: Settings) {
   const store = create<SettingsState>()((set, get) => ({
     ...loadSettings(storage, fallback),
+    setMaster(value) {
+      set({ master: clampVolume(value, get().master) });
+    },
     setVolume(channel, value) {
       set({ volume: { ...get().volume, [channel]: clampVolume(value, get().volume[channel]) } });
     },
@@ -295,6 +358,9 @@ export function createSettingsStore(storage: SettingsStorage | undefined, fallba
     },
     setMaxFps(maxFps) {
       set({ maxFps });
+    },
+    setSubtitles(subtitles) {
+      set({ subtitles });
     },
   }));
   store.subscribe((state) => {

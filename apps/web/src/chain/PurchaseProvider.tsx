@@ -14,6 +14,8 @@ import {
 import { PLAYER_REFRESH_MS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
 import { usePlay } from '../app/PlayContext.tsx';
+import { purchaseCue } from '../systems/audio/cues.ts';
+import { emitSound } from '../systems/audio/sound-bus.ts';
 import { describeFailure } from './errors.ts';
 import { requestedPurchaseId } from './events.ts';
 import {
@@ -100,7 +102,12 @@ export function PurchaseProvider({ children }: { readonly children: ReactNode })
   const finish = useCallback(
     async (run: Promise<TransactionOutcome<PurchaseResult | undefined>>) => {
       const outcome = await run;
-      if (outcome.ok && outcome.value !== undefined) setLast(outcome.value);
+      if (outcome.ok && outcome.value !== undefined) {
+        setLast(outcome.value);
+        for (const sound of purchaseCue(outcome.value.sku, outcome.value.paid)) {
+          emitSound(sound.id, { delay: sound.delay });
+        }
+      }
       await refresh();
     },
     [refresh],

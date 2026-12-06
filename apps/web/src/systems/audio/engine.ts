@@ -1,18 +1,41 @@
 import { assetUrl, soundSlotOf, type SoundSlot, type SoundSlotId } from '../../assets/manifest.ts';
 import { VOLUME_CHANNELS, type VolumeChannel } from '../../state/settings-store.ts';
+import {
+  BUS_TRIM,
+  CATEGORY_RULES,
+  DUCK_ATTACK_SECONDS,
+  DUCK_RELEASE_SECONDS,
+  admit,
+  categoryOf,
+  deliveredSlot,
+  duckGain,
+  type SoundCategory,
+} from './audio-mix.ts';
+import { BufferCache } from './buffer-cache.ts';
 import { channelGain, isAudible, type Volumes } from './mixing.ts';
-import { pickVariation, playableFiles } from './slots.ts';
+import { playableFiles } from './slots.ts';
+import { RoundRobin, jitterOf } from './variation.ts';
+
+export { MAX_ONE_SHOTS } from './audio-mix.ts';
 
 /**
- * The audio engine (PRD 16): three channel gains (music, SFX, ambience) fed by the settings
- * volumes, one shot sounds, and looping beds that crossfade. It uses the Web Audio API only, so
- * it is tested with a fake context; the world canvas hands it the page's shared context and the
- * input of the listener (`spatial.ts`).
+ * The audio engine (PRD 16, audio v2). The graph of every channel (music, SFX, ambience, voice):
+ *
+ * `volume` (slider squared, times the bus trim) -> `duck` (down while a character speaks) ->
+ * `filter` (the occlusion low-pass of `acoustics.ts`) -> `master` (the master slider) -> a soft
+ * limiter -> the listener. Each channel also sends from its duck stage into the reverb input,
+ * which `acoustics.ts` fills with the room of the place.
+ *
+ * One-shots keep within their slot's voices and cooldown and their category's voices and
+ * priority (`audio-mix.ts`), take their files round-robin with a small random pitch and level
+ * (`variation.ts`), and may sound at a place in the world. Looping beds crossfade by group, and
+ * one spoken line at a time sounds on the voice channel. It uses the Web Audio API only, so it is
+ * tested with a fake context.
  *
  * - A slot the manifest has not marked available plays nothing and requests nothing.
  * - A muted channel plays nothing, and its files are neither fetched nor decoded until it is
  *   turned up again; its loops come back then.
- * - Each file is fetched and decoded once.
+ * - Each file is fetched and decoded once; a file that fails stays silent without an error.
  */
 
 /** How long the music and ambience of two places overlap. */
@@ -21,49 +44,134 @@ export const SCENE_FADE_SECONDS = 2.5;
 export const CUE_FADE_SECONDS = 0.3;
 /** How fast a volume change takes effect: smooth enough not to click. */
 export const VOLUME_TIME_CONSTANT = 0.05;
-/** One shots playing or loading at once; more are dropped, so a burst never piles up. */
-export const MAX_ONE_SHOTS = 12;
 /** A one shot that took longer to load than this is dropped: it would answer nothing. */
 export const STALE_ONE_SHOT_SECONDS = 1.5;
+/** How fast a one-shot that gives way to a newer one fades out. */
+export const STEAL_FADE_SECONDS = 0.04;
+/** The master slider when the engine starts without one. */
+export const DEFAULT_MASTER = 0.8;
 
-/** Groups of loops that are set together: the beds of the place, and the cues of actions. */
-export type LoopGroup = 'scene' | 'cue';
-export const LOOP_GROUPS = ['scene', 'cue'] as const satisfies readonly LoopGroup[];
+/**
+ * Groups of loops that are set together: the beds of the place, the cues of actions, and the
+ * body (the player's wading, the vehicle's roof in the rain, the winding throw).
+ */
+export type LoopGroup = 'scene' | 'cue' | 'body';
+export const LOOP_GROUPS = ['scene', 'cue', 'body'] as const satisfies readonly LoopGroup[];
 
 const FADE_SECONDS: Readonly<Record<LoopGroup, number>> = {
   scene: SCENE_FADE_SECONDS,
   cue: CUE_FADE_SECONDS,
+  body: CUE_FADE_SECONDS,
 };
+
+/** A point in the world, in meters. */
+export interface WorldPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
 
 export interface PlayOptions {
   /** Seconds to wait before it plays. */
   readonly delay?: number;
+  /** Loudness of this one play, 0 to 1 (a light knock against a hard crash). Default 1. */
+  readonly gain?: number;
+  /** Where in the world it sounds; without it, the sound is heard as the player's own. */
+  readonly at?: WorldPoint;
+  /** Meters up to which a positional sound plays at full level. Default 6. */
+  readonly refDistance?: number;
+  /** A low-pass in hertz for this play (a sound behind a wall). */
+  readonly lowpass?: number;
+  /** A pitch on top of the random variation, 1 as recorded. */
+  readonly rate?: number;
 }
+
+/** One start of a one-shot, for the debug state. */
+export interface PlayedSound {
+  readonly id: string;
+  /** Seconds on the audio clock. */
+  readonly at: number;
+  readonly gain: number;
+}
+
+/** A sound that is sounding now, for the debug state and the F3 overlay. */
+export interface ActiveVoice {
+  readonly id: string;
+  readonly category: SoundCategory | 'loop';
+  readonly gain: number;
+}
+
+/** What the engine did lately, for development checks (`window.__deepPullAudio`). */
+export interface AudioDebugState {
+  /** The latest one-shots and spoken lines that started, newest last. */
+  readonly played: readonly PlayedSound[];
+  /** The spoken line sounding now, if any. */
+  readonly speaking: string | undefined;
+  /** The loops wanted per group. */
+  readonly loops: Readonly<Record<LoopGroup, readonly string[]>>;
+  /** The one-shots sounding now. */
+  readonly shots: readonly ActiveVoice[];
+  /** The gain of each channel after its slider, trim, and duck, and the master's. */
+  readonly buses: Readonly<Record<VolumeChannel | 'master', number>>;
+  readonly ducking: boolean;
+}
+
+/** Entries the debug log keeps. */
+const DEBUG_LOG_SIZE = 40;
 
 export interface AudioEngine {
   /** Takes new channel volumes from the settings. */
   readonly setVolumes: (volumes: Volumes) => void;
-  /** Plays one variation of a slot once. */
+  /** Takes the master volume from the settings, 0 to 1. */
+  readonly setMaster: (volume: number) => void;
+  /** Plays one take of a slot once. */
   readonly play: (id: SoundSlotId, options?: PlayOptions) => void;
   /**
    * Sets the loops of a group. Loops that are new fade in, loops that are gone fade out, so a
    * new place crossfades with the old one.
    */
   readonly setLoops: (group: LoopGroup, ids: readonly SoundSlotId[]) => void;
-  /** The decoded file of a slot for a positional sound, or undefined when it must stay silent. */
-  readonly bufferOf: (id: SoundSlotId) => Promise<AudioBuffer | undefined>;
-  /** The gain node of a channel, for positional sounds to connect to. */
+  /** The decoded file of a slot (one take), or undefined when it must stay silent. */
+  readonly bufferOf: (id: SoundSlotId, take?: number) => Promise<AudioBuffer | undefined>;
+  /** The takes a slot may play now: 0 while it is missing or its channel is muted. */
+  readonly takesOf: (id: SoundSlotId) => number;
+  /** True when the slot's files were delivered (whatever the volumes). */
+  readonly delivered: (id: SoundSlotId) => boolean;
+  /**
+   * Speaks one line on the voice channel, cutting off the line before. Resolves with the length
+   * of the recording in seconds once it starts, or undefined when it stays silent (no file, a
+   * muted channel, a failed load, or a newer line asked for in the meantime).
+   */
+  readonly speak: (path: string, lineId: string) => Promise<number | undefined>;
+  /** Stops the spoken line, if one sounds. */
+  readonly hush: () => void;
+  /** What played lately (development checks). */
+  readonly debugState: () => AudioDebugState;
+  /** One-shots sounding now. */
+  readonly shotCount: () => number;
+  /** The input of a channel's mix (after its slider and trim), for positional sounds. */
   readonly output: (channel: VolumeChannel) => AudioNode;
+  /** The occlusion filter of a channel, when the browser has one (`acoustics.ts`). */
+  readonly filter: (channel: VolumeChannel) => BiquadFilterNode | undefined;
+  /** The send of a channel into the reverb, a gain (`acoustics.ts` sets it). */
+  readonly reverbSend: (channel: VolumeChannel) => GainNode;
+  /** Where the reverb's input collects the sends, and where its output returns. */
+  readonly reverbIn: GainNode;
+  readonly reverbOut: GainNode;
   readonly isAudible: (channel: VolumeChannel) => boolean;
+  /** True while a character speaks: the other channels are ducked. */
+  readonly isDucking: () => boolean;
   /** Stops everything and disconnects the engine. */
   readonly dispose: () => void;
 }
 
 export interface EngineDeps {
   readonly context: BaseAudioContext;
-  /** Where the channels end: the input of the listener (`SpatialListener.input`). */
+  /** Where the mix ends: the input of the listener (`SpatialListener.input`). */
   readonly destination: AudioNode;
   readonly volumes: Volumes;
+  /** The master slider, 0 to 1. */
+  readonly master?: number;
   /** Fetches and decodes a file by its path in the manifest. */
   readonly load?: (path: string) => Promise<AudioBuffer>;
   /** The slot of an id. The manifest in the game, fakes in tests. */
@@ -78,6 +186,24 @@ interface LoopVoice {
   readonly gain: GainNode;
   source: AudioBufferSourceNode | undefined;
   stopping: boolean;
+}
+
+interface Shot {
+  readonly id: SoundSlotId;
+  readonly category: SoundCategory;
+  readonly priority: number;
+  readonly startedAt: number;
+  readonly level: number;
+  source: AudioBufferSourceNode | undefined;
+  gain: GainNode | undefined;
+  stolen: boolean;
+}
+
+interface Channel {
+  readonly volume: GainNode;
+  readonly duck: GainNode;
+  readonly filter: BiquadFilterNode | undefined;
+  readonly send: GainNode;
 }
 
 /** Fetches a file below the base of the site and decodes it. */
@@ -98,80 +224,301 @@ function rampTo(context: BaseAudioContext, gain: GainNode, target: number, secon
   param.linearRampToValueAtTime(target, now + seconds);
 }
 
+/** The context's node factories that a fake or an old browser may lack. */
+interface OptionalFactories {
+  readonly createBiquadFilter?: () => BiquadFilterNode;
+  readonly createDynamicsCompressor?: () => DynamicsCompressorNode;
+  readonly createPanner?: () => PannerNode;
+}
+
 export function createAudioEngine(deps: EngineDeps): AudioEngine {
   const { context, destination } = deps;
+  const factories = context as unknown as OptionalFactories;
   const random = deps.random ?? Math.random;
   const slotOf = deps.slotOf ?? soundSlotOf;
+  const delivered = (id: SoundSlotId): boolean => slotOf(id).available;
   const load = deps.load ?? fetchAndDecode(context);
   let volumes = deps.volumes;
+  let masterVolume = deps.master ?? DEFAULT_MASTER;
   let disposed = false;
+  let speaking = false;
+  let voiceShots = 0;
 
-  const channel = (name: VolumeChannel): GainNode => {
+  const busGain = (name: VolumeChannel): number => channelGain(volumes[name]) * BUS_TRIM[name];
+
+  // The channels are created first, so their volume gains are the context's first four.
+  const volumeNodes = VOLUME_CHANNELS.map((name) => {
     const node = context.createGain();
-    node.gain.value = channelGain(volumes[name]);
-    node.connect(destination);
+    node.gain.value = busGain(name);
     return node;
-  };
-  const channels: Readonly<Record<VolumeChannel, GainNode>> = {
-    music: channel('music'),
-    sfx: channel('sfx'),
-    ambience: channel('ambience'),
-  };
+  });
+  const master = context.createGain();
+  master.gain.value = channelGain(masterVolume);
+  const limiter = factories.createDynamicsCompressor?.call(context);
+  if (limiter !== undefined) {
+    // A soft safety limiter: it only touches peaks well over a normal mix.
+    limiter.threshold.value = -6;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+    master.connect(limiter);
+    limiter.connect(destination);
+  } else {
+    master.connect(destination);
+  }
+  const reverbIn = context.createGain();
+  const reverbOut = context.createGain();
+  reverbOut.connect(master);
 
-  const buffers = new Map<string, Promise<AudioBuffer | undefined>>();
-  const lastVariation = new Map<SoundSlotId, number>();
-  const wanted: Record<LoopGroup, readonly SoundSlotId[]> = { scene: [], cue: [] };
-  const voices = new Set<LoopVoice>();
-  let oneShots = 0;
-
-  /** Each file once; a file that failed stays failed for this visit and is not asked again. */
-  const bufferAt = (path: string): Promise<AudioBuffer | undefined> => {
-    let buffer = buffers.get(path);
-    if (buffer === undefined) {
-      buffer = load(path).catch(() => undefined);
-      buffers.set(path, buffer);
+  const channels = {} as Record<VolumeChannel, Channel>;
+  VOLUME_CHANNELS.forEach((name, index) => {
+    const volume = volumeNodes[index];
+    if (volume === undefined) return;
+    const duck = context.createGain();
+    volume.connect(duck);
+    const filter = name === 'voice' ? undefined : factories.createBiquadFilter?.call(context);
+    if (filter !== undefined) {
+      filter.type = 'lowpass';
+      filter.frequency.value = 20_000;
+      filter.Q.value = 0.5;
+      duck.connect(filter);
+      filter.connect(master);
+    } else {
+      duck.connect(master);
     }
-    return buffer;
-  };
+    const send = context.createGain();
+    send.gain.value = 0;
+    duck.connect(send);
+    send.connect(reverbIn);
+    channels[name] = { volume, duck, filter, send };
+  });
 
-  /** The file of a slot to play now, or undefined when the slot must stay silent. */
+  const buffers = new BufferCache(load);
+  const robins = new Map<SoundSlotId, RoundRobin>();
+  const wanted: Record<LoopGroup, readonly SoundSlotId[]> = { scene: [], cue: [], body: [] };
+  const voices = new Set<LoopVoice>();
+  const shots = new Set<Shot>();
+  /** Copies of each slot sounding or loading now, and when each slot last started. */
+  const sounding = new Map<SoundSlotId, number>();
+  const lastStart = new Map<SoundSlotId, number>();
+  const played: PlayedSound[] = [];
+  const note = (id: string, gain: number): void => {
+    played.push({ id, at: context.currentTime, gain });
+    if (played.length > DEBUG_LOG_SIZE) played.shift();
+  };
+  let speech:
+    { source: AudioBufferSourceNode | undefined; lineId: string; token: number } | undefined;
+  let speechToken = 0;
+
+  /**
+   * Each file on first use; a file that failed stays failed for this visit and is not asked
+   * again. The least recently used decoded files go past `DECODED_AUDIO_CAP_BYTES`.
+   */
+  const bufferAt = (path: string): Promise<AudioBuffer | undefined> => buffers.get(path);
+
+  /** The file of a slot to play now (round-robin), or undefined when it must stay silent. */
   const chooseFile = (id: SoundSlotId): string | undefined => {
     const files = playableFiles(slotOf(id), volumes);
     if (files.length === 0) return undefined;
-    const index = pickVariation(files.length, lastVariation.get(id), random);
-    lastVariation.set(id, index);
-    return files[index];
+    let robin = robins.get(id);
+    if (robin === undefined) {
+      robin = new RoundRobin(random);
+      robins.set(id, robin);
+    }
+    return files[robin.take(files.length)];
   };
 
   const audible = (name: VolumeChannel): boolean => isAudible(volumes[name]);
 
-  const play = (id: SoundSlotId, options: PlayOptions = {}): void => {
-    if (disposed || oneShots >= MAX_ONE_SHOTS) return;
+  /** Ducks the other channels while a character speaks, and lets them go after. */
+  const updateDuck = (): void => {
+    const now = speech?.source !== undefined || voiceShots > 0;
+    if (now === speaking || disposed) return;
+    speaking = now;
+    for (const name of VOLUME_CHANNELS) {
+      const param = channels[name].duck.gain;
+      param.cancelScheduledValues(context.currentTime);
+      param.setTargetAtTime(
+        duckGain(name, speaking),
+        context.currentTime,
+        (speaking ? DUCK_ATTACK_SECONDS : DUCK_RELEASE_SECONDS) / 3,
+      );
+    }
+  };
+
+  const stopShot = (shot: Shot, fade: number): void => {
+    shot.stolen = true;
+    const { source, gain } = shot;
+    if (source === undefined) return;
+    if (gain !== undefined) rampTo(context, gain, 0, fade);
+    try {
+      source.stop(context.currentTime + fade);
+    } catch {
+      // Already ended.
+    }
+  };
+
+  const play = (wanted: SoundSlotId, options: PlayOptions = {}): void => {
+    if (disposed) return;
+    const id = deliveredSlot(wanted, delivered);
     const slot = slotOf(id);
+    const asked = Math.min(1, Math.max(0, options.gain ?? 1));
+    if (asked <= 0) return;
+    // The slot's own limits: copies at once, and the least time between two starts.
+    const now = context.currentTime + Math.max(0, options.delay ?? 0);
+    const copies = sounding.get(id) ?? 0;
+    if (copies >= slot.voices) return;
+    const last = lastStart.get(id);
+    if (last !== undefined && now - last < slot.cooldown) return;
     const path = chooseFile(id);
     if (path === undefined) return;
+    // The category's limits and the global cap (`audio-mix.ts`).
+    const category = categoryOf(id);
+    const rule = CATEGORY_RULES[category];
+    const decision = admit(category, [...shots]);
+    if (decision.kind === 'drop') return;
+    if (decision.kind === 'steal') {
+      stopShot(decision.victim, STEAL_FADE_SECONDS);
+      shots.delete(decision.victim);
+    }
+    const jitter = jitterOf(rule, random);
+    const level = asked * jitter.level;
+    const shot: Shot = {
+      id,
+      category,
+      priority: rule.priority,
+      startedAt: now,
+      level,
+      source: undefined,
+      gain: undefined,
+      stolen: false,
+    };
+    shots.add(shot);
     const requestedAt = context.currentTime;
-    oneShots += 1;
+    sounding.set(id, copies + 1);
+    lastStart.set(id, now);
+    const isVoice = slot.channel === 'voice';
+    let counted = false;
+    const done = (): void => {
+      shots.delete(shot);
+      sounding.set(id, Math.max(0, (sounding.get(id) ?? 1) - 1));
+      if (counted) {
+        voiceShots = Math.max(0, voiceShots - 1);
+        updateDuck();
+      }
+    };
     void bufferAt(path).then((buffer) => {
       const late = context.currentTime - requestedAt;
       if (
         buffer === undefined ||
         disposed ||
+        shot.stolen ||
         !audible(slot.channel) ||
         late > STALE_ONE_SHOT_SECONDS
       ) {
-        oneShots -= 1;
+        done();
         return;
       }
       const source = context.createBufferSource();
       source.buffer = buffer;
-      source.connect(channels[slot.channel]);
+      source.playbackRate.value = jitter.rate * (options.rate ?? 1);
+      const gain = context.createGain();
+      gain.gain.value = level;
+      source.connect(gain);
+      let tail: AudioNode = gain;
+      let filter: BiquadFilterNode | undefined;
+      if (options.lowpass !== undefined) {
+        filter = factories.createBiquadFilter?.call(context);
+        if (filter !== undefined) {
+          filter.type = 'lowpass';
+          filter.frequency.value = options.lowpass;
+          tail.connect(filter);
+          tail = filter;
+        }
+      }
+      let panner: PannerNode | undefined;
+      if (options.at !== undefined) {
+        panner = factories.createPanner?.call(context);
+        if (panner !== undefined) {
+          panner.panningModel = 'equalpower';
+          panner.distanceModel = 'inverse';
+          panner.refDistance = options.refDistance ?? 6;
+          panner.maxDistance = 500;
+          panner.rolloffFactor = 1;
+          panner.positionX.value = options.at.x;
+          panner.positionY.value = options.at.y;
+          panner.positionZ.value = options.at.z;
+          tail.connect(panner);
+          tail = panner;
+        }
+      }
+      tail.connect(channels[slot.channel].volume);
+      shot.source = source;
+      shot.gain = gain;
+      if (isVoice) {
+        counted = true;
+        voiceShots += 1;
+        updateDuck();
+      }
       source.onended = () => {
-        oneShots -= 1;
+        done();
         source.disconnect();
+        gain.disconnect();
+        filter?.disconnect();
+        panner?.disconnect();
       };
       source.start(context.currentTime + Math.max(0, (options.delay ?? 0) - late));
+      note(id, level);
     });
+  };
+
+  const hush = (): void => {
+    speechToken += 1;
+    const current = speech;
+    speech = undefined;
+    if (current?.source !== undefined) {
+      try {
+        current.source.stop();
+      } catch {
+        // Already ended.
+      }
+      current.source.disconnect();
+    }
+    updateDuck();
+  };
+
+  const isDisposed = (): boolean => disposed;
+  const speechOf = (token: number): boolean => speech?.token === token;
+
+  const speak = async (path: string, lineId: string): Promise<number | undefined> => {
+    hush();
+    if (disposed || !audible('voice')) return undefined;
+    const token = speechToken;
+    speech = { source: undefined, lineId, token };
+    // Read through functions: the load awaits, and a hush, a mute, or a dispose may come first.
+    const wantedNow = (): boolean => token === speechToken && !isDisposed() && audible('voice');
+    const forget = (): void => {
+      if (speechOf(token)) speech = undefined;
+      updateDuck();
+    };
+    const buffer = await bufferAt(path);
+    if (buffer === undefined || !wantedNow()) {
+      forget();
+      return undefined;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(channels.voice.volume);
+    source.onended = () => {
+      source.disconnect();
+      forget();
+    };
+    speech = { source, lineId, token };
+    source.start(context.currentTime);
+    updateDuck();
+    note(lineId, 1);
+    return buffer.duration;
   };
 
   const release = (voice: LoopVoice): void => {
@@ -200,7 +547,7 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
     if (path === undefined) return;
     const gain = context.createGain();
     gain.gain.value = 0;
-    gain.connect(channels[slot.channel]);
+    gain.connect(channels[slot.channel].volume);
     const voice: LoopVoice = {
       id,
       group,
@@ -249,27 +596,61 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       if (disposed) return;
       volumes = next;
       for (const name of VOLUME_CHANNELS) {
-        channels[name].gain.setTargetAtTime(
-          channelGain(next[name]),
+        channels[name].volume.gain.setTargetAtTime(
+          busGain(name),
           context.currentTime,
           VOLUME_TIME_CONSTANT,
         );
       }
+      if (!audible('voice')) hush();
       reconcile();
     },
+    setMaster(next) {
+      if (disposed) return;
+      masterVolume = next;
+      master.gain.setTargetAtTime(channelGain(next), context.currentTime, VOLUME_TIME_CONSTANT);
+    },
     play,
+    speak,
+    hush,
+    debugState: () => ({
+      played: [...played],
+      speaking: speech?.lineId,
+      loops: { scene: [...wanted.scene], cue: [...wanted.cue], body: [...wanted.body] },
+      shots: [...shots].map((shot) => ({ id: shot.id, category: shot.category, gain: shot.level })),
+      buses: {
+        music: busGain('music') * duckGain('music', speaking),
+        sfx: busGain('sfx') * duckGain('sfx', speaking),
+        ambience: busGain('ambience') * duckGain('ambience', speaking),
+        voice: busGain('voice'),
+        master: channelGain(masterVolume),
+      },
+      ducking: speaking,
+    }),
+    shotCount: () => shots.size,
     setLoops(group, ids) {
       wanted[group] = [...new Set(ids)];
       reconcile();
     },
-    bufferOf(id) {
-      const path = chooseFile(id);
+    bufferOf(wanted, take) {
+      const id = deliveredSlot(wanted, delivered);
+      const files = playableFiles(slotOf(id), volumes);
+      if (files.length === 0) return Promise.resolve(undefined);
+      const path = take === undefined ? chooseFile(id) : files[take % files.length];
       return path === undefined ? Promise.resolve(undefined) : bufferAt(path);
     },
-    output: (name) => channels[name],
+    takesOf: (id) => playableFiles(slotOf(id), volumes).length,
+    delivered,
+    output: (name) => channels[name].volume,
+    filter: (name) => channels[name].filter,
+    reverbSend: (name) => channels[name].send,
+    reverbIn,
+    reverbOut,
     isAudible: audible,
+    isDucking: () => speaking,
     dispose() {
       if (disposed) return;
+      hush();
       disposed = true;
       for (const voice of [...voices]) {
         try {
@@ -279,7 +660,19 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
         }
         release(voice);
       }
-      for (const node of Object.values(channels)) node.disconnect();
+      for (const shot of [...shots]) stopShot(shot, 0);
+      shots.clear();
+      for (const name of VOLUME_CHANNELS) {
+        const channel = channels[name];
+        channel.volume.disconnect();
+        channel.duck.disconnect();
+        channel.filter?.disconnect();
+        channel.send.disconnect();
+      }
+      reverbIn.disconnect();
+      reverbOut.disconnect();
+      master.disconnect();
+      limiter?.disconnect();
     },
   };
 }

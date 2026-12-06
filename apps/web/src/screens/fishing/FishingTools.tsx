@@ -1,7 +1,7 @@
 import { useGameDecryption } from '@deeppull/fhe-client';
 import { lakeById, type LakeId } from '@deeppull/game-data';
 import { Button } from '@deeppull/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
@@ -13,6 +13,7 @@ import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatCell, formatDuration } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
+import { emitSound } from '../../systems/audio/sound-bus.ts';
 import { useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { mapUse, scanPreview, scanState } from '../../systems/lake-tools.ts';
 
@@ -51,6 +52,13 @@ export function FishingTools({ lakeId, now }: { readonly lakeId: LakeId; readonl
   );
   const map = mapUse(lakeById(lakeId), book.mapCount, cell, profile.cableLevel);
   const busy = isBusy(scanTx.state) || isBusy(mapTx.state);
+
+  // The detector chirps when a charge comes back to an empty detector (charges are public).
+  const lastScan = useRef(scan.kind);
+  useEffect(() => {
+    if (lastScan.current === 'empty' && scan.kind === 'ready') emitSound('detector-ready');
+    lastScan.current = scan.kind;
+  }, [scan.kind]);
 
   // A scan or a map use holds the angler at the water until it is done.
   useEffect(() => {

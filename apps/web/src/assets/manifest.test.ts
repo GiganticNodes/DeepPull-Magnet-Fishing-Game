@@ -4,6 +4,7 @@ import {
   DIRECT_ITEMS,
   HAZARDS,
   LAKEBED_ENTRIES,
+  VOICE_LINES,
 } from '@deeppull/game-data';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -11,19 +12,23 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import generated from './available-models.generated.json' with { type: 'json' };
+import availableAudio from './available-sounds.generated.json' with { type: 'json' };
 import {
   BRIDGE_CREEK,
+  HAS_VOICE_LINES,
   LOCATION_SLUGS,
   MODEL_SLOTS,
   SOUND_SLOTS,
   assetUrl,
   catalogModelId,
+  isSoundSlotId,
   lakeLocation,
   locationAvailable,
   locationPath,
   modelSlotOf,
   soundFiles,
   soundSlotOf,
+  voiceLineFile,
 } from './manifest.ts';
 
 /** The folder the site serves `/assets/...` from. */
@@ -132,11 +137,28 @@ describe('sound slots', () => {
     expect(soundSlotOf('cable-snap')).toMatchObject({ channel: 'sfx', loop: false });
   });
 
-  it('stay silent while their files are missing', () => {
+  it('play only the slots the pipeline built, and stay silent for the rest', () => {
+    const built = new Set(availableAudio.sounds);
     for (const slot of SOUND_SLOTS) {
-      expect(slot.available).toBe(false);
-      expect(soundFiles(slot.id)).toEqual([]);
+      expect(slot.available).toBe(built.has(slot.id));
+      expect(soundFiles(slot.id)).toEqual(slot.available ? slot.files : []);
+      expect(slot.voices).toBeGreaterThan(0);
+      expect(slot.cooldown).toBeGreaterThanOrEqual(0);
     }
+    // No music is generated (CC0 sources only): the music slots stay silent.
+    expect(soundSlotOf('music-town').available).toBe(false);
+    for (const id of built) expect(isSoundSlotId(id)).toBe(true);
+  });
+
+  it('serve a spoken line only when the pipeline built it', () => {
+    const built = new Set(availableAudio.voice);
+    for (const line of VOICE_LINES) {
+      expect(voiceLineFile(line.id)).toBe(
+        built.has(line.id) ? `/assets/audio/voice/${line.id}.mp3` : undefined,
+      );
+    }
+    expect(voiceLineFile('vo-not-a-line')).toBeUndefined();
+    expect(HAS_VOICE_LINES).toBe(built.size > 0);
   });
 });
 

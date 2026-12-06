@@ -11,15 +11,17 @@ import {
 
 import type { VolumeChannel } from '../state/settings-store.ts';
 import generated from './available-models.generated.json' with { type: 'json' };
+import availableAudio from './available-sounds.generated.json' with { type: 'json' };
 
 /**
  * Every model and sound the world can show or play (PRD 15.3 groups 1 to 16, PRD 16.2 and
  * 16.3), with the path its file will have under `apps/web/public/assets/` (open world plan
  * ruling 6). A model slot is `available` once `tools/asset-pipeline` has written its file: the
  * pipeline lists the slots and locations it wrote in `available-models.generated.json`, which
- * this module reads. A sound slot is available once its id is added to `AVAILABLE_SOUNDS`
- * below. Until then a model slot renders the primitive placeholder of the scene that uses it, a
- * sound slot stays silent, and no request is made for the missing file. Data only: the loaders
+ * this module reads. A sound slot or spoken line is available once `audio:build` of the
+ * pipeline lists it in `available-sounds.generated.json`. Until then a model slot renders the
+ * primitive placeholder of the scene that uses it, a sound slot stays silent, and no request is
+ * made for the missing file. Data only: the loaders
  * live in `loaders.ts`, inside the lazily loaded world.
  */
 
@@ -313,22 +315,63 @@ export function catalogModelId(catalogCode: number): CatalogModelId {
 /**
  * Named sound slots (PRD 16.2 and 16.3) with the channel whose volume they follow, whether
  * they loop, and how many variations exist (`name-1.mp3` and so on; one is picked at random).
+ * One-shots may also set `voices` (how many copies of the slot sound at once, default
+ * `DEFAULT_SLOT_VOICES`) and `cooldown` (the least seconds between two starts, default 0): a
+ * burst of the same sound (a herd bumped, a hail of clicks) never piles up. The ids match the
+ * rows of `tools/asset-pipeline/src/elevenlabs/sfx-inventory.ts` one to one (music aside).
  */
 const NAMED_SOUNDS = {
+  // Character barks, on the voice channel (walking up to a character).
+  'bark-merchant': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-mechanic': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-fuel-attendant': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-curator': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-street-vendor': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-kid': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  'bark-angler': { channel: 'voice', variations: 3, voices: 1, cooldown: 12 },
+  // The player: footsteps by ground, and the player's own voice.
+  'footstep-asphalt': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'footstep-gravel': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'footstep-grass': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'footstep-wood': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'footstep-interior': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'player-effort': { channel: 'sfx', variations: 3, voices: 1, cooldown: 1.5 },
+  'player-cheer': { channel: 'sfx', variations: 3, voices: 1, cooldown: 1.5 },
+  'player-sigh': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'player-startled': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
   // Vehicles.
   'engine-starter-car': { channel: 'sfx', loop: true },
   'engine-pickup': { channel: 'sfx', loop: true },
   'engine-heavy-truck': { channel: 'sfx', loop: true },
   'engine-crane-truck': { channel: 'sfx', loop: true },
-  horn: { channel: 'sfx' },
-  brakes: { channel: 'sfx' },
-  // A vehicle hits a tree, a wall, a post, or a rock (`systems/driving/crash.ts`).
-  'vehicle-impact': { channel: 'sfx', variations: 3 },
+  'engine-start': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1 },
+  'engine-stop': { channel: 'sfx', voices: 1, cooldown: 1 },
+  'vehicle-door-open': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'vehicle-door-close': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'gear-shift': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.4 },
+  handbrake: { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  horn: { channel: 'sfx', voices: 2, cooldown: 0.8 },
+  brakes: { channel: 'sfx', voices: 1, cooldown: 2 },
+  'tire-skid': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1 },
+  'tires-asphalt': { channel: 'sfx', loop: true },
   'tires-gravel': { channel: 'sfx', loop: true },
   'tires-mud': { channel: 'sfx', loop: true },
-  refuel: { channel: 'sfx' },
-  'low-fuel-chime': { channel: 'sfx' },
+  // A vehicle hits a tree, a wall, a post, or a rock (`systems/driving/crash.ts`).
+  'vehicle-impact': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.25 },
+  'vehicle-hit-car': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.3 },
+  'vehicle-hit-fence': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'vehicle-hit-post': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'vehicle-hit-animal': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'vehicle-hit-person': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'vehicle-scrape': { channel: 'sfx', loop: true },
+  'vehicle-water-splash': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'traffic-pass': { channel: 'sfx', variations: 3, voices: 1, cooldown: 2.5 },
+  refuel: { channel: 'sfx', voices: 1, cooldown: 1 },
+  'low-fuel-chime': { channel: 'sfx', voices: 1, cooldown: 5 },
   'tow-truck': { channel: 'sfx', loop: true },
+  // Fishing: winding up, the magnet changed.
+  'throw-charge': { channel: 'sfx', loop: true },
+  'magnet-switch': { channel: 'sfx', voices: 1, cooldown: 0.2 },
   // Class 1 fishing.
   'rope-swing': { channel: 'sfx', variations: 3 },
   splash: { channel: 'sfx', variations: 4 },
@@ -341,11 +384,14 @@ const NAMED_SOUNDS = {
   // Class 4 fishing.
   'crane-creak': { channel: 'sfx', variations: 3 },
   'electromagnet-hum': { channel: 'sfx', loop: true },
-  'metal-clang': { channel: 'sfx', variations: 3 },
+  'metal-clang': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.3 },
   // Outcomes.
+  'magnet-latch': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.3 },
   'magnet-empty': { channel: 'sfx', variations: 3 },
   'item-surface': { channel: 'sfx', variations: 3 },
-  'cargo-full': { channel: 'sfx' },
+  'item-drip': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'cargo-drop': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.3 },
+  'cargo-full': { channel: 'sfx', voices: 1, cooldown: 0.5 },
   'strain-almost': { channel: 'sfx' },
   'strain-heavy': { channel: 'sfx' },
   'strain-immovable': { channel: 'sfx' },
@@ -354,61 +400,79 @@ const NAMED_SOUNDS = {
   'container-rattle': { channel: 'sfx', variations: 3 },
   'hinge-creak': { channel: 'sfx' },
   'safe-door': { channel: 'sfx' },
-  'jingle-junk': { channel: 'sfx' },
-  'jingle-common': { channel: 'sfx' },
-  'jingle-uncommon': { channel: 'sfx' },
-  'jingle-rare': { channel: 'sfx' },
-  'jingle-epic': { channel: 'sfx' },
-  'jingle-legendary': { channel: 'sfx' },
+  'jingle-junk': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'jingle-common': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'jingle-uncommon': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'jingle-rare': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'jingle-epic': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'jingle-legendary': { channel: 'sfx', voices: 1, cooldown: 0.5 },
   'map-unfold': { channel: 'sfx' },
   // Detector.
   'detector-sweep': { channel: 'sfx', loop: true },
   'detector-metal': { channel: 'sfx' },
   'detector-valuable': { channel: 'sfx' },
   'detector-empty': { channel: 'sfx' },
-  'detector-ready': { channel: 'sfx' },
+  'detector-ready': { channel: 'sfx', voices: 1, cooldown: 1 },
   // Hazards.
   'hazard-alarm': { channel: 'sfx' },
   'hazard-explosion': { channel: 'sfx' },
   'hazard-defuse': { channel: 'sfx' },
   // Town.
+  'building-door': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
   'door-bell': { channel: 'sfx' },
   scale: { channel: 'sfx' },
   sell: { channel: 'sfx' },
   buy: { channel: 'sfx' },
-  'level-up': { channel: 'sfx' },
+  'level-up': { channel: 'sfx', voices: 1, cooldown: 0.5 },
   'cosmetic-equip': { channel: 'sfx' },
-  'board-pin': { channel: 'sfx' },
+  'board-pin': { channel: 'sfx', voices: 1, cooldown: 0.5 },
   // Museum.
   stamp: { channel: 'sfx' },
   'case-glass': { channel: 'sfx' },
-  'plaque-fanfare': { channel: 'sfx' },
-  'set-complete': { channel: 'sfx' },
+  'plaque-fanfare': { channel: 'sfx', voices: 1, cooldown: 1 },
+  'set-complete': { channel: 'sfx', voices: 1, cooldown: 1 },
   // Interface.
-  'ui-click': { channel: 'sfx', variations: 3 },
-  'ui-hover': { channel: 'sfx' },
+  'ui-click': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.04 },
+  'ui-hover': { channel: 'sfx', voices: 1, cooldown: 0.06 },
+  'ui-denied': { channel: 'sfx', voices: 1, cooldown: 0.35 },
+  toast: { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  'waypoint-set': { channel: 'sfx', voices: 1, cooldown: 0.2 },
   'tx-success': { channel: 'sfx' },
   'tx-failed': { channel: 'sfx' },
   'panel-open': { channel: 'sfx' },
   'panel-close': { channel: 'sfx' },
-  'badge-unlocked': { channel: 'sfx' },
+  'badge-unlocked': { channel: 'sfx', voices: 1, cooldown: 1 },
   'mission-complete': { channel: 'sfx' },
-  // Animals.
-  'animal-duck': { channel: 'sfx', variations: 3 },
-  'animal-chicken': { channel: 'sfx', variations: 3 },
-  'animal-buffalo': { channel: 'sfx' },
-  'bird-calls': { channel: 'sfx', variations: 3 },
-  'wing-flaps': { channel: 'sfx' },
-  'twig-snap': { channel: 'sfx' },
+  // Animals (`systems/audio/animal-sounds.ts`).
+  'animal-duck': { channel: 'sfx', variations: 3, voices: 1, cooldown: 1.5 },
+  'animal-chicken': { channel: 'sfx', variations: 3, voices: 1, cooldown: 1.5 },
+  'animal-chicken-squawk': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1 },
+  'animal-buffalo': { channel: 'sfx', voices: 1, cooldown: 2 },
+  'animal-dog': { channel: 'sfx', variations: 3, voices: 1, cooldown: 2 },
+  'animal-dog-yelp': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.8 },
+  'animal-cat': { channel: 'sfx', variations: 3, voices: 1, cooldown: 2 },
+  'animal-cat-hiss': { channel: 'sfx', voices: 1, cooldown: 1 },
+  'animal-deer': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'animal-mouse-deer': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'animal-eagle': { channel: 'sfx', variations: 2, voices: 1, cooldown: 3 },
+  'animal-macaque': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'animal-kingfisher': { channel: 'sfx', variations: 2, voices: 1, cooldown: 2 },
+  'bird-calls': { channel: 'sfx', variations: 3, voices: 1, cooldown: 3 },
+  'wing-flaps': { channel: 'sfx', voices: 1, cooldown: 1 },
+  'twig-snap': { channel: 'sfx', voices: 1, cooldown: 1 },
   // The player in the water (`entities/player/swim-step.ts`): going in, wading, the strokes, and
   // climbing out onto a dock.
-  'water-entry': { channel: 'sfx', variations: 3 },
+  'water-entry': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.8 },
   'water-wade': { channel: 'sfx', loop: true },
-  'swim-stroke': { channel: 'sfx', variations: 3 },
-  'water-climb-out': { channel: 'sfx' },
+  'swim-stroke': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.35 },
+  'water-climb-out': { channel: 'sfx', voices: 1, cooldown: 1 },
   // Leaves when the player runs or the vehicle drives through a bush or reeds
   // (`scenes/world/FoliageRig.tsx`).
-  'foliage-rustle': { channel: 'sfx', variations: 3 },
+  'foliage-rustle': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.6 },
+  // Weather now and then, and the vehicle's roof in the rain.
+  'rain-cabin': { channel: 'ambience', loop: true },
+  thunder: { channel: 'ambience', variations: 3, voices: 1, cooldown: 8 },
+  'wind-gust': { channel: 'ambience', variations: 3, voices: 1, cooldown: 6 },
   // Ambience per area (PRD 16.3).
   'ambience-town': { channel: 'ambience', loop: true },
   'ambience-village-pond': { channel: 'ambience', loop: true },
@@ -421,6 +485,117 @@ const NAMED_SOUNDS = {
   'ambience-rain': { channel: 'ambience', loop: true },
   // Positional world sounds (PRD 16.1).
   waterfall: { channel: 'ambience', loop: true },
+  'quarry-crusher': { channel: 'ambience', loop: true },
+  // Audio v2 (`systems/audio/vehicle-audio.ts`): the engine of each vehicle type in layers,
+  // crossfaded by its revs and load, and the tires rolling on each surface.
+  'engine-car-idle': { channel: 'sfx', loop: true },
+  'engine-car-low': { channel: 'sfx', loop: true },
+  'engine-car-mid': { channel: 'sfx', loop: true },
+  'engine-car-high': { channel: 'sfx', loop: true },
+  'engine-car-offload': { channel: 'sfx', loop: true },
+  'engine-pickup-idle': { channel: 'sfx', loop: true },
+  'engine-pickup-low': { channel: 'sfx', loop: true },
+  'engine-pickup-mid': { channel: 'sfx', loop: true },
+  'engine-pickup-high': { channel: 'sfx', loop: true },
+  'engine-pickup-offload': { channel: 'sfx', loop: true },
+  'engine-heavy-truck-idle': { channel: 'sfx', loop: true },
+  'engine-heavy-truck-low': { channel: 'sfx', loop: true },
+  'engine-heavy-truck-mid': { channel: 'sfx', loop: true },
+  'engine-heavy-truck-high': { channel: 'sfx', loop: true },
+  'engine-heavy-truck-offload': { channel: 'sfx', loop: true },
+  'engine-crane-idle': { channel: 'sfx', loop: true },
+  'engine-crane-low': { channel: 'sfx', loop: true },
+  'engine-crane-mid': { channel: 'sfx', loop: true },
+  'engine-crane-high': { channel: 'sfx', loop: true },
+  'engine-crane-offload': { channel: 'sfx', loop: true },
+  'tire-roll-asphalt': { channel: 'sfx', loop: true },
+  'tire-roll-gravel': { channel: 'sfx', loop: true },
+  'tire-roll-grass': { channel: 'sfx', loop: true },
+  'tire-roll-mud': { channel: 'sfx', loop: true },
+  // The player's vehicle as it moves: revs, gears, suspension, surfaces, lights, and rattles.
+  'engine-rev-up': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1.5 },
+  'engine-decel-pops': { channel: 'sfx', variations: 3, voices: 1, cooldown: 2 },
+  'transmission-whine': { channel: 'sfx', loop: true },
+  'wind-speed': { channel: 'sfx', loop: true },
+  'suspension-bump': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.25 },
+  'suspension-land': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'bottom-out': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'gravel-spray': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'mud-squelch': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.3 },
+  'puddle-splash': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.6 },
+  'brake-squeal-low': { channel: 'sfx', variations: 2, voices: 1, cooldown: 3 },
+  'reverse-beep': { channel: 'sfx', loop: true },
+  'headlight-switch': { channel: 'sfx', voices: 1, cooldown: 0.5 },
+  wiper: { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.5 },
+  'cargo-rattle': { channel: 'sfx', loop: true },
+  'roof-rack-rattle': { channel: 'sfx', loop: true },
+  'engine-cooling-tick': { channel: 'sfx', voices: 1, cooldown: 5 },
+  'seatbelt-and-key': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1 },
+  // The ambient traffic, positional per car (`systems/audio/traffic-audio.ts`).
+  'traffic-engine-loop': { channel: 'sfx', loop: true, variations: 4 },
+  'traffic-pass-fast': { channel: 'sfx', variations: 3, voices: 2, cooldown: 1.5 },
+  'traffic-brake': { channel: 'sfx', variations: 2, voices: 2, cooldown: 2 },
+  'traffic-horn-short': { channel: 'sfx', variations: 2, voices: 2, cooldown: 1.5 },
+  'traffic-horn-angry': { channel: 'sfx', variations: 2, voices: 1, cooldown: 3 },
+  'traffic-idle': { channel: 'sfx', loop: true },
+  'traffic-door': { channel: 'sfx', variations: 2, voices: 1, cooldown: 1 },
+  'distant-traffic': { channel: 'ambience', loop: true },
+  // What the vehicle strikes, by material and impulse, and what it scrapes along
+  // (`systems/audio/impact-sounds.ts`).
+  'impact-metal-light': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.12 },
+  'impact-metal-heavy': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.25 },
+  'impact-wood': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.15 },
+  'impact-glass': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.5 },
+  'impact-stone': { channel: 'sfx', variations: 3, voices: 2, cooldown: 0.15 },
+  'impact-bush': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.4 },
+  'impact-tree': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.4 },
+  'scrape-loop-metal': { channel: 'sfx', loop: true },
+  'scrape-loop-wood': { channel: 'sfx', loop: true },
+  'debris-tinkle': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.8 },
+  'hubcap-roll': { channel: 'sfx', variations: 2, voices: 1, cooldown: 3 },
+  // The player's feet on the walk's foot contacts, jumps, and landings
+  // (`systems/audio/footstep-sounds.ts`).
+  'footstep-run-asphalt': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.12 },
+  'footstep-run-gravel': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.12 },
+  'footstep-run-grass': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.12 },
+  'footstep-run-wood': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.12 },
+  'jump-grunt': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.6 },
+  'land-soft': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.3 },
+  'land-hard': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.5 },
+  'footstep-shallow-water': { channel: 'sfx', variations: 4, voices: 2, cooldown: 0.15 },
+  'clothing-rustle': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.8 },
+  'breath-tired': { channel: 'sfx', variations: 2, voices: 1, cooldown: 4 },
+  // The magnet's way out, down, and back up (`systems/audio/fishing-sounds.ts`).
+  'line-whizz': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.8 },
+  'splash-small': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.4 },
+  'splash-medium': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.4 },
+  'splash-large': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.4 },
+  'underwater-thunk': { channel: 'sfx', variations: 3, voices: 1, cooldown: 0.6 },
+  'cable-creak-strain': { channel: 'sfx', loop: true },
+  'drip-loop': { channel: 'sfx', loop: true },
+  'item-rattle-in-hand': { channel: 'sfx', variations: 3, voices: 1, cooldown: 1 },
+  // Nature and Town life around the listener (`systems/audio/nature-sounds.ts`).
+  'crickets-night': { channel: 'ambience', loop: true },
+  'frogs-pond': { channel: 'ambience', loop: true },
+  'water-lap-shore': { channel: 'ambience', loop: true },
+  'jetty-creak': { channel: 'ambience', variations: 3, voices: 2, cooldown: 0.4 },
+  'leaves-wind': { channel: 'ambience', loop: true },
+  'rain-on-roof': { channel: 'ambience', loop: true },
+  'rain-on-water': { channel: 'ambience', loop: true },
+  'rain-on-leaves': { channel: 'ambience', loop: true },
+  'thunder-distant': { channel: 'ambience', variations: 3, voices: 1, cooldown: 8 },
+  'thunder-close': { channel: 'ambience', variations: 2, voices: 1, cooldown: 10 },
+  'river-flow': { channel: 'ambience', loop: true },
+  'insects-day': { channel: 'ambience', loop: true },
+  'owl-night': { channel: 'ambience', variations: 2, voices: 1, cooldown: 12 },
+  'rooster-morning': { channel: 'ambience', variations: 2, voices: 1, cooldown: 20 },
+  'distant-dog': { channel: 'ambience', variations: 3, voices: 1, cooldown: 8 },
+  'crowd-murmur': { channel: 'ambience', loop: true },
+  'shop-door-bell': { channel: 'sfx', variations: 2, voices: 1, cooldown: 0.8 },
+  'market-clatter': { channel: 'ambience', loop: true },
+  'lamp-buzz': { channel: 'sfx', loop: true },
+  'flag-flap': { channel: 'ambience', loop: true },
+  'wind-chime': { channel: 'ambience', variations: 2, voices: 1, cooldown: 6 },
   // Music per area (PRD 16.3).
   'music-town': { channel: 'music', loop: true },
   'music-village-pond': { channel: 'music', loop: true },
@@ -429,12 +604,20 @@ const NAMED_SOUNDS = {
   'music-quarry-lake': { channel: 'music', loop: true },
   'music-interior': { channel: 'music', loop: true },
   'music-museum': { channel: 'music', loop: true },
-} as const satisfies Record<
-  string,
-  { readonly channel: VolumeChannel; readonly loop?: boolean; readonly variations?: number }
->;
+} as const satisfies Record<string, NamedSound>;
+
+interface NamedSound {
+  readonly channel: VolumeChannel;
+  readonly loop?: boolean;
+  readonly variations?: number;
+  readonly voices?: number;
+  readonly cooldown?: number;
+}
 
 export type SoundSlotId = keyof typeof NAMED_SOUNDS;
+
+/** Copies of one one-shot slot that sound at once when the slot sets no `voices`. */
+export const DEFAULT_SLOT_VOICES = 3;
 
 export interface SoundSlot {
   readonly id: SoundSlotId;
@@ -444,19 +627,29 @@ export interface SoundSlot {
   readonly files: readonly string[];
   /** False until the files exist: the slot stays silent. */
   readonly available: boolean;
+  /** How many copies of this one-shot may sound at once. */
+  readonly voices: number;
+  /** The least seconds between two starts of this one-shot. */
+  readonly cooldown: number;
 }
 
-/** Sound slots whose files the asset pipeline has written. Add an id when its files land. */
-const AVAILABLE_SOUNDS: ReadonlySet<SoundSlotId> = new Set<SoundSlotId>([]);
+/**
+ * The ids whose every file the asset pipeline has written (`audio:build` of
+ * `@deeppull/asset-pipeline` lists them in `available-sounds.generated.json`): sound slots under
+ * `sounds`, spoken lines under `voice`. Ids the game does not know are ignored.
+ */
+const AVAILABLE_SOUNDS: ReadonlySet<string> = new Set(availableAudio.sounds);
+const AVAILABLE_VOICE_LINES: ReadonlySet<string> = new Set(availableAudio.voice);
 
 const SOUND_FOLDERS: Readonly<Record<VolumeChannel, string>> = {
   sfx: 'sfx',
   ambience: 'ambience',
   music: 'music',
+  voice: 'voice',
 };
 
 export const SOUND_SLOTS: readonly SoundSlot[] = Object.entries(NAMED_SOUNDS).map(
-  ([id, sound]: [string, { channel: VolumeChannel; loop?: boolean; variations?: number }]) => {
+  ([id, sound]: [string, NamedSound]) => {
     const variations = sound.variations ?? 1;
     const folder = `/assets/audio/${SOUND_FOLDERS[sound.channel]}`;
     return {
@@ -467,10 +660,28 @@ export const SOUND_SLOTS: readonly SoundSlot[] = Object.entries(NAMED_SOUNDS).ma
         variations === 1
           ? [`${folder}/${id}.mp3`]
           : Array.from({ length: variations }, (_, index) => `${folder}/${id}-${index + 1}.mp3`),
-      available: AVAILABLE_SOUNDS.has(id as SoundSlotId),
+      available: AVAILABLE_SOUNDS.has(id),
+      voices: sound.voices ?? DEFAULT_SLOT_VOICES,
+      cooldown: sound.cooldown ?? 0,
     };
   },
 );
+
+/** Whether a string names a sound slot of the game. */
+export function isSoundSlotId(id: string): id is SoundSlotId {
+  return Object.hasOwn(NAMED_SOUNDS, id);
+}
+
+/**
+ * The file of a spoken line (`VOICE_LINES` of `@deeppull/game-data`), or undefined while it was
+ * not delivered: the subtitle then shows without a voice and nothing is requested.
+ */
+export function voiceLineFile(lineId: string): string | undefined {
+  return AVAILABLE_VOICE_LINES.has(lineId) ? `/assets/audio/voice/${lineId}.mp3` : undefined;
+}
+
+/** Whether any spoken line was delivered. */
+export const HAS_VOICE_LINES = AVAILABLE_VOICE_LINES.size > 0;
 
 const SOUND_BY_ID: ReadonlyMap<string, SoundSlot> = new Map(
   SOUND_SLOTS.map((slot) => [slot.id, slot]),

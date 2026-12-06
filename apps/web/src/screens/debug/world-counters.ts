@@ -21,6 +21,10 @@ export interface WorldCounters {
   /** The size of the drawing buffer in the last frame, in pixels. */
   canvasWidth: number;
   canvasHeight: number;
+  /** Sounds playing now: steered loops and one-shots (`systems/audio`). */
+  audioVoices: number;
+  /** Milliseconds the audio's frame step took, smoothed. Budget: `AUDIO_MS_BUDGET`. */
+  audioMs: number;
 }
 
 /** The one set of counters of the world. */
@@ -33,7 +37,12 @@ export const worldCounters: WorldCounters = {
   screenRatio: 0,
   canvasWidth: 0,
   canvasHeight: 0,
+  audioVoices: 0,
+  audioMs: 0,
 };
+
+/** The main thread time the audio may take per frame, in milliseconds. */
+export const AUDIO_MS_BUDGET = 0.5;
 
 /** A per frame budget: draw calls and triangles. */
 export interface FrameBudget {

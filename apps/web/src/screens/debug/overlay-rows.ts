@@ -1,5 +1,10 @@
 import { dprOf } from '../../systems/quality.ts';
-import { FRAME_BUDGET, type FrameBudget, type WorldCounters } from './world-counters.ts';
+import {
+  AUDIO_MS_BUDGET,
+  FRAME_BUDGET,
+  type FrameBudget,
+  type WorldCounters,
+} from './world-counters.ts';
 
 /**
  * What the debug overlay shows: each counter of the world against the PRD 19 budget of the
@@ -110,6 +115,13 @@ export function overlayRows(
       value: resolutionText(counters),
       budget: undefined,
       over: resolutionLowered(counters),
+    },
+    {
+      key: 'audioMs',
+      label: 'Audio',
+      value: `${String(Math.round(counters.audioVoices))} / ${counters.audioMs.toFixed(2)}ms`,
+      budget: `${String(AUDIO_MS_BUDGET)}ms`,
+      over: counters.audioMs > AUDIO_MS_BUDGET,
     },
   ];
 }

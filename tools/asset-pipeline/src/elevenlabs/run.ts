@@ -11,6 +11,7 @@ import {
   readReport,
   selectJobs,
   sfxJobs,
+  slotMetadata,
   unknownIds,
   voiceJobs,
   writeReport,
@@ -18,7 +19,14 @@ import {
   type AudioReport,
   type JobKind,
 } from './manifest.ts';
-import { describePlan, planRefusal, readPlan } from './plan.ts';
+import {
+  CREDIT_MARGIN,
+  KEY_LIMIT_HINT,
+  creditStop,
+  describePlan,
+  planRefusal,
+  readPlan,
+} from './plan.ts';
 import { processFile, processingHash, resolveTools, type Tools } from './process.ts';
 import { VOICE_CAST } from './voice-cast.ts';
 import { displayPath } from '../paths.ts';
@@ -28,6 +36,11 @@ export interface AudioOptions {
   readonly only: readonly string[];
   readonly force: boolean;
   readonly dryRun: boolean;
+  /**
+   * The most credits this run may spend (account counter and reported costs). The run stops,
+   * resumable, before a file that would cross it.
+   */
+  readonly cap?: number;
   /** `assets-src/audio`. */
   readonly rawRoot: string;
   /** `apps/web/public/assets/audio`. */
@@ -60,7 +73,12 @@ export interface GenerateSummary {
   /** Credits the account counter moved by, when it could be read before and after. */
   readonly measuredCredits: number | undefined;
   readonly refused?: string;
+  /** Set when the run stopped at the credit margin before the end of the list. */
+  readonly stoppedForCredits?: string;
 }
+
+/** Paid files between two reads of the account counter (the estimate drifts in between). */
+export const RESYNC_EVERY = 20;
 
 /**
  * Generates the raw files that are missing or changed. Runs the plan check first and stops
@@ -81,6 +99,15 @@ export async function generateAudio(
   log(
     `${jobs.length} files: ${plan.toGenerate} to generate (about ${plan.credits} credits), ${plan.skipped} already generated`,
   );
+  for (const [group, total] of plan.byGroup) {
+    log(`  ${group}: ${total.files} files, about ${total.credits} credits`);
+  }
+  if (options.cap !== undefined) {
+    log(
+      `cap: ${options.cap} credits` +
+        (plan.credits > options.cap ? ` (the batch is larger: the run stops at the cap)` : ''),
+    );
+  }
   if (options.dryRun) {
     for (const job of jobs) {
       if (!isGenerated(job, report, rawPath(job), options.force)) {
@@ -126,14 +153,47 @@ export async function generateAudio(
       refused: refusal,
     };
   }
+  if (plan.credits + CREDIT_MARGIN > before.remaining) {
+    log(
+      `The batch (about ${plan.credits} credits) is larger than the balance: generating in order until ${CREDIT_MARGIN} credits remain.`,
+    );
+  }
   if (jobs.some((job) => job.kind === 'voice')) await checkVoices(client, log);
 
   let generated = 0;
   let spent = 0;
+  // Credits spent toward the cap: reported costs, replaced by the account counter at each read.
+  let capSpent = 0;
+  let stoppedForCredits: string | undefined;
+  // The balance as last read from the account, less the estimates of the files sent since.
+  let remaining = before.remaining;
+  let sinceRead = 0;
   const failed: string[] = [];
   for (const job of jobs) {
     const raw = rawPath(job);
     if (isGenerated(job, report, raw, options.force)) continue;
+    if (sinceRead >= RESYNC_EVERY) {
+      try {
+        const now = readPlan(await client.subscription());
+        remaining = now.remaining;
+        capSpent = Math.max(capSpent, now.used - before.used);
+        sinceRead = 0;
+      } catch {
+        // Keep the running estimate; the next read tries again.
+      }
+    }
+    if (options.cap !== undefined && capSpent + job.estimatedCredits > options.cap) {
+      stoppedForCredits = `the cap of ${options.cap} credits is reached (${capSpent} spent, ${job.file} needs about ${job.estimatedCredits})`;
+      log(`Stopped before ${job.file}: ${stoppedForCredits}. Run again with a higher --cap.`);
+      break;
+    }
+    if (creditStop(remaining, job.estimatedCredits)) {
+      stoppedForCredits = `${remaining} credits remain and ${job.file} needs about ${job.estimatedCredits} (margin ${CREDIT_MARGIN})`;
+      log(
+        `Stopped before ${job.file}: ${stoppedForCredits}. Top up the plan, or ${KEY_LIMIT_HINT}.`,
+      );
+      break;
+    }
     try {
       let result;
       if (job.sound !== undefined) result = await client.soundEffect(job.sound, job.file);
@@ -142,6 +202,7 @@ export async function generateAudio(
       mkdirSync(path.dirname(raw), { recursive: true });
       writeFileSync(raw, result.audio);
       spent += job.estimatedCredits;
+      capSpent += result.reportedCost ?? job.estimatedCredits;
       report = {
         ...report,
         files: {
@@ -163,13 +224,18 @@ export async function generateAudio(
       };
       writeReport(options.report, report);
       generated += 1;
+      remaining -= job.estimatedCredits;
+      sinceRead += 1;
       log(
-        `generated ${job.file} (about ${job.estimatedCredits} credits, ${spent} so far of ${plan.credits})`,
+        `generated ${job.file} (about ${job.estimatedCredits} credits, ${spent} so far of ${plan.credits}, about ${remaining} left)`,
       );
     } catch (error) {
       const message = redactSecret(error instanceof Error ? error.message : String(error), apiKey);
       if (error instanceof ElevenLabsError && error.fatal) {
-        log(`Stopped: ${message}`);
+        const quota = /quota|insufficient|credit|limit/i.test(message);
+        log(
+          `Stopped: ${message}${quota ? `. If the account still has credits, ${KEY_LIMIT_HINT}.` : ''}`,
+        );
         failed.push(job.file);
         break;
       }
@@ -198,6 +264,7 @@ export async function generateAudio(
     failed,
     estimatedCredits: spent,
     measuredCredits: measured,
+    ...(stoppedForCredits === undefined ? {} : { stoppedForCredits }),
   };
 }
 
@@ -308,7 +375,11 @@ export function buildAudio(
   const availableSounds = complete('sfx');
   const availableVoice = complete('voice');
   if (!options.dryRun) {
-    const text = `${JSON.stringify({ sounds: availableSounds, voice: availableVoice }, null, 2)}\n`;
+    const text = `${JSON.stringify(
+      { sounds: availableSounds, voice: availableVoice, slots: slotMetadata() },
+      null,
+      2,
+    )}\n`;
     const current = existsSync(options.available) ? readFileSync(options.available, 'utf8') : '';
     if (current !== text) writeFileSync(options.available, text);
   }

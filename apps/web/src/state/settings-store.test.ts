@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_BINDINGS,
+  DEFAULT_MASTER,
   DEFAULT_VOLUME,
   INPUT_ACTIONS,
   MAX_FPS_SETTINGS,
   MAX_KEYS_PER_ACTION,
+  MIX_VERSION,
+  OLD_DEFAULT_VOLUME,
   SETTINGS_STORAGE_KEY,
   createSettingsStore,
   defaultSettings,
@@ -72,12 +75,39 @@ describe('parseSettings', () => {
       },
       FIRST_VISIT,
     );
-    expect(parsed.volume).toEqual({ music: 0.2, sfx: DEFAULT_VOLUME.sfx, ambience: 1 });
+    // A volume stored before the voice channel existed takes the voice default.
+    expect(parsed.volume).toEqual({
+      music: 0.2,
+      sfx: DEFAULT_VOLUME.sfx,
+      ambience: 1,
+      voice: DEFAULT_VOLUME.voice,
+    });
+    expect(parsed.subtitles).toBe(true);
+    expect(parseSettings({ subtitles: false }, FIRST_VISIT).subtitles).toBe(false);
+    expect(parseSettings({ subtitles: 'no' }, FIRST_VISIT).subtitles).toBe(true);
     expect(parsed.quality).toBe('medium');
     expect(parsed.bindings.forward).toEqual(['KeyI']);
     expect(parsed.bindings.back).toEqual(DEFAULT_BINDINGS.back);
     expect(parsed.bindings).not.toHaveProperty('unknown');
     expect(parsed.reducedMotion).toBe('on');
+  });
+
+  it('moves the volumes of the first mix still at their old defaults to the new mix', () => {
+    // Stored before the master volume and the audio v2 mix: untouched volumes take the new
+    // defaults, a volume the player moved stays.
+    const old = parseSettings({ volume: { ...OLD_DEFAULT_VOLUME, music: 0.3 } }, FIRST_VISIT);
+    expect(old.volume).toEqual({ ...DEFAULT_VOLUME, music: 0.3 });
+    expect(old.master).toBe(DEFAULT_MASTER);
+    // Stored under this mix: the same numbers are the player's choice.
+    const current = parseSettings(
+      { volume: OLD_DEFAULT_VOLUME, master: 0.5, mixVersion: MIX_VERSION },
+      FIRST_VISIT,
+    );
+    expect(current.volume).toEqual(OLD_DEFAULT_VOLUME);
+    expect(current.master).toBe(0.5);
+    expect(parseSettings({ master: 7 }, FIRST_VISIT).master).toBe(1);
+    expect(DEFAULT_VOLUME.sfx).toBeLessThan(DEFAULT_VOLUME.voice);
+    expect(DEFAULT_VOLUME.ambience).toBeLessThan(DEFAULT_VOLUME.sfx);
   });
 
   it('gives run its default Shift keys when settings stored before run existed lack it', () => {
@@ -119,12 +149,18 @@ describe('settings persistence', () => {
     const { storage, items } = memoryStorage();
     const store = createSettingsStore(storage, FIRST_VISIT);
     store.getState().setVolume('music', 0.25);
+    store.getState().setMaster(0.6);
     store.getState().setQuality('high');
     expect([...items.keys()]).toEqual([SETTINGS_STORAGE_KEY]);
     expect(SETTINGS_STORAGE_KEY).toMatch(/:v\d+$/);
 
     const next = createSettingsStore(storage, defaultSettings('low'));
     expect(next.getState().volume.music).toBe(0.25);
+    expect(next.getState().master).toBe(0.6);
+    // Written under this mix, so the old default numbers would stay the player's own.
+    expect(JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
+      mixVersion: MIX_VERSION,
+    });
     expect(next.getState().quality).toBe('high');
   });
 

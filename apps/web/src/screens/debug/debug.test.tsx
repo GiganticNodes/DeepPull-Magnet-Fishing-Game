@@ -24,6 +24,8 @@ function counters(values: Partial<WorldCounters> = {}): WorldCounters {
     screenRatio: 1.25,
     canvasWidth: 2400,
     canvasHeight: 1350,
+    audioVoices: 12,
+    audioMs: 0.18,
     ...values,
   };
 }
@@ -42,6 +44,8 @@ afterEach(() => {
       screenRatio: 0,
       canvasWidth: 0,
       canvasHeight: 0,
+      audioVoices: 0,
+      audioMs: 0,
     }),
   );
 });
@@ -55,6 +59,7 @@ describe('overlay rows', () => {
       ['Tris', '80k', '500k'],
       ['Chunks', '9', undefined],
       ['Res', '100% 2400x1350', undefined],
+      ['Audio', '12 / 0.18ms', '0.5ms'],
     ]);
     expect(rows.some((row) => row.over)).toBe(false);
   });
@@ -95,7 +100,14 @@ describe('overlay rows', () => {
     expect(flagged()).toEqual(['drawCalls', 'triangles']);
     expect(flagged(FRAME_BUDGETS.high)).toEqual([]);
     const high = overlayRows(busy, FPS_FLOOR.desktop, null, FRAME_BUDGETS.high);
-    expect(high.map((row) => row.budget)).toEqual([undefined, '500', '1.5M', undefined, undefined]);
+    expect(high.map((row) => row.budget)).toEqual([
+      undefined,
+      '500',
+      '1.5M',
+      undefined,
+      undefined,
+      '0.5ms',
+    ]);
     expect(
       overlayRows(
         counters({ triangles: 1_500_001 }),

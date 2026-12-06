@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 
 import { usePhysics, type PhysicsApi } from '../../engine/physics/physics-context.ts';
+import { tagCollider, untagCollider } from '../../systems/audio/impact-material.ts';
 import { solidCenter, type WorldSolid } from '../../systems/collision/solid-placement.ts';
 import { ReachGate, keepSolid } from '../../systems/collision/solid-reach.ts';
 import { currentFocuses } from './scatter-solids.ts';
@@ -70,10 +71,14 @@ export function useFixedSolids(items: readonly PlacedSolid[]): void {
   useLayoutEffect(() => {
     const made = items.flatMap((item) => {
       const collider = createSolidCollider(physics, item.solid, item.groups);
+      if (collider !== undefined) tagCollider(collider.handle, item.key);
       return collider === undefined ? [] : [collider];
     });
     return () => {
-      for (const collider of made) removeColliderSafely(physics, collider);
+      for (const collider of made) {
+        untagCollider(collider.handle);
+        removeColliderSafely(physics, collider);
+      }
     };
   }, [physics, items]);
 }

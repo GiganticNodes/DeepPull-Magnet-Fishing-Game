@@ -14,6 +14,8 @@ import type { WorldArea } from '../world-sync.ts';
 export interface OutdoorConditions {
   readonly night: boolean;
   readonly rain: boolean;
+  /** Heavy rain: thunder rolls now and then (`systems/audio/weather-sounds.ts`). */
+  readonly heavy?: boolean;
 }
 
 export const CLEAR_DAY: OutdoorConditions = { night: false, rain: false };

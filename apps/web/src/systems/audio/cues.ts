@@ -1,8 +1,8 @@
 import {
   CONTAINERS,
+  SKU_FAMILY,
   TREASURE_MAP_CODE,
   contentByCode,
-  isToolAllowed,
   unpackOutcomeWord,
   type ToolClass,
 } from '@deeppull/game-data';
@@ -10,12 +10,12 @@ import {
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import { EXHIBIT_ACTION } from '../../chain/exhibit.ts';
 import { OPEN_ACTION } from '../../chain/open-container.ts';
+import { PURCHASE_ACTION } from '../../chain/purchase.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
 import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import type { GamePanel } from '../../state/player-store.ts';
 import type { OwnRecord, OwnScan } from '../../state/record-book.ts';
 import { CAST_ACTION, type CastView } from '../fishing-flow.ts';
-import type { WorldArea } from '../world-sync.ts';
 import { jingleSlot, strainSlot } from './slots.ts';
 
 /**
@@ -43,49 +43,6 @@ function cue(id: SoundSlotId, delay = 0): SoundCue {
 
 const SILENT: PhaseCue = { once: [], loop: undefined };
 
-/**
- * The tool a cast at the player's place most likely uses: the magnet of the vehicle when the
- * lake allows it, otherwise the hand rope. It matches the default of the fishing panel, and it
- * only picks the sounds of a cast in flight; the outcome uses the tool of the record.
- */
-export function castTool(vehicleClass: ToolClass, area: WorldArea): ToolClass {
-  if (area === 'road' || area === 0) return 1;
-  return isToolAllowed(area, vehicleClass) ? vehicleClass : 1;
-}
-
-type CastPhase = 'preparing' | 'pending' | 'confirmed' | 'decrypting';
-
-/**
- * A cast per tool class (PRD 13.3 and 16.2): the rope swings or the winch and the crane pay
- * out, the magnet splashes and bubbles sink, the cable strains, and the line comes in.
- */
-const CAST_CUES: Readonly<Record<ToolClass, Readonly<Record<CastPhase, PhaseCue>>>> = {
-  1: {
-    preparing: { once: [cue('rope-swing')], loop: undefined },
-    pending: { once: [cue('splash')], loop: 'bubbles' },
-    confirmed: { once: [], loop: 'bubbles' },
-    decrypting: { once: [], loop: 'reel-hand' },
-  },
-  2: {
-    preparing: { once: [], loop: 'winch-motor' },
-    pending: { once: [cue('splash')], loop: 'bubbles' },
-    confirmed: { once: [cue('cable-strain')], loop: 'bubbles' },
-    decrypting: { once: [], loop: 'winch-motor' },
-  },
-  3: {
-    preparing: { once: [], loop: 'hydraulic-pump' },
-    pending: { once: [cue('splash')], loop: 'bubbles' },
-    confirmed: { once: [cue('cable-strain')], loop: 'bubbles' },
-    decrypting: { once: [], loop: 'winch-motor' },
-  },
-  4: {
-    preparing: { once: [cue('crane-creak')], loop: 'hydraulic-pump' },
-    pending: { once: [cue('splash')], loop: 'electromagnet-hum' },
-    confirmed: { once: [cue('crane-creak')], loop: 'electromagnet-hum' },
-    decrypting: { once: [], loop: 'electromagnet-hum' },
-  },
-};
-
 /** What other actions play once they are done, besides the success sound. */
 const DONE_CUES: Readonly<Record<string, readonly SoundCue[]>> = {
   sell: [cue('sell')],
@@ -104,20 +61,13 @@ const QUIET_DONE: ReadonlySet<string> = new Set([
   CAST_ACTION,
   OPEN_ACTION,
   SCAN_ACTION,
+  PURCHASE_ACTION,
   'travel',
   'tow',
 ]);
 
-/**
- * The sounds of one phase of a chain action.
- *
- * @param tool The tool of a cast; other actions ignore it.
- */
-export function phaseCue(
-  action: string,
-  phase: Exclude<TransactionPhase, 'idle'>,
-  tool: ToolClass,
-): PhaseCue {
+/** The sounds of one phase of a chain action. */
+export function phaseCue(action: string, phase: Exclude<TransactionPhase, 'idle'>): PhaseCue {
   if (phase === 'failed') return { once: [cue('tx-failed')], loop: undefined };
   if (phase === 'awaitingSignature') return SILENT;
   if (phase === 'done') {
@@ -126,7 +76,8 @@ export function phaseCue(
   }
   switch (action) {
     case CAST_ACTION:
-      return CAST_CUES[tool][phase];
+      // The rig's own timeline plays the cast as the screen shows it (`fishing-sounds.ts`).
+      return SILENT;
     case OPEN_ACTION:
       // The box rattles while the lock is broken.
       return phase === 'preparing' || phase === 'pending'
@@ -148,20 +99,39 @@ export function phaseCue(
  */
 export function outcomeCue(view: CastView, tool: ToolClass): readonly SoundCue[] {
   switch (view.kind) {
-    case 'caught':
-      return tool === 4 ? [cue('metal-clang'), cue('item-surface', 0.25)] : [cue('item-surface')];
+    case 'caught': {
+      // The magnet grabs, the find breaks the surface and drips, then goes into the hold. A
+      // direct item plays the jingle of its tier, which the result card shows at the same time,
+      // and the player cheers from Rare up; a container keeps its tier until it is opened.
+      const surface: SoundCue[] =
+        tool === 4
+          ? [cue('metal-clang'), cue('item-surface', 0.25)]
+          : [cue('magnet-latch'), cue('item-surface', 0.2)];
+      const cues = [...surface, cue('item-drip', 0.9)];
+      if (view.entry.kind === 'item') {
+        cues.push(cue(jingleSlot(view.entry.tier), 0.6));
+        if (view.entry.tier >= CHEER_TIER) cues.push(cue('player-cheer', 1.1));
+      }
+      cues.push(cue('cargo-drop', 1.6));
+      return cues;
+    }
     case 'empty':
-      return [cue('magnet-empty')];
+      return [cue('magnet-empty'), cue('player-sigh', 0.6)];
     case 'cargoFull':
       return [cue('item-surface'), cue('cargo-full', 0.6)];
     case 'stuck':
-      return [cue(strainSlot(view.strain)), cue('cable-snap', 0.9)];
+      return view.strain === 'almost'
+        ? [cue(strainSlot(view.strain)), cue('cable-snap', 0.9)]
+        : [cue(strainSlot(view.strain)), cue('player-effort', 0.2), cue('cable-snap', 0.9)];
     case 'hazard':
       return view.defused
-        ? [cue('hazard-alarm'), cue('hazard-defuse', 0.8)]
-        : [cue('hazard-alarm'), cue('hazard-explosion', 0.9)];
+        ? [cue('hazard-alarm'), cue('player-startled', 0.15), cue('hazard-defuse', 0.8)]
+        : [cue('hazard-alarm'), cue('player-startled', 0.15), cue('hazard-explosion', 0.9)];
   }
 }
+
+/** The tier from which the player cheers at a catch: Rare (PRD 7.1 tier order). */
+export const CHEER_TIER = 3;
 
 /** Codes of the safes: they open with a heavy door, the others with a hinge. */
 const SAFE_CODES: ReadonlySet<number> = new Set(
@@ -200,8 +170,34 @@ export function scanCue(scan: Pick<OwnScan, 'signals'>): SoundCue {
   return cue('detector-empty');
 }
 
+/**
+ * A settled purchase (its paid flag is public, PRD 12.3): the coins change hands, an upgrade of
+ * the magnet, cable, cargo hold, or detector levels up, fuel runs into the tank, a vehicle starts.
+ * A purchase the balance did not cover plays the failure tone. Pure.
+ */
+export function purchaseCue(sku: number, paid: boolean): readonly SoundCue[] {
+  if (!paid) return [cue('tx-failed')];
+  switch (Math.floor(sku / 256)) {
+    case SKU_FAMILY.fuel:
+      return [cue('buy'), cue('refuel', 0.3)];
+    case SKU_FAMILY.magnet:
+    case SKU_FAMILY.cable:
+    case SKU_FAMILY.cargo:
+    case SKU_FAMILY.detector:
+      return [cue('buy'), cue('level-up', 0.5)];
+    case SKU_FAMILY.vehicle:
+      return [cue('buy'), cue('engine-start', 0.8)];
+    case SKU_FAMILY.cosmetic:
+      return [cue('buy'), cue('cosmetic-equip', 0.4)];
+    default:
+      return [cue('buy')];
+  }
+}
+
 /** Counters behind a shop door: the bell rings as it opens. */
 const DOOR_PANELS: ReadonlySet<GamePanel> = new Set(['merchant', 'workshop']);
+/** Panels behind a building's door: the door swings as the player goes in. */
+const BUILDING_PANELS: ReadonlySet<GamePanel> = new Set(['merchant', 'workshop', 'museum']);
 
 /** A panel opening, changing, or closing. */
 export function panelCue(
@@ -209,6 +205,14 @@ export function panelCue(
   next: GamePanel | undefined,
 ): readonly SoundCue[] {
   if (previous === next) return [];
-  if (next === undefined) return [cue('panel-close')];
-  return DOOR_PANELS.has(next) ? [cue('panel-open'), cue('door-bell', 0.05)] : [cue('panel-open')];
+  if (next === undefined) {
+    return previous !== undefined && BUILDING_PANELS.has(previous)
+      ? [cue('panel-close'), cue('building-door', 0.05)]
+      : [cue('panel-close')];
+  }
+  const cues = [cue('panel-open')];
+  if (BUILDING_PANELS.has(next)) cues.push(cue('building-door', 0.02));
+  if (DOOR_PANELS.has(next)) cues.push(cue('shop-door-bell', 0.1));
+  if (next === 'board') cues.push(cue('board-pin', 0.1));
+  return cues;
 }

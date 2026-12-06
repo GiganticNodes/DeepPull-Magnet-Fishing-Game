@@ -30,6 +30,8 @@ import { Sun } from './Sun.tsx';
 const BAKE_TEXELS_PER_FRAME = 6_144;
 /** Fog never starts closer than this, in meters, so the player's own surroundings stay clear. */
 const FOG_NEAR_MIN = 8;
+/** Rain at least this strong is heavy rain for the sound: thunder now and then. */
+const HEAVY_RAIN_SOUND = 0.85;
 
 // Scratch values of the frame loop: one sky exists, and nothing here allocates per frame.
 const MIX: WeatherMix = { overcast: 0, rain: 0 };
@@ -67,7 +69,7 @@ export function SkyRig() {
   const resolution = QUALITY_PRESETS[quality].environmentResolution;
   const baker = useRef<EnvironmentBaker | undefined>(undefined);
   const throttle = useMemo(() => new BakeThrottle(), []);
-  const heard = useRef({ night: false, rain: false });
+  const heard = useRef({ night: false, rain: false, heavy: false });
   const clearCode = useRef(-1);
 
   useEffect(() => installSkyDevTools(), []);
@@ -140,8 +142,13 @@ export function SkyRig() {
 
     // Crickets at night and rain on the ambience (PRD 16.3).
     const raining = SKY.rain >= RAINING_THRESHOLD;
-    if (SKY.night !== heard.current.night || raining !== heard.current.rain) {
-      heard.current = { night: SKY.night, rain: raining };
+    const heavy = SKY.rain >= HEAVY_RAIN_SOUND;
+    if (
+      SKY.night !== heard.current.night ||
+      raining !== heard.current.rain ||
+      heavy !== heard.current.heavy
+    ) {
+      heard.current = { night: SKY.night, rain: raining, heavy };
       setOutdoorConditions(heard.current);
     }
   }, SKY_PRIORITY);

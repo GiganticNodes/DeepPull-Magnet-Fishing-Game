@@ -1,36 +1,39 @@
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import { useActivityStore, type Activity } from '../../state/activity-store.ts';
+import { useEdgeHintStore } from '../../state/edge-hint-store.ts';
+import { useNavigationStore } from '../../state/navigation-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useRecordBookStore } from '../../state/record-book.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { playerState } from '../../entities/player/player-state.ts';
 import { vehicleTelemetry } from '../driving/telemetry.ts';
+import { useFishingStore } from '../fishing/fishing-store.ts';
+import { useInteractionStore } from '../interaction/registry.ts';
+import { useSubtitleStore } from '../interaction/subtitles.ts';
 import type { WorldArea } from '../world-sync.ts';
-import {
-  castTool,
-  openingCue,
-  outcomeCue,
-  panelCue,
-  phaseCue,
-  scanCue,
-  type SoundCue,
-} from './cues.ts';
+import { openingCue, outcomeCue, panelCue, phaseCue, scanCue, type SoundCue } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
 import { heardArea } from './heard-place.ts';
 import { onOutdoorConditions, onSoundRequest, outdoorConditions } from './sound-bus.ts';
 import { soundscapeOf } from './soundscape.ts';
+import { barkOf, spokenFileOf, useSpokenLine } from './voice.ts';
+import { WeatherSounds } from './weather-sounds.ts';
 
 /**
  * Connects the game to the audio engine: the settings volumes, the music and ambience of the
  * place, the sounds of chain actions and of the player's own decrypted results, the panels, the
- * clicks of the interface, and the sounds other code asks for. Everything is a store
+ * clicks of the interface, the characters' voices (the spoken subtitle and the bark of a
+ * character walked up to), the fishing controls, hints and
+ * waypoints, the weather now and then, and the sounds other code asks for. Everything is a store
  * subscription or a DOM listener, but for a look twice a second at where the player stands:
  * nothing runs per frame.
  */
 
 /** How often the director looks where the player stands, in milliseconds. */
 const HEARD_PLACE_MS = 500;
+/** Quarry Lake: the wind blows over its open stone (PRD 16.3). */
+const QUARRY_LAKE = 4;
 
 /** The interface elements whose press clicks. */
 const CLICKABLE = 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])';
@@ -57,9 +60,11 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
   stops.push(
     useSettingsStore.subscribe((state, previous) => {
       if (state.volume !== previous.volume) engine.setVolumes(state.volume);
+      if (state.master !== previous.master) engine.setMaster(state.master);
     }),
   );
   engine.setVolumes(useSettingsStore.getState().volume);
+  engine.setMaster(useSettingsStore.getState().master);
 
   // The music and ambience of the place the player stands in (`heard-place.ts`), looked at a
   // few times per second: the walk and the drive move between places without a store change.
@@ -93,8 +98,16 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
     }),
     onOutdoorConditions(updateScene),
   );
+  const weather = new WeatherSounds(Math.random);
   const placeTimer = setInterval(() => {
     if (heardNow() !== heard) updateScene();
+    const thunderAndWind = weather.step({
+      now: performance.now() / 1_000,
+      conditions: outdoorConditions(),
+      outdoors: usePlayerStore.getState().panel === undefined,
+      windy: heard === 'road' || heard === QUARRY_LAKE,
+    });
+    for (const id of thunderAndWind) engine.play(id);
   }, HEARD_PLACE_MS);
   stops.push(() => {
     clearInterval(placeTimer);
@@ -105,13 +118,11 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
   // not the sounds of a phase that began before audio ran.
   const phases = new Map<string, string>();
   const onActivities = (activities: readonly Activity[], announce: boolean): void => {
-    const world = useWorldStore.getState();
-    const tool = castTool(world.vehicleClass, world.area);
     const loops: SoundSlotId[] = [];
     const present = new Set<string>();
     for (const activity of activities) {
       present.add(activity.id);
-      const cue = phaseCue(activity.action, activity.phase, tool);
+      const cue = phaseCue(activity.action, activity.phase);
       const key = `${activity.action}:${activity.phase}`;
       if (phases.get(activity.id) !== key) {
         phases.set(activity.id, key);
@@ -134,7 +145,12 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
     usePlayerStore.subscribe((state, previous) => {
       if (state.catches !== previous.catches && state.scope === previous.scope) {
         const newest = state.catches[0];
-        if (newest !== undefined && newest.recordId !== previous.catches[0]?.recordId) {
+        // A cast the rig shows plays its result as the rig brings it up (`fishing-sounds.ts`).
+        if (
+          newest !== undefined &&
+          newest.recordId !== previous.catches[0]?.recordId &&
+          useFishingStore.getState().cast === undefined
+        ) {
           playCues(outcomeCue(newest.view, newest.toolClass));
         }
       }
@@ -168,8 +184,64 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
 
   // Sounds other code asks for.
   stops.push(
-    onSoundRequest((id) => {
-      engine.play(id);
+    onSoundRequest((id, options) => {
+      engine.play(id, options);
+    }),
+  );
+
+  // The characters' voices: the recording of the subtitle on screen (cut off when the line
+  // changes), and a bark when the player walks up to a character.
+  let spokenKey: number | undefined;
+  const speakSubtitle = (): void => {
+    const line = useSubtitleStore.getState().queue[0];
+    if (line?.key === spokenKey) return;
+    spokenKey = line?.key;
+    engine.hush();
+    useSpokenLine.setState({ key: undefined, seconds: undefined });
+    if (line === undefined) return;
+    const file = spokenFileOf(line.speaker, line.text);
+    if (file === undefined) return;
+    const { key } = line;
+    void engine.speak(file.path, file.lineId).then((seconds) => {
+      if (seconds !== undefined && spokenKey === key) useSpokenLine.setState({ key, seconds });
+    });
+  };
+  stops.push(useSubtitleStore.subscribe(speakSubtitle));
+  speakSubtitle();
+  stops.push(
+    useInteractionStore.subscribe((state, previous) => {
+      if (state.focused?.id === previous.focused?.id) return;
+      const bark = barkOf(state.focused?.id);
+      if (bark !== undefined) engine.play(bark);
+    }),
+  );
+
+  // The fishing controls: a refused throw, and a change of magnet while fishing.
+  stops.push(
+    useFishingStore.subscribe((state, previous) => {
+      if (state.refused !== undefined && state.refused !== previous.refused) {
+        engine.play('ui-denied');
+      }
+      if (
+        state.lakeId !== undefined &&
+        previous.tool !== undefined &&
+        state.tool !== undefined &&
+        state.tool !== previous.tool
+      ) {
+        engine.play('magnet-switch');
+      }
+    }),
+  );
+
+  // A HUD hint appears; a waypoint is set on the map.
+  stops.push(
+    useEdgeHintStore.subscribe((state, previous) => {
+      if (state.hint !== undefined && state.hint !== previous.hint) engine.play('toast');
+    }),
+    useNavigationStore.subscribe((state, previous) => {
+      if (state.waypoint !== undefined && state.waypoint !== previous.waypoint) {
+        engine.play('waypoint-set');
+      }
     }),
   );
 
@@ -195,6 +267,8 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
 
   return () => {
     for (const stop of stops) stop();
+    engine.hush();
+    useSpokenLine.setState({ key: undefined, seconds: undefined });
     engine.setLoops('cue', []);
     engine.setLoops('scene', []);
   };

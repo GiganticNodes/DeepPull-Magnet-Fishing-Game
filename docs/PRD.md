@@ -1128,7 +1128,7 @@ No positions are synced and no confidential value is ever shown for another play
 | Notice board | Daily missions with progress and claim, public feed |
 | Journal | Items (85 entries), wildlife (12), badges |
 | Verification | After season end: every cast with roll, table entry, and result side by side, recomputed in the browser, with an on chain check button |
-| Settings | Volume per channel (music, SFX, ambience), graphics quality, controls, session key management, language (English) |
+| Settings | Volume per channel (music, SFX, ambience, voices), subtitles of spoken lines on or off, graphics quality, controls, session key management, language (English) |
 | Credits | Every third party asset with license |
 
 UI copy rules: English, short, friendly, consistent tier names and colors: Junk (gray), Common (white), Uncommon (green), Rare (blue), Epic (purple), Legendary (gold). A two step purchase is always presented as one action with one progress indicator.
@@ -1196,10 +1196,12 @@ Assets are produced in the order a judge meets them, not by category. Each batch
 ### 16.1 Sources and processing
 
 - **SFX**: ElevenLabs Text to Sound Effects on a paid plan (commercial license). Use `loop: true` for continuous sounds. Generate 3 to 4 variations for frequently played sounds and pick randomly at runtime.
+- **Voices** (ADR 0013): every subtitle line of the characters is spoken through ElevenLabs text to speech on the same paid plan, one premade voice per character (71 lines), and each character has a short non-verbal bark from the Sound Effects API. They play on their own `voice` channel; a line is matched by its speaker and exact text, so a voice says only what the subtitle shows.
 - **Music**: CC0 only: FreePD, Kenney Music Jingles, OpenGameArt filtered to CC0. Eleven Music is not used unless the account is on the Pro plan or higher (Music terms restrict game use on lower plans).
-- **Processing**: FFmpeg `loudnorm`, MP3 output, recorded in `CREDITS.md`.
-- **Spatial audio**: Web Audio panning positioned from the PlayCanvas scene (listener on the active camera) for world sounds (waterfall, animals, engines, crane).
-- **Prompt style**: one consistent descriptor for all SFX, for example "bright, clean, slightly cartoony, game ready".
+- **Processing**: FFmpeg, MP3 at 44.1 kHz. Every file is brought to the integrated loudness of its category with one linear gain, so it keeps its natural dynamics (footsteps and cloth -32 LUFS, UI and ambience beds -30, nature and machines -28, tires, wind, and other effects -26, engines -24, jingles -22, impacts -20 with peaks at or below -3 dBTP, voices -18 compressed and limited; true peaks otherwise at or below -1 dBTP; the table is in the runbook `docs/runbooks/sfx-elevenlabs.md`). Loops are crossfaded into a seamless seam, silence is trimmed off one-shots. Recorded in `CREDITS.md`. Generated on 2026-12-06 in two runs: 431 SFX files for 242 slots and 71 lines, about 22 MB in all, fetched and decoded only when a sound first plays (never in the initial payload), with at most 160 MB of decoded samples kept at once.
+- **Spatial audio**: Web Audio panning positioned from the PlayCanvas scene (listener on the active camera) for world sounds (waterfall, animals, engines, crane, traffic with Doppler), with distance attenuation, a low pass when a building stands between source and listener, and reverb zones (interiors, under bridges, Quarry Lake cliffs).
+- **Prompt style**: natural and subtle, never hyped or cinematic. Every SFX prompt ends with "Realistic and natural, subtle, recorded at a natural listening distance, no exaggeration, no music, no speech, game ready." (grounded realism, ADR 0007; the musical stingers use a warm acoustic variant).
+- **Dynamic sounds**: the runtime drives sounds from what happens in the game each frame: engine layers crossfaded by rpm and throttle per vehicle type, tire rolls by the surface under each wheel, skids from real slip and brake pressure, impacts by struck material and impulse with scrape loops, footsteps on the animation's foot contacts, and the fishing rig by its stage timeline. Result sounds play only after the player's own decryption; no sound reads lakebed contents or other players' data.
 
 ### 16.2 Sound effects
 

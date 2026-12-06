@@ -8,7 +8,13 @@ import { CLEAR_DAY, type OutdoorConditions } from './soundscape.ts';
  * of the landing bundle may call it.
  */
 
-type SoundListener = (id: SoundSlotId) => void;
+/** How one asked-for sound plays: its loudness, 0 to 1, and a delay in seconds. */
+export interface SoundRequestOptions {
+  readonly gain?: number;
+  readonly delay?: number;
+}
+
+type SoundListener = (id: SoundSlotId, options: SoundRequestOptions) => void;
 type ConditionsListener = (conditions: OutdoorConditions) => void;
 
 const soundListeners = new Set<SoundListener>();
@@ -16,8 +22,8 @@ const conditionListeners = new Set<ConditionsListener>();
 let conditions: OutdoorConditions = CLEAR_DAY;
 
 /** Plays a sound slot once, when audio runs and the slot is available. */
-export function emitSound(id: SoundSlotId): void {
-  for (const listener of [...soundListeners]) listener(id);
+export function emitSound(id: SoundSlotId, options: SoundRequestOptions = {}): void {
+  for (const listener of [...soundListeners]) listener(id, options);
 }
 
 /** Listens for sounds asked for with `emitSound`. Returns the function that stops listening. */
@@ -33,8 +39,15 @@ export function onSoundRequest(listener: SoundListener): () => void {
  * the ambience of the area). The day and night cycle and the weather call it when they change.
  */
 export function setOutdoorConditions(next: OutdoorConditions): void {
-  if (next.night === conditions.night && next.rain === conditions.rain) return;
-  conditions = { night: next.night, rain: next.rain };
+  const heavy = next.heavy === true;
+  if (
+    next.night === conditions.night &&
+    next.rain === conditions.rain &&
+    heavy === (conditions.heavy === true)
+  ) {
+    return;
+  }
+  conditions = { night: next.night, rain: next.rain, heavy };
   for (const listener of [...conditionListeners]) listener(conditions);
 }
 

@@ -1,0 +1,2153 @@
+{
+  "sounds": [
+    "ambience-city-river",
+    "ambience-forest-lake",
+    "ambience-interior",
+    "ambience-museum",
+    "ambience-night",
+    "ambience-quarry-lake",
+    "ambience-rain",
+    "ambience-town",
+    "ambience-village-pond",
+    "animal-buffalo",
+    "animal-cat",
+    "animal-cat-hiss",
+    "animal-chicken",
+    "animal-chicken-squawk",
+    "animal-deer",
+    "animal-dog",
+    "animal-dog-yelp",
+    "animal-duck",
+    "animal-eagle",
+    "animal-kingfisher",
+    "animal-macaque",
+    "animal-mouse-deer",
+    "badge-unlocked",
+    "bark-angler",
+    "bark-curator",
+    "bark-fuel-attendant",
+    "bark-kid",
+    "bark-mechanic",
+    "bark-merchant",
+    "bark-street-vendor",
+    "bird-calls",
+    "board-pin",
+    "bottom-out",
+    "brake-squeal-low",
+    "brakes",
+    "breath-tired",
+    "bubbles",
+    "building-door",
+    "buy",
+    "cable-creak-strain",
+    "cable-snap",
+    "cable-strain",
+    "cargo-drop",
+    "cargo-full",
+    "cargo-rattle",
+    "case-glass",
+    "clothing-rustle",
+    "container-rattle",
+    "cosmetic-equip",
+    "crane-creak",
+    "crickets-night",
+    "crowd-murmur",
+    "debris-tinkle",
+    "detector-empty",
+    "detector-metal",
+    "detector-ready",
+    "detector-sweep",
+    "detector-valuable",
+    "distant-dog",
+    "distant-traffic",
+    "door-bell",
+    "drip-loop",
+    "electromagnet-hum",
+    "engine-car-high",
+    "engine-car-idle",
+    "engine-car-low",
+    "engine-car-mid",
+    "engine-car-offload",
+    "engine-cooling-tick",
+    "engine-crane-high",
+    "engine-crane-idle",
+    "engine-crane-low",
+    "engine-crane-mid",
+    "engine-crane-offload",
+    "engine-crane-truck",
+    "engine-decel-pops",
+    "engine-heavy-truck",
+    "engine-heavy-truck-high",
+    "engine-heavy-truck-idle",
+    "engine-heavy-truck-low",
+    "engine-heavy-truck-mid",
+    "engine-heavy-truck-offload",
+    "engine-pickup",
+    "engine-pickup-high",
+    "engine-pickup-idle",
+    "engine-pickup-low",
+    "engine-pickup-mid",
+    "engine-pickup-offload",
+    "engine-rev-up",
+    "engine-start",
+    "engine-starter-car",
+    "engine-stop",
+    "flag-flap",
+    "foliage-rustle",
+    "footstep-asphalt",
+    "footstep-grass",
+    "footstep-gravel",
+    "footstep-interior",
+    "footstep-run-asphalt",
+    "footstep-run-grass",
+    "footstep-run-gravel",
+    "footstep-run-wood",
+    "footstep-shallow-water",
+    "footstep-wood",
+    "frogs-pond",
+    "gear-shift",
+    "gravel-spray",
+    "handbrake",
+    "hazard-alarm",
+    "hazard-defuse",
+    "hazard-explosion",
+    "headlight-switch",
+    "hinge-creak",
+    "horn",
+    "hubcap-roll",
+    "hydraulic-pump",
+    "impact-bush",
+    "impact-glass",
+    "impact-metal-heavy",
+    "impact-metal-light",
+    "impact-stone",
+    "impact-tree",
+    "impact-wood",
+    "insects-day",
+    "item-drip",
+    "item-rattle-in-hand",
+    "item-surface",
+    "jetty-creak",
+    "jingle-common",
+    "jingle-epic",
+    "jingle-junk",
+    "jingle-legendary",
+    "jingle-rare",
+    "jingle-uncommon",
+    "jump-grunt",
+    "lamp-buzz",
+    "land-hard",
+    "land-soft",
+    "leaves-wind",
+    "level-up",
+    "line-whizz",
+    "low-fuel-chime",
+    "magnet-empty",
+    "magnet-latch",
+    "magnet-switch",
+    "map-unfold",
+    "market-clatter",
+    "metal-clang",
+    "mission-complete",
+    "mud-squelch",
+    "owl-night",
+    "panel-close",
+    "panel-open",
+    "plaque-fanfare",
+    "player-cheer",
+    "player-effort",
+    "player-sigh",
+    "player-startled",
+    "puddle-splash",
+    "quarry-crusher",
+    "rain-cabin",
+    "rain-on-leaves",
+    "rain-on-roof",
+    "rain-on-water",
+    "reel-hand",
+    "refuel",
+    "reverse-beep",
+    "river-flow",
+    "roof-rack-rattle",
+    "rooster-morning",
+    "rope-swing",
+    "safe-door",
+    "scale",
+    "scrape-loop-metal",
+    "scrape-loop-wood",
+    "seatbelt-and-key",
+    "sell",
+    "set-complete",
+    "shop-door-bell",
+    "splash",
+    "splash-large",
+    "splash-medium",
+    "splash-small",
+    "stamp",
+    "strain-almost",
+    "strain-heavy",
+    "strain-immovable",
+    "suspension-bump",
+    "suspension-land",
+    "swim-stroke",
+    "throw-charge",
+    "thunder",
+    "thunder-close",
+    "thunder-distant",
+    "tire-roll-asphalt",
+    "tire-roll-grass",
+    "tire-roll-gravel",
+    "tire-roll-mud",
+    "tire-skid",
+    "tires-asphalt",
+    "tires-gravel",
+    "tires-mud",
+    "toast",
+    "tow-truck",
+    "traffic-brake",
+    "traffic-door",
+    "traffic-engine-loop",
+    "traffic-horn-angry",
+    "traffic-horn-short",
+    "traffic-idle",
+    "traffic-pass",
+    "traffic-pass-fast",
+    "transmission-whine",
+    "twig-snap",
+    "tx-failed",
+    "tx-success",
+    "ui-click",
+    "ui-denied",
+    "ui-hover",
+    "underwater-thunk",
+    "vehicle-door-close",
+    "vehicle-door-open",
+    "vehicle-hit-animal",
+    "vehicle-hit-car",
+    "vehicle-hit-fence",
+    "vehicle-hit-person",
+    "vehicle-hit-post",
+    "vehicle-impact",
+    "vehicle-scrape",
+    "vehicle-water-splash",
+    "water-climb-out",
+    "water-entry",
+    "water-lap-shore",
+    "water-wade",
+    "waterfall",
+    "waypoint-set",
+    "winch-motor",
+    "wind-chime",
+    "wind-gust",
+    "wind-speed",
+    "wing-flaps",
+    "wiper"
+  ],
+  "voice": [
+    "vo-ang-greeting",
+    "vo-ang-idle-1",
+    "vo-ang-tip-cargo",
+    "vo-ang-tip-containers",
+    "vo-ang-tip-cooldown",
+    "vo-ang-tip-hazards",
+    "vo-ang-tip-strain",
+    "vo-ang-tip-zones",
+    "vo-cur-first-discovery",
+    "vo-cur-greeting",
+    "vo-cur-idle-1",
+    "vo-cur-idle-2",
+    "vo-cur-idle-3",
+    "vo-cur-idle-4",
+    "vo-cur-set-completed",
+    "vo-fue-greeting",
+    "vo-fue-idle-1",
+    "vo-fue-idle-2",
+    "vo-fue-idle-3",
+    "vo-fue-low-fuel",
+    "vo-fue-tow",
+    "vo-kid-claim",
+    "vo-kid-greeting",
+    "vo-kid-idle-1",
+    "vo-kid-idle-2",
+    "vo-kid-mission-0",
+    "vo-kid-mission-1",
+    "vo-kid-mission-2",
+    "vo-kid-mission-3",
+    "vo-kid-mission-4",
+    "vo-kid-mission-5",
+    "vo-mec-greeting",
+    "vo-mec-idle-1",
+    "vo-mec-idle-2",
+    "vo-mec-idle-3",
+    "vo-mec-idle-4",
+    "vo-mec-upgrade-bomb-kit",
+    "vo-mec-upgrade-cable",
+    "vo-mec-upgrade-cargo",
+    "vo-mec-upgrade-cosmetic",
+    "vo-mec-upgrade-detector",
+    "vo-mec-upgrade-magnet",
+    "vo-mec-upgrade-vehicle",
+    "vo-mer-first-sale-tip",
+    "vo-mer-greeting",
+    "vo-mer-idle-1",
+    "vo-mer-idle-2",
+    "vo-mer-idle-3",
+    "vo-mer-idle-4",
+    "vo-mer-sold-common",
+    "vo-mer-sold-epic",
+    "vo-mer-sold-junk",
+    "vo-mer-sold-legendary",
+    "vo-mer-sold-rare",
+    "vo-mer-sold-uncommon",
+    "vo-tut-caught-1",
+    "vo-tut-drive-1",
+    "vo-tut-empty-1",
+    "vo-tut-first-casts-1",
+    "vo-tut-first-casts-2",
+    "vo-tut-first-casts-3",
+    "vo-tut-museum-1",
+    "vo-tut-sell-1",
+    "vo-tut-strain-1",
+    "vo-tut-strain-2",
+    "vo-tut-strain-3",
+    "vo-tut-upgrade-1",
+    "vo-ven-greeting",
+    "vo-ven-idle-1",
+    "vo-ven-idle-2",
+    "vo-ven-idle-3"
+  ],
+  "slots": {
+    "bark-merchant": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-mechanic": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-fuel-attendant": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-curator": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-street-vendor": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-kid": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "bark-angler": {
+      "category": "voice",
+      "channel": "voice",
+      "loop": false,
+      "variations": 3,
+      "lufs": -18
+    },
+    "footstep-asphalt": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-gravel": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-grass": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-wood": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-interior": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "player-effort": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "player-cheer": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "player-sigh": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -30
+    },
+    "player-startled": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "water-entry": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "water-wade": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "swim-stroke": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "water-climb-out": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "foliage-rustle": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "engine-starter-car": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24
+    },
+    "engine-pickup": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24
+    },
+    "engine-heavy-truck": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24
+    },
+    "engine-crane-truck": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24
+    },
+    "engine-start": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "engine-stop": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "vehicle-door-open": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "vehicle-door-close": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "gear-shift": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "handbrake": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "horn": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -24
+    },
+    "brakes": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tire-skid": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "tires-asphalt": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tires-gravel": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tires-mud": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "vehicle-impact": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "vehicle-hit-car": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "vehicle-hit-fence": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -20
+    },
+    "vehicle-hit-post": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -20
+    },
+    "vehicle-hit-animal": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -24
+    },
+    "vehicle-hit-person": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -24
+    },
+    "vehicle-scrape": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "vehicle-water-splash": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "traffic-pass": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "refuel": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "low-fuel-chime": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "tow-truck": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24
+    },
+    "throw-charge": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "rope-swing": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "splash": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -26
+    },
+    "bubbles": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -32
+    },
+    "reel-hand": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "winch-motor": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "hydraulic-pump": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "cable-strain": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "crane-creak": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "electromagnet-hum": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "metal-clang": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "magnet-latch": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "magnet-switch": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "item-surface": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "item-drip": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "cargo-drop": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "magnet-empty": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "cargo-full": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "strain-almost": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "strain-heavy": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "strain-immovable": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "cable-snap": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "container-rattle": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "hinge-creak": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "safe-door": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "jingle-junk": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "jingle-common": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "jingle-uncommon": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "jingle-rare": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "jingle-epic": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "jingle-legendary": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "map-unfold": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "detector-sweep": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "detector-metal": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "detector-valuable": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "detector-empty": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "detector-ready": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "hazard-alarm": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "hazard-explosion": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "hazard-defuse": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "building-door": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "door-bell": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "scale": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "sell": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "buy": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -26
+    },
+    "level-up": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "cosmetic-equip": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "board-pin": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "stamp": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "case-glass": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "plaque-fanfare": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "set-complete": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "ui-click": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -30
+    },
+    "ui-hover": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ui-denied": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "toast": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "waypoint-set": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "tx-success": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "tx-failed": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "panel-open": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "panel-close": {
+      "category": "ui",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -30
+    },
+    "badge-unlocked": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "mission-complete": {
+      "category": "jingle",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -22
+    },
+    "animal-duck": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-chicken": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-chicken-squawk": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-buffalo": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -28
+    },
+    "animal-dog": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-dog-yelp": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-cat": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "animal-cat-hiss": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -28
+    },
+    "animal-deer": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-mouse-deer": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-eagle": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-macaque": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "animal-kingfisher": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "bird-calls": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "wing-flaps": {
+      "category": "nature",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -28
+    },
+    "twig-snap": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "ambience-town": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-village-pond": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-forest-lake": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-city-river": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-quarry-lake": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-interior": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -34
+    },
+    "ambience-museum": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -36
+    },
+    "ambience-night": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "ambience-rain": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "rain-cabin": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "thunder": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "wind-gust": {
+      "category": "tire-wind",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "waterfall": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "quarry-crusher": {
+      "category": "machine",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "engine-car-idle": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "car",
+        "layer": "idle",
+        "rpm": 850,
+        "load": "none"
+      }
+    },
+    "engine-car-low": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "car",
+        "layer": "low",
+        "rpm": 1800,
+        "load": "on"
+      }
+    },
+    "engine-car-mid": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "car",
+        "layer": "mid",
+        "rpm": 3200,
+        "load": "on"
+      }
+    },
+    "engine-car-high": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "car",
+        "layer": "high",
+        "rpm": 5200,
+        "load": "on"
+      }
+    },
+    "engine-car-offload": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "car",
+        "layer": "offload",
+        "rpm": 2600,
+        "load": "off"
+      }
+    },
+    "engine-pickup-idle": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "pickup",
+        "layer": "idle",
+        "rpm": 700,
+        "load": "none"
+      }
+    },
+    "engine-pickup-low": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "pickup",
+        "layer": "low",
+        "rpm": 1600,
+        "load": "on"
+      }
+    },
+    "engine-pickup-mid": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "pickup",
+        "layer": "mid",
+        "rpm": 2900,
+        "load": "on"
+      }
+    },
+    "engine-pickup-high": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "pickup",
+        "layer": "high",
+        "rpm": 4600,
+        "load": "on"
+      }
+    },
+    "engine-pickup-offload": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "pickup",
+        "layer": "offload",
+        "rpm": 2300,
+        "load": "off"
+      }
+    },
+    "engine-heavy-truck-idle": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "heavy-truck",
+        "layer": "idle",
+        "rpm": 600,
+        "load": "none"
+      }
+    },
+    "engine-heavy-truck-low": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "heavy-truck",
+        "layer": "low",
+        "rpm": 1100,
+        "load": "on"
+      }
+    },
+    "engine-heavy-truck-mid": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "heavy-truck",
+        "layer": "mid",
+        "rpm": 1600,
+        "load": "on"
+      }
+    },
+    "engine-heavy-truck-high": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "heavy-truck",
+        "layer": "high",
+        "rpm": 2100,
+        "load": "on"
+      }
+    },
+    "engine-heavy-truck-offload": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "heavy-truck",
+        "layer": "offload",
+        "rpm": 1400,
+        "load": "off"
+      }
+    },
+    "engine-crane-idle": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "crane",
+        "layer": "idle",
+        "rpm": 600,
+        "load": "none"
+      }
+    },
+    "engine-crane-low": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "crane",
+        "layer": "low",
+        "rpm": 1000,
+        "load": "on"
+      }
+    },
+    "engine-crane-mid": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "crane",
+        "layer": "mid",
+        "rpm": 1500,
+        "load": "on"
+      }
+    },
+    "engine-crane-high": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "crane",
+        "layer": "high",
+        "rpm": 2000,
+        "load": "on"
+      }
+    },
+    "engine-crane-offload": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -24,
+      "engine": {
+        "vehicle": "crane",
+        "layer": "offload",
+        "rpm": 1300,
+        "load": "off"
+      }
+    },
+    "tire-roll-asphalt": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tire-roll-gravel": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tire-roll-grass": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "tire-roll-mud": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "engine-rev-up": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -24
+    },
+    "engine-decel-pops": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "transmission-whine": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "wind-speed": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "suspension-bump": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "suspension-land": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -23
+    },
+    "bottom-out": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -22
+    },
+    "gravel-spray": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "mud-squelch": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "puddle-splash": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "brake-squeal-low": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "reverse-beep": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "headlight-switch": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "wiper": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "cargo-rattle": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "roof-rack-rattle": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -32
+    },
+    "engine-cooling-tick": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 1,
+      "lufs": -32
+    },
+    "seatbelt-and-key": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "traffic-engine-loop": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 4,
+      "lufs": -24,
+      "variants": [
+        {
+          "label": "small car",
+          "rpm": 2500
+        },
+        {
+          "label": "family car",
+          "rpm": 2300
+        },
+        {
+          "label": "van",
+          "rpm": 2000
+        },
+        {
+          "label": "light truck",
+          "rpm": 1600
+        }
+      ]
+    },
+    "traffic-pass-fast": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "traffic-brake": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "traffic-horn-short": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "traffic-horn-angry": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "traffic-idle": {
+      "category": "engine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "traffic-door": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -26
+    },
+    "distant-traffic": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -34
+    },
+    "impact-metal-light": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -23
+    },
+    "impact-metal-heavy": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "impact-wood": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "impact-glass": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -22
+    },
+    "impact-stone": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "impact-bush": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "impact-tree": {
+      "category": "impact",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -20
+    },
+    "scrape-loop-metal": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "scrape-loop-wood": {
+      "category": "tire-wind",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -26
+    },
+    "debris-tinkle": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -30
+    },
+    "hubcap-roll": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "footstep-run-asphalt": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-run-gravel": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-run-grass": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "footstep-run-wood": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "jump-grunt": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "land-soft": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "land-hard": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -27
+    },
+    "footstep-shallow-water": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 4,
+      "lufs": -32
+    },
+    "clothing-rustle": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -34
+    },
+    "breath-tired": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -32
+    },
+    "line-whizz": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "splash-small": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -30
+    },
+    "splash-medium": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -26
+    },
+    "splash-large": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -23
+    },
+    "underwater-thunk": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "cable-creak-strain": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -28
+    },
+    "drip-loop": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -32
+    },
+    "item-rattle-in-hand": {
+      "category": "foley",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "crickets-night": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "frogs-pond": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "water-lap-shore": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "jetty-creak": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "leaves-wind": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "rain-on-roof": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "rain-on-water": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "rain-on-leaves": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "thunder-distant": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 3,
+      "lufs": -28
+    },
+    "thunder-close": {
+      "category": "impact",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 2,
+      "lufs": -20
+    },
+    "river-flow": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "insects-day": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "owl-night": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "rooster-morning": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "distant-dog": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 3,
+      "lufs": -32
+    },
+    "crowd-murmur": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "shop-door-bell": {
+      "category": "effect",
+      "channel": "sfx",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    },
+    "market-clatter": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "lamp-buzz": {
+      "category": "machine",
+      "channel": "sfx",
+      "loop": true,
+      "variations": 1,
+      "lufs": -36
+    },
+    "flag-flap": {
+      "category": "ambience",
+      "channel": "ambience",
+      "loop": true,
+      "variations": 1,
+      "lufs": -30
+    },
+    "wind-chime": {
+      "category": "nature",
+      "channel": "ambience",
+      "loop": false,
+      "variations": 2,
+      "lufs": -28
+    }
+  }
+}

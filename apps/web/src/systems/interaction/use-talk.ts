@@ -12,6 +12,7 @@ import { useActivityStore } from '../../state/activity-store.ts';
 import { showPlaceHint } from '../../state/edge-hint-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore, type Trip } from '../../state/world-store.ts';
+import { emitSound } from '../audio/sound-bus.ts';
 import { tankShare } from '../shop-offers.ts';
 import { vehicleOf } from '../travel.ts';
 import { useTutorialStore } from '../tutorial/tutorial-store.ts';
@@ -22,6 +23,7 @@ import { townTripStartedLine } from './town-trip.ts';
 import { useTownTrip } from './use-town-trip.ts';
 import {
   EMPTY_TALK_MEMORY,
+  LOW_FUEL_SHARE,
   bestTierSold,
   completesTierSet,
   openingLine,
@@ -129,11 +131,29 @@ export function useTownReactions(): void {
     if (result === lastExhibit.current) return;
     lastExhibit.current = result;
     if (result?.award === undefined) return;
-    if (result.award.firstDiscovery) say('curator', DIALOGUE.curator.firstDiscovery);
+    if (result.award.firstDiscovery) {
+      say('curator', DIALOGUE.curator.firstDiscovery);
+      emitSound('plaque-fanfare', { delay: 0.6 });
+    }
     if (completesTierSet(registeredCodes(records.current, result.recordId), result.code)) {
       say('curator', DIALOGUE.curator.setCompleted);
+      emitSound('set-complete', { delay: result.award.firstDiscovery ? 2.4 : 0.6 });
     }
   }, [exhibits.last]);
+
+  // The dashboard chimes once when a trip leaves the tank under a quarter (fuel is public).
+  const lastTank = useRef<{ readonly vehicle: number; readonly share: number } | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    const vehicle = vehicleOf(profile);
+    const share = tankShare(profile, vehicle);
+    const before = lastTank.current;
+    lastTank.current = { vehicle, share };
+    // Same vehicle only: changing vehicles is not a trip that burned fuel.
+    if (before?.vehicle !== vehicle || before.share < LOW_FUEL_SHARE) return;
+    if (share < LOW_FUEL_SHARE) emitSound('low-fuel-chime');
+  }, [profile]);
 
   // The tow truck brings the player home: the trip ends in Town.
   useEffect(() => {

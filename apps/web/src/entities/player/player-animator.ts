@@ -12,6 +12,8 @@ import {
   type PlayerClip,
 } from '../../systems/player/player-clips.ts';
 
+import { publishGait } from './gait-feed.ts';
+
 /** The clips of the gait: `walk` stands for both, the jog blends in by the ground speed. */
 const GAIT: ReadonlySet<PlayerClip> = new Set(['walk', 'jog']);
 
@@ -227,6 +229,8 @@ export class PlayerAnimator {
       if (clip === undefined) continue;
       clip.time = this.gaitPhase * clip.track.duration;
     }
+    // The footsteps land on the pose (`systems/audio/footstep-sounds.ts`).
+    publishGait(this.gaitPhase, this.presence.get('walk') ?? 0, share);
   }
 
   /** Gives every clip its weight: presence, split by the gait share, normalized to one. */

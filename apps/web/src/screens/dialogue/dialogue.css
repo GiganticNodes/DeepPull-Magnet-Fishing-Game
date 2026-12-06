@@ -47,6 +47,16 @@
   font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
 }
 
+/* Subtitles off: a spoken line is heard, not shown; screen readers still read it. */
+.dp-subtitle--spoken-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .dp-subtitle__line {
   display: flex;
   flex: 1;

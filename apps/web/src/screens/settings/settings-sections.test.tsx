@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEFAULT_BINDINGS, DEFAULT_VOLUME, useSettingsStore } from '../../state/settings-store.ts';
+import {
+  DEFAULT_BINDINGS,
+  DEFAULT_MASTER,
+  DEFAULT_VOLUME,
+  useSettingsStore,
+} from '../../state/settings-store.ts';
 import { useCreditsStore } from '../credits/CreditsScreen.tsx';
 import { AboutSettings } from './AboutSettings.tsx';
 import { AudioSettings } from './AudioSettings.tsx';
@@ -12,6 +17,7 @@ afterEach(() => {
   cleanup();
   const settings = useSettingsStore.getState();
   settings.resetBindings();
+  settings.setMaster(DEFAULT_MASTER);
   for (const [channel, value] of Object.entries(DEFAULT_VOLUME)) {
     settings.setVolume(channel as keyof typeof DEFAULT_VOLUME, value);
   }
@@ -86,7 +92,32 @@ describe('AudioSettings', () => {
     });
     expect(useSettingsStore.getState().volume.sfx).toBe(0);
     expect(within(rowOf('Effects')).getByText('Off')).toBeDefined();
-    expect(screen.getAllByRole('slider')).toHaveLength(3);
+    fireEvent.change(screen.getByRole('slider', { name: 'Voices volume' }), {
+      target: { value: '60' },
+    });
+    expect(useSettingsStore.getState().volume.voice).toBeCloseTo(0.6);
+    expect(screen.getAllByRole('slider')).toHaveLength(5);
+  });
+
+  it('sets the master volume over every channel', () => {
+    render(<AudioSettings />);
+    const master = screen.getByRole('slider', { name: 'Master volume' });
+    expect(master.getAttribute('value')).toBe(String(Math.round(DEFAULT_MASTER * 100)));
+    fireEvent.change(master, { target: { value: '45' } });
+    expect(useSettingsStore.getState().master).toBeCloseTo(0.45);
+    expect(useSettingsStore.getState().volume).toEqual(DEFAULT_VOLUME);
+  });
+
+  it('turns the subtitles of spoken lines off and on', () => {
+    render(<AudioSettings />);
+    const subtitles = screen.getByRole('group', { name: 'Subtitles' });
+    fireEvent.click(within(subtitles).getByRole('button', { name: 'Off' }));
+    expect(useSettingsStore.getState().subtitles).toBe(false);
+    expect(
+      within(subtitles).getByRole('button', { name: 'Off' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(within(subtitles).getByRole('button', { name: 'On' }));
+    expect(useSettingsStore.getState().subtitles).toBe(true);
   });
 });
 

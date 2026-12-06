@@ -3,7 +3,8 @@ import { useState, type RefObject } from 'react';
 
 import { useAfterPhysicsStep, useBeforePhysicsStep } from '../../engine/physics/physics-context.ts';
 import type { RapierCollider, RapierRigidBody, RapierWorld } from '../../engine/physics/rapier.ts';
-import { emitSound } from '../../systems/audio/sound-bus.ts';
+import { materialOf } from '../../systems/audio/impact-material.ts';
+import { noteVehicleImpact, noteVehicleScrape } from '../../systems/audio/vehicle-feed.ts';
 import {
   CAR_BANG_SPEED,
   CRASH_MIN_SPEED,
@@ -121,6 +122,9 @@ export function stepCrash(
   let closing = 0;
   let slide = 0;
   let touching = 0;
+  // What the hardest hit and the fastest slide met, for the sound of their material.
+  let struck: RapierCollider | undefined;
+  let slid: RapierCollider | undefined;
   world.contactPairsWith(hull, (other) => {
     if (other.isSensor()) return;
     world.contactPair(hull, other, (manifold, flipped) => {
@@ -149,13 +153,18 @@ export function stepCrash(
         met = closingSpeed(BEFORE, AFTER, OTHER, mass / Math.max(1, body.mass()), NORMAL);
       }
       if (Math.max(lost, met) > Math.max(impact, closing)) {
+        struck = other;
         BEST.x = NORMAL.x;
         BEST.y = NORMAL.y;
         BEST.z = NORMAL.z;
       }
       impact = Math.max(impact, lost);
       closing = Math.max(closing, met);
-      slide = Math.max(slide, slideSpeed(AFTER, NORMAL));
+      const sliding = slideSpeed(AFTER, NORMAL);
+      if (sliding > slide) {
+        slide = sliding;
+        slid = other;
+      }
     });
   });
   if (touching === 0) return 0;
@@ -171,7 +180,11 @@ export function stepCrash(
     crashFeedback.crashes += 1;
     crash.severity = severity;
     crash.hitAt = crash.time;
-    emitSound('vehicle-impact');
+    noteVehicleImpact(
+      Math.max(impact, closing),
+      struck === undefined ? 'stone' : materialOf(struck),
+      closing > 0,
+    );
     const jolt: Vector3Like = joltSpin(BEST, severity);
     const spin = chassis.angvel();
     SPIN.x = spin.x + jolt.x;
@@ -187,6 +200,7 @@ export function stepCrash(
     VELOCITY.z = AFTER.z * keep;
     chassis.setLinvel(VELOCITY, true);
     crashFeedback.shake.rumble(SCRAPE_SHAKE);
+    noteVehicleScrape(slide, slid === undefined ? 'stone' : materialOf(slid));
   }
   return 0;
 }

@@ -300,6 +300,13 @@ export function standOnGround(
 }
 
 /** The world point of the waterfall of Forest Lake, where its sound plays. */
+/** Where the Quarry Lake rock crusher stands (its idle hum sounds there), if it is dressed. */
+export function crusherPlace(): Place | undefined {
+  const crusher = LAKE_DRESSING[LAKE.quarryLake].find((item) => item.model === 'quarry-structures');
+  if (crusher === undefined) return undefined;
+  return frameToWorld(lakeFrame(LAKE.quarryLake), crusher.across, crusher.toward);
+}
+
 export function waterfallPlace(): Place | undefined {
   const waterfall = LAKE_DRESSING[LAKE.forestLake].find((item) => item.model === 'waterfall');
   if (waterfall === undefined) return undefined;

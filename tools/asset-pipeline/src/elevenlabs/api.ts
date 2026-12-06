@@ -90,8 +90,10 @@ export interface Subscription {
   readonly status: string;
   readonly character_count: number;
   readonly character_limit: number;
-  readonly next_character_count_reset_unix?: number;
+  readonly next_character_count_reset_unix?: number | null;
+  /** Whether the workspace is entitled to overages (usage-based billing). */
   readonly can_extend_character_limit?: boolean;
+  /** The overage cap in credits, `"unlimited"`, or 0 when usage-based billing is off. */
   readonly max_credit_limit_extension?: number | string;
 }
 

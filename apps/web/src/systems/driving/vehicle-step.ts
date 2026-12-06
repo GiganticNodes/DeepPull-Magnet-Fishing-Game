@@ -43,6 +43,7 @@ import {
   type GroundPose,
 } from './route.ts';
 import { vehicleTelemetry } from './telemetry.ts';
+import { noteVehicleStep } from '../audio/vehicle-feed.ts';
 import { useLocationStore } from '../../state/location-store.ts';
 import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
@@ -322,6 +323,15 @@ function steer(context: VehicleStep): number {
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
   readDrive(controller, spec, drivetrain, command.engineForce, speed, step);
+  // The engine's load, the brake, and each wheel's spring and grip, for the audio.
+  noteVehicleStep(
+    controller,
+    wheelPlacements(spec).length,
+    spec.suspension,
+    machine.intent.mode === 'drive' ? throttle : 0,
+    machine.intent.pressure,
+    step,
+  );
   return speed;
 }
 

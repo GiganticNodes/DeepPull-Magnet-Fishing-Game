@@ -20,6 +20,7 @@ import { animalBodies } from '../../entities/animals/animal-bodies.ts';
 import { playerState } from '../../entities/player/player-state.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { emitSound } from '../../systems/audio/sound-bus.ts';
+import { bushImpactGain } from '../../systems/audio/impact-sounds.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
 import { createContact, foliageField } from '../../systems/foliage/foliage-field.ts';
@@ -366,6 +367,7 @@ export function FoliageRig() {
       }
     }
     const speed = Math.abs(vehicle.speed);
+    let pushedThrough = 0;
     if (
       rustleStep(
         rig.vehicleRustle,
@@ -399,11 +401,15 @@ export function FoliageRig() {
           burstSize(CONTACT.kind, speed),
         );
         rustled = true;
+        pushedThrough = Math.max(pushedThrough, speed);
       }
     }
     if (rustled && elapsed - rig.lastSound >= SOUND_GAP_SECONDS) {
       rig.lastSound = elapsed;
-      emitSound('foliage-rustle');
+      // A vehicle pushing through at speed thrashes the branches; a walker rustles them.
+      const thrash = bushImpactGain(pushedThrough);
+      if (thrash > 0) emitSound('impact-bush', { gain: thrash });
+      else emitSound('foliage-rustle');
     }
 
     rig.burst.step(dt);

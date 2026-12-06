@@ -19,6 +19,15 @@ import {
 } from '../../state/location-store.ts';
 import { useWildlifeStore } from '../../state/wildlife-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import {
+  BUMP_SOUNDS,
+  FLEE_EXTRAS,
+  FLEE_SOUNDS,
+  IDLE_METERS,
+  IDLE_SOUNDS,
+  IdleCalls,
+  knockGain,
+} from '../../systems/audio/animal-sounds.ts';
 import { emitSound } from '../../systems/audio/sound-bus.ts';
 import { COLLISION_GROUP } from '../../systems/collision/collision-groups.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
@@ -109,24 +118,13 @@ const STEP_CLIMB_METERS = 0.45;
 const RAY_RISE = 14;
 /** Floating ducks sit this far into the water, in meters. */
 const DUCK_DRAFT = 0.04;
-/** A sound of a fleeing animal plays only this close to the camera, at most this often. */
+/**
+ * A sound of a fleeing animal plays only this close to the camera, at most this often (calls of
+ * animals run into skip the wait; each sound slot keeps its own voices and cooldown). The tables
+ * live in `systems/audio/animal-sounds.ts`.
+ */
 const SOUND_METERS = 30;
 const SOUND_SECONDS = 3;
-
-const FLEE_SOUNDS: Partial<Record<AnimalSpecies, Parameters<typeof emitSound>[0]>> = {
-  duck: 'animal-duck',
-  'water-buffalo': 'animal-buffalo',
-  kingfisher: 'wing-flaps',
-  deer: 'twig-snap',
-  'mouse-deer': 'twig-snap',
-  macaque: 'bird-calls',
-};
-/** The sound of an animal that is run into (no dog slot exists yet: the dog stays silent). */
-const BUMP_SOUNDS: Partial<Record<AnimalSpecies, Parameters<typeof emitSound>[0]>> = {
-  ...FLEE_SOUNDS,
-  chicken: 'animal-chicken',
-  eagle: 'wing-flaps',
-};
 /** A blocked animal stops the walk until nothing has touched it for this long, in seconds. */
 const BLOCK_HOLD_SECONDS = 0.25;
 /** A vehicle slower than this, in meters per second, moves an animal out without a startle. */
@@ -346,6 +344,7 @@ export function Animals() {
   }, [runtimes, probe]);
 
   const clock = useRef({ check: 0, sound: -Infinity });
+  const idleCalls = useRef(new IdleCalls(Math.random));
   /** The brain's input, reused for every animal. */
   const input = useMemo<Mutable<BrainInput>>(
     () => ({ delta: 0, random: Math.random, threats: THREATS, ground: probe.ground, reach: 0 }),
@@ -392,16 +391,19 @@ export function Animals() {
 
   /** Plays an animal's sound when the camera is close, at most every `SOUND_SECONDS`. */
   const soundOf = (
-    sounds: Partial<Record<AnimalSpecies, Parameters<typeof emitSound>[0]>>,
+    sounds: Readonly<Partial<Record<AnimalSpecies, Parameters<typeof emitSound>[0]>>>,
     species: AnimalSpecies,
     distance: number,
     elapsed: number,
+    urgent = false,
   ): void => {
     const sound = sounds[species];
     if (sound === undefined || distance >= SOUND_METERS) return;
-    if (elapsed - clock.current.sound <= SOUND_SECONDS) return;
+    if (!urgent && elapsed - clock.current.sound <= SOUND_SECONDS) return;
     clock.current.sound = elapsed;
     emitSound(sound);
+    const extra = FLEE_EXTRAS[species];
+    if (extra !== undefined && sounds === FLEE_SOUNDS) emitSound(extra, { delay: 0.1 });
   };
 
   /**
@@ -440,6 +442,7 @@ export function Animals() {
       }
       // A vehicle that only stands there moves it out quietly (it was parked on the animal).
       if (!reducedMotion && Math.abs(car.speed) > KNOCK_STARTLE_SPEED) {
+        emitSound('vehicle-hit-animal', { gain: knockGain(car.speed) });
         // Startled anew, and off sideways out of the lane, never ahead of the vehicle.
         const length = Math.hypot(reaction.x, reaction.z);
         state.panic = 0;
@@ -536,7 +539,14 @@ export function Animals() {
         input.random = runtime.random;
         input.reach = traits.bodyRadius + traits.bodyHalfLength;
         const startled = collide(index, state, traits, delta);
-        if (startled) soundOf(BUMP_SOUNDS, species, distance, elapsed);
+        if (startled) soundOf(BUMP_SOUNDS, species, distance, elapsed, true);
+        else if (
+          distance < IDLE_METERS &&
+          state.mode !== 'flee' &&
+          idleCalls.current.due(species, elapsed)
+        ) {
+          soundOf(IDLE_SOUNDS, species, distance, elapsed);
+        }
         if (!reducedMotion) {
           WALKER.reach = playerState.onFoot ? traits.walkerReach : 0;
           DRIVER.reach = driving ? traits.vehicleReach : 0;

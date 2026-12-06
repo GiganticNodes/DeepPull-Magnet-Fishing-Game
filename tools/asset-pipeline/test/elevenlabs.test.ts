@@ -12,10 +12,12 @@ import {
   backoffDelay,
   redactSecret,
   type FetchLike,
+  type Subscription,
 } from '../src/elevenlabs/api.ts';
 import { parseAudioCommand } from '../src/elevenlabs/cli.ts';
 import {
   SFX_CREDITS_PER_SECOND,
+  slotMetadata,
   estimate,
   emptyReport,
   rawFileOf,
@@ -29,21 +31,45 @@ import {
   voiceJobs,
   type AudioJob,
 } from '../src/elevenlabs/manifest.ts';
-import { commercialTier, planRefusal, readPlan } from '../src/elevenlabs/plan.ts';
+import {
+  CREDIT_MARGIN,
+  commercialTier,
+  creditStop,
+  describePlan,
+  planRefusal,
+  readPlan,
+} from '../src/elevenlabs/plan.ts';
 import {
   MAX_TRUE_PEAK_DB,
+  MEASURE_PAD,
+  calmestBoundary,
+  crossfadeLoop,
+  rotateLoop,
+  decodePcm,
   gainFilter,
+  linearGainDb,
+  loopCrossfadeSeconds,
+  measureFilter,
   parseLoudnorm,
   processFile,
+  processingHash,
   resolveTools,
+  seamCheck,
+  VOICE_COMPRESSOR,
   sampleRateOf,
+  shapeFilter,
   trimFilter,
 } from '../src/elevenlabs/process.ts';
 import { generateAudio, type AudioOptions } from '../src/elevenlabs/run.ts';
 import {
+  CATEGORY_LEVEL,
+  HYPED_WORDS,
+  LEGACY_STYLE_SUFFIX,
   SFX_INVENTORY,
   STYLE_SUFFIX,
   fullPrompt,
+  levelOf,
+  promptOf,
   type SfxEntry,
 } from '../src/elevenlabs/sfx-inventory.ts';
 import { VOICE_CAST } from '../src/elevenlabs/voice-cast.ts';
@@ -65,21 +91,235 @@ function firstJob(id: string): AudioJob {
 }
 
 describe('the sound inventory', () => {
-  it('holds the 142 rows of the runbook with unique ids (245 files)', () => {
-    expect(SFX_INVENTORY).toHaveLength(142);
-    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(142);
-    expect(sfxJobs()).toHaveLength(245);
+  it('holds the 242 rows of the runbook with unique ids (431 files)', () => {
+    expect(SFX_INVENTORY).toHaveLength(242);
+    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(242);
+    expect(sfxJobs()).toHaveLength(431);
   });
 
-  it('ends every prompt with the style suffix of its kind', () => {
+  it('ends every prompt with the style suffix of its kind (the old one only on kept rows)', () => {
     for (const entry of SFX_INVENTORY) {
-      expect(fullPrompt(entry).endsWith(STYLE_SUFFIX[entry.style])).toBe(true);
+      const suffix = (entry.legacySuffix === true ? LEGACY_STYLE_SUFFIX : STYLE_SUFFIX)[
+        entry.style
+      ];
+      expect(fullPrompt(entry).endsWith(suffix), entry.id).toBe(true);
     }
+    expect(STYLE_SUFFIX.effect).toContain('natural listening distance');
+    expect(STYLE_SUFFIX.effect).not.toContain('close-miked');
     const bark = SFX_INVENTORY.find((entry) => entry.id === 'bark-kid');
     expect(bark?.style).toBe('vocal');
     expect(fullPrompt(entryOf('bark-kid'))).not.toContain('no speech');
     expect(SFX_INVENTORY.find((entry) => entry.id === 'jingle-epic')?.style).toBe('musical');
     expect(SFX_INVENTORY.find((entry) => entry.id === 'vehicle-impact')?.style).toBe('effect');
+  });
+
+  it('asks for natural results: no hyped words in any new or regenerated prompt', () => {
+    for (const entry of SFX_INVENTORY.filter((row) => row.legacySuffix !== true)) {
+      for (let index = 0; index < entry.variations; index += 1) {
+        expect(
+          HYPED_WORDS.test(promptOf(entry, index)),
+          `${entry.id}: ${promptOf(entry, index)}`,
+        ).toBe(false);
+      }
+    }
+    // The six catch jingles stay short, warm, acoustic, and gentle.
+    for (const id of ['junk', 'common', 'uncommon', 'rare', 'epic', 'legendary']) {
+      const jingle = entryOf(`jingle-${id}`);
+      expect(jingle.style).toBe('musical');
+      expect(jingle.category).toBe('jingle');
+      expect(jingle.seconds).toBeLessThanOrEqual(3);
+      expect(HYPED_WORDS.test(jingle.prompt), jingle.id).toBe(false);
+    }
+  });
+
+  it('holds every new id of the audio v2 brief with its loop flag and variations', () => {
+    const loops = [
+      ...['car', 'pickup', 'heavy-truck', 'crane'].flatMap((vehicle) =>
+        ['idle', 'low', 'mid', 'high', 'offload'].map((layer) => `engine-${vehicle}-${layer}`),
+      ),
+      ...['asphalt', 'gravel', 'grass', 'mud'].map((surface) => `tire-roll-${surface}`),
+      'traffic-engine-loop',
+      'traffic-idle',
+      'distant-traffic',
+      'scrape-loop-metal',
+      'scrape-loop-wood',
+      'drip-loop',
+      'crickets-night',
+      'frogs-pond',
+      'rain-on-roof',
+      'rain-on-water',
+      'rain-on-leaves',
+      'river-flow',
+      'water-lap-shore',
+      'leaves-wind',
+      'insects-day',
+      'crowd-murmur',
+      'market-clatter',
+      'wind-speed',
+      'transmission-whine',
+    ];
+    const oneShots = {
+      'engine-rev-up': 2,
+      'engine-decel-pops': 3,
+      'suspension-bump': 3,
+      'suspension-land': 2,
+      'bottom-out': 2,
+      'gravel-spray': 2,
+      'mud-squelch': 2,
+      'puddle-splash': 3,
+      'brake-squeal-low': 2,
+      'headlight-switch': 1,
+      wiper: 2,
+      'engine-cooling-tick': 1,
+      'seatbelt-and-key': 2,
+      'traffic-pass-fast': 3,
+      'traffic-brake': 2,
+      'traffic-horn-short': 2,
+      'traffic-horn-angry': 2,
+      'traffic-door': 2,
+      'impact-metal-light': 3,
+      'impact-metal-heavy': 3,
+      'impact-wood': 3,
+      'impact-glass': 3,
+      'impact-stone': 3,
+      'impact-bush': 3,
+      'impact-tree': 3,
+      'debris-tinkle': 2,
+      'hubcap-roll': 2,
+      'footstep-run-asphalt': 4,
+      'footstep-run-gravel': 4,
+      'footstep-run-grass': 4,
+      'footstep-run-wood': 4,
+      'jump-grunt': 3,
+      'land-soft': 3,
+      'land-hard': 3,
+      'footstep-shallow-water': 4,
+      'clothing-rustle': 3,
+      'breath-tired': 2,
+      'line-whizz': 3,
+      'splash-small': 3,
+      'splash-medium': 3,
+      'splash-large': 3,
+      'underwater-thunk': 3,
+      'item-rattle-in-hand': 3,
+      'jetty-creak': 3,
+      'thunder-distant': 3,
+      'thunder-close': 2,
+      'owl-night': 2,
+      'rooster-morning': 2,
+      'distant-dog': 3,
+      'shop-door-bell': 2,
+      'wind-chime': 2,
+    };
+    const otherLoops = [
+      'reverse-beep',
+      'cargo-rattle',
+      'roof-rack-rattle',
+      'cable-creak-strain',
+      'lamp-buzz',
+      'flag-flap',
+    ];
+    for (const id of [...loops, ...otherLoops]) {
+      const entry = entryOf(id);
+      expect(entry.loop, id).toBe(true);
+      expect(entry.legacySuffix, id).toBeUndefined();
+    }
+    for (const [id, variations] of Object.entries(oneShots)) {
+      const entry = entryOf(id);
+      expect(entry.loop, id).toBe(false);
+      expect(entry.variations, id).toBe(variations);
+    }
+    // 100 new ids in all (section B of the brief).
+    expect(loops.length + otherLoops.length + Object.keys(oneShots).length).toBe(100);
+    // The traffic loop has one prompt per kind of vehicle, each with its pitch reference.
+    const traffic = entryOf('traffic-engine-loop');
+    expect(traffic.variants).toHaveLength(traffic.variations);
+    expect(traffic.variants?.every((variant) => (variant.rpm ?? 0) > 0)).toBe(true);
+    const files = sfxJobs([traffic]);
+    expect(new Set(files.map((job) => job.sound?.text)).size).toBe(4);
+  });
+
+  it('gives each vehicle one engine set whose layers carry their nominal rpm', () => {
+    for (const vehicle of ['car', 'pickup', 'heavy-truck', 'crane'] as const) {
+      const layers = SFX_INVENTORY.filter((entry) => entry.engine?.vehicle === vehicle);
+      expect(layers.map((entry) => entry.engine?.layer)).toEqual([
+        'idle',
+        'low',
+        'mid',
+        'high',
+        'offload',
+      ]);
+      const rpm = (layer: string) =>
+        layers.find((entry) => entry.engine?.layer === layer)?.engine?.rpm ?? 0;
+      expect(rpm('idle')).toBeLessThan(rpm('low'));
+      expect(rpm('low')).toBeLessThan(rpm('mid'));
+      expect(rpm('mid')).toBeLessThan(rpm('high'));
+      expect(rpm('offload')).toBeGreaterThan(rpm('idle'));
+      for (const entry of layers) {
+        expect(entry.loop).toBe(true);
+        expect(entry.category).toBe('engine');
+        // The prompt names the rpm the layer is pitched from.
+        expect(entry.prompt).toContain(`${entry.engine?.rpm ?? 0} rpm`);
+      }
+    }
+  });
+
+  it('sets a loudness target per category, impacts with a lower peak ceiling', () => {
+    expect(CATEGORY_LEVEL).toEqual({
+      foley: { lufs: -32, truePeakDb: -1 },
+      ui: { lufs: -30, truePeakDb: -1 },
+      ambience: { lufs: -30, truePeakDb: -1 },
+      nature: { lufs: -28, truePeakDb: -1 },
+      machine: { lufs: -28, truePeakDb: -1 },
+      'tire-wind': { lufs: -26, truePeakDb: -1 },
+      engine: { lufs: -24, truePeakDb: -1 },
+      effect: { lufs: -26, truePeakDb: -1 },
+      jingle: { lufs: -22, truePeakDb: -1 },
+      impact: { lufs: -20, truePeakDb: -3 },
+      voice: { lufs: -18, truePeakDb: -1 },
+    });
+    for (const entry of SFX_INVENTORY) {
+      expect(Object.keys(CATEGORY_LEVEL), entry.id).toContain(entry.category);
+      const level = levelOf(entry);
+      expect(level.lufs).toBeGreaterThanOrEqual(-40);
+      expect(level.lufs).toBeLessThanOrEqual(-18);
+    }
+    expect(levelOf(entryOf('footstep-gravel')).lufs).toBe(-32);
+    expect(levelOf(entryOf('impact-bush'))).toEqual({ lufs: -28, truePeakDb: -3 });
+    expect(entryOf('bark-kid').category).toBe('voice');
+    for (const job of voiceJobs()) expect(job.level).toEqual(CATEGORY_LEVEL.voice);
+    expect(firstJob('impact-stone').level).toEqual({ lufs: -20, truePeakDb: -3 });
+  });
+
+  it('exports the metadata of every row for the game', () => {
+    const slots = slotMetadata();
+    expect(Object.keys(slots)).toHaveLength(SFX_INVENTORY.length);
+    expect(slots['engine-pickup-mid']).toEqual({
+      category: 'engine',
+      channel: 'sfx',
+      loop: true,
+      variations: 1,
+      lufs: -24,
+      engine: { vehicle: 'pickup', layer: 'mid', rpm: 2900, load: 'on' },
+    });
+    expect(slots['traffic-engine-loop']?.variants?.map((variant) => variant.label)).toEqual([
+      'small car',
+      'family car',
+      'van',
+      'light truck',
+    ]);
+    expect(slots['footstep-run-wood']).toMatchObject({ category: 'foley', variations: 4 });
+  });
+
+  it('keeps the paid hash of every kept row', () => {
+    const report = readReport(path.join(REPO_ROOT, 'tools/asset-pipeline/audio-report.json'));
+    if (Object.keys(report.files).length === 0) return; // a fresh clone has no report
+    const kept = SFX_INVENTORY.filter((entry) => entry.legacySuffix === true);
+    expect(kept.length).toBeGreaterThan(100);
+    for (const job of sfxJobs(kept)) {
+      const entry = report.files[job.file];
+      if (entry !== undefined) expect(entry.hash, job.file).toBe(job.hash);
+    }
   });
 
   it('matches every sound slot the game already declares (variations and loop)', () => {
@@ -155,7 +395,9 @@ describe('the dry-run estimate', () => {
         sum + Math.ceil(requestSeconds(entry.seconds) * SFX_CREDITS_PER_SECOND) * entry.variations,
       0,
     );
-    expect(sfx).toEqual({ toGenerate: 245, skipped: 0, credits: expected });
+    expect(sfx).toMatchObject({ toGenerate: 431, skipped: 0, credits: expected });
+    expect([...sfx.byGroup.values()].reduce((sum, group) => sum + group.credits, 0)).toBe(expected);
+    expect(sfx.byGroup.get('engine')?.files).toBe(24);
     const voice = estimate(voiceJobs(), emptyReport(), () => 'missing', false);
     expect(voice.credits).toBe(VOICE_LINES.reduce((sum, line) => sum + line.text.length, 0));
   });
@@ -180,7 +422,7 @@ describe('the dry-run estimate', () => {
     };
     expect(estimate([job], report, () => raw, false).skipped).toBe(0); // no raw file yet
     writeFileSync(path.join(dir, 'raw.mp3'), 'x');
-    expect(estimate([job], report, () => path.join(dir, 'raw.mp3'), false)).toEqual({
+    expect(estimate([job], report, () => path.join(dir, 'raw.mp3'), false)).toMatchObject({
       toGenerate: 0,
       skipped: 1,
       credits: 0,
@@ -207,11 +449,55 @@ describe('the plan check', () => {
     expect(planRefusal(readPlan(subscription('payg', 0, 10_000)), 100)).toMatch(/commercial/);
   });
 
-  it('refuses a batch above the remaining balance', () => {
+  it('starts a batch above the balance and stops at the margin', () => {
     const plan = readPlan(subscription('creator', 100_000, 121_000));
     expect(plan.remaining).toBe(21_000);
-    expect(planRefusal(plan, 25_000)).toMatch(/25000 credits but 21000 remain/);
-    expect(planRefusal(plan, 20_000)).toBeUndefined();
+    expect(planRefusal(plan, 25_000)).toBeUndefined();
+    expect(creditStop(21_000, 400)).toBe(false);
+    expect(creditStop(CREDIT_MARGIN + 399, 400)).toBe(true);
+    expect(creditStop(CREDIT_MARGIN + 400, 400)).toBe(false);
+    const nearlyEmpty = readPlan(subscription('creator', 120_800, 121_000));
+    expect(planRefusal(nearlyEmpty, 40)).toMatch(/margin/);
+    expect(planRefusal(nearlyEmpty, 0)).toBeUndefined();
+  });
+
+  it('reads a recorded Creator subscription as commercial, with its balance and reset', () => {
+    // Recorded from GET /v1/user/subscription on 2026-12-06 (fields only, no secrets).
+    const recorded = JSON.parse(
+      readFileSync(path.join(import.meta.dirname, 'fixtures', 'subscription-creator.json'), 'utf8'),
+    ) as Subscription;
+    const text = JSON.stringify(recorded);
+    expect(text).not.toMatch(/sk_|xi_api_key|@|user_id|workspace_id/);
+    const plan = readPlan(recorded);
+    expect(plan).toMatchObject({
+      tier: 'creator',
+      status: 'active',
+      used: 44_644,
+      limit: 131_000,
+      remaining: 86_356,
+      commercial: true,
+      usageBilling: false,
+      overageCap: 0,
+      resetsAt: '2026-12-06T07:53:49.000Z',
+    });
+    expect(planRefusal(plan, 25_696)).toBeUndefined();
+    expect(describePlan(plan)).toContain('usage-based billing: off');
+  });
+
+  it('matches tiers by name and needs a paying status', () => {
+    for (const tier of ['starter', 'creator', 'pro', 'scale_2024_08_10', 'growing_business']) {
+      expect(commercialTier(tier)).toBe(true);
+    }
+    for (const tier of ['free', 'payg', 'go', 'trial', 'grant', 'grant_tier_1_2025_07_23']) {
+      expect(commercialTier(tier)).toBe(false);
+    }
+    const lapsed = { ...subscription('creator', 0, 121_000), status: 'free_disabled' };
+    expect(readPlan(lapsed).commercial).toBe(false);
+    const unlimited = {
+      ...subscription('pro', 0, 600_000),
+      max_credit_limit_extension: 'unlimited',
+    };
+    expect(readPlan(unlimited)).toMatchObject({ usageBilling: true, overageCap: 'unlimited' });
   });
 });
 
@@ -363,6 +649,24 @@ describe('generateAudio', () => {
     expect(existsSync(path.join(dir, 'raw'))).toBe(false);
   });
 
+  it('generates in the order of --only and stops at the credit margin', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'deeppull-gen-'));
+    // cargo-full 11 credits, horn 9, brakes 17: room for exactly two files above the margin.
+    const api = fakeApi('creator', CREDIT_MARGIN + 11 + 9 + 16);
+    const log = vi.fn();
+    const summary = await generateAudio(options(dir, ['cargo-full', 'horn', 'brakes']), {
+      env: { ELEVENLABS_API_KEY: FAKE_KEY },
+      log,
+      fetch: api.fetch,
+    });
+    expect(summary.generated).toBe(2);
+    expect(summary.stoppedForCredits).toMatch(/brakes/);
+    expect(existsSync(path.join(dir, 'raw', 'sfx', 'cargo-full.mp3'))).toBe(true);
+    expect(existsSync(path.join(dir, 'raw', 'sfx', 'brakes.mp3'))).toBe(false);
+    const logged = log.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(logged).toContain('Developers, API Keys, edit the key, Credit limit');
+  });
+
   it('calls nothing in a dry run', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'deeppull-gen-'));
     const api = fakeApi('creator', 121_000);
@@ -371,8 +675,25 @@ describe('generateAudio', () => {
       { env: {}, log: () => undefined, fetch: api.fetch },
     );
     expect(summary.generated).toBe(0);
-    expect(summary.estimatedCredits).toBeGreaterThan(20_000);
+    expect(summary.estimatedCredits).toBeGreaterThan(10_000);
     expect(api.calls).toEqual([]);
+  });
+
+  it('stops before a file that would cross the --cap, resumable', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'deeppull-gen-'));
+    const api = fakeApi('creator', 121_000);
+    const log = vi.fn();
+    const summary = await generateAudio(
+      { ...options(dir, ['cargo-full', 'horn', 'brakes']), cap: 25 },
+      { env: { ELEVENLABS_API_KEY: FAKE_KEY }, log, fetch: api.fetch },
+    );
+    expect(summary.generated).toBe(2);
+    expect(summary.stoppedForCredits).toMatch(/cap of 25 credits/);
+    const logged = log.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(logged).toContain('vehicle: 2 files, about 26 credits');
+    expect(logged).toContain('cap: 25 credits (the batch is larger');
+    expect(parseAudioCommand(['sfx', '--cap', '300'])).toMatchObject({ options: { cap: 300 } });
+    expect(parseAudioCommand(['sfx', '--cap', 'x']).kind).toBe('error');
   });
 });
 
@@ -392,26 +713,107 @@ describe('the audio command line', () => {
 });
 
 describe('processing', () => {
-  it('parses a loudnorm measurement and picks the gain stage', () => {
-    const measure = parseLoudnorm(
-      'noise\n{\n"input_i" : "-24.10",\n"input_tp" : "-6.20",\n"input_lra" : "3.10",\n"input_thresh" : "-34.5"\n}\n',
-    );
-    expect(measure).toEqual({
+  const measured = parseLoudnorm(
+    'noise\n{\n"input_i" : "-24.10",\n"input_tp" : "-6.20",\n"input_lra" : "3.10",\n"input_thresh" : "-34.5"\n}\n',
+  );
+
+  it('parses a loudnorm measurement and picks the gain stage per category', () => {
+    expect(measured).toEqual({
       integratedLufs: -24.1,
       truePeakDb: -6.2,
       lra: 3.1,
       threshold: -34.5,
     });
-    expect(gainFilter('sfx', measure)).toBe('volume=4.70dB');
-    expect(gainFilter('voice', measure)).toMatch(/^loudnorm=I=-16:TP=-1.5:.*linear=true$/);
-    expect(gainFilter('voice', { ...measure, integratedLufs: -Infinity })).toBe('volume=4.70dB');
+    // Foley at -32 LUFS: 7.9 dB down.
+    expect(gainFilter(firstJob('footstep-gravel'), measured)).toBe('volume=-7.90dB');
+    // An impact aims at -20 LUFS, but its ceiling is -3 dBTP: the peak wins (-3.5 + 6.2).
+    expect(gainFilter(firstJob('impact-stone'), measured)).toBe('volume=2.70dB');
+    // Ambience at -30 LUFS.
+    expect(gainFilter(firstJob('ambience-night'), measured)).toBe('volume=-5.90dB');
+    // An entry level overrides its category (the museum room tone at -36 LUFS).
+    expect(gainFilter(firstJob('ambience-museum'), measured)).toBe('volume=-11.90dB');
+    // Voice: compressor already applied, gain to -18 LUFS, oversampled limiter.
+    const [voice] = voiceJobs();
+    if (voice === undefined) throw new Error('no voice job');
+    expect(gainFilter(voice, measured)).toBe(
+      'volume=6.10dB,aresample=176400,alimiter=limit=0.794:level=false:latency=true:attack=2:release=40,aresample=44100',
+    );
+    // A file too short or quiet to measure is aimed at the target plus a typical crest factor.
+    const unmeasurable = { ...measured, integratedLufs: -Infinity };
+    expect(gainFilter(voice, unmeasurable)).toBe('volume=2.20dB');
+    expect(linearGainDb({ lufs: -30, truePeakDb: -1 }, unmeasurable)).toBeCloseTo(-9.8, 5);
   });
 
-  it('trims one-shots and leaves loops whole', () => {
+  it('trims one-shots, leaves loops whole, and measures one-shots padded', () => {
     const loop = firstJob('bubbles');
     const tick = firstJob('ui-hover');
     expect(trimFilter(loop)).toEqual([]);
+    expect(shapeFilter({ ...loop, channel: 'voice' })).toEqual([VOICE_COMPRESSOR]);
+    expect(shapeFilter(tick)).toEqual(trimFilter(tick));
     expect(trimFilter(tick).join(',')).toContain('atrim=end=0.225');
+    expect(measureFilter(tick).at(-1)).toBe(MEASURE_PAD);
+    expect(measureFilter(loop)).toEqual([]);
+  });
+
+  it('processes a file again when its level target changes', () => {
+    const job = firstJob('horn');
+    expect(processingHash(job, 'raw')).toBe(processingHash(job, 'raw'));
+    expect(processingHash({ ...job, level: { lufs: -30, truePeakDb: -1 } }, 'raw')).not.toBe(
+      processingHash(job, 'raw'),
+    );
+  });
+
+  /** A stereo test loop whose end does not meet its start: a ramp from -0.5 to 0.5. */
+  function rampLoop(frames: number): Float32Array {
+    const samples = new Float32Array(frames * 2);
+    for (let frame = 0; frame < frames; frame += 1) {
+      const value = -0.5 + frame / frames;
+      samples[frame * 2] = value;
+      samples[frame * 2 + 1] = value * 0.5;
+    }
+    return samples;
+  }
+
+  it('crossfades the loop point so the end runs into the start', () => {
+    const rate = 1_000;
+    const raw = rampLoop(2_000);
+    expect(seamCheck(raw, 2, rate).ok).toBe(false); // a jump of about 1.0 at the seam
+    const fade = 200;
+    const looped = crossfadeLoop(raw, 2, fade);
+    expect(looped).toHaveLength((2_000 - fade) * 2);
+    const check = seamCheck(looped, 2, rate);
+    expect(check.ok).toBe(true);
+    expect(check.jump).toBeLessThan(0.01);
+    // Past the crossfade the source is untouched.
+    expect(looped[fade * 2 + 10]).toBe(raw[fade * 2 + 10]);
+    // Rotating a loop keeps it a circle: the old seam is now inside, still continuous.
+    const rotated = rotateLoop(looped, 2, 500);
+    expect(rotated).toHaveLength(looped.length);
+    expect(rotated[0]).toBe(looped[1_000]);
+    expect(seamCheck(rotated, 2, rate).jump).toBeLessThan(0.01);
+    // A fade longer than half the loop is clamped.
+    expect(crossfadeLoop(raw, 2, 5_000)).toHaveLength(1_000 * 2);
+  });
+
+  it('fails the seam check of a loop that fades out at its end', () => {
+    const rate = 1_000;
+    const frames = 4_000;
+    const samples = new Float32Array(frames);
+    for (let frame = 0; frame < frames; frame += 1) {
+      const envelope = frame > frames - 400 ? (frames - frame) / 400 : 1;
+      samples[frame] = 0.5 * Math.sin(frame * 0.3) * envelope;
+    }
+    const check = seamCheck(samples, 1, rate);
+    expect(check.levelDb).toBeGreaterThan(6);
+    expect(check.ok).toBe(false);
+    // The calmest place for the seam is inside the steady part, not in the fade.
+    const boundary = calmestBoundary(samples, 1, rate);
+    expect(boundary).toBeGreaterThan(0);
+    expect(boundary).toBeLessThan(frames - 400);
+    expect(seamCheck(rotateLoop(samples, 1, boundary), 1, rate).levelDb).toBeLessThan(6);
+    expect(loopCrossfadeSeconds(20)).toBe(0.75);
+    expect(loopCrossfadeSeconds(4)).toBeCloseTo(0.32, 5);
+    expect(loopCrossfadeSeconds(0.2)).toBe(0.05);
   });
 
   const env: Record<string, string | undefined> = {};
@@ -419,30 +821,67 @@ describe('processing', () => {
   const tools = resolveTools(env);
   const hasFfmpeg = spawnSync(tools.ffmpeg, ['-version']).status === 0;
 
+  function makeRaw(dir: string, name: string, expression: string): string {
+    const raw = path.join(dir, name);
+    const made = spawnSync(tools.ffmpeg, [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      expression,
+      raw,
+    ]);
+    expect(made.status).toBe(0);
+    return raw;
+  }
+
   it.skipIf(!hasFfmpeg)(
-    'encodes a raw file to 44.1 kHz MP3 with true peaks at or below -1 dBTP',
+    'encodes a one-shot to 44.1 kHz MP3 at its category level under the ceiling',
     () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'deeppull-ffmpeg-'));
-      const raw = path.join(dir, 'raw.wav');
-      // Half a second of silence, then a loud 0.6 s tone at 48 kHz: trimmed, resampled, limited.
-      const made = spawnSync(tools.ffmpeg, [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-f',
-        'lavfi',
-        '-i',
+      // Half a second of silence, then a loud 0.6 s tone at 48 kHz: trimmed, resampled, leveled.
+      const raw = makeRaw(
+        dir,
+        'raw.wav',
         'aevalsrc=if(gt(t\\,0.5)\\,0.99*sin(2*PI*440*t)\\,0):s=48000:d=1.1',
-        raw,
-      ]);
-      expect(made.status).toBe(0);
-      const job = firstJob('horn');
+      );
+      const horn = firstJob('horn');
       const out = path.join(dir, 'horn.mp3');
-      const result = processFile(tools, job, raw, out);
+      const result = processFile(tools, horn, raw, out);
       expect(result.truePeakDb).toBeLessThanOrEqual(MAX_TRUE_PEAK_DB);
       expect(result.seconds).toBeGreaterThan(0.5);
       expect(result.seconds).toBeLessThan(0.75);
       expect(sampleRateOf(tools, out)).toBe(44_100);
+      expect(result.targetLufs).toBe(-24);
+      expect(result.integratedLufs).not.toBeNull();
+      expect(Math.abs((result.integratedLufs ?? 0) - -24)).toBeLessThan(1);
+      // The same raw as a footstep lands 8 dB lower (foley at -32 LUFS).
+      const step = processFile(tools, firstJob('footstep-gravel'), raw, path.join(dir, 'step.mp3'));
+      expect(Math.abs((step.integratedLufs ?? 0) - -32)).toBeLessThan(1);
+      // As an impact the -3 dBTP ceiling holds.
+      const hit = processFile(tools, firstJob('impact-stone'), raw, path.join(dir, 'hit.mp3'));
+      expect(hit.truePeakDb).toBeLessThanOrEqual(-3);
     },
   );
+
+  it.skipIf(!hasFfmpeg)('crossfades a loop and checks the seam of the encoded file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'deeppull-ffmpeg-'));
+    // Four seconds of brown-ish noise whose level ramps up: the raw seam jumps.
+    const raw = makeRaw(
+      dir,
+      'loop.wav',
+      'aevalsrc=(0.05+0.2*t)*sin(2*PI*90*t)+(0.02+0.05*t)*random(0):s=44100:d=4',
+    );
+    const job = firstJob('tire-roll-gravel');
+    const out = path.join(dir, 'loop.mp3');
+    const result = processFile(tools, job, raw, out);
+    expect(result.crossfadeSeconds).toBeCloseTo(0.32, 5);
+    expect(result.seconds).toBeCloseTo(4 - 0.32, 1);
+    expect(result.seam?.levelDb).toBeLessThan(6);
+    const decoded = decodePcm(tools, out, 1);
+    expect(seamCheck(decoded, 1, 44_100).ok).toBe(true);
+    expect(Math.abs((result.integratedLufs ?? 0) - -26)).toBeLessThan(1);
+  });
 });

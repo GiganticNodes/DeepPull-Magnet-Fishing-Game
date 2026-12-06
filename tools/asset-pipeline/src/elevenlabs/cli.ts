@@ -28,7 +28,8 @@ apps/web/src/assets/available-sounds.generated.json.
 Options:
   --only <ids>   Comma separated sound slot ids, file names, or voice line ids
   --force        Generate (or process) again even when up to date
-  --dry-run      Print the plan and the credit estimate; call nothing, write nothing
+  --dry-run      Print the plan and the credit estimate per group; call nothing, write nothing
+  --cap <n>      Spend at most n credits in this run; stop (resumable) before crossing it
   -h, --help     Show this help
 `;
 
@@ -64,6 +65,7 @@ export function parseAudioCommand(argv: readonly string[]): AudioCommand {
         only: { type: 'string' },
         force: { type: 'boolean' },
         'dry-run': { type: 'boolean' },
+        cap: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     }));
@@ -78,8 +80,16 @@ export function parseAudioCommand(argv: readonly string[]): AudioCommand {
       ?.split(',')
       .map((id) => id.trim())
       .filter((id) => id !== '') ?? [];
+  let cap: number | undefined;
+  if (values.cap !== undefined) {
+    cap = Number(values.cap);
+    if (!Number.isInteger(cap) || cap <= 0) {
+      return { kind: 'error', message: `--cap needs a positive whole number of credits` };
+    }
+  }
   const base = {
     only,
+    ...(cap === undefined ? {} : { cap }),
     force: values.force === true,
     dryRun: values['dry-run'] === true,
     ...DEFAULT_AUDIO_PATHS,
@@ -133,6 +143,7 @@ async function main(): Promise<number> {
               : `, ${summary.measuredCredits} on the account counter`),
         );
         if (summary.refused !== undefined) return 2;
+        if (summary.stoppedForCredits !== undefined) return 3;
         return summary.failed.length > 0 ? 1 : 0;
       }
       case 'build': {

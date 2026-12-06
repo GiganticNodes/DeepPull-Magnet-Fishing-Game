@@ -5,7 +5,7 @@ import { SOUND_SLOTS, soundSlotOf } from '../../assets/manifest.ts';
 import { engineSlot, jingleSlot, pickVariation, playableFiles, strainSlot } from './slots.ts';
 import { soundPlaceOf, soundscapeOf, type SoundscapeInput } from './soundscape.ts';
 
-const VOLUMES = { music: 0.6, sfx: 0.8, ambience: 0.7 };
+const VOLUMES = { music: 0.6, sfx: 0.8, ambience: 0.7, voice: 0.9 };
 
 describe('slot selection', () => {
   it('picks among the variations at random without repeating the last one', () => {
@@ -27,7 +27,7 @@ describe('slot selection', () => {
   it('plays nothing of a slot that is not delivered or whose channel is muted', () => {
     const delivered = { ...soundSlotOf('splash'), available: true };
     expect(playableFiles(delivered, VOLUMES)).toHaveLength(4);
-    expect(playableFiles(soundSlotOf('splash'), VOLUMES)).toEqual([]);
+    expect(playableFiles({ ...delivered, available: false }, VOLUMES)).toEqual([]);
     expect(playableFiles(delivered, { ...VOLUMES, sfx: 0 })).toEqual([]);
     expect(playableFiles(delivered, { ...VOLUMES, music: 0 })).toHaveLength(4);
   });

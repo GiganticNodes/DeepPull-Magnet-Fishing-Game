@@ -102,6 +102,14 @@ const STAND_REACH_METERS = 1.5;
  */
 const VEHICLE_BESIDE_METERS = 3;
 
+/**
+ * `exitVehicle` presses the interact key only below this speed, m/s: under the game's own
+ * limit for getting out (`LEAVE_SPEED` in `entities/vehicles/VehicleRig.tsx`, 1 m/s).
+ */
+const EXIT_STILL_SPEED = 0.9;
+/** How long `exitVehicle` waits for a rolling vehicle to stand still. */
+const EXIT_STILL_WAIT_MS = 8_000;
+
 export interface JumpResult {
   readonly ok: boolean;
   readonly spot: string;
@@ -415,7 +423,20 @@ export function createDebugApi(
 
   const exitVehicle = async () => {
     if (useWorldStore.getState().mode !== 'driving') return { ok: true, note: 'Already on foot.' };
-    // The game's own way out: the interact key once the vehicle stands still.
+    // The game's own way out: the interact key once the vehicle stands still. The game ignores
+    // the key while the vehicle still rolls (a coast after braking or reversing), so wait for it.
+    const stopped = await until(
+      () => Math.abs(vehicleTelemetry.speed) <= EXIT_STILL_SPEED,
+      EXIT_STILL_WAIT_MS,
+    );
+    if (!stopped) {
+      return {
+        ok: false,
+        mode: useWorldStore.getState().mode,
+        speed: round(vehicleTelemetry.speed),
+        note: 'The vehicle still rolls: brake to a stop, then get out.',
+      };
+    }
     const key = (type: 'keydown' | 'keyup') => {
       window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }));
     };

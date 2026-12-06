@@ -15,7 +15,7 @@ import type { RapierRigidBody } from '../../engine/physics/rapier.ts';
 import { Group } from '../../engine/scene/Group.tsx';
 import { SKY } from '../../scenes/sky/sky-state.ts';
 import { useWorldStore } from '../../state/world-store.ts';
-import { emitSound } from '../../systems/audio/sound-bus.ts';
+import { publishTrafficCars } from '../../systems/audio/traffic-feed.ts';
 import { solidGroups } from '../../systems/collision/collision-groups.ts';
 import { crashSeverity, joltSpin } from '../../systems/driving/crash.ts';
 import { groundHeight } from '../../systems/driving/route.ts';
@@ -124,8 +124,6 @@ const ANIMAL_METERS = 160;
 const MAX_STEP_SECONDS = 0.05;
 /** Seconds between the checks that bring cars in and take them away. */
 const SPAWN_CHECK_SECONDS = 0.5;
-/** A car honks audibly only this close to the camera, in meters. */
-const HONK_METERS = 40;
 /** A knocked car that fell this far below the road is taken away, in meters. */
 const LOST_DROP_METERS = 6;
 /** Where an idle body waits, far below the world. */
@@ -248,6 +246,14 @@ export function AmbientTraffic() {
       limit: Infinity,
     };
   }, [network]);
+
+  // The audio hears the cars where they drive (`systems/audio/traffic-audio.ts`).
+  useEffect(() => {
+    publishTrafficCars(sim.cars);
+    return () => {
+      publishTrafficCars([]);
+    };
+  }, [sim]);
 
   // One kinematic box per car, parked far below the world while the car is not out.
   useEffect(() => {
@@ -731,10 +737,8 @@ export function AmbientTraffic() {
       const { car } = runtime;
       if (!car.active) continue;
       stepCar(car, brainWorld, dt, events);
-      if (events.honk) {
-        events.honk = false;
-        if (Math.hypot(car.x - CAMERA.x, car.z - CAMERA.z) < HONK_METERS) emitSound('horn');
-      }
+      // A honk is heard from the car itself (`systems/audio/traffic-audio.ts` reads `honkAt`).
+      events.honk = false;
     }
 
     // The bodies drawn where they are, and the lamps: on from dusk to dawn, and in heavy rain or

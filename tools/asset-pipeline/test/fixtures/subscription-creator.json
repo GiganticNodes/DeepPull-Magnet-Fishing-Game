@@ -1,0 +1,18 @@
+{
+  "tier": "creator",
+  "status": "active",
+  "character_count": 44644,
+  "character_limit": 131000,
+  "next_character_count_reset_unix": 1796543629,
+  "character_refresh_period": "monthly_period",
+  "billing_period": "monthly_period",
+  "can_extend_character_limit": false,
+  "allowed_to_extend_character_limit": false,
+  "max_credit_limit_extension": 0,
+  "max_character_limit_extension": 0,
+  "current_overage": { "amount": "0", "currency": "usd" },
+  "voice_limit": 30,
+  "can_use_instant_voice_cloning": true,
+  "has_open_invoices": false,
+  "pending_change": null
+}

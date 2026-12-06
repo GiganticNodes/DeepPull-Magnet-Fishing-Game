@@ -13,7 +13,7 @@ import {
   type RapierRigidBody,
   type RapierWorld,
 } from '../../engine/physics/rapier.ts';
-import { onSoundRequest } from '../audio/sound-bus.ts';
+import { takeVehicleImpacts } from '../audio/vehicle-feed.ts';
 import { crashFeedback } from '../driving/crash.ts';
 import {
   DIRECTION_CHANGE_SPEED,
@@ -200,10 +200,14 @@ function ram(
     vx: 0,
     vz: 0,
   };
+  // Crashes the audio hears (`vehicle-feed.ts`), read every step as the audio reads them.
   let sounds = 0;
-  const stop = onSoundRequest((id) => {
-    if (id === 'vehicle-impact') sounds += 1;
-  });
+  const countImpacts = (): void => {
+    takeVehicleImpacts(() => {
+      sounds += 1;
+    });
+  };
+  takeVehicleImpacts(() => undefined);
   const crashesBefore = crashFeedback.crashes;
   let staged = false;
   let closing = 0;
@@ -259,6 +263,7 @@ function ram(
     const ground = velocity.z;
     world.step();
     const severity = stepCrash(crash, world, chassis, STEP);
+    countImpacts();
     if (severity > 0 && hitStep < 0) {
       hitStep = index;
       before = ground;
@@ -278,7 +283,6 @@ function ram(
       if (since >= 2) break;
     }
   }
-  stop();
   return {
     before,
     after,
