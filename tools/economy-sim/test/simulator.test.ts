@@ -6,24 +6,26 @@ import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../s
 
 /**
  * Numbers of tools/economy-sim/reference/economy_sim_reference.py, captured on
- * December 6, 2026, after every lake opened without a permit and the permit coins moved into the
- * vehicles (ADR 0014) and the cell cooldown gave way to drifters (ADR 0015). Times are seconds.
+ * December 7, 2026, after every lake opened without a permit and the permit coins moved into the
+ * vehicles (ADR 0014), the cell cooldown gave way to drifters (ADR 0015), and the cable came to
+ * reach by distance from where the player stands, with cable level 2 at 1,000 coins (ADR 0016).
+ * Times are seconds.
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 16_765.7,
+  prdRunFinalMedian: 16_490.6,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    325.2, 830.4, 1_340.8, 2_953.8, 3_757.2, 4_654.2, 5_570.6, 7_009.7, 8_199.2, 9_437.7, 11_920.6,
-    14_059.6, 16_550.4,
+    285.2, 690.4, 2_186.0, 3_336.4, 3_982.3, 4_758.5, 5_446.0, 6_773.7, 7_908.4, 9_184.3, 11_692.0,
+    13_921.8, 16_410.7,
   ],
-  casts: 357,
-  opens: 48,
-  trips: 22,
-  fuel: 2_384,
-  share: { empty: 0.1778, stuck: 0.1032, hazard: 0.0407, caught: 0.6647, cargoFull: 0.0137 },
+  casts: 349,
+  opens: 51,
+  trips: 23,
+  fuel: 2_371,
+  share: { empty: 0.17, stuck: 0.1103, hazard: 0.0423, caught: 0.6604, cargoFull: 0.017 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.08, 0.177, 0.243],
+  detectorSpeedup: [0.087, 0.144, 0.216],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -104,7 +106,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 4 h 39 min', () => {
+  it('finishes within 5 percent of the PRD median of 4 h 34 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );
@@ -144,7 +146,7 @@ describe('metal detector', () => {
     expect(withDetector.every((runs) => runs.every((run) => run.finished))).toBe(true);
   });
 
-  it('saves about 5, 15, and 25 percent of the time at levels 1, 2, 3', () => {
+  it('saves about 9, 14, and 22 percent of the time at levels 1, 2, 3', () => {
     speedups.forEach((speedup, index) => {
       expect(
         Math.abs(speedup - (REFERENCE.detectorSpeedup[index] ?? Number.NaN)),

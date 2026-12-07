@@ -29,6 +29,13 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.players[player].magnetLevel[toolClass - 1] = level;
     }
 
+    /// @notice Sets the cable level.
+    /// @param player The wallet address.
+    /// @param level Cable level, 1 to 3.
+    function setCableLevel(address player, uint8 level) external {
+        _s.players[player].cableLevel = level;
+    }
+
     /// @notice Sets the fuel of one vehicle.
     /// @param player The wallet address.
     /// @param vehicleClass Vehicle, 1 to 4.

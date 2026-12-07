@@ -2,8 +2,7 @@ import {
   CAST_RESULT,
   MIN_CAST_INTERVAL_SECONDS,
   TOOL_CLASSES,
-  ZONES,
-  cellZone,
+  cableLevelToReach,
   forClass,
   isCastResult,
   isLevel,
@@ -12,13 +11,14 @@ import {
   magnetCapacityGrams,
   strainBound,
   unpackOutcomeWord,
+  withinCableReach,
+  type CableLevel,
   type Container,
   type DirectItem,
   type Hazard,
   type LakeId,
   type StrainBound,
   type ToolClass,
-  type Zone,
 } from '@deeppull/game-data';
 
 import type { TransactionState } from '../chain/transaction-machine.ts';
@@ -71,8 +71,11 @@ export function toolCapacityGrams(
 
 /** Why a cast at a cell cannot start right now. */
 export type CastBlocker =
-  /** The cable does not reach the zone of the cell. */
-  | { readonly kind: 'cable'; readonly zone: Zone }
+  /**
+   * The cable does not reach the cell from the shore cell the angler casts from (ADR 0016).
+   * `needed` is the lowest cable level that would reach it from there.
+   */
+  | { readonly kind: 'reach'; readonly needed: CableLevel | undefined }
   /** The line of the last cast is still coming in. */
   | { readonly kind: 'interval'; readonly readyAt: number };
 
@@ -81,15 +84,19 @@ export type CastBlocker =
  * its own: the same cell takes the next cast once the line has settled (ADR 0015).
  *
  * @param now The current chain time in seconds.
+ * @param anchor The shore cell the angler casts from: the one nearest where it stands (ADR 0016).
  */
 export function castBlocker(
   angler: Angler,
   cell: number,
   toolClass: ToolClass,
   now: number,
+  anchor: number,
 ): CastBlocker | undefined {
-  const zone = ZONES[cellZone(cell)];
-  if (angler.cableLevel < zone.cableLevel) return { kind: 'cable', zone };
+  const cable = isLevel(angler.cableLevel) ? angler.cableLevel : 1;
+  if (!withinCableReach(anchor, cell, cable)) {
+    return { kind: 'reach', needed: cableLevelToReach(anchor, cell) };
+  }
   if (angler.lastCastAt !== 0n) {
     const readyAt = Number(angler.lastCastAt) + forClass(MIN_CAST_INTERVAL_SECONDS, toolClass);
     if (now < readyAt) return { kind: 'interval', readyAt };

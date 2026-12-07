@@ -62,7 +62,9 @@ pnpm build                    # compiles the contracts and builds every package 
 pnpm dev:local
 ```
 
-This one command starts the node on `127.0.0.1:8545`, deploys the `dev` season (30 days, 32 places) with its lake tables, writes `packages/contracts/deployments/localhost/dev.json`, and rebuilds `@deeppull/fhe-client` so the client finds the season. Wait for "The local season is ready". No separate deploy or build step is needed. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
+This one command starts the node on `127.0.0.1:8545`, deploys the `dev` season (30 days, 32 places) with its lake tables, writes `packages/contracts/deployments/localhost/dev.json`, and rebuilds `@deeppull/fhe-client` so the client finds the season. No separate deploy or build step is needed. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
+
+Wait until Terminal 1 prints "The local season is ready at http://127.0.0.1:8545" before you open the browser; the page also retries by itself.
 
 **Terminal 2: the client.**
 
@@ -98,7 +100,8 @@ pnpm --filter @deeppull/web exec vite --port 5173 --strictPort
 **Notes**
 
 - The development server picks the season from `?season=` in the address, else `VITE_DEFAULT_SEASON`, else the local season. While no Sepolia season is recorded under `packages/contracts/deployments/sepolia/`, it opens the local one; once one is, open `http://localhost:5173/?season=dev` to play locally.
-- A restart of `pnpm dev:local` starts a fresh chain that forgets every season: the test wallet registers again. The test wallet keeps its connection in memory, so connect it again after a reload and after `dev:local` has rebuilt the client bindings.
+- A restart of `pnpm dev:local` starts a fresh chain that forgets every season: the test wallet registers again. The test wallet keeps its connection in memory, so connect it again after a reload. When `dev:local` rebuilds the client bindings, the development server reloads the page by itself, so it never keeps the address of an earlier season.
+- While the local chain is not running, or the season is not deployed yet, the page says so, checks again by itself (every 2 s, then up to 10 s apart), and goes on once the season is ready. "Try again" checks at once.
 - If the start hangs, reload with Ctrl+Shift+R. If that does not help, click "Reset local game data" when the loading screen offers it: it forgets the settings of this browser, never the angler, coins, or catches.
 - Vite keeps its dependency cache in `apps/web/node_modules/.vite-deeppull`. If it is broken, stop Vite, delete that folder, and start Vite again.
 

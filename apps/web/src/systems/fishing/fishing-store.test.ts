@@ -58,6 +58,27 @@ describe('the fishing store', () => {
     expect(useFishingStore.getState()).toBe(geared);
   });
 
+  it('keeps the shore cell the angler casts from, and the last push against the reach', () => {
+    const store = useFishingStore.getState();
+    store.setAnchorCell(60);
+    expect(useFishingStore.getState().overlay.anchorCell).toBe(60);
+    const anchored = useFishingStore.getState();
+    store.setAnchorCell(60);
+    expect(useFishingStore.getState()).toBe(anchored);
+
+    store.pushReach(2, 1_000);
+    expect(useFishingStore.getState().reachPush).toEqual({ needed: 2, at: 1_000 });
+    // Held at the edge frame after frame: refreshed a few times a second, not every frame.
+    store.pushReach(2, 1_100);
+    expect(useFishingStore.getState().reachPush).toEqual({ needed: 2, at: 1_000 });
+    store.pushReach(2, 1_300);
+    expect(useFishingStore.getState().reachPush).toEqual({ needed: 2, at: 1_300 });
+    store.pushReach(3, 1_310);
+    expect(useFishingStore.getState().reachPush).toEqual({ needed: 3, at: 1_310 });
+    store.enter(2, 2_000);
+    expect(useFishingStore.getState().reachPush).toBeUndefined();
+  });
+
   it('is busy while a cast is under way or still coming in, and while a tool runs', () => {
     expect(fishingBusy({ cast: undefined, toolBusy: false }, 0)).toBe(false);
     expect(fishingBusy({ cast: undefined, toolBusy: true }, 0)).toBe(true);

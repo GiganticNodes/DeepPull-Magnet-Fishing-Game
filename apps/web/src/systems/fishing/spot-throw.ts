@@ -4,15 +4,15 @@ import { onInputReset } from '../input/input.ts';
 import type { ShoreFocus } from './shore-watch.ts';
 
 /**
- * The throw starts fishing at a fishing spot (bug 51). A player standing at a lake's own fishing
- * spot (its jetty or dock) who holds the throw key or clicks the world means to fish: the press
- * does what the fish key does there (take out the magnet, or start the trip right at the
- * shore), instead of nothing. Along the rest of the shore Space still jumps; the fish key works
- * there (bug 87). The press that starts fishing never throws by itself: the controls wait for its
- * release (`ThrowGate`).
+ * A click starts fishing at a fishing spot (bug 51). A player standing at a lake's own fishing
+ * spot (its jetty or dock) who clicks the world means to fish: the click does what the fish key
+ * does there (take out the magnet, or start the trip right at the shore), instead of nothing.
+ * Space never starts fishing: until the player fishes it jumps, at a spot and along the whole
+ * shore (bug 137); the fish key (T) works everywhere on the shore (bug 87). The press that
+ * started fishing never throws by itself: the controls wait for its release (`ThrowGate`).
  */
 
-/** What decides whether a throw press starts fishing. */
+/** What decides whether a click on the world starts fishing. */
 export interface SpotPress {
   /** The shore the player stands at (`shore-watch.ts`), undefined anywhere else. */
   readonly shore: ShoreFocus | undefined;
@@ -22,7 +22,7 @@ export interface SpotPress {
   readonly panelOpen: boolean;
 }
 
-/** The lake whose fishing a throw press starts, or undefined when the press means nothing. */
+/** The lake whose fishing a click on the world starts, or undefined when it means nothing. */
 export function spotPressLake(press: SpotPress): LakeId | undefined {
   if (press.fishingLake !== undefined || press.panelOpen) return undefined;
   return press.shore?.atSpot === true ? press.shore.lakeId : undefined;

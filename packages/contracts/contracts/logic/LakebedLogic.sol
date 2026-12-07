@@ -5,6 +5,7 @@ import {FHE, ebool, euint8, euint16} from "@fhevm/solidity/lib/FHE.sol";
 import {Catalog} from "../generated/Catalog.sol";
 import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
+import {CastReach} from "../libraries/CastReach.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title Metal detector and treasure maps
@@ -60,14 +61,21 @@ library LakebedLogic {
     /// @param s The game storage.
     /// @param wallet The player.
     /// @param cellIndex Target cell, `y * 12 + x`.
-    function useTreasureMap(GameTypes.State storage s, address wallet, uint16 cellIndex) external {
+    /// @param anchorCell The shore cell the player stands at; the cable must reach the cell from
+    /// it, as for a cast (ADR 0016).
+    function useTreasureMap(
+        GameTypes.State storage s,
+        address wallet,
+        uint16 cellIndex,
+        uint16 anchorCell
+    ) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         uint8 lakeId = _lakeOf(player);
         // The call is public: in the shared lake another player could take the cell.
         if (Catalog.isSharedLake(lakeId)) revert IDeepPullGame.MapsNotAllowedHere(lakeId);
         if (cellIndex >= Catalog.CELL_COUNT) revert IDeepPullGame.UnknownCell(cellIndex);
+        CastReach.check(player.cableLevel, anchorCell, cellIndex);
         uint8 zone = Catalog.zoneOfCell(cellIndex);
-        if (player.cableLevel < Catalog.cableLevelForZone(zone)) revert IDeepPullGame.CableTooShort(zone);
 
         ebool hasMap = _spendMap(s, wallet);
         (, , uint16 tTreasure) = LakeTables.thresholds(lakeId, zone);
@@ -125,8 +133,9 @@ library LakebedLogic {
         if (block.timestamp < player.arrivalTime) revert IDeepPullGame.NotArrived(player.arrivalTime);
     }
 
-    /// @dev The window around the center cell, clipped at the grid edge. It may include zones the
-    /// cable does not reach.
+    /// @dev The window around the center cell, clipped at the grid edge. The detector is not the
+    /// cable: a scan has no reach rule, and its window may include cells the cable does not reach
+    /// from where the player stands (ADR 0016).
     function _windowOf(
         address wallet,
         uint8 lakeId,

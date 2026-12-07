@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CABLE_LEVEL_PRICES,
+  CABLE_REACH_CELLS,
   CARGO_CAPACITY_GRAMS,
   CARGO_LEVEL_PRICES,
   CAST_CYCLE_TARGET_SECONDS,
@@ -58,8 +59,12 @@ describe('magnets', () => {
     ]);
   });
 
-  it('prices cable levels 2 and 3 at 240 and 1,000', () => {
-    expect(CABLE_LEVEL_PRICES).toEqual([0, 240, 1_000]);
+  it('prices cable levels 2 and 3 at 1,000 each (ADR 0016)', () => {
+    expect(CABLE_LEVEL_PRICES).toEqual([0, 1_000, 1_000]);
+  });
+
+  it('reaches 3, 5, and 16 cells per cable level (ADR 0016)', () => {
+    expect(CABLE_REACH_CELLS).toEqual([3, 5, 16]);
   });
 
   it('multiplies item values by 1, 3, 8, 20 per class', () => {

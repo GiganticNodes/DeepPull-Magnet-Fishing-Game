@@ -42,16 +42,28 @@ describe('scanPreview', () => {
 });
 
 describe('mapUse', () => {
+  /** The middle of the west bank, where the player stands. */
+  const WEST_BANK = cellIndex(0, 5);
+
   it('offers a map only with a decrypted count above zero', () => {
-    expect(mapUse(POND, undefined, 0, 1)).toEqual({ kind: 'none' });
-    expect(mapUse(POND, 0n, 0, 1)).toEqual({ kind: 'none' });
-    expect(mapUse(POND, 2n, 0, 1)).toEqual({ kind: 'ready', maps: 2n });
+    const near = cellIndex(1, 5);
+    expect(mapUse(POND, undefined, near, 1, WEST_BANK)).toEqual({ kind: 'none' });
+    expect(mapUse(POND, 0n, near, 1, WEST_BANK)).toEqual({ kind: 'none' });
+    expect(mapUse(POND, 2n, near, 1, WEST_BANK)).toEqual({ kind: 'ready', maps: 2n });
   });
 
   it('refuses the shared lake, a missing target, and a cell the cable does not reach', () => {
-    expect(mapUse(QUARRY, 1n, 0, 3)).toEqual({ kind: 'sharedLake' });
-    expect(mapUse(POND, 1n, undefined, 1)).toEqual({ kind: 'pickCell' });
-    expect(mapUse(POND, 1n, cellIndex(5, 5), 2)).toEqual({ kind: 'outOfReach' });
-    expect(mapUse(POND, 1n, cellIndex(5, 5), 3)).toEqual({ kind: 'ready', maps: 1n });
+    expect(mapUse(QUARRY, 1n, 0, 3, WEST_BANK)).toEqual({ kind: 'sharedLake' });
+    expect(mapUse(POND, 1n, undefined, 1, WEST_BANK)).toEqual({ kind: 'pickCell' });
+    expect(mapUse(POND, 1n, cellIndex(6, 5), 2, WEST_BANK)).toEqual({ kind: 'outOfReach' });
+    expect(mapUse(POND, 1n, cellIndex(5, 5), 2, WEST_BANK)).toEqual({ kind: 'ready', maps: 1n });
+    expect(mapUse(POND, 1n, cellIndex(11, 5), 3, WEST_BANK)).toEqual({ kind: 'ready', maps: 1n });
+  });
+
+  it('measures the reach from where the player stands (ADR 0016)', () => {
+    expect(mapUse(POND, 1n, cellIndex(3, 5), 1, WEST_BANK)).toEqual({ kind: 'ready', maps: 1n });
+    expect(mapUse(POND, 1n, cellIndex(3, 5), 1, cellIndex(0, 0))).toEqual({ kind: 'outOfReach' });
+    expect(mapUse(POND, 1n, cellIndex(3, 5), 1, undefined)).toEqual({ kind: 'outOfReach' });
+    expect(mapUse(POND, 1n, cellIndex(3, 5), 3, cellIndex(5, 5))).toEqual({ kind: 'outOfReach' });
   });
 });

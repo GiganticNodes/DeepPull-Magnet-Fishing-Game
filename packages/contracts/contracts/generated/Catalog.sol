@@ -191,23 +191,28 @@ library Catalog {
         revert UnknownCatalogEntry();
     }
 
-    /// @notice Cable level that reaches a zone.
-    function cableLevelForZone(uint8 zone) internal pure returns (uint8) {
-        if (zone == 0) return 1;
-        if (zone == 1) return 2;
-        if (zone == 2) return 3;
+    /// @notice Squared cable reach in cells, from the shore cell a cast is anchored to.
+    function cableReachSquared(uint8 level) internal pure returns (uint16) {
+        if (level == 1) return 9;
+        if (level == 2) return 25;
+        if (level == 3) return 256;
         revert UnknownCatalogEntry();
     }
 
-    /// @notice Zone of a lake cell: 0 Shore, 1 Mid, 2 Deep. Rings are counted from the shoreline.
-    function zoneOfCell(uint16 cellIndex) internal pure returns (uint8) {
+    /// @notice Ring of a lake cell: its distance from the nearest grid edge, 0 along the bank.
+    function ringOfCell(uint16 cellIndex) internal pure returns (uint16 ring) {
         if (cellIndex >= CELL_COUNT) revert UnknownCatalogEntry();
         uint16 x = cellIndex % GRID_SIZE;
         uint16 y = cellIndex / GRID_SIZE;
-        uint16 ring = x;
+        ring = x;
         if (y < ring) ring = y;
         if (GRID_SIZE - 1 - x < ring) ring = GRID_SIZE - 1 - x;
         if (GRID_SIZE - 1 - y < ring) ring = GRID_SIZE - 1 - y;
+    }
+
+    /// @notice Zone of a lake cell: 0 Shore, 1 Mid, 2 Deep. Zones are depth bands for the odds.
+    function zoneOfCell(uint16 cellIndex) internal pure returns (uint8) {
+        uint16 ring = ringOfCell(cellIndex);
         if (ring <= 1) return 0;
         if (ring <= 3) return 1;
         return 2;
@@ -228,7 +233,7 @@ library Catalog {
         if (sku == 514) return (1100, true);
         if (sku == 515) return (2500, true);
         if (sku == 516) return (7600, true);
-        if (sku == 770) return (240, true);
+        if (sku == 770) return (1000, true);
         if (sku == 771) return (1000, true);
         if (sku == 1282) return (60, true);
         if (sku == 1283) return (140, true);

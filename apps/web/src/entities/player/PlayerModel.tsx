@@ -281,9 +281,17 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
         now: Date.now(),
         fishing: fishingFigureClip(performance.now()),
       });
+    // On foot in the air: the jump, the fall, and the landing (`systems/player/jump.ts`), only
+    // with the model's own clips (without them the gait goes on). A jump out of the shallows or
+    // a wade plays them too (bug 137); a swimmer or a climber never jumps.
+    const gait = clip === 'walk' || clip === 'idle';
+    const footed = playerWater.mode !== 'swim' && playerWater.climbSeconds < 0;
+    const jumping =
+      direction === undefined && footed && gait ? jumpClip(playerJump, motion.walking) : undefined;
+    const air = jumping !== undefined && animator.has(jumping.clip) ? jumping : undefined;
     // In the water the figure wades, swims, and climbs out instead of walking or standing.
     const water =
-      direction === undefined && (playerWater.mode === 'swim' || clip === 'walk' || clip === 'idle')
+      direction === undefined && air === undefined && (playerWater.mode === 'swim' || gait)
         ? waterClip(
             playerWater.mode,
             playerWater.climbSeconds >= 0,
@@ -294,13 +302,6 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     // Standing up out of the vehicle, the figure starts from the driver figure's last pose for a
     // frame and blends from it into its own clip (`figureHandoff`).
     const handoff = direction === undefined ? takeFigureHandoff() : undefined;
-    // On foot in the air: the jump, the fall, and the landing (`systems/player/jump.ts`), only
-    // with the model's own clips (without them the gait goes on).
-    const jumping =
-      direction === undefined && water === undefined && (clip === 'walk' || clip === 'idle')
-        ? jumpClip(playerJump, motion.walking)
-        : undefined;
-    const air = jumping !== undefined && animator.has(jumping.clip) ? jumping : undefined;
     if (handoff !== undefined) {
       animator.play(handoff.clip, 0);
       animator.seek(handoff.clip, handoff.time);

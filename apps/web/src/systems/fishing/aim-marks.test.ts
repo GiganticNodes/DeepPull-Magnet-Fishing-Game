@@ -1,11 +1,16 @@
-import { GRID_SIZE } from '@deeppull/game-data';
+import { GRID_SIZE, cellIndex } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
 import { MARK_REACH, cellMark, marksAround, withScanWindow, type MarkFacts } from './aim-marks.ts';
 
+/** A shore cell in the middle of the west bank. */
+const WEST_BANK = cellIndex(0, 5);
+/** A shore cell of the north bank, 3 cells from the corner: level 1 reaches cells 0 to 6. */
+const NORTH_BANK = cellIndex(3, 0);
+
 function facts(overrides: Partial<MarkFacts> = {}): MarkFacts {
-  return { knowledge: new Map(), cableLevel: 1, ...overrides };
+  return { knowledge: new Map(), cableLevel: 1, anchorCell: NORTH_BANK, ...overrides };
 }
 
 const stuck: CellKnowledge = {
@@ -53,10 +58,21 @@ describe('the marks near the aim', () => {
     expect(cellMark(6, known)).toBe('open');
   });
 
-  it('shows the zones the cable does not reach, and no murk after a cast (ADR 0015)', () => {
+  it('shows the cells the cable does not reach from where the angler stands (ADR 0016)', () => {
+    const west = (overrides: Partial<MarkFacts> = {}) =>
+      facts({ anchorCell: WEST_BANK, ...overrides });
+    expect(cellMark(cellIndex(3, 5), west())).toBe('open');
+    expect(cellMark(cellIndex(4, 5), west())).toBe('outOfReach');
+    expect(cellMark(cellIndex(5, 5), west({ cableLevel: 2 }))).toBe('open');
+    expect(cellMark(cellIndex(11, 5), west({ cableLevel: 2 }))).toBe('outOfReach');
+    expect(cellMark(cellIndex(11, 5), west({ cableLevel: 3 }))).toBe('open');
+    // Walking the bank brings the far cells in reach.
+    expect(cellMark(cellIndex(11, 5), facts({ anchorCell: cellIndex(11, 4) }))).toBe('open');
+  });
+
+  it('marks nothing out of reach before the anchor is known, and no murk after a cast', () => {
     expect(cellMark(0, facts())).toBe('open');
-    expect(cellMark(5 * GRID_SIZE + 5, facts())).toBe('outOfReach');
-    expect(cellMark(5 * GRID_SIZE + 5, facts({ cableLevel: 3 }))).toBe('open');
+    expect(cellMark(5 * GRID_SIZE + 5, facts({ anchorCell: undefined }))).toBe('open');
   });
 
   it('lights the cells a scan would read over the other marks', () => {

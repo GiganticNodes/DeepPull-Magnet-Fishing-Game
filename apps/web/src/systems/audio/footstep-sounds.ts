@@ -8,7 +8,7 @@ import type { GroundKind } from '../terrain/ground-kind.ts';
  * the walk's pose puts a foot down (the gait phase crosses 0 or 0.5, `entities/player/gait-feed.ts`),
  * a walking step or a running one by the jog's share, on the ground under the player, in
  * shallow water a splashing step; the jump's push-off grunts and its landing thuds by how hard it
- * was; the clothes rustle as the player sets off; a long run ends in a breath. The jetty's boards
+ * was, or both splash in water (bug 137); the clothes rustle as the player sets off; a long run ends in a breath. The jetty's boards
  * creak under some steps. Pure: the caller reads the state each frame and plays what a step
  * returns. Public, purely visual state only.
  */
@@ -48,6 +48,12 @@ export interface FootInput {
   readonly jump: JumpPhase;
   readonly jumped: boolean;
   readonly impact: number;
+  /** The jump left the ground in water (`PlayerJump.launchWet`). */
+  readonly launchWet?: boolean;
+  /** The jump came down in water (`PlayerJump.landWet`). */
+  readonly landWet?: boolean;
+  /** The jump is the low hop of a player standing chest deep: no grunt. */
+  readonly hop?: boolean;
 }
 
 /** One sound of the feet: a slot and its level. */
@@ -115,6 +121,19 @@ export function contactsBetween(before: number, after: number): number {
   return Math.floor((before + advance) * 2) - Math.floor(before * 2);
 }
 
+/**
+ * The splash of a jump's push-off in water: ankle deep the feet slap out of it like a step,
+ * deeper the legs throw water up.
+ */
+export function launchSplashSlot(water: WaterMode): SoundSlotId {
+  return water === 'shallow' ? 'footstep-shallow-water' : 'splash-small';
+}
+
+/** The splash of a landing in water: a hard landing throws more. */
+export function landingSplashSlot(impact: number): SoundSlotId {
+  return impact >= HARD_LANDING ? 'splash-medium' : 'splash-small';
+}
+
 /** Every slot the feet may play, for the wiring test. */
 export const FOOT_SLOTS: readonly SoundSlotId[] = [
   ...Object.values(WALK_STEPS),
@@ -127,6 +146,8 @@ export const FOOT_SLOTS: readonly SoundSlotId[] = [
   'jump-grunt',
   'land-soft',
   'land-hard',
+  'splash-small',
+  'splash-medium',
 ];
 
 export class FootstepSounds {
@@ -192,9 +213,13 @@ export class FootstepSounds {
     if (input.jump !== this.jump) {
       if (input.jump === 'air' && input.jumped && this.jump === 'windup') {
         push(out, 'clothing-rustle', 0.4);
-        if (this.random() < GRUNT_CHANCE) push(out, 'jump-grunt', 0.55);
+        if (input.launchWet === true) push(out, launchSplashSlot(input.water), 0.75);
+        if (input.hop !== true && this.random() < GRUNT_CHANCE) push(out, 'jump-grunt', 0.55);
       }
-      if (input.jump === 'land' && !floating) {
+      if (input.jump === 'land' && input.landWet === true) {
+        // The feet come down on the bed under the water: a splash, no thud.
+        push(out, landingSplashSlot(input.impact), 0.7 + 0.3 * Math.min(1, input.impact));
+      } else if (input.jump === 'land' && !floating) {
         const hard = input.impact >= HARD_LANDING;
         push(out, hard ? 'land-hard' : 'land-soft', 0.55 + 0.45 * Math.min(1, input.impact));
       }

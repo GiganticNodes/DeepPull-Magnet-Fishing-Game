@@ -7,8 +7,9 @@ import {
 } from './tables/lake-tables.ts';
 import { packOutcomeWord } from './tables/outcome-word.ts';
 import { TIER, TIERS } from './tiers.ts';
-import { MAGNET_CAPACITY_GRAMS } from './tools.ts';
+import { CABLE_REACH_CELLS, MAGNET_CAPACITY_GRAMS } from './tools.ts';
 import {
+  CABLE_LEVELS,
   TOOL_CLASSES,
   ZONE_IDS,
   forClass,
@@ -19,13 +20,23 @@ import {
   type PerLevel,
 } from './types.ts';
 import { VEHICLES, type Vehicle } from './vehicles.ts';
-import { LAKES, TOWN, ZONES, type Lake } from './world.ts';
+import {
+  CELL_COUNT,
+  LAKES,
+  SHORE_CELLS,
+  TOWN,
+  ZONES,
+  withinCableReach,
+  type Lake,
+} from './world.ts';
 
 /** Everything the build failing checks look at. Tests pass altered copies. */
 export interface ValidationInputs extends TableInputs {
   readonly lakes: PerLake<Lake>;
   readonly magnetCapacityGrams: PerClass<PerLevel<number>>;
   readonly vehicles: PerClass<Vehicle>;
+  /** Cable reach per level in cells (ADR 0016). */
+  readonly cableReachCells: PerLevel<number>;
 }
 
 export const DEFAULT_VALIDATION_INPUTS: ValidationInputs = {
@@ -33,6 +44,7 @@ export const DEFAULT_VALIDATION_INPUTS: ValidationInputs = {
   lakes: LAKES,
   magnetCapacityGrams: MAGNET_CAPACITY_GRAMS,
   vehicles: VEHICLES,
+  cableReachCells: CABLE_REACH_CELLS,
 };
 
 function messageOf(error: unknown): string {
@@ -197,6 +209,52 @@ function checkTables(problems: string[], inputs: ValidationInputs): void {
 }
 
 /**
+ * The cable reach (ADR 0016): every level is a whole positive number of cells, longer than the
+ * level below, reaches past its own shore cell from every shore cell, and level 3 reaches every
+ * cell of the grid from every shore cell. The contract compares squared reaches as `uint16`.
+ */
+function checkCableReach(problems: string[], inputs: ValidationInputs): void {
+  const reach = inputs.cableReachCells;
+  let previous = 0;
+  for (const level of CABLE_LEVELS) {
+    const cells = forLevel(reach, level);
+    if (!Number.isInteger(cells) || cells < 1 || cells * cells > 0xffff) {
+      problems.push(
+        `Cable level ${level} reaches ${cells} cells: use a whole number from 1 to 255.`,
+      );
+      return;
+    }
+    if (cells <= previous) {
+      problems.push(`Cable level ${level} reaches ${cells} cells, not more than the level below.`);
+    }
+    previous = cells;
+    for (const anchor of SHORE_CELLS) {
+      let reached = 0;
+      for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+        if (withinCableReach(anchor, cell, level, reach)) reached += 1;
+      }
+      if (reached < 2) {
+        problems.push(
+          `Cable level ${level} reaches no cell but its own from shore cell ${anchor}.`,
+        );
+        break;
+      }
+    }
+  }
+  const top = CABLE_LEVELS[CABLE_LEVELS.length - 1] ?? 3;
+  for (const anchor of SHORE_CELLS) {
+    for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+      if (!withinCableReach(anchor, cell, top, reach)) {
+        problems.push(
+          `Cable level ${top} must reach the whole lake, but misses cell ${cell} from shore cell ${anchor}.`,
+        );
+        return;
+      }
+    }
+  }
+}
+
+/**
  * Checks the game data and returns one message per problem; an empty list
  * means the data is valid. Codegen refuses to write anything while a problem
  * exists, which fails the build.
@@ -208,6 +266,7 @@ export function validateGameData(inputs: ValidationInputs = DEFAULT_VALIDATION_I
   checkClassWeights(problems, inputs);
   checkOutcomeWords(problems, inputs);
   checkFuel(problems, inputs);
+  checkCableReach(problems, inputs);
   // The tables can only be judged once the data they are built from is sound.
   if (problems.length === 0) checkTables(problems, inputs);
   return problems;

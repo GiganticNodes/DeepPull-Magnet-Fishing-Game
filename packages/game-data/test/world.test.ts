@@ -15,9 +15,19 @@ import {
   ZONE_CATEGORY_WEIGHTS,
   ZONE_TIER_WEIGHTS,
   ZONES,
+  SHORE_CELLS,
+  cableLevelToReach,
+  cableReachSquared,
+  cellDistanceSquared,
   cellIndex,
   cellRing,
   cellZone,
+  isShoreCell,
+  nearestShoreCell,
+  reachableZones,
+  shoreCellFacing,
+  withinCableReach,
+  zoneCableLevel,
   fuelUnits,
   isToolAllowed,
   roadMeters,
@@ -53,14 +63,6 @@ describe('lake grid', () => {
     expect(ZONES.map((zone) => zone.cellCount)).toEqual([80, 48, 16]);
   });
 
-  it('unlocks Shore, Mid, Deep with cable levels 1, 2, 3', () => {
-    expect(ZONES.map((zone) => [zone.name, zone.cableLevel])).toEqual([
-      ['Shore', 1],
-      ['Mid', 2],
-      ['Deep', 3],
-    ]);
-  });
-
   it('rejects cells outside the grid', () => {
     expect(() => cellZone(144)).toThrow(RangeError);
     expect(() => cellZone(-1)).toThrow(RangeError);
@@ -72,6 +74,87 @@ describe('lake grid', () => {
   it('has no cell cooldown anymore (ADR 0015)', async () => {
     const data: Record<string, unknown> = await import('../src/index.ts');
     expect('CELL_COOLDOWN_SECONDS' in data).toBe(false);
+  });
+});
+
+describe('cable reach (ADR 0016)', () => {
+  const middleOfWestBank = cellIndex(0, 5);
+
+  it('lists the 44 shore cells of the outer ring', () => {
+    expect(SHORE_CELLS).toHaveLength(44);
+    expect(SHORE_CELLS.every((cell) => cellRing(cell) === 0)).toBe(true);
+    expect(isShoreCell(cellIndex(0, 0))).toBe(true);
+    expect(isShoreCell(cellIndex(1, 1))).toBe(false);
+    expect(isShoreCell(144)).toBe(false);
+    expect(isShoreCell(-1)).toBe(false);
+  });
+
+  it('measures straight line distance between cell middles', () => {
+    expect(cellDistanceSquared(cellIndex(0, 0), cellIndex(3, 4))).toBe(25);
+    expect(cellDistanceSquared(cellIndex(5, 5), cellIndex(5, 5))).toBe(0);
+    expect(cableReachSquared(1)).toBe(9);
+    expect(cableReachSquared(3)).toBe(256);
+  });
+
+  it('reaches 3 cells with level 1 and 5 with level 2 from the shore cell cast from', () => {
+    expect(withinCableReach(middleOfWestBank, cellIndex(3, 5), 1)).toBe(true);
+    expect(withinCableReach(middleOfWestBank, cellIndex(4, 5), 1)).toBe(false);
+    expect(withinCableReach(middleOfWestBank, cellIndex(2, 7), 1)).toBe(true);
+    expect(withinCableReach(middleOfWestBank, cellIndex(3, 7), 1)).toBe(false);
+    expect(withinCableReach(middleOfWestBank, cellIndex(5, 5), 2)).toBe(true);
+    expect(withinCableReach(middleOfWestBank, cellIndex(6, 5), 2)).toBe(false);
+  });
+
+  it('never reaches the far bank with level 1, where the old ring rule allowed it', () => {
+    expect(cellZone(cellIndex(11, 5))).toBe(0);
+    expect(withinCableReach(middleOfWestBank, cellIndex(11, 5), 1)).toBe(false);
+    expect(withinCableReach(middleOfWestBank, cellIndex(11, 5), 2)).toBe(false);
+    expect(withinCableReach(middleOfWestBank, cellIndex(11, 5), 3)).toBe(true);
+  });
+
+  it('reaches every cell from every shore cell with level 3', () => {
+    for (const anchor of SHORE_CELLS) {
+      for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+        expect(withinCableReach(anchor, cell, 3)).toBe(true);
+      }
+    }
+  });
+
+  it('refuses an anchor that is not a shore cell', () => {
+    expect(withinCableReach(cellIndex(1, 5), cellIndex(2, 5), 3)).toBe(false);
+    expect(withinCableReach(cellIndex(5, 5), cellIndex(5, 5), 3)).toBe(false);
+  });
+
+  it('names the lowest cable level that reaches a cell', () => {
+    expect(cableLevelToReach(middleOfWestBank, cellIndex(2, 5))).toBe(1);
+    expect(cableLevelToReach(middleOfWestBank, cellIndex(5, 5))).toBe(2);
+    expect(cableLevelToReach(middleOfWestBank, cellIndex(11, 0))).toBe(3);
+    expect(cableLevelToReach(cellIndex(3, 3), cellIndex(3, 4))).toBeUndefined();
+  });
+
+  it('keeps zones as depth bands: Shore and Mid from level 1, Deep from level 2', () => {
+    expect(ZONES.map((zone) => zoneCableLevel(zone.id))).toEqual([1, 1, 2]);
+    expect(reachableZones(1)).toEqual([0, 1]);
+    expect(reachableZones(2)).toEqual([0, 1, 2]);
+    expect(reachableZones(3)).toEqual([0, 1, 2]);
+    expect(reachableZones(1, [1, 3, 16])).toEqual([0]);
+  });
+
+  it('faces every cell from a shore cell as far away as its ring', () => {
+    for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+      const anchor = shoreCellFacing(cell);
+      expect(isShoreCell(anchor)).toBe(true);
+      expect(cellDistanceSquared(anchor, cell)).toBe(cellRing(cell) ** 2);
+    }
+    expect(shoreCellFacing(cellIndex(4, 0))).toBe(cellIndex(4, 0));
+  });
+
+  it('anchors a point on or off the grid to the nearest shore cell', () => {
+    expect(nearestShoreCell(-4, 5.5)).toBe(cellIndex(0, 5));
+    expect(nearestShoreCell(6.2, 13)).toBe(cellIndex(6, 11));
+    expect(nearestShoreCell(-3, -3)).toBe(cellIndex(0, 0));
+    expect(nearestShoreCell(3.5, 4.5)).toBe(cellIndex(0, 4));
+    expect(() => nearestShoreCell(Number.NaN, 0)).toThrow(RangeError);
   });
 });
 

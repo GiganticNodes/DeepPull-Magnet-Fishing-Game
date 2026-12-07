@@ -44,7 +44,13 @@ import {
   SHOP_LOGIC_LIBRARY,
   TOWN_LOGIC_LIBRARY,
 } from '../helpers/game.ts';
-import { castUntil, entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
+import {
+  anchorOf,
+  castUntil,
+  entryOf,
+  POND_SHORE_CODE as CODE,
+  wordOfCode,
+} from '../helpers/lakebed.ts';
 import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
 
 const VAULT_SAFE = 57;
@@ -61,7 +67,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 359, containerOpenings: 47, roundTrips: 22 } as const;
+const PROGRESSION = { casts: 345, containerOpenings: 51, roundTrips: 22 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [
@@ -279,7 +285,7 @@ void describe('HCU and gas budgets', async function () {
     record(
       'castUntouched',
       'First cast at a cell: the roll of the cell is drawn as well',
-      await sample(await game.write.cast([0, 1], asKey)),
+      await sample(await game.write.cast([0, 1, anchorOf(0)], asKey)),
     );
 
     /**
@@ -420,7 +426,7 @@ void describe('HCU and gas budgets', async function () {
     await game.write.setMapCount([player, 1]);
     const useMap = async (cell: number): Promise<Sample> => {
       await game.write.setCellRoll([player, 1, cell, 0]);
-      return sample(await game.write.useTreasureMap([cell], asKey));
+      return sample(await game.write.useTreasureMap([cell, anchorOf(cell)], asKey));
     };
     record(
       'useTreasureMap',

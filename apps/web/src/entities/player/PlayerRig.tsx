@@ -445,10 +445,16 @@ export function PlayerRig() {
       kcc.enableSnapToGround(0.4);
       return;
     }
-    // Space: fishing at a spot, the climb out of the water, or a jump (`space-key.ts`).
-    leap.takePress(swim.canClimb, () => {
-      swim.climbPrompt.onInteract();
-    });
+    // Space: the climb out of the water, a swim stroke, or a jump (`space-key.ts`).
+    leap.takePress(
+      swim.canClimb,
+      () => {
+        swim.climbPrompt.onInteract();
+      },
+      () => {
+        swim.stroke();
+      },
+    );
     const mounted = mountedLocationOf(nowArea);
     const from = rigid.translation();
     groundSpeed.note(from.x, from.z, dt);
@@ -523,7 +529,7 @@ export function PlayerRig() {
       return;
     }
     // The jump leaves the ground after its wind-up (`jump.ts`); a landing holds the pace back.
-    const launch = leap.begin(kcc, dt);
+    const launch = leap.begin(kcc, dt, from);
     if (launch > 0) state.fallSpeed = -launch;
     // A bush, reeds, or tall grass hold the walk back a little (`foliage-slow.ts`).
     const topSpeed =
@@ -611,7 +617,7 @@ export function PlayerRig() {
     NEXT.z = confined.z;
     NEXT.y = Math.max(from.y + moved.y, floor);
     if (NEXT.y === floor) state.fallSpeed = 0;
-    leap.settle(kcc, moved.grounded || NEXT.y === floor, descent);
+    leap.settle(kcc, moved.grounded || NEXT.y === floor, descent, NEXT);
     noteFirmGround(state.firm, NEXT, moved.grounded && !leap.airborne, playerWater.mode === 'dry');
     rigid.setNextKinematicTranslation(NEXT);
 
@@ -678,6 +684,8 @@ export function PlayerRig() {
     // body's last stepped pose: the stepped pose moves in jumps of a whole step (none in some
     // frames, two in others), and a camera aimed at it shook the picture against the figure,
     // which read as a blur while turning and running.
+    // A swimmer over a bed too high to float freely is drawn under its body (`swimFigureDrop`).
+    figure.current?.setLocalPosition(0, -playerWater.drop, 0);
     const drawn = drawnFeet(figure.current, feet);
     // In the water the camera sits lower and closer and leaves out the bob of the float; while
     // climbing out it follows the body as the clip lifts it, not the figure's moving origin.

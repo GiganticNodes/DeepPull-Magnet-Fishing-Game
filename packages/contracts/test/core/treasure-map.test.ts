@@ -6,6 +6,7 @@ import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
 import { DAY, deployGame, latestTime, namedWallets } from '../helpers/game.ts';
+import { anchorOf } from '../helpers/lakebed.ts';
 
 void describe('treasure maps', async function () {
   const connection = await network.create();
@@ -20,7 +21,7 @@ void describe('treasure maps', async function () {
 
   const asPlayer = { contractAddress: game.address, userAddress: player };
   const useMap = (cellIndex: number, account = aliceKey.account) =>
-    game.write.useTreasureMap([cellIndex], { account });
+    game.write.useTreasureMap([cellIndex, anchorOf(cellIndex)], { account });
   const maps = async (of = player): Promise<number> => {
     const handle = await game.read.mapCountOf([of]);
     return handle === zeroHash
@@ -44,8 +45,20 @@ void describe('treasure maps', async function () {
     await viem.assertions.revertWithCustomError(useMap(1), game, 'NotArrived');
     await arrive();
     await viem.assertions.revertWithCustomError(useMap(144), game, 'UnknownCell');
-    // Cell (2, 2) lies in the Mid zone, which needs cable level 2.
-    await viem.assertions.revertWithCustomError(useMap(26), game, 'CableTooShort');
+    // From the west bank (0, 5) a level 1 cable reaches 3 cells: (4, 5) is too far, and the
+    // anchor must be a shore cell (ADR 0016).
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      game.write.useTreasureMap([64, 60], { account: aliceKey.account }),
+      game,
+      'OutOfReach',
+      [60, 64],
+    );
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      game.write.useTreasureMap([64, 63], { account: aliceKey.account }),
+      game,
+      'NotAShoreCell',
+      [63],
+    );
     assert.equal(await maps(), 3);
   });
 

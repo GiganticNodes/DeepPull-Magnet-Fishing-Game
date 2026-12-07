@@ -254,7 +254,8 @@ void describe('selling and purchases', async function () {
     assert.equal(after.cableLevel, 2);
     assert.equal(after.cargoLevel[0], 2);
     assert.equal(after.bombKit, true);
-    assert.equal(await coins(), 96_950n);
+    // 99,750 less cable level 2 (1,000), starter cargo level 2 (60), and the kit (2,500).
+    assert.equal(await coins(), 96_190n);
     for (const sku of [cableSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
       await viem.assertions.revertWithCustomError(
         game.write.requestPurchase([sku, 1], { account: aliceKey.account }),

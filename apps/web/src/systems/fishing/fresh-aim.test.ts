@@ -1,9 +1,10 @@
-import { CELL_COUNT, ZONES, cellRing, cellZone, LAKE_IDS } from '@deeppull/game-data';
+import { CELL_COUNT, LAKE_IDS, cellIndex, cellRing, cellZone } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { frameToWorld, lakeFrame } from '../locations/location-data.ts';
 import { headingOf } from '../world-layout.ts';
 import { aimLimits, aimedCell, landingPoint, restingAim, type AimSite } from './aim.ts';
+import { castAnchor } from './cast-reach.ts';
 import { cellOpen, openAimNear, type WaterFacts } from './fresh-aim.ts';
 
 /** A stance on the near bank of a lake, facing the middle of its grid. */
@@ -16,27 +17,29 @@ function siteOf(lakeId: (typeof LAKE_IDS)[number]): AimSite {
   };
 }
 
-const CLEAR: WaterFacts = { cableLevel: 1 };
+/** Cable level 1 from the middle of the west bank. */
+const CLEAR: WaterFacts = { cableLevel: 1, anchorCell: cellIndex(0, 5) };
 
 describe('fresh water for the marker', () => {
   it('opens a cell on the grid that the cable reaches', () => {
-    const shore = [...Array(CELL_COUNT).keys()].find((cell) => cellZone(cell) === 0) ?? -1;
-    const deep = [...Array(CELL_COUNT).keys()].find(
-      (cell) => ZONES[cellZone(cell)].cableLevel === 3,
-    );
+    const shore = cellIndex(1, 5);
+    const farBank = cellIndex(11, 5);
+    expect(cellZone(shore)).toBe(0);
     expect(cellOpen(shore, CLEAR)).toBe(true);
-    expect(cellOpen(deep ?? -1, CLEAR)).toBe(false);
-    expect(cellOpen(deep ?? -1, { ...CLEAR, cableLevel: 3 })).toBe(true);
+    expect(cellOpen(cellIndex(3, 5), CLEAR)).toBe(true);
+    expect(cellOpen(cellIndex(4, 5), CLEAR)).toBe(false);
+    expect(cellOpen(farBank, CLEAR)).toBe(false);
+    expect(cellOpen(farBank, { ...CLEAR, cableLevel: 3 })).toBe(true);
     expect(cellOpen(-1, CLEAR)).toBe(false);
     expect(cellOpen(CELL_COUNT, CLEAR)).toBe(false);
     expect(cellOpen(1.5, CLEAR)).toBe(false);
   });
 
   it('opens a cell again right after a cast at it (ADR 0015)', () => {
-    const cell = 13;
+    const cell = cellIndex(1, 5);
     expect(cellZone(cell)).toBe(0);
     expect(cellOpen(cell, CLEAR)).toBe(true);
-    expect(Object.keys(CLEAR)).toEqual(['cableLevel']);
+    expect(Object.keys(CLEAR)).toEqual(['cableLevel', 'anchorCell']);
   });
 
   for (const lakeId of LAKE_IDS) {
@@ -45,9 +48,10 @@ describe('fresh water for the marker', () => {
       const limits = aimLimits(site);
       const resting = restingAim(site);
       const restingCell = aimedCell(site, resting) ?? -1;
+      const here: WaterFacts = { cableLevel: 1, anchorCell: castAnchor(site) };
 
       it('moves the resting aim off a closed cell to the nearest open one', () => {
-        const open = (cell: number) => cell !== restingCell && cellOpen(cell, CLEAR);
+        const open = (cell: number) => cell !== restingCell && cellOpen(cell, here);
         const fresh = openAimNear(site, limits, resting, open);
         expect(fresh).toBeDefined();
         const cell = aimedCell(site, fresh ?? resting) ?? -1;
@@ -61,7 +65,7 @@ describe('fresh water for the marker', () => {
       });
 
       it('stays where it is when its cell is open', () => {
-        const fresh = openAimNear(site, limits, resting, (cell) => cellOpen(cell, CLEAR));
+        const fresh = openAimNear(site, limits, resting, (cell) => cellOpen(cell, here));
         expect(aimedCell(site, fresh ?? resting)).toBe(restingCell);
       });
 

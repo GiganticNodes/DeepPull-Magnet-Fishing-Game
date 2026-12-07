@@ -94,6 +94,27 @@ describe('syncWorld', () => {
     expect(syncWorld(reached, facts(1, arrival, arrival - 5), 'vehicle', undefined)).toBe(reached);
   });
 
+  it('keeps a player who drives into the area at the wheel when the trip ends (bug 140)', () => {
+    const arrival = 1_040;
+    const onRoad = syncWorld(standingAt(0, 1_000), facts(1, arrival, 1_004), 'vehicle', undefined);
+    if (onRoad.trip === undefined) throw new Error('A trip is under way.');
+    const reached: WorldView = { ...onRoad, trip: { ...onRoad.trip, reached: true } };
+    const late = facts(1, arrival, arrival + 3);
+    const driven = syncWorld(reached, late, 'vehicle', undefined, undefined, true);
+    expect(driven).toMatchObject({ mode: 'driving', area: 1, trip: undefined });
+    expect(driven.settled).toEqual({ location: 1, seenAt: arrival + 3 });
+    // "Drive for me": on foot beside the vehicle parked at the landing, as before.
+    expect(syncWorld(reached, late, 'vehicle', undefined, undefined, false).mode).toBe('onFoot');
+    // Without the vehicle the chain alone ends the trip, on foot.
+    expect(syncWorld(reached, late, 'chain', undefined, undefined, true).mode).toBe('onFoot');
+    // A tow ends with the player on foot in Town whatever the wheel says.
+    const towed: WorldView = { ...reached, trip: { ...onRoad.trip, reached: true, tow: true } };
+    expect(syncWorld(towed, late, 'vehicle', undefined, undefined, true).mode).toBe('onFoot');
+    // The first look after a reload stands the player on foot.
+    const fresh = syncWorld(INITIAL_WORLD_VIEW, late, 'vehicle', undefined, undefined, true);
+    expect(fresh.mode).toBe('onFoot');
+  });
+
   it('keeps the mode the player chose while nothing happens on chain', () => {
     const atWheel: WorldView = { ...standingAt(0, 1_000), mode: 'driving' };
     const view = syncWorld(atWheel, facts(0, 900, 1_004), 'chain', undefined);

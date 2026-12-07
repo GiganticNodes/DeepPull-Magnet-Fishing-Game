@@ -28,7 +28,19 @@ import { channelCorridors, terrainHeight } from '../world-layout.ts';
 import { LOCATION_SEAM_METERS } from './walk-bounds.ts';
 import { groundUnder } from './walk-ground.ts';
 import { walkGroundAt, walkLocationAt } from './walk-location.ts';
-import { SWIM_ENTER_DEPTH, SWIM_WATERLINE_METERS, floatHeight } from './water-state.ts';
+import { createWaterProbe } from '../../entities/player/water-probe.ts';
+import {
+  DEEP_FROM,
+  SWIM_BED_CLEARANCE,
+  SWIM_ENTER_DEPTH,
+  SWIM_LEAVE_DEPTH,
+  SWIM_WATERLINE_METERS,
+  WADE_FROM,
+  floatHeight,
+  nextWaterMode,
+  swimFigureDrop,
+  type WaterMode,
+} from './water-state.ts';
 
 /**
  * The ground the walk stands on over the water of every location, measured on the shipped
@@ -184,9 +196,55 @@ describe.each(SLUGS)('the walk over the water of %s', (slug) => {
     );
     for (const sample of deep) {
       expect(sample.stand).toBeLessThanOrEqual(sample.level - SWIM_ENTER_DEPTH + BED_TOLERANCE);
-      // A swimmer floats where the clips want the body, never held up by the ground.
-      const root = Math.max(floatHeight(sample.level, 0), sample.stand + 0.02);
-      expect(root - (sample.level - SWIM_WATERLINE_METERS)).toBeLessThan(0.1);
+      // A swimmer is drawn where the clips want the body, never held up by the ground: over a
+      // bed too high to float freely the body rests on it and the figure is drawn lower.
+      const root = Math.max(floatHeight(sample.level, 0), sample.stand + SWIM_BED_CLEARANCE);
+      const drawn = root - swimFigureDrop(sample.level, sample.stand);
+      expect(Math.abs(drawn - (sample.level - SWIM_WATERLINE_METERS))).toBeLessThan(0.02);
+    }
+    built.world.free();
+  });
+});
+
+/** The mode the game gives a player at `sample`: its depth read by the swim's own water probe. */
+function modeAt(built: Scene, slug: LocationSlug, sample: WaterSample, previous: WaterMode) {
+  const probe = createWaterProbe(built.world, built.R);
+  const water = waterSurfaceAt({ [slug]: built.location }, sample.x, sample.z);
+  if (water === undefined) return 'dry';
+  const bed = probe.bed(water, sample.x, sample.z);
+  const depth = bed === undefined ? undefined : water.level - bed;
+  // Wading, the feet stand on the bed; swimming, the body floats over it.
+  return nextWaterMode(previous, depth ?? 0, depth);
+}
+
+/** The lakes deep enough to swim in, and Bridge Creek, which is a wade across everywhere. */
+const SWIM_LAKES: readonly LocationSlug[] = SLUGS.filter((slug) => slug !== 'bridge-creek');
+/** The waters with natural banks to wade in at; Quarry Lake and City River end at walls. */
+const BANKED: readonly LocationSlug[] = ['village-pond', 'forest-lake', 'bridge-creek'];
+
+describe.each(SLUGS)('swimming and wading in %s (bug 137)', (slug) => {
+  it('swims wherever the water reaches the chest, and wades at the edges', async () => {
+    const built = await scene(slug);
+    const samples = sampleWater(built, slug);
+    const deep = samples.filter((sample) => sample.level - sample.bed >= SWIM_ENTER_DEPTH);
+    const edge = samples.filter((sample) => {
+      const depth = sample.level - sample.bed;
+      return depth >= WADE_FROM && depth < DEEP_FROM;
+    });
+    if (SWIM_LAKES.includes(slug)) expect(deep.length).toBeGreaterThan(10);
+    else expect(deep).toEqual([]);
+    if (BANKED.includes(slug)) expect(edge.length).toBeGreaterThan(0);
+    // Walking in from the shore: deep water swims, whatever mode the player came in with.
+    for (const sample of deep) {
+      expect(modeAt(built, slug, sample, 'deep')).toBe('swim');
+      expect(modeAt(built, slug, sample, 'swim')).toBe('swim');
+    }
+    // Knee to hip deep the feet stand on the bed, coming in or swimming back to the shore.
+    for (const sample of edge) {
+      expect(modeAt(built, slug, sample, 'dry')).toBe('wade');
+      if (sample.level - sample.bed < SWIM_LEAVE_DEPTH) {
+        expect(modeAt(built, slug, sample, 'swim')).not.toBe('swim');
+      }
     }
     built.world.free();
   });

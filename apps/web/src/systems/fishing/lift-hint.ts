@@ -3,9 +3,11 @@ import {
   TOOL_CLASSES,
   ZONES,
   getLakeZoneTable,
+  isLevel,
   isToolAllowed,
   lakebedEntryByCode,
   magnetCapacityGrams,
+  reachableZones,
   vehicleByClass,
   type LakeId,
   type MagnetLevel,
@@ -57,8 +59,10 @@ function levelOf(kit: LiftKit, toolClass: ToolClass): number {
 export function heavyShare(lakeId: LakeId, capacityGrams: number, cableLevel: number): number {
   let heavy = 0;
   let found = 0;
+  // The player walks the bank, so a zone counts once any shore cell reaches it (ADR 0016).
+  const reached = reachableZones(isLevel(cableLevel) ? cableLevel : 1);
   for (const zone of ZONES) {
-    if (zone.cableLevel > cableLevel) continue;
+    if (!reached.includes(zone.id)) continue;
     const table = getLakeZoneTable(lakeId, zone.id);
     for (const entry of table.entries) {
       if (entry.kind === 'empty') continue;

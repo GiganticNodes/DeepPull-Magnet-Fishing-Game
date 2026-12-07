@@ -150,21 +150,23 @@ describe('zones', () => {
     }
   });
 
-  it('reaches Shore, then Mid, then Deep with cable levels 1 to 3', () => {
-    expect(reachableZones(1)).toEqual([0]);
-    expect(reachableZones(2)).toEqual([0, 1]);
+  it('reaches Shore and Mid with cable level 1 and Deep from level 2, walking the bank (ADR 0016)', () => {
+    expect(reachableZones(1)).toEqual([0, 1]);
+    expect(reachableZones(2)).toEqual([0, 1, 2]);
     expect(reachableZones(3)).toEqual([0, 1, 2]);
   });
 
   it('orders the reachable zones by expected coins, best first', () => {
     expect(zonesByValue(4, 3, 1_500_000)).toEqual([2, 1, 0]);
-    expect(zonesByValue(4, 1, 1_500_000)).toEqual([0]);
+    // Cable level 1 reaches Shore and Mid from the bank (ADR 0016).
+    expect(zonesByValue(4, 1, 1_500_000)).toEqual([1, 0]);
   });
 });
 
 describe('fishingIncomePerMinute', () => {
-  it('earns 28.9 coins per minute at the start, as the reference prints', () => {
-    expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('28.9');
+  it('earns 39.2 coins per minute at the start, as the reference prints', () => {
+    // The rope already reaches Mid from the bank, which pays more than Shore (ADR 0016).
+    expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('39.2');
   });
 
   it('earns 603.6 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {

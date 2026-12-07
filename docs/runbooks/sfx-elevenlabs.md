@@ -172,7 +172,7 @@ The cell cooldown was removed on 2026-12-06 (ADR 0015), so its two lines were re
 | `vo-ang-tip-hazards`      | Angler         | Tip: hazards                | Old shells lurk down there. A bomb kit turns them into a bounty.    |
 | `vo-tut-drive-1`          | Angler         | Tutorial step 5, drive      | Over here at Village Pond! Open the map and drive down.             |
 | `vo-tut-first-casts-1`    | Angler         | Tutorial step 6, firstCasts | Pick a cell on the grid and cast.                                   |
-| `vo-tut-first-casts-2`    | Angler         | Tutorial step 6, firstCasts | Shore is close. Mid and Deep need a longer cable.                   |
+| `vo-tut-first-casts-2`    | Angler         | Tutorial step 6, firstCasts | The cable reaches a few cells from where you stand. Walk the bank.  |
 | `vo-tut-caught-1`         | Angler         | Tutorial step 6, caught     | A catch! It rides in your hold until you sell it.                   |
 | `vo-tut-empty-1`          | Angler         | Tutorial step 6, empty      | Empty. Happens to all of us. Try another cell.                      |
 | `vo-tut-strain-1`         | Angler         | Tutorial step 7, strain     | Stuck! Something down there is too heavy.                           |

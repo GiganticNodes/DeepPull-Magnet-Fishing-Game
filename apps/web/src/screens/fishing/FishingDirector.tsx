@@ -1,5 +1,12 @@
 import { seasonPhase, useGameDecryption } from '@deeppull/fhe-client';
-import { LAKE_IDS, lakeById, vehicleByClass, type LakeId } from '@deeppull/game-data';
+import {
+  LAKE_IDS,
+  cargoCapacityGrams,
+  isLevel,
+  lakeById,
+  vehicleByClass,
+  type LakeId,
+} from '@deeppull/game-data';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
@@ -9,6 +16,7 @@ import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
 import { useChainNow } from '../../chain/use-chain-now.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
+import { useCargo } from '../../chain/use-secrets.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { useCellKnowledge } from '../../knowledge/use-cell-knowledge.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
@@ -18,11 +26,20 @@ import {
   useFishingStore,
   type FishingCast,
 } from '../../systems/fishing/fishing-store.ts';
+import {
+  gearBlocks,
+  gearLabel,
+  holdLine,
+  isCargoFull,
+  noToolLine,
+  type FishGear,
+} from '../../systems/fishing/fish-reason.ts';
 import { keepPlayerOnShoreArrival } from '../../systems/fishing/here-arrival.ts';
 import { activeTool, nextTool } from '../../systems/fishing/magnet-choice.ts';
 import { shoreSpotNow, useShoreStore, watchShore } from '../../systems/fishing/shore-watch.ts';
 import { throwBlocker } from '../../systems/fishing/throw-check.ts';
 import {
+  spotActs,
   spotLabel,
   spotOffer,
   spotWaits,
@@ -80,19 +97,39 @@ export function FishingDirector() {
     const facts = { traveler: profile, arrivalTime, now, ended };
     return new Map<LakeId, SpotOffer>(LAKE_IDS.map((lakeId) => [lakeId, spotOffer(lakeId, facts)]));
   }, [profile, arrivalTime, now, ended]);
-  const vehicleName = vehicleByClass(vehicleOf(profile)).name;
+  const vehicleClass = vehicleOf(profile);
+  const vehicleName = vehicleByClass(vehicleClass).name;
+  // Where the fish key cannot fish for the player's gear, the prompt says why (bug 138): no
+  // magnet allowed at the lake, or a full hold (the cast still goes; the catch stays down).
+  const cargo = useCargo(vehicleClass);
+  const cargoLevel = profile.cargoLevel[vehicleClass - 1] ?? 0;
+  const capacity = isLevel(cargoLevel) ? cargoCapacityGrams(vehicleClass, cargoLevel) : 0;
+  const grams = cargo.value === undefined ? undefined : Number(cargo.value.grams);
+  const cargoFull = isCargoFull(grams, capacity);
+  const gears = useMemo(
+    () =>
+      new Map<LakeId, FishGear>(
+        LAKE_IDS.map((lakeId) => [
+          lakeId,
+          { noTool: usableTools(profile, lakeId).length === 0, cargoFull },
+        ]),
+      ),
+    [profile, cargoFull],
+  );
   useEffect(() => {
     for (const [lakeId, offer] of offers) {
       const starting = hereRequest === lakeId;
+      const gear = gears.get(lakeId) ?? { noTool: false, cargoFull: false };
+      const label = spotLabel(offer, { vehicle: vehicleName, now, starting });
       useShoreStore
         .getState()
         .setLabel(
           lakeId,
-          spotLabel(offer, { vehicle: vehicleName, now, starting }),
-          spotWaits(offer, starting),
+          gearLabel(offer, label, gear),
+          spotWaits(offer, starting) || gearBlocks(offer, gear),
         );
     }
-  }, [offers, vehicleName, now, hereRequest]);
+  }, [offers, gears, vehicleName, now, hereRequest]);
   useEffect(
     () => () => {
       for (const lakeId of LAKE_IDS) useShoreStore.getState().setLabel(lakeId, undefined);
@@ -108,8 +145,8 @@ export function FishingDirector() {
 
   /** The lake whose fishing starts by itself once its shore trip arrives. */
   const autoEnter = useRef<LakeId | undefined>(undefined);
-  const latest = useRef({ offers, profile });
-  latest.current = { offers, profile };
+  const latest = useRef({ offers, profile, gears });
+  latest.current = { offers, profile, gears };
 
   const startTrip = useCallback(
     async (lakeId: LakeId): Promise<void> => {
@@ -153,6 +190,12 @@ export function FishingDirector() {
         // The angler fishes from the shore it stands at; the dock's button asks without one.
         const stance = asked ?? shoreStanceAt(lakeId);
         const at = performance.now();
+        // No magnet the player owns works at this lake: fishing or a trip there would be idle.
+        if (latest.current.gears.get(lakeId)?.noTool === true && spotActs(offer)) {
+          useShoreStore.getState().nudge(at);
+          store.say(noToolLine(lakeById(lakeId).name), at);
+          return;
+        }
         if (offer.kind === 'fish') {
           store.enter(lakeId, at, stance);
           return;
@@ -216,7 +259,17 @@ export function FishingDirector() {
       }
       if (usePlayerStore.getState().panel !== undefined) return;
       const spot = shoreSpotNow();
-      if (spot !== undefined) state.requestEntry(spot.lakeId, spot.stance);
+      if (spot !== undefined) {
+        state.requestEntry(spot.lakeId, spot.stance);
+        return;
+      }
+      // At the shore but not where a cast can go from: the prompt nudges and the line says why.
+      const hold = useShoreStore.getState().focus?.hold;
+      if (hold !== undefined) {
+        const at = performance.now();
+        useShoreStore.getState().nudge(at);
+        state.say(holdLine(hold), at);
+      }
     });
     const stopClose = onAction('close', () => {
       leave('close');
@@ -245,6 +298,8 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
   const knowledge = useCellKnowledge(lakeId, now);
   const chosen = useFishingStore((state) => state.tool);
   const aimedCell = useFishingStore((state) => state.aimedCell);
+  // The shore cell the angler casts from (ADR 0016), named by the rig.
+  const anchorCell = useFishingStore((state) => state.overlay.anchorCell);
   const toolBusy = useFishingStore((state) => state.toolBusy);
   const cast = useFishingStore((state) => state.cast);
   const castTx = useTransactionMachine();
@@ -277,12 +332,13 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
       throwBlocker({
         angler: profile,
         cell: aimedCell,
+        anchor: anchorCell,
         tool,
         now,
         busy: sending || toolBusy || fishingBusy(useFishingStore.getState(), performance.now()),
       }),
     );
-  }, [profile, aimedCell, tool, now, sending, toolBusy, cast]);
+  }, [profile, aimedCell, anchorCell, tool, now, sending, toolBusy, cast]);
 
   // What the water shows near the aim.
   useEffect(() => {
@@ -308,9 +364,11 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
     const store = useFishingStore.getState();
     const request = store.takeThrowRequest();
     if (request === undefined || store.lakeId !== lakeId) return;
+    const anchor = store.overlay.anchorCell;
     const blocker = throwBlocker({
       angler: profile,
       cell: request.cell,
+      anchor,
       tool,
       now,
       busy: isBusy(castTx.machine.getState()) || store.toolBusy || fishingBusy(store, request.at),
@@ -319,7 +377,7 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
       store.refuse(blocker, request.at);
       return;
     }
-    if (request.cell === undefined || tool === undefined) return;
+    if (request.cell === undefined || tool === undefined || anchor === undefined) return;
     const target = request.cell;
     const toolClass = tool;
     const started: FishingCast = {
@@ -354,7 +412,7 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
     });
     try {
       const outcome = await castAndReveal(castTx.machine, {
-        send: () => client.write(account, 'cast', [target, toolClass]),
+        send: () => client.write(account, 'cast', [target, toolClass, anchor]),
         receipt: (hash) => client.receipt(hash),
         record: (recordId) => client.read('getRecord', [wallet, recordId]),
         decryptOwn: (handles) => decryption.decryptOwn(handles),

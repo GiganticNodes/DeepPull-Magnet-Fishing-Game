@@ -84,7 +84,7 @@ describe('SKU encoding', () => {
 describe('prices', () => {
   it('follows the main progression of PRD 9.2 in order', () => {
     expect(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price)).toEqual([
-      80, 160, 240, 1_100, 550, 850, 1_000, 2_500, 2_200, 2_600, 7_600, 6_400, 9_000,
+      80, 160, 1_000, 1_100, 550, 850, 1_000, 2_500, 2_200, 2_600, 7_600, 6_400, 9_000,
     ]);
   });
 
@@ -106,8 +106,8 @@ describe('prices', () => {
     ]);
   });
 
-  it('sums the main progression to 34,280 coins (the permits moved into the vehicles, ADR 0014)', () => {
-    expect(sum(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price))).toBe(34_280);
+  it('sums the main progression to 35,040 coins (cable level 2 opens the deep middle, ADR 0016)', () => {
+    expect(sum(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price))).toBe(35_040);
   });
 
   it('totals cargo upgrades at 22,000 coins', () => {

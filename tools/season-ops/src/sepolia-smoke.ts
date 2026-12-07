@@ -49,6 +49,7 @@ import {
   SMOKE_VEHICLE,
   TOWN_ID,
   gasMoney,
+  anchorForCast,
   cellForCast,
   isContainerCode,
   missingResults,
@@ -341,7 +342,7 @@ class SmokeRun {
       await this.ensureGasMoney();
 
       const started = performance.now();
-      const prepared = await this.prepareMove('cast', [cell, SMOKE_TOOL]);
+      const prepared = await this.prepareMove('cast', [cell, SMOKE_TOOL, anchorForCast(cell)]);
       const hash = await this.season.send(prepared);
       const sent = performance.now();
       const receipt = await this.season.mined(hash);

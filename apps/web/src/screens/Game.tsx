@@ -10,6 +10,7 @@ import { useChainNow } from '../chain/use-chain-now.ts';
 import { usePlayerProfile, useSessionStatus } from '../chain/use-player.ts';
 import { useRetiredKeySweep } from '../chain/retired-keys.ts';
 import { useRecordBookLoader } from '../chain/use-record-book.ts';
+import { useSeasonHealth } from '../chain/use-season-health.ts';
 import { playerScope, usePlayerStore } from '../state/player-store.ts';
 import { useRecordBookStore } from '../state/record-book.ts';
 import { browserTravelPostStorage, useTravelPostStore } from '../state/travel-post-store.ts';
@@ -17,6 +18,7 @@ import { browserWildlifeStorage, useWildlifeStore } from '../state/wildlife-stor
 import { ConnectScreen } from './connect/ConnectScreen.tsx';
 import { JudgeBanner } from './connect/JudgeBanner.tsx';
 import { RegisterScreen } from './connect/RegisterScreen.tsx';
+import { SeasonProblem } from './connect/SeasonProblem.tsx';
 import { GameBoard } from './GameBoard.tsx';
 import { PermitGate } from './permit/PermitGate.tsx';
 
@@ -35,6 +37,7 @@ function RetiredKeySweep({ wallet }: { readonly wallet: `0x${string}` }) {
 /** The game of a connected wallet: registration, the session key, the permit, then play. */
 function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
   const profile = usePlayerProfile(wallet);
+  const seasonHealth = useSeasonHealth(false);
   const session = useSessionStatus(wallet, profile.data, useChainNow());
   const account = session.kind === 'ready' ? session.account : undefined;
   const play = useMemo<Play | undefined>(
@@ -45,11 +48,20 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
     [wallet, account, profile.data],
   );
 
-  // Without a profile nothing can be shown. Once there is one, a lost connection keeps the game
-  // on screen (the world, the decrypted values, the permit) with a notice, and play goes on when
-  // the node answers again.
-  if (profile.isError && profile.data === undefined) {
-    return <Notice tone="error">The season could not be reached. Check your connection.</Notice>;
+  // Without a profile nothing can be shown: the screen says why (on the local node, what to run)
+  // and checks the season again by itself until the profile can be read. Once there is one, a
+  // lost connection keeps the game on screen (the world, the decrypted values, the permit) with
+  // a notice, and play goes on when the node answers again.
+  const seasonDown = seasonHealth.check !== undefined && seasonHealth.check.health !== 'ready';
+  if (profile.data === undefined && (profile.isError || seasonDown)) {
+    return (
+      <SeasonProblem
+        always
+        onRetry={() => {
+          void profile.refetch();
+        }}
+      />
+    );
   }
   if (profile.data === undefined) return <Spinner label="Reading your angler" />;
   if (!profile.data.registered) return <RegisterScreen wallet={wallet} mode="register" />;

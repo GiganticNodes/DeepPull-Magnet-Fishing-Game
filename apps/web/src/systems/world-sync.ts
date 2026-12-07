@@ -236,7 +236,11 @@ function sameTrip(trip: Trip | undefined, facts: ChainFacts): trip is Trip {
  *
  * - A new trip on chain puts the player on the road, driving.
  * - The arrival settles the player on foot at the destination once the chain time has passed
- *   `arrivalTime` and, when the gate is `vehicle`, the vehicle has reached the area.
+ *   `arrivalTime` and, when the gate is `vehicle`, the vehicle has reached the area. A player
+ *   who drives the vehicle into the area by hand stays at the wheel (`atWheel`): the trip only
+ *   ends, and the vehicle rolls on where it is (bug 140: it used to stop dead on the landing,
+ *   as if it hit an invisible wall, and put the driver out). "Drive for me" and a tow still
+ *   end with the player on foot beside the parked vehicle.
  * - Otherwise the mode stays what the player chose (for example, at the wheel in Town).
  *
  * - A trip asked for from the shore of its destination (`here`), or at a Town counter for Town,
@@ -245,6 +249,7 @@ function sameTrip(trip: Trip | undefined, facts: ChainFacts): trip is Trip {
  *
  * @param start Where the current trip began, when the player's events were read.
  * @param here The lake the player asked a trip to while standing at its shore, if any.
+ * @param atWheel True while the player drives the vehicle by hand (`handDriving`).
  */
 export function syncWorld(
   view: WorldView,
@@ -252,6 +257,7 @@ export function syncWorld(
   gate: ArrivalGate,
   start: TripStart | undefined,
   here?: LocationId,
+  atWheel = false,
 ): WorldView {
   const current = view.trip;
   if (facts.now < facts.arrivalTime) {
@@ -279,7 +285,9 @@ export function syncWorld(
   if (current === undefined && view.settled?.location === facts.location) {
     return view.settled.seenAt === settled.seenAt ? view : { ...view, settled };
   }
-  return { mode: 'onFoot', area: facts.location, trip: undefined, settled };
+  // The vehicle the player drives reached the area: the trip ends with the driver at the wheel.
+  const driven = atWheel && gate === 'vehicle' && sameTrip(current, facts) && !current.tow;
+  return { mode: driven ? 'driving' : 'onFoot', area: facts.location, trip: undefined, settled };
 }
 
 /** Panels that are a counter in Town: the camera turns to the character behind it. */

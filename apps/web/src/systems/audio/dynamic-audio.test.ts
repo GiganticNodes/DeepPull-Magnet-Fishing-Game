@@ -408,6 +408,28 @@ describe('footsteps on the foot contacts', () => {
     feet.step({ ...walk, speed: 0, jump: 'land', impact: 0.9 }, out);
     expect(out.map((shot) => shot.id)).toEqual(['land-hard']);
   });
+
+  it('splashes a jump in water at the push-off and the landing, no thud (bug 137)', () => {
+    const feet = new FootstepSounds(() => 0);
+    const out: FootShot[] = [];
+    const wading = { ...walk, speed: 0, water: 'wade' as const, launchWet: true };
+    feet.step({ ...wading, jump: 'windup' }, out);
+    feet.step({ ...wading, jump: 'air', jumped: true }, out);
+    expect(out.map((shot) => shot.id)).toEqual(['clothing-rustle', 'splash-small', 'jump-grunt']);
+    feet.step({ ...wading, jump: 'land', impact: 0, landWet: true }, out);
+    expect(out.map((shot) => shot.id)).toEqual(['splash-small']);
+    feet.step({ ...wading, jump: 'air' }, out);
+    feet.step({ ...wading, jump: 'land', impact: 0.9, landWet: true }, out);
+    expect(out.map((shot) => shot.id)).toEqual(['splash-medium']);
+    // Ankle deep the feet slap out of the water; chest deep the hop has no grunt.
+    feet.step({ ...wading, water: 'shallow', jump: 'windup' }, out);
+    feet.step({ ...wading, water: 'shallow', jump: 'air', jumped: true }, out);
+    expect(out.map((shot) => shot.id)).toContain('footstep-shallow-water');
+    feet.step({ ...wading, water: 'deep', jump: 'land', landWet: true }, out);
+    feet.step({ ...wading, water: 'deep', jump: 'windup', hop: true }, out);
+    feet.step({ ...wading, water: 'deep', jump: 'air', jumped: true, hop: true }, out);
+    expect(out.map((shot) => shot.id)).toEqual(['clothing-rustle', 'splash-small']);
+  });
 });
 
 describe('the fishing rig', () => {

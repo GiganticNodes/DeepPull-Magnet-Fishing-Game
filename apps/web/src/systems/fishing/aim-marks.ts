@@ -1,4 +1,4 @@
-import { GRID_SIZE, ZONES, cellZone } from '@deeppull/game-data';
+import { GRID_SIZE, isLevel, withinCableReach } from '@deeppull/game-data';
 
 import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
 
@@ -6,7 +6,7 @@ import type { CellKnowledge } from '../../knowledge/cell-knowledge.ts';
  * The quiet marks on the water near the aim (PRD 13.2, the lake's cell overlay): only the cells
  * around the marker show, fading out with their distance from it, so the lake reads as water and
  * not as a board. Each cell shows one mark, the most useful one: a treasure map's find, a stuck
- * object, a detector signal, or a zone the cable does not reach.
+ * object, a detector signal, or a cell the cable does not reach from where the angler stands.
  * Pure; the rig draws the result.
  */
 
@@ -38,6 +38,8 @@ export interface MarkedCell {
 export interface MarkFacts {
   readonly knowledge: ReadonlyMap<number, CellKnowledge>;
   readonly cableLevel: number;
+  /** The shore cell the angler casts from (ADR 0016); undefined until the rig knows it. */
+  readonly anchorCell: number | undefined;
 }
 
 /** The mark of one cell. */
@@ -49,7 +51,10 @@ export function cellMark(cell: number, facts: MarkFacts): CellMark {
     if (known.signal.value >= 2) return 'signalValuable';
     return known.signal.value === 1 ? 'signalMetal' : 'signalNothing';
   }
-  if (ZONES[cellZone(cell)].cableLevel > facts.cableLevel) return 'outOfReach';
+  const cable = isLevel(facts.cableLevel) ? facts.cableLevel : 1;
+  if (facts.anchorCell !== undefined && !withinCableReach(facts.anchorCell, cell, cable)) {
+    return 'outOfReach';
+  }
   return 'open';
 }
 

@@ -6,6 +6,8 @@ import {
   BUFFER_SECONDS,
   COYOTE_SECONDS,
   FALL_CLIP_AFTER,
+  HOP_HEIGHT,
+  HOP_SPEED,
   JUMP_CLIP_SECONDS,
   JUMP_HEIGHT,
   JUMP_SPEED,
@@ -245,5 +247,41 @@ describe('the jump clips', () => {
       clip: 'fall',
       time: -1,
     });
+  });
+});
+
+describe('the hop chest deep (bug 137)', () => {
+  it('rises a low bob off the bed and keeps the wading clips', () => {
+    expect(HOP_HEIGHT).toBeLessThan(JUMP_HEIGHT / 2);
+    expect((HOP_SPEED * HOP_SPEED) / (2 * GRAVITY)).toBeCloseTo(HOP_HEIGHT, 6);
+    const body = new Body();
+    body.run(0.1);
+    body.jump.press('hop');
+    expect(body.run(1)).toBe(1);
+    expect(body.peak).toBeGreaterThan(HOP_HEIGHT - 0.04);
+    expect(body.peak).toBeLessThan(HOP_HEIGHT + 0.01);
+    expect(body.jump.kind).toBe('hop');
+    expect(jumpClip({ phase: 'air', seconds: 0.1, jumped: true, impact: 0, kind: 'hop' })).toBe(
+      undefined,
+    );
+  });
+
+  it('jumps fully again after a hop, and shows the fall after a walk off a drop', () => {
+    const body = new Body();
+    body.run(0.1);
+    body.jump.press('hop');
+    body.run(1);
+    body.jump.press();
+    body.peak = 0;
+    body.run(1.5);
+    expect(body.jump.kind).toBe('jump');
+    expect(body.peak).toBeGreaterThan(JUMP_HEIGHT - 0.05);
+    body.jump.press('hop');
+    body.run(1);
+    // Off an edge after a hop: the fall clip, not the wading clips.
+    body.ground = (x) => (x > 0.05 ? -2 : 0);
+    body.vx = 1;
+    body.run(0.6);
+    expect(jumpClip(playerJump)?.clip).toBe('fall');
   });
 });

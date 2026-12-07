@@ -17,17 +17,25 @@ import {
   nextClimbPush,
   type Climb,
 } from '../../systems/player/swim.ts';
+import { playerJump } from '../../systems/player/jump.ts';
 import {
+  STROKE_RISE_SPEED,
+  STROKE_SECONDS,
   SWIM_ACCELERATION,
   SWIM_DECELERATION,
   SWIM_TURN_SPEED,
   WATER_SPEEDS,
+  SWIM_BED_CLEARANCE,
   floatHeight,
   floatStep,
+  nextFigureDrop,
   nextWaterMode,
   nextWetness,
+  noteSplash,
   playerWater,
   splashStrength,
+  strokeVelocity,
+  swimFigureDrop,
   type WaterMode,
 } from '../../systems/player/water-state.ts';
 import { headingOf, type Place } from '../../systems/world-layout.ts';
@@ -99,6 +107,10 @@ export class SwimStep {
   private climb: { readonly path: Climb; seconds: number } | undefined;
   private climbAt: Climb | undefined;
   private requested = false;
+  /** A stroke asked for by Space, taken by the next swimming step (bug 137). */
+  private strokeAsked = false;
+  /** Seconds since the last stroke. */
+  private sinceStroke = Number.POSITIVE_INFINITY;
   private clock = 0;
   /** The prompt of a climbable edge; its target moves with the edge, so it is one object. */
   readonly climbPrompt: Interactable;
@@ -125,15 +137,23 @@ export class SwimStep {
     return this.climbAt !== undefined && this.climb === undefined;
   }
 
+  /** Space while swimming: one kick and pull, the body bobbing up and gliding on (bug 137). */
+  stroke(): void {
+    this.strokeAsked = true;
+  }
+
   /** Forgets the water: the player stood up somewhere else (a spawn, the vehicle). */
   reset(): void {
     this.vy = 0;
     this.push = 0;
+    this.strokeAsked = false;
+    this.sinceStroke = Number.POSITIVE_INFINITY;
     this.climb = undefined;
     this.climbAt = undefined;
     this.requested = false;
     this.wayOut.reset();
     playerWater.climbSeconds = -1;
+    playerWater.drop = 0;
     playerWater.mode = 'dry';
     playerWater.level = Number.NaN;
     playerWater.immersion = 0;
@@ -145,6 +165,9 @@ export class SwimStep {
    */
   step(body: SwimBody, motion: SwimMotion, axes: MoveAxes, running: boolean, dt: number): boolean {
     this.clock += dt;
+    this.sinceStroke += dt;
+    const stroke = this.strokeAsked;
+    this.strokeAsked = false;
     const { rigid } = body;
     const from = rigid.translation();
     playerWater.running = running;
@@ -163,19 +186,31 @@ export class SwimStep {
       mode = nextWaterMode(previous, immersion, bed === undefined ? undefined : water.level - bed);
     }
     if (previous === 'dry' && mode !== 'dry' && water !== undefined) {
-      playerWater.splashes += 1;
-      playerWater.splash = splashStrength(
-        Math.hypot(motion.velocity.x, motion.velocity.z),
-        motion.fallSpeed,
-      );
-      playerWater.splashX = from.x;
-      playerWater.splashZ = from.z;
+      // Coming down into wading water from a jump or a drop: the jump's splash (its sound is
+      // the feet's), once; a landing that already splashed in the water throws no second one.
+      const leaping =
+        mode !== 'swim' && (playerJump.phase === 'air' || playerJump.phase === 'land');
+      if (!(leaping && playerJump.landWet)) {
+        noteSplash(
+          leaping ? 'jump' : 'entry',
+          splashStrength(Math.hypot(motion.velocity.x, motion.velocity.z), motion.fallSpeed),
+          from.x,
+          from.z,
+        );
+      }
     }
     if (mode === 'swim' && previous !== 'swim') this.vy = -motion.fallSpeed;
     playerWater.mode = mode;
     playerWater.level = water?.level ?? Number.NaN;
     playerWater.immersion = Math.max(0, immersion);
     playerWater.wetness = nextWetness(playerWater.wetness, mode, immersion, dt);
+    // A swimmer over a bed too high to float freely is drawn lower than its body, which rests
+    // on the bed; standing up, the figure comes back up to the body.
+    const drop =
+      mode === 'swim' && water !== undefined && bed !== undefined
+        ? swimFigureDrop(water.level, bed)
+        : 0;
+    playerWater.drop = nextFigureDrop(playerWater.drop, drop, dt);
 
     // An edge in front, while in water deeper than a wade: climbing out of it.
     this.climbAt = undefined;
@@ -191,7 +226,8 @@ export class SwimStep {
       );
       if (canClimb(edge.facts)) {
         this.climbAt = {
-          from: { x: from.x, y: from.y, z: from.z },
+          // From where the figure is drawn: a swimmer over a high bed is drawn under its body.
+          from: { x: from.x, y: from.y - playerWater.drop, z: from.z },
           to: edge.stand,
           heading: motion.heading,
         };
@@ -217,6 +253,7 @@ export class SwimStep {
     }
     if (this.climbAt !== undefined && (this.requested || this.push >= CLIMB_PUSH_SECONDS)) {
       this.climb = { path: this.climbAt, seconds: 0 };
+      playerWater.drop = 0;
       this.requested = false;
       this.push = 0;
       return this.stepClimb(rigid, motion, 0);
@@ -229,6 +266,13 @@ export class SwimStep {
     const wanted = walkVelocity(axes, motion.yaw, running ? fast : slow);
     motion.velocity = approach(motion.velocity, wanted, dt);
     motion.fallSpeed = 0;
+    // Space: a kick and a pull, the body bobbing up and gliding on along its heading.
+    if (stroke && this.sinceStroke >= STROKE_SECONDS) {
+      this.sinceStroke = 0;
+      this.vy = Math.max(this.vy, STROKE_RISE_SPEED);
+      motion.velocity = strokeVelocity(motion.velocity, motion.heading);
+      noteSplash('stroke', 0.2, from.x, from.z);
+    }
     if (Math.hypot(wanted.x, wanted.z) > 0.05) {
       motion.heading = turnToward(
         motion.heading,
@@ -237,7 +281,10 @@ export class SwimStep {
       );
     }
     // Afloat, never under the bed (a shelving bed just deep enough to swim).
-    const afloat = Math.max(floatHeight(water.level, this.clock), (bed ?? -Infinity) + 0.02);
+    const afloat = Math.max(
+      floatHeight(water.level, this.clock),
+      (bed ?? -Infinity) + SWIM_BED_CLEARANCE,
+    );
     const float = floatStep({ y: from.y, vy: this.vy }, afloat, dt);
     this.vy = float.vy;
     DESIRED.x = motion.velocity.x * dt;

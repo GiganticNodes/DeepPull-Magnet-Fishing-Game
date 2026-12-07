@@ -23,6 +23,8 @@ export interface ThrowFacts {
   readonly angler: Angler;
   /** The aimed cell, undefined off the grid. */
   readonly cell: number | undefined;
+  /** The shore cell the angler casts from (ADR 0016); undefined until the rig knows it. */
+  readonly anchor: number | undefined;
   /** The chosen magnet, undefined when none is usable here. */
   readonly tool: ToolClass | undefined;
   /** The chain time now, in seconds. */
@@ -38,8 +40,9 @@ export interface ThrowFacts {
  */
 export function throwBlocker(facts: ThrowFacts): ThrowBlocker | undefined {
   if (facts.tool === undefined) return { kind: 'noTool' };
-  if (facts.cell === undefined) return { kind: 'offGrid' };
-  const rule = castBlocker(facts.angler, facts.cell, facts.tool, facts.now);
+  // Without the shore cell the angler stands at, no throw can be named: wait for the rig.
+  if (facts.cell === undefined || facts.anchor === undefined) return { kind: 'offGrid' };
+  const rule = castBlocker(facts.angler, facts.cell, facts.tool, facts.now, facts.anchor);
   if (rule !== undefined) return rule;
   return facts.busy ? { kind: 'busy' } : undefined;
 }
@@ -54,7 +57,7 @@ export function markerTone(blocker: ThrowBlocker | undefined): MarkerTone {
     case 'interval':
     case 'busy':
       return 'wait';
-    case 'cable':
+    case 'reach':
     case 'offGrid':
     case 'noTool':
       return 'blocked';

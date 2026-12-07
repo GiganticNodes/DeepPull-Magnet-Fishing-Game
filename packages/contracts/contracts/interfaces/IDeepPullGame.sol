@@ -111,8 +111,10 @@ interface IDeepPullGame {
     error ToolNotAllowed(uint8 lakeId, uint8 toolClass);
     /// @notice The cell index is outside the 12 by 12 grid.
     error UnknownCell(uint16 cellIndex);
-    /// @notice The cable does not reach this zone.
-    error CableTooShort(uint8 zone);
+    /// @notice The cell a cast or a map is anchored to is not a shore cell (ring 0) (ADR 0016).
+    error NotAShoreCell(uint16 anchorCell);
+    /// @notice The cable does not reach the target cell from the shore cell named (ADR 0016).
+    error OutOfReach(uint16 anchorCell, uint16 cellIndex);
     /// @notice The minimum interval between two casts has not passed.
     error CastTooSoon(uint64 readyAt);
     /// @notice The player has no cast record with this id.
@@ -202,9 +204,11 @@ interface IDeepPullGame {
     /// the cell or one drifting through, by an encrypted coin (ADR 0015). The result, flagged when
     /// it hooked the object of the cell, and the outcome word when something left the lakebed,
     /// become decryptable by the player's wallet.
+    /// The cable must reach the target from the shore cell the player casts from (ADR 0016).
     /// @param cellIndex Target cell, `y * 12 + x`.
     /// @param toolClass Tool to use, 1 to 4.
-    function cast(uint16 cellIndex, uint8 toolClass) external;
+    /// @param anchorCell The shore cell (ring 0) the player casts from, `y * 12 + x`.
+    function cast(uint16 cellIndex, uint8 toolClass, uint16 anchorCell) external;
 
     /// @notice Number of casts a player has made.
     /// @param player The wallet address.
@@ -267,9 +271,11 @@ interface IDeepPullGame {
 
     /// @notice Uses one Torn Treasure Map on a reachable cell of the private lake the player is
     /// at: the cell then holds an Epic or Legendary item. Without a map nothing changes, and the
-    /// call does the same work either way.
+    /// call does the same work either way. The cable must reach the cell from the shore cell the
+    /// player stands at, as for a cast (ADR 0016).
     /// @param cellIndex Target cell, `y * 12 + x`.
-    function useTreasureMap(uint16 cellIndex) external;
+    /// @param anchorCell The shore cell (ring 0) the player stands at, `y * 12 + x`.
+    function useTreasureMap(uint16 cellIndex, uint16 anchorCell) external;
 
     /// @notice Claims one of the three missions of the current day and adds its reward to the
     /// encrypted coin balance. Day `d` posts the missions `(d + 2 * index) mod 6`.

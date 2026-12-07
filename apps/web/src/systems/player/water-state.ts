@@ -1,3 +1,4 @@
+import { forwardOf, type Place } from '../world-layout.ts';
 import type { PlayerClip } from './player-clips.ts';
 
 /**
@@ -9,7 +10,8 @@ import type { PlayerClip } from './player-clips.ts';
  * - ankle to mid shin (`shallow`): the walk and the run, a little slower;
  * - mid shin to the hips (`wade`): the wade clip, slower, the legs pushing the water;
  * - the hips to the chest (`deep`): a slow wade with the arms raised a little;
- * - deeper than the chest (`swim`): surface swimming, the head above the water (no diving).
+ * - from the chest down (`swim`): surface swimming, the head above the water (no diving), in
+ *   every lake alike: the depth is the real surface over the bed under the player.
  *
  * The numbers are the player model's (A-043, 1.75 m: knees at 0.52 m, the waist at 0.92 m, the
  * chest at 1.14 m, the chin at 1.45 m) and its swim clips (`SWIM_WATERLINE_METERS`). Pure.
@@ -31,11 +33,19 @@ export const DEEP_FROM = 0.85;
 /** A wading mode ends this much shallower than it starts, so a depth near a bound never flickers. */
 export const MODE_HYSTERESIS = 0.05;
 /**
- * The player swims where the bed lies this far under the surface (the chest under water and the
- * feet barely touching), and stands up again where it is less than `SWIM_LEAVE_DEPTH` deep.
+ * The player swims where the bed lies this far under the surface (the water up to the chest:
+ * a person pushes off and swims rather than walk on the bed, bug 137), and stands up again
+ * where it is less than `SWIM_LEAVE_DEPTH` deep, so a depth near the bound never flickers.
  */
-export const SWIM_ENTER_DEPTH = 1.35;
-export const SWIM_LEAVE_DEPTH = 1.2;
+export const SWIM_ENTER_DEPTH = 1.1;
+export const SWIM_LEAVE_DEPTH = 0.95;
+/**
+ * In water shallower than the swim clips' water line the body rests on the bed and the figure
+ * is drawn lower by the difference (`swimFigureDrop`), so its chin stays on the surface and the
+ * kicking legs reach into the bed; the drop eases in and out at this speed (meters per second)
+ * as the swimmer goes in and stands up.
+ */
+export const FIGURE_DROP_SPEED = 1.2;
 
 /** The top speeds of each mode, in meters per second: walking and with the run binding held. */
 export const WATER_SPEEDS: Readonly<Record<Exclude<WaterMode, 'dry'>, readonly [number, number]>> =
@@ -52,6 +62,15 @@ export const SWIM_ACCELERATION = 2.2;
 export const SWIM_DECELERATION = 1.6;
 /** How fast a swimmer turns to the way it swims, in radians per second. */
 export const SWIM_TURN_SPEED = 2.6;
+/**
+ * The stroke on Space (bug 137): a swimmer kicks and pulls once, the body bobs up out of the
+ * float (`STROKE_RISE_SPEED`, meters per second up, about 9 cm at the top of the bob) and glides
+ * a little forward (`STROKE_SURGE`, meters per second added along the heading, up to the
+ * crawl's speed). A stroke at most every `STROKE_SECONDS`.
+ */
+export const STROKE_RISE_SPEED = 1.2;
+export const STROKE_SURGE = 0.7;
+export const STROKE_SECONDS = 0.6;
 /** The float spring: its angular frequency (critically damped), per second. */
 export const FLOAT_FREQUENCY = 5;
 /** The fastest a swimmer rises toward the surface, in meters per second. */
@@ -132,6 +151,25 @@ export function floatHeight(level: number, seconds: number): number {
   return level - SWIM_WATERLINE_METERS + BOB_METERS * Math.sin(2 * Math.PI * BOB_HERTZ * seconds);
 }
 
+/**
+ * How far below its body the figure of a swimmer is drawn, in meters: where the bed is too high
+ * for the float (`floatHeight`, the clips' water line), the body rests just over the bed and the
+ * figure goes down to where it would float. 0 in water deep enough to float freely.
+ */
+export function swimFigureDrop(level: number, bed: number): number {
+  return Math.max(0, bed + SWIM_BED_CLEARANCE - (level - SWIM_WATERLINE_METERS));
+}
+
+/** A swimmer's body never goes closer to the bed than this, in meters. */
+export const SWIM_BED_CLEARANCE = 0.02;
+
+/** The figure's drop after `dt` seconds, eased toward `target` at `FIGURE_DROP_SPEED`. */
+export function nextFigureDrop(drop: number, target: number, dt: number): number {
+  const step = FIGURE_DROP_SPEED * Math.max(0, dt);
+  if (Math.abs(target - drop) <= step) return target;
+  return drop + Math.sign(target - drop) * step;
+}
+
 /** A floating body's height and vertical speed. */
 export interface FloatMotion {
   readonly y: number;
@@ -158,6 +196,20 @@ export function floatStep(motion: FloatMotion, target: number, dt: number): Floa
 export function splashStrength(groundSpeed: number, fallSpeed: number): number {
   const strength = (Math.max(0, groundSpeed) * 0.35 + Math.max(0, fallSpeed) * 0.6) / 4;
   return Math.min(1, Math.max(0.15, strength));
+}
+
+/**
+ * The ground velocity of a swimmer just after a stroke: the glide is added along `heading`, and
+ * the result never swims faster than the crawl.
+ */
+export function strokeVelocity(velocity: Place, heading: number): Place {
+  const ahead = forwardOf(heading);
+  const x = velocity.x + ahead.x * STROKE_SURGE;
+  const z = velocity.z + ahead.z * STROKE_SURGE;
+  const speed = Math.hypot(x, z);
+  const top = WATER_SPEEDS.swim[1];
+  if (speed <= top) return { x, z };
+  return { x: (x / speed) * top, z: (z / speed) * top };
 }
 
 /** How wet the clothes are: up to `line` meters above the feet, by `amount` (0 dry, 1 soaked). */
@@ -234,6 +286,12 @@ function clampScale(scale: number): number {
  */
 export const DEEP_ARM_ANGLE = (12 * Math.PI) / 180;
 
+/**
+ * What threw the last splash: going into the water (`entry`), a jump's push-off or landing in it
+ * (`jump`), or a swim stroke (`stroke`). The effects draw them alike; the sounds differ.
+ */
+export type SplashKind = 'entry' | 'jump' | 'stroke';
+
 /** What the on foot rig writes each step about the player in the water, for the figure and effects. */
 export interface PlayerWater {
   mode: WaterMode;
@@ -243,12 +301,16 @@ export interface PlayerWater {
   immersion: number;
   /** Seconds into climbing out, or -1 while not climbing. */
   climbSeconds: number;
+  /** How far below the body the figure is drawn (`swimFigureDrop`), in meters. */
+  drop: number;
   /** The run binding is held (the crawl instead of the breaststroke). */
   running: boolean;
   wetness: Wetness;
-  /** Counts the times the player went into the water, with the size of the last splash. */
+  /** Counts the splashes the player threw (going in, jumps, strokes), with the size of the last. */
   splashes: number;
   splash: number;
+  /** What threw the last splash. */
+  splashKind: SplashKind;
   /** Where the last splash was, on the surface. */
   splashX: number;
   splashZ: number;
@@ -259,13 +321,24 @@ export const playerWater: PlayerWater = {
   level: Number.NaN,
   immersion: 0,
   climbSeconds: -1,
+  drop: 0,
   running: false,
   wetness: DRY,
   splashes: 0,
   splash: 0,
+  splashKind: 'entry',
   splashX: 0,
   splashZ: 0,
 };
+
+/** Throws a splash of `strength` (0 to 1) at a point on the surface: the effects and sounds read it. */
+export function noteSplash(kind: SplashKind, strength: number, x: number, z: number): void {
+  playerWater.splashes += 1;
+  playerWater.splash = Math.min(1, Math.max(0, strength));
+  playerWater.splashKind = kind;
+  playerWater.splashX = x;
+  playerWater.splashZ = z;
+}
 
 /** True while the player swims or climbs out: no vehicle, no inventory actions, no casting. */
 export function isSwimming(): boolean {

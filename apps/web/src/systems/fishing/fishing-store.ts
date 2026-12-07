@@ -51,8 +51,13 @@ export interface FishingOverlay {
   readonly ripples: readonly number[];
   /** The cells a scan around the aimed cell would read, while the detector is pointed at. */
   readonly scanWindow: readonly number[];
-  /** The cable level: cells of zones it does not reach are tinted. */
+  /** The cable level: cells it does not reach from the anchor are tinted. */
   readonly cableLevel: number;
+  /**
+   * The shore cell the angler casts from: the one nearest where it stands (ADR 0016). The rig
+   * sets it; undefined until it does.
+   */
+  readonly anchorCell: number | undefined;
   /** True while some casts could not be read yet: every note may be out of date. */
   readonly behind: boolean;
   /** False while the treasure map notes could not be confirmed: they are hidden. */
@@ -64,6 +69,7 @@ const EMPTY_OVERLAY: FishingOverlay = {
   ripples: [],
   scanWindow: [],
   cableLevel: 1,
+  anchorCell: undefined,
   behind: false,
   treasureConsistent: true,
 };
@@ -115,6 +121,11 @@ interface FishingState {
   readonly toolBusy: boolean;
   /** The last tug on a taut line, in milliseconds: the pull rhythm, visual only. */
   readonly tugAt: number;
+  /**
+   * The last time the aim was pushed past the cable's reach and held at its edge (ADR 0016), with
+   * the cable level that reaches further from here (undefined: past the grid).
+   */
+  readonly reachPush: { readonly needed: number | undefined; readonly at: number } | undefined;
 
   readonly enter: (lakeId: LakeId, now: number, stance?: FishingStance) => void;
   readonly leave: () => void;
@@ -132,6 +143,10 @@ interface FishingState {
   readonly setOverlay: (overlay: FishingOverlay) => void;
   readonly setToolBusy: (busy: boolean) => void;
   readonly tug: (at: number) => void;
+  /** The rig names the shore cell the angler casts from. */
+  readonly setAnchorCell: (anchorCell: number | undefined) => void;
+  /** The rig held the aim at the edge of the reach. */
+  readonly pushReach: (needed: number | undefined, at: number) => void;
 }
 
 const INITIAL = {
@@ -151,6 +166,7 @@ const INITIAL = {
   overlay: EMPTY_OVERLAY,
   toolBusy: false,
   tugAt: -Infinity,
+  reachPush: undefined,
 } as const;
 
 export const useFishingStore = create<FishingState>()((set, get) => ({
@@ -164,6 +180,7 @@ export const useFishingStore = create<FishingState>()((set, get) => ({
       aimedCell: undefined,
       refused: undefined,
       notice: undefined,
+      reachPush: undefined,
     });
   },
   leave() {
@@ -226,6 +243,16 @@ export const useFishingStore = create<FishingState>()((set, get) => ({
   },
   tug(tugAt) {
     set({ tugAt });
+  },
+  setAnchorCell(anchorCell) {
+    const { overlay } = get();
+    if (overlay.anchorCell !== anchorCell) set({ overlay: { ...overlay, anchorCell } });
+  },
+  pushReach(needed, at) {
+    const before = get().reachPush;
+    // A push held over many frames: refresh the time a few times a second, not every frame.
+    if (before !== undefined && before.needed === needed && at - before.at < 250) return;
+    set({ reachPush: { needed, at } });
   },
 }));
 

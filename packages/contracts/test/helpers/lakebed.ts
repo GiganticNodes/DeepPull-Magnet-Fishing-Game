@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 
 import {
   decodeCastResult,
+  CELL_COUNT,
   getLakeZoneTable,
   lakeZoneTables,
+  shoreCellFacing,
   type CastResult,
   type LakeId,
   type ZoneId,
@@ -21,6 +23,15 @@ export const POND_SHORE_CODE = {
   sewingMachine: 31, // 30 kg: Immovable for a 2 kg magnet
   oldGrenade: 58, // 0.6 kg hazard, penalty 15
 } as const;
+
+/**
+ * The shore cell nearest a cell: where a player casting at it stands (ADR 0016). A shore cell is
+ * its own anchor.
+ */
+export function anchorOf(cell: number): number {
+  // Cells off the grid have no shore cell facing them: name the corner, the cell check comes first.
+  return cell >= CELL_COUNT ? 0 : shoreCellFacing(cell);
+}
 
 /** The packed outcome word of a lakebed code, as the tables carry it. */
 export function wordOfCode(code: number): bigint {
@@ -71,7 +82,9 @@ export async function castUntil(attempt: CastAttempt, hooked: boolean): Promise<
   const { connection, game, player, sender, cell, toolClass } = attempt;
   for (let tries = 0; tries < 40; tries += 1) {
     const snapshot = await connection.networkHelpers.takeSnapshot();
-    const hash = await game.write.cast([cell, toolClass], { account: sender.account });
+    const hash = await game.write.cast([cell, toolClass, anchorOf(cell)], {
+      account: sender.account,
+    });
     const recordId = (await game.read.recordCount([player])) - 1n;
     const record = await game.read.getRecord([player, recordId]);
     const code = await connection.fhevm.cleartextDb.readUint8({ euint8: record.result });

@@ -43,6 +43,9 @@ function wordOf(code: number): bigint {
 const SHORE_CELL = cellIndex(0, 0);
 const MID_CELL = cellIndex(2, 2);
 const DEEP_CELL = cellIndex(5, 5);
+/** The shore cells a player casts from: the middle of the west bank and the corner. */
+const WEST_BANK = cellIndex(0, 5);
+const CORNER = cellIndex(0, 0);
 
 describe('usableTools', () => {
   it('gives a newcomer the hand rope', () => {
@@ -68,34 +71,40 @@ describe('usableTools', () => {
 
 describe('castBlocker', () => {
   it('lets a newcomer cast at the shore', () => {
-    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000)).toBeUndefined();
+    expect(castBlocker(NEWCOMER, SHORE_CELL, 1, 1_000, CORNER)).toBeUndefined();
   });
 
-  it('stops a cable that does not reach the zone', () => {
-    expect(castBlocker(NEWCOMER, MID_CELL, 1, 1_000)).toMatchObject({
-      kind: 'cable',
-      zone: { name: 'Mid', cableLevel: 2 },
+  it('measures the reach from the shore cell cast from, not from the nearest bank (ADR 0016)', () => {
+    // A Mid cell 3 cells out is in reach of the starting cable from the corner.
+    expect(castBlocker(NEWCOMER, MID_CELL, 1, 1_000, CORNER)).toBeUndefined();
+    // The far bank is Shore, yet out of reach from the west bank until the cable reaches it.
+    expect(castBlocker(NEWCOMER, cellIndex(11, 5), 1, 1_000, WEST_BANK)).toEqual({
+      kind: 'reach',
+      needed: 3,
     });
-    expect(castBlocker({ ...NEWCOMER, cableLevel: 2 }, DEEP_CELL, 1, 1_000)).toMatchObject({
-      kind: 'cable',
-      zone: { name: 'Deep' },
+    expect(castBlocker(NEWCOMER, DEEP_CELL, 1, 1_000, WEST_BANK)).toEqual({
+      kind: 'reach',
+      needed: 2,
     });
-    expect(castBlocker(CRANE_DRIVER, DEEP_CELL, 4, 1_000)).toBeUndefined();
+    expect(
+      castBlocker({ ...NEWCOMER, cableLevel: 2 }, DEEP_CELL, 1, 1_000, WEST_BANK),
+    ).toBeUndefined();
+    expect(castBlocker(CRANE_DRIVER, DEEP_CELL, 4, 1_000, CORNER)).toBeUndefined();
   });
 
   it('lets the same cell take the next cast once the line settled (ADR 0015)', () => {
     const angler = { ...NEWCOMER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_015)).toBeUndefined();
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_015, CORNER)).toBeUndefined();
   });
 
   it('waits for the interval of the tool after the last cast', () => {
     const angler = { ...CRANE_DRIVER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_014)).toEqual({
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_014, CORNER)).toEqual({
       kind: 'interval',
       readyAt: 1_015,
     });
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_015)).toBeUndefined();
-    expect(castBlocker(angler, SHORE_CELL, 4, 1_034)).toEqual({
+    expect(castBlocker(angler, SHORE_CELL, 1, 1_015, CORNER)).toBeUndefined();
+    expect(castBlocker(angler, SHORE_CELL, 4, 1_034, CORNER)).toEqual({
       kind: 'interval',
       readyAt: 1_035,
     });

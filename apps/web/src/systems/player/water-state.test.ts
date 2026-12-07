@@ -7,6 +7,8 @@ import {
   FLOAT_RISE_SPEED,
   MODE_HYSTERESIS,
   SHALLOW_FROM,
+  STROKE_RISE_SPEED,
+  STROKE_SURGE,
   SWIM_ENTER_DEPTH,
   SWIM_LEAVE_DEPTH,
   SWIM_WATERLINE_METERS,
@@ -17,8 +19,10 @@ import {
   isSwimming,
   nextWaterMode,
   nextWetness,
+  noteSplash,
   playerWater,
   splashStrength,
+  strokeVelocity,
   wakeInterval,
   waterClip,
   waterTopSpeed,
@@ -133,6 +137,38 @@ describe('splashes', () => {
     expect(run).toBeGreaterThan(step);
     expect(drop).toBeGreaterThan(run);
     expect(splashStrength(30, 30)).toBe(1);
+  });
+
+  it('counts every splash with its kind, size, and place', () => {
+    const before = playerWater.splashes;
+    noteSplash('jump', 2, 4, 5);
+    expect(playerWater.splashes).toBe(before + 1);
+    expect(playerWater).toMatchObject({ splash: 1, splashKind: 'jump', splashX: 4, splashZ: 5 });
+    noteSplash('entry', 0.3, 0, 0);
+    expect(playerWater.splashKind).toBe('entry');
+  });
+});
+
+describe('the stroke on Space (bug 137)', () => {
+  it('bobs the floating body up a few centimeters and lets it settle back', () => {
+    const target = floatHeight(0, 0);
+    let motion = { y: target, vy: STROKE_RISE_SPEED };
+    let peak = 0;
+    for (let index = 0; index < 120; index += 1) {
+      motion = floatStep(motion, target, 1 / 60);
+      peak = Math.max(peak, motion.y - target);
+    }
+    expect(peak).toBeGreaterThan(0.06);
+    expect(peak).toBeLessThan(0.12);
+    expect(Math.abs(motion.y - target)).toBeLessThan(0.005);
+  });
+
+  it('glides on along the heading, never past the crawl', () => {
+    const still = strokeVelocity({ x: 0, z: 0 }, 0);
+    expect(still.x).toBeCloseTo(0, 9);
+    expect(still.z).toBeCloseTo(STROKE_SURGE, 9);
+    const fast = strokeVelocity({ x: 0, z: WATER_SPEEDS.swim[1] }, 0);
+    expect(Math.hypot(fast.x, fast.z)).toBeCloseTo(WATER_SPEEDS.swim[1], 9);
   });
 });
 

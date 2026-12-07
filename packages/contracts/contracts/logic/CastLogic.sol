@@ -5,6 +5,7 @@ import {FHE, ebool, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib
 import {Catalog} from "../generated/Catalog.sol";
 import {LakeTables} from "../generated/LakeTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
+import {CastReach} from "../libraries/CastReach.sol";
 import {DayCounters} from "../libraries/DayCounters.sol";
 import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
@@ -59,9 +60,16 @@ library CastLogic {
     /// @param wallet The player.
     /// @param cellIndex Target cell, `y * 12 + x`.
     /// @param toolClass Tool to use, 1 to 4.
-    function cast(GameTypes.State storage s, address wallet, uint16 cellIndex, uint8 toolClass) external {
+    /// @param anchorCell The shore cell the player casts from (ADR 0016).
+    function cast(
+        GameTypes.State storage s,
+        address wallet,
+        uint16 cellIndex,
+        uint8 toolClass,
+        uint16 anchorCell
+    ) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
-        Context memory c = _checkPublicRules(player, wallet, cellIndex, toolClass);
+        Context memory c = _checkPublicRules(player, wallet, cellIndex, toolClass, anchorCell);
         GameTypes.Cell storage cell = _cellOf(s, c);
         // The cast counters are about to change: keep what they were at the start of the day.
         DayCounters.touch(s, wallet);
@@ -79,7 +87,8 @@ library CastLogic {
         GameTypes.PlayerPublic storage player,
         address wallet,
         uint16 cellIndex,
-        uint8 toolClass
+        uint8 toolClass,
+        uint16 anchorCell
     ) private view returns (Context memory c) {
         c.wallet = wallet;
         c.lakeId = player.location;
@@ -98,8 +107,9 @@ library CastLogic {
         }
 
         if (cellIndex >= Catalog.CELL_COUNT) revert IDeepPullGame.UnknownCell(cellIndex);
+        // The cable reaches from where the player stands; the zone only picks the odds.
+        CastReach.check(player.cableLevel, anchorCell, cellIndex);
         c.zone = Catalog.zoneOfCell(cellIndex);
-        if (player.cableLevel < Catalog.cableLevelForZone(c.zone)) revert IDeepPullGame.CableTooShort(c.zone);
 
         if (player.lastCastAt != 0) {
             uint64 readyAt = player.lastCastAt + Catalog.minCastIntervalSeconds(toolClass);

@@ -102,8 +102,8 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     }
 
     /// @inheritdoc IDeepPullGame
-    function cast(uint16 cellIndex, uint8 toolClass) external whenRunning {
-        CastLogic.cast(_s, _player(), cellIndex, toolClass);
+    function cast(uint16 cellIndex, uint8 toolClass, uint16 anchorCell) external whenRunning {
+        CastLogic.cast(_s, _player(), cellIndex, toolClass, anchorCell);
     }
 
     /// @inheritdoc IDeepPullGame
@@ -146,8 +146,8 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     }
 
     /// @inheritdoc IDeepPullGame
-    function useTreasureMap(uint16 cellIndex) external whenRunning {
-        LakebedLogic.useTreasureMap(_s, _player(), cellIndex);
+    function useTreasureMap(uint16 cellIndex, uint16 anchorCell) external whenRunning {
+        LakebedLogic.useTreasureMap(_s, _player(), cellIndex, anchorCell);
     }
 
     /// @inheritdoc IDeepPullGame

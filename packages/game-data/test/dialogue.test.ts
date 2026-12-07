@@ -126,10 +126,13 @@ describe('tutorial script', () => {
     expect(tutorialCue('museum').speaker).toBe('curator');
   });
 
-  it('explains the grid, the zones, and the three strain levels, and no murky cells', () => {
+  it('explains the grid, the reach from the bank, and the three strain levels, and no murky cells', () => {
     const firstCasts = tutorialCue('firstCasts').lines.join(' ');
     expect(firstCasts).toMatch(/grid/);
-    expect(firstCasts).toMatch(/Shore/);
+    // The cable reaches from where the player stands (ADR 0016), not by zone.
+    expect(firstCasts).toMatch(/where you stand/);
+    expect(firstCasts).toMatch(/Walk the bank/);
+    expect(firstCasts).not.toMatch(/need a longer cable/);
     expect(firstCasts).not.toMatch(/murky|minutes/);
     expect(DIALOGUE.angler.tips.find((tip) => tip.id === 'drift')?.text).toMatch(/same spot/i);
     expect(tutorialCue('strain').lines.join(' ')).toMatch(/Almost, Heavy, Immovable/);

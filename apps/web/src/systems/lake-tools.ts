@@ -1,8 +1,7 @@
 import {
   DETECTOR_LEVELS,
-  ZONES,
-  cellZone,
   isLevel,
+  withinCableReach,
   type DetectorLevel,
   type Lake,
 } from '@deeppull/game-data';
@@ -58,8 +57,9 @@ export type MapUse =
   | { readonly kind: 'ready'; readonly maps: bigint };
 
 /**
- * Whether a treasure map can be used at a cell: on a private lake, on a cell the cable reaches,
- * with at least one map in the decrypted counter. Without a map the contract would spend
+ * Whether a treasure map can be used at a cell: on a private lake, on a cell the cable reaches
+ * from the shore cell the player stands at (`anchor`, ADR 0016), with at least one map in the
+ * decrypted counter. Without a map the contract would spend
  * nothing, but the call would cost gas for nothing, so the interface does not offer it.
  */
 export function mapUse(
@@ -67,10 +67,12 @@ export function mapUse(
   mapCount: bigint | undefined,
   cell: number | undefined,
   cableLevel: number,
+  anchor: number | undefined,
 ): MapUse {
   if (mapCount === undefined || mapCount === 0n) return { kind: 'none' };
   if (lake.shared) return { kind: 'sharedLake' };
   if (cell === undefined) return { kind: 'pickCell' };
-  if (cableLevel < ZONES[cellZone(cell)].cableLevel) return { kind: 'outOfReach' };
+  const cable = isLevel(cableLevel) ? cableLevel : 1;
+  if (anchor === undefined || !withinCableReach(anchor, cell, cable)) return { kind: 'outOfReach' };
   return { kind: 'ready', maps: mapCount };
 }

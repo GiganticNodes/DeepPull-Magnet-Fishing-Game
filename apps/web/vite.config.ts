@@ -18,6 +18,7 @@ import {
   devCacheControl,
   isDependencyCachePath,
 } from './src/lib/dev-http-cache.ts';
+import { isWorkspaceBuildFile } from './src/lib/workspace-build-reload.ts';
 import { devOnlyMarkersIn } from './src/systems/dev-debug/production-guard.ts';
 import hosting from './vercel.json' with { type: 'json' };
 
@@ -184,6 +185,25 @@ function devHttpCache(): Plugin {
 }
 
 /**
+ * Reloads the page when the build of a workspace package changes (`pnpm dev:local` rebuilds
+ * `@deeppull/fhe-client` with the new season address after every deploy), instead of a hot update
+ * that would keep the season of the old build in React state (`src/lib/workspace-build-reload.ts`).
+ * Only files the page has loaded count.
+ */
+function reloadOnWorkspaceBuild(repositoryRoot: string): Plugin {
+  return {
+    name: 'deeppull:reload-on-workspace-build',
+    apply: 'serve',
+    hotUpdate({ file, modules }) {
+      if (this.environment.name !== 'client') return undefined;
+      if (modules.length === 0 || !isWorkspaceBuildFile(file, repositoryRoot)) return undefined;
+      this.environment.hot.send({ type: 'full-reload', path: '*' });
+      return [];
+    },
+  };
+}
+
+/**
  * Fails a production build that still holds the development debug API (`window.__deepPullDebug`,
  * `src/systems/dev-debug/production-guard.ts`): it must stay in development builds only.
  */
@@ -259,6 +279,7 @@ export default defineConfig({
     hostingHeaders(),
     basisTranscoder(),
     devHttpCache(),
+    reloadOnWorkspaceBuild(ENV_DIRECTORY),
     noDevDebug(),
     clientEnvGuard(ENV_DIRECTORY),
   ],

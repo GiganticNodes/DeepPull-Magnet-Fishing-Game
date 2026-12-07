@@ -5,6 +5,7 @@ import { isJudgeConnector } from '../../app/judge-connector.ts';
 import { browserTestAccount } from '../../app/local-test-account.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { SeasonPicker } from './SeasonPicker.tsx';
+import { SeasonProblem } from './SeasonProblem.tsx';
 import { SecretLakebed } from './SecretLakebed.tsx';
 
 /** The name a player reads for a wallet connector. */
@@ -36,6 +37,7 @@ export function ConnectScreen() {
       : [primary, ...connectors.filter((connector) => connector !== primary)];
   return (
     <div className="dp-landing">
+      <SeasonProblem />
       <p className="dp-landing__pitch">
         Magnet fishing on a lakebed nobody can see, not even the game.
       </p>

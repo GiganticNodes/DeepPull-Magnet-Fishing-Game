@@ -2,8 +2,6 @@ import {
   CAST_CYCLE_TARGET_SECONDS,
   CELL_COUNT,
   ROLL_SLOTS,
-  ZONE_IDS,
-  ZONES,
   cellZone,
   containerExpectedCoins,
   entryWordValue,
@@ -11,6 +9,7 @@ import {
   getLakeZoneTable,
   itemSellPrice,
   lakebedEntryByCode,
+  reachableZones as zonesInReach,
   type CableLevel,
   type LakeId,
   type LakebedEntry,
@@ -123,9 +122,13 @@ export const ZONE_CELLS: PerZone<readonly number[]> = [
   cellsOfZone(2),
 ];
 
-/** Zones the cable reaches, from the shore outward. */
+/**
+ * Zones the cable reaches from some shore cell, from the shore outward. The reach is measured
+ * from where the player stands (ADR 0016), and the simulated player walks the bank to the best
+ * zone it reaches, so a zone counts once any of its cells is in reach of any shore cell.
+ */
 export function reachableZones(cableLevel: CableLevel): readonly ZoneId[] {
-  return ZONE_IDS.filter((zone) => ZONES[zone].cableLevel <= cableLevel);
+  return zonesInReach(cableLevel);
 }
 
 /** The reachable zones, the one with the highest expected coins per cast first. */

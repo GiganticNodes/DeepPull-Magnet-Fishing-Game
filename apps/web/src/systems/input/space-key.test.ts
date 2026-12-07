@@ -2,15 +2,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_BINDINGS } from '../../state/settings-store.ts';
 import { handleKeyDown, handleKeyUp, onHeldPress, releaseAll, setHeldFrom } from './input.ts';
-import { spaceAction, type SpaceContext } from './space-key.ts';
+import { spaceAction, strokeWater, type SpaceContext } from './space-key.ts';
 
 const ON_FOOT: SpaceContext = {
   driving: false,
   fishing: false,
-  atSpot: false,
   onFoot: true,
   busy: false,
-  inWater: false,
+  water: 'dry',
+  climbing: false,
   canClimb: false,
 };
 
@@ -29,13 +29,20 @@ describe('what Space does', () => {
     expect(DEFAULT_BINDINGS.throw).toEqual(['Space']);
   });
 
-  it('fishes first: while fishing, and at a fishing spot', () => {
+  it('fishes only while fishing, before everything else', () => {
     expect(spaceAction({ ...ON_FOOT, fishing: true })).toBe('fishing');
-    expect(spaceAction({ ...ON_FOOT, atSpot: true })).toBe('fishing');
-    // Fishing wins over everything else that could hold at the same time.
     expect(spaceAction({ ...ON_FOOT, fishing: true, driving: true, canClimb: true })).toBe(
       'fishing',
     );
+  });
+
+  it('jumps on the shore and wading, never taken by the fish prompt (bug 137)', () => {
+    // On the bank next to the water, ankle deep, and wading up to the hips: the feet on the bed.
+    for (const water of ['dry', 'shallow', 'wade'] as const) {
+      expect(spaceAction({ ...ON_FOOT, water })).toBe('jump');
+    }
+    // The fish prompt is no input of Space: only fishing itself is.
+    expect(spaceAction(ON_FOOT)).toBe('jump');
   });
 
   it('brakes at the wheel, before any climb or jump', () => {
@@ -45,17 +52,23 @@ describe('what Space does', () => {
     expect(spaceAction({ ...ON_FOOT, onFoot: false, driving: true, busy: true })).toBe('none');
   });
 
-  it('climbs out of the water at a ledge in reach, and never jumps in deep water', () => {
-    expect(spaceAction({ ...ON_FOOT, inWater: true, canClimb: true })).toBe('climb');
-    expect(spaceAction({ ...ON_FOOT, inWater: true })).toBe('none');
-    // A spot's prompt never shows in the water; if it did, the climb still comes first.
-    expect(spaceAction({ ...ON_FOOT, inWater: true, atSpot: true, canClimb: true })).toBe('climb');
+  it('climbs out of the water at a ledge in reach, in any water', () => {
+    for (const water of ['wade', 'deep', 'swim'] as const) {
+      expect(spaceAction({ ...ON_FOOT, water, canClimb: true })).toBe('climb');
+    }
   });
 
-  it('jumps on foot otherwise, and does nothing behind a panel, at a counter, or off foot', () => {
-    expect(spaceAction(ON_FOOT)).toBe('jump');
+  it('strokes chest deep and swimming without a ledge, never nothing', () => {
+    expect(spaceAction({ ...ON_FOOT, water: 'deep' })).toBe('stroke');
+    expect(spaceAction({ ...ON_FOOT, water: 'swim' })).toBe('stroke');
+    expect(strokeWater('swim')).toBe(true);
+    expect(strokeWater('wade')).toBe(false);
+  });
+
+  it('does nothing behind a panel, at a counter, off foot, or while climbing out', () => {
     expect(spaceAction({ ...ON_FOOT, busy: true })).toBe('none');
     expect(spaceAction({ ...ON_FOOT, onFoot: false })).toBe('none');
+    expect(spaceAction({ ...ON_FOOT, water: 'swim', climbing: true, canClimb: true })).toBe('none');
   });
 });
 

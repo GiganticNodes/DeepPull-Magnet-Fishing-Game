@@ -452,7 +452,16 @@ export function stepVehicle(context: VehicleStep): void {
     if (phase.kind === 'waiting' && machine.phase?.kind !== 'waiting') {
       machine.saved = levelPose(chassis);
     }
-    const placement = placementFor(machine.phase, phase, context.chainNow, spec, TOW_TRUCK);
+    // An arrival the player drove into by hand keeps the vehicle where it is (bug 140).
+    const handDriven = world.mode === 'driving' && machine.bodyMode === 'drive';
+    const placement = placementFor(
+      machine.phase,
+      phase,
+      context.chainNow,
+      spec,
+      TOW_TRUCK,
+      handDriven,
+    );
     if (placement.kind === 'place') teleport(context, placement.pose);
     if (placement.kind === 'restore' && phase.kind === 'parked') {
       teleport(context, machine.saved ?? onGround(parkingPose(phase.location)));
@@ -478,6 +487,8 @@ export function stepVehicle(context: VehicleStep): void {
   if (mode !== machine.bodyMode) {
     switchBody(context, machine.bodyMode, mode);
     machine.bodyMode = mode;
+    // An arrival keeps a driver at the wheel (`syncWorld`); "Drive for me" and a tow do not.
+    world.setHandDriving(mode === 'drive');
   }
 
   let speed = 0;

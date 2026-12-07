@@ -276,7 +276,7 @@ export const TUTORIAL_SCRIPT: readonly TutorialCue[] = [
     speaker: 'angler',
     lines: [
       'Pick a cell on the grid and cast.',
-      `${SHORE.name} is close. ${MID.name} and ${DEEP.name} need a longer cable.`,
+      'The cable reaches a few cells from where you stand. Walk the bank.',
     ],
   },
   {

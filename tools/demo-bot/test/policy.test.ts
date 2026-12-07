@@ -1,4 +1,4 @@
-import { ZONE_CELLS, castOutcome } from '@deeppull/economy-sim';
+import { ZONE_CELLS, castOutcome, reachableZones } from '@deeppull/economy-sim';
 import {
   CAST_RESULT,
   HOOKED_RESULT_FLAG,
@@ -19,6 +19,24 @@ import { Knowledge } from '../src/knowledge.ts';
 import { BOT_ASSUMPTIONS, bestTool, chooseTrip, decide, pickCell } from '../src/policy.ts';
 import { TARGET_PLANS } from '../src/targets.ts';
 import { NOW, player, secret, situation } from './fixtures.ts';
+
+/**
+ * The zone with the most expected coins among those the cable reaches from some shore cell
+ * (ADR 0016): cable level 1 reaches Shore and Mid, level 2 every zone.
+ */
+function bestZone(lakeId: 1 | 2 | 3 | 4, capacityGrams: number, cableLevel: 1 | 2 | 3) {
+  const zones = reachableZones(cableLevel);
+  return zones.reduce((best, zone) =>
+    castOutcome(lakeId, zone, capacityGrams).coins > castOutcome(lakeId, best, capacityGrams).coins
+      ? zone
+      : best,
+  );
+}
+
+/** Every cell the cable reaches at a level, zone by zone. */
+function reachableCells(cableLevel: 1 | 2 | 3): number[] {
+  return reachableZones(cableLevel).flatMap((zone) => [...ZONE_CELLS[zone]]);
+}
 
 /** A player at a lake who has arrived. */
 function atLake(lakeId: 1 | 2 | 3 | 4, overrides: Parameters<typeof player>[0] = {}) {
@@ -273,7 +291,8 @@ describe('decide: at a lake', () => {
     const decision = decide(situation({ player: atLake(1), plan: TARGET_PLANS.rope }));
     expect(decision).toMatchObject({ kind: 'cast', toolClass: 1 });
     if (decision.kind !== 'cast') return;
-    expect(cellZone(decision.cell)).toBe(0);
+    expect(reachableZones(1)).toEqual([0, 1]);
+    expect(cellZone(decision.cell)).toBe(bestZone(1, magnetCapacityGrams(1, 1), 1));
 
     const midReach = decide(
       situation({
@@ -282,12 +301,7 @@ describe('decide: at a lake', () => {
       }),
     );
     if (midReach.kind !== 'cast') throw new Error('Expected a cast.');
-    const best =
-      castOutcome(1, 1, magnetCapacityGrams(1, 3)).coins >
-      castOutcome(1, 0, magnetCapacityGrams(1, 3)).coins
-        ? 1
-        : 0;
-    expect(cellZone(midReach.cell)).toBe(best);
+    expect(cellZone(midReach.cell)).toBe(bestZone(1, magnetCapacityGrams(1, 3), 2));
   });
 
   it('casts the winch of the vehicle it drives, and never a winch from the starter car', () => {
@@ -326,7 +340,7 @@ describe('decide: at a lake', () => {
 
   it('drives home when every reachable cell holds something known to be too heavy', () => {
     const knowledge = new Knowledge();
-    for (const cell of ZONE_CELLS[0]) {
+    for (const cell of reachableCells(1)) {
       knowledge.learnCast({
         lakeId: 1,
         cell,
@@ -368,7 +382,8 @@ describe('pickCell', () => {
     for (const salt of [0, 1, 5, 99]) {
       const pick = pickCell(1, capacity, 1, new Knowledge().lake(1), salt);
       if (pick.kind !== 'cell') throw new Error('Expected a cell.');
-      expect(cellZone(pick.cell)).toBe(0);
+      expect(reachableZones(1)).toContain(cellZone(pick.cell));
+      expect(cellZone(pick.cell)).toBe(bestZone(1, capacity, 1));
     }
   });
 
@@ -381,7 +396,7 @@ describe('pickCell', () => {
 
   it('skips cells known to hold something too heavy, never a cell just cast', () => {
     const knowledge = new Knowledge();
-    const [heavy, next] = ZONE_CELLS[0];
+    const [heavy, next] = ZONE_CELLS[bestZone(1, capacity, 1)];
     if (heavy === undefined || next === undefined) throw new Error('No cells.');
     knowledge.learnCast({
       lakeId: 1,
@@ -433,7 +448,7 @@ describe('pickCell', () => {
 
   it('picks nothing once every reachable cell is known to be too heavy', () => {
     const knowledge = new Knowledge();
-    for (const cell of ZONE_CELLS[0]) {
+    for (const cell of reachableCells(1)) {
       knowledge.learnCast({
         lakeId: 1,
         cell,

@@ -45,9 +45,13 @@ const REVERT_WORDING: Readonly<Record<string, Wording>> = {
   ToolNeedsItsVehicle: { message: 'This magnet works from its own vehicle only.' },
   ToolNotAllowed: { message: 'This magnet cannot be used at this lake.' },
   UnknownCell: { message: 'There is no such spot on the lake.' },
-  CableTooShort: {
-    message: 'Your cable does not reach this part of the lake.',
-    hint: 'Buy a longer cable at the workshop.',
+  OutOfReach: {
+    message: 'Your cable does not reach that far from where you stand.',
+    hint: 'Walk along the bank, or buy a longer cable at the workshop.',
+  },
+  NotAShoreCell: {
+    message: 'You can only cast from the bank.',
+    hint: 'Stand at the water and try again.',
   },
   CastTooSoon: { message: 'The line is still coming in.', hint: 'Cast again in a moment.' },
   NotInTown: { message: 'You have to be in Town for this.' },

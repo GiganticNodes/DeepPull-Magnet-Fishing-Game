@@ -41,6 +41,8 @@ export function FishingTools({ lakeId, now }: { readonly lakeId: LakeId; readonl
   const scanTx = useTransactionMachine();
   const mapTx = useTransactionMachine();
   const cell = useFishingStore((state) => state.aimedCell);
+  // The shore cell the player stands at: a map's cell must be in the cable's reach of it.
+  const anchorCell = useFishingStore((state) => state.overlay.anchorCell);
   const [scanned, setScanned] = useState<readonly number[]>();
   const [confirmingMap, setConfirmingMap] = useState<number>();
   const [mapUsedAt, setMapUsedAt] = useState<number>();
@@ -50,7 +52,7 @@ export function FishingTools({ lakeId, now }: { readonly lakeId: LakeId; readonl
     charges.data?.charges ?? 0,
     charges.data?.nextChargeAt ?? 0,
   );
-  const map = mapUse(lakeById(lakeId), book.mapCount, cell, profile.cableLevel);
+  const map = mapUse(lakeById(lakeId), book.mapCount, cell, profile.cableLevel, anchorCell);
   const busy = isBusy(scanTx.state) || isBusy(mapTx.state);
 
   // The detector chirps when a charge comes back to an empty detector (charges are public).
@@ -87,9 +89,11 @@ export function FishingTools({ lakeId, now }: { readonly lakeId: LakeId; readonl
 
   const spendMap = async (target: number): Promise<void> => {
     setConfirmingMap(undefined);
+    if (anchorCell === undefined) return;
+    const anchor = anchorCell;
     const outcome = await runTransaction(mapTx.machine, {
       action: 'map',
-      submit: () => client.write(account, 'useTreasureMap', [target]),
+      submit: () => client.write(account, 'useTreasureMap', [target, anchor]),
       confirm: (hash) => client.confirm(hash),
       describeFailure,
     });

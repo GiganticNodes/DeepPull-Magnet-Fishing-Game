@@ -25,6 +25,7 @@ export type Seller = 'merchant' | 'mechanic' | 'fuelAttendant' | 'streetVendor';
 export const TIER_INDICES = [0, 1, 2, 3, 4, 5] as const satisfies readonly TierIndex[];
 export const TOOL_CLASSES = [1, 2, 3, 4] as const satisfies readonly ToolClass[];
 export const MAGNET_LEVELS = [1, 2, 3] as const satisfies readonly Level[];
+export const CABLE_LEVELS = [1, 2, 3] as const satisfies readonly CableLevel[];
 export const LAKE_IDS = [1, 2, 3, 4] as const satisfies readonly LakeId[];
 export const ZONE_IDS = [0, 1, 2] as const satisfies readonly ZoneId[];
 

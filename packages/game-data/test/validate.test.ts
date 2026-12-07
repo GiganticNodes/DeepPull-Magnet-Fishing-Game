@@ -124,6 +124,21 @@ describe('validateGameData', () => {
     expect(mentions(problems, 'fuel', 'Village Pond', 'Pickup')).toBe(true);
   });
 
+  it('rejects a cable level that does not reach further than the level below', () => {
+    const problems = validateGameData({ ...base, cableReachCells: [3, 3, 16] });
+    expect(mentions(problems, 'Cable level 2', 'not more than the level below')).toBe(true);
+  });
+
+  it('rejects a cable level that reaches nothing past its own shore cell', () => {
+    const problems = validateGameData({ ...base, cableReachCells: [0, 5, 16] });
+    expect(mentions(problems, 'Cable level 1', 'whole number')).toBe(true);
+  });
+
+  it('rejects a level 3 cable that misses part of the lake from some shore cell', () => {
+    const problems = validateGameData({ ...base, cableReachCells: [3, 5, 15] });
+    expect(mentions(problems, 'Cable level 3 must reach the whole lake')).toBe(true);
+  });
+
   it('reports every problem at once', () => {
     const [pond, , river, quarry] = base.lakeClassWeights;
     const problems = validateGameData({

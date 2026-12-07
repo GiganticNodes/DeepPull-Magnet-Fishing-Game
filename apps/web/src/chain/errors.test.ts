@@ -18,10 +18,10 @@ function revert(errorName: string, args: readonly unknown[] = []): Error {
 
 describe('describeFailure', () => {
   it('explains a contract error in words and says what to do', () => {
-    const failure = describeFailure(revert('CableTooShort', [1]));
-    expect(failure.code).toBe('CableTooShort');
-    expect(failure.message).toBe('Your cable does not reach this part of the lake.');
-    expect(failure.hint).toBe('Buy a longer cable at the workshop.');
+    const failure = describeFailure(revert('OutOfReach', [60, 64]));
+    expect(failure.code).toBe('OutOfReach');
+    expect(failure.message).toBe('Your cable does not reach that far from where you stand.');
+    expect(failure.hint).toBe('Walk along the bank, or buy a longer cable at the workshop.');
   });
 
   it('knows the contract errors of the core loop', () => {
@@ -29,7 +29,8 @@ describe('describeFailure', () => {
       'NotArrived',
       'CastTooSoon',
       'NotEnoughFuel',
-      'CableTooShort',
+      'OutOfReach',
+      'NotAShoreCell',
       'ToolNotOwned',
       'NotInTown',
       'NotAtLake',

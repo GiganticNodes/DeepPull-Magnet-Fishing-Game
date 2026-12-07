@@ -23,6 +23,13 @@ const JUMP_GRAVITY = 9.81;
 export const JUMP_HEIGHT = 0.45;
 /** The upward speed at the moment the feet leave the ground, in meters per second. */
 export const JUMP_SPEED = Math.sqrt(2 * JUMP_GRAVITY * JUMP_HEIGHT);
+/**
+ * How high the body rises in the hop of a player standing in water deeper than the hips: the
+ * legs push off the bed against the water's hold, so it is a low bob, not a jump (bug 137).
+ */
+export const HOP_HEIGHT = 0.18;
+/** The upward speed of the hop, in meters per second. */
+export const HOP_SPEED = Math.sqrt(2 * JUMP_GRAVITY * HOP_HEIGHT);
 /** The legs load before the body leaves the ground (the jump clip's crouch), in seconds. */
 export const WINDUP_SECONDS = 0.1;
 /** After walking off an edge a press still jumps this long, in seconds. */
@@ -51,6 +58,9 @@ export const RUN_ON_IMPACT = 0.5;
 
 export type JumpPhase = 'ground' | 'windup' | 'air' | 'land';
 
+/** A jump on land or wading (`jump`), or the low hop off the bed chest deep (`hop`). */
+export type JumpKind = 'jump' | 'hop';
+
 /** What the figure reads about the jump, written by the on foot rig every physics step. */
 export interface PlayerJump {
   phase: JumpPhase;
@@ -60,9 +70,23 @@ export interface PlayerJump {
   jumped: boolean;
   /** How hard the last landing was, 0 (light) to 1 (hard). */
   impact: number;
+  /** The kind of the last jump: a hop keeps the figure's wading clips. */
+  kind: JumpKind;
+  /** The last jump left the ground in water (a splash at the push-off). */
+  launchWet: boolean;
+  /** The last landing came down in water (a splash instead of a thud). */
+  landWet: boolean;
 }
 
-export const playerJump: PlayerJump = { phase: 'ground', seconds: 0, jumped: false, impact: 0 };
+export const playerJump: PlayerJump = {
+  phase: 'ground',
+  seconds: 0,
+  jumped: false,
+  impact: 0,
+  kind: 'jump',
+  launchWet: false,
+  landWet: false,
+};
 
 /** How hard a touchdown at `speed` meters per second down is, 0 (light) to 1 (hard). */
 export function landingImpact(speed: number): number {
@@ -107,6 +131,10 @@ export class Jump {
   private sincePress = Number.POSITIVE_INFINITY;
   private jumped = false;
   private impact = 0;
+  /** The kind of the jump under way or of the last one. */
+  private kindNow: JumpKind = 'jump';
+  /** The kind of the press waiting in the buffer. */
+  private pressKind: JumpKind = 'jump';
 
   /** The phase now. */
   get phase(): JumpPhase {
@@ -123,9 +151,15 @@ export class Jump {
     return this.phaseNow === 'land' ? landingPace(this.seconds, this.impact) : 1;
   }
 
-  /** A new press of the jump input. */
-  press(): void {
+  /** The kind of the jump under way, or of the last one. */
+  get kind(): JumpKind {
+    return this.kindNow;
+  }
+
+  /** A new press of the jump input: a jump, or the hop of a player standing chest deep. */
+  press(kind: JumpKind = 'jump'): void {
     this.sincePress = 0;
+    this.pressKind = kind;
   }
 
   /** Forgets everything: the player stood up somewhere, went into the water, or got in a vehicle. */
@@ -136,6 +170,8 @@ export class Jump {
     this.sincePress = Number.POSITIVE_INFINITY;
     this.jumped = false;
     this.impact = 0;
+    this.kindNow = 'jump';
+    this.pressKind = 'jump';
     this.write();
   }
 
@@ -168,6 +204,7 @@ export class Jump {
     const walkedOff = this.phaseNow === 'air' && !this.jumped && this.sinceGround <= COYOTE_SECONDS;
     if (wanted && (footed || walkedOff)) {
       this.sincePress = Number.POSITIVE_INFINITY;
+      this.kindNow = this.pressKind;
       // On the ground the legs load first; just past an edge there is no ground to push from
       // for long, so the body goes at once.
       if (this.sinceGround <= step + 1e-9 && this.phaseNow !== 'air') {
@@ -202,6 +239,7 @@ export class Jump {
       // Off an edge without a jump: the fall clip once the drop is more than a kerb.
       if (this.sinceGround >= FALL_CLIP_AFTER) {
         this.jumped = false;
+        this.kindNow = 'jump';
         this.enter('air');
       }
     }
@@ -214,7 +252,7 @@ export class Jump {
     // No second jump before the feet are on the ground again.
     this.sinceGround = Number.POSITIVE_INFINITY;
     this.write();
-    return JUMP_SPEED;
+    return this.kindNow === 'hop' ? HOP_SPEED : JUMP_SPEED;
   }
 
   private enter(phase: JumpPhase): void {
@@ -227,10 +265,11 @@ export class Jump {
     playerJump.seconds = this.seconds;
     playerJump.jumped = this.jumped;
     playerJump.impact = this.impact;
+    playerJump.kind = this.kindNow;
   }
 }
 
-/** The clip of the figure for the jump, posed at `time` seconds; undefined on the ground. */
+/** The clip of the figure for the jump, posed at `time` seconds; undefined on the ground or in a hop. */
 export interface JumpClip {
   readonly clip: Extract<PlayerClip, 'jump' | 'fall' | 'land'>;
   /** Seconds into the clip to pose it at; -1 lets it play on its own (the fall loop). */
@@ -243,7 +282,14 @@ export interface JumpClip {
  * landing from touchdown. `moving` (the figure walks or runs): a light landing runs straight on
  * in the gait instead of the landing clip, which ends standing.
  */
-export function jumpClip(jump: Readonly<PlayerJump>, moving = false): JumpClip | undefined {
+export function jumpClip(
+  jump: Readonly<Pick<PlayerJump, 'phase' | 'seconds' | 'jumped' | 'impact'>> & {
+    readonly kind?: JumpKind;
+  },
+  moving = false,
+): JumpClip | undefined {
+  // The hop chest deep is the body bobbing in the water: the wading clips go on.
+  if (jump.kind === 'hop') return undefined;
   switch (jump.phase) {
     case 'ground':
       return undefined;

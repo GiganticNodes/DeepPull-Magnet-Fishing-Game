@@ -3,6 +3,7 @@ import {
   isLakeId,
   isToolClass,
   lakeById,
+  shoreCellFacing,
   travelSeconds,
   vehicleByClass,
   type LakeId,
@@ -330,7 +331,12 @@ export class WalletBot {
       }
       case 'useMap': {
         const lakeId = this.lakeOf(player);
-        const receipt = await this.game.send('useTreasureMap', [action.cell]);
+        // The bot stands at the shore cell facing the cell, which every cable reaches the
+        // policy picks from (ADR 0016).
+        const receipt = await this.game.send('useTreasureMap', [
+          action.cell,
+          shoreCellFacing(action.cell),
+        ]);
         this.knowledge.mapPlaced(lakeId, action.cell);
         this.log.info(
           `used a treasure map on cell ${action.cell} of ${lakeById(lakeId).name}, tx ${receipt.transactionHash}`,
@@ -366,7 +372,9 @@ export class WalletBot {
   private async cast(cell: number, toolClass: PlayerFacts['vehicleClass'], player: PlayerFacts) {
     const lakeId = this.lakeOf(player);
     const lake = lakeById(lakeId);
-    const receipt = await this.game.send('cast', [cell, toolClass]);
+    // The bot walks the bank to the shore cell facing the cell: its distance is the cell's ring,
+    // and the policy picks only zones the cable reaches from there (ADR 0016).
+    const receipt = await this.game.send('cast', [cell, toolClass, shoreCellFacing(cell)]);
     const recordId = castRecordId(receipt);
     const record = await this.readRecord(recordId);
     // The result, the outcome word, and the new balance and hold are decrypted in one request.

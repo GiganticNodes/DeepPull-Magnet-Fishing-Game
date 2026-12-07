@@ -31,12 +31,14 @@ import { CONTAINER_THRESHOLD_BITS, containerTables } from '../tables/container-t
 import { lakeZoneTables, type LakeZoneTable } from '../tables/lake-tables.ts';
 import { TIERS } from '../tiers.ts';
 import {
+  CABLE_REACH_CELLS,
   MAGNET_CAPACITY_GRAMS,
   MIN_CAST_INTERVAL_SECONDS,
   STRAIN_ALMOST_FACTOR,
   STRAIN_HEAVY_FACTOR,
 } from '../tools.ts';
 import {
+  CABLE_LEVELS,
   LAKE_IDS,
   MAGNET_LEVELS,
   TOOL_CLASSES,
@@ -55,6 +57,7 @@ import {
   TOW_TIME_FACTOR,
   TRAVEL_SECONDS_PER_KM,
   ZONES,
+  cableReachSquared,
   toolMask,
 } from '../world.ts';
 import type { GeneratedFile } from './emit-json.ts';
@@ -426,22 +429,27 @@ ${keyedLookup(
 )}
 
 ${keyedLookup(
-  'cableLevelForZone',
-  'Cable level that reaches a zone.',
-  'zone',
-  'uint8',
-  ZONES.map((zone) => [zone.id, zone.cableLevel]),
+  'cableReachSquared',
+  'Squared cable reach in cells, from the shore cell a cast is anchored to.',
+  'level',
+  'uint16',
+  CABLE_LEVELS.map((level) => [level, cableReachSquared(level, CABLE_REACH_CELLS)]),
 )}
 
-    /// @notice Zone of a lake cell: 0 Shore, 1 Mid, 2 Deep. Rings are counted from the shoreline.
-    function zoneOfCell(uint16 cellIndex) internal pure returns (uint8) {
+    /// @notice Ring of a lake cell: its distance from the nearest grid edge, 0 along the bank.
+    function ringOfCell(uint16 cellIndex) internal pure returns (uint16 ring) {
         if (cellIndex >= CELL_COUNT) revert UnknownCatalogEntry();
         uint16 x = cellIndex % GRID_SIZE;
         uint16 y = cellIndex / GRID_SIZE;
-        uint16 ring = x;
+        ring = x;
         if (y < ring) ring = y;
         if (GRID_SIZE - 1 - x < ring) ring = GRID_SIZE - 1 - x;
         if (GRID_SIZE - 1 - y < ring) ring = GRID_SIZE - 1 - y;
+    }
+
+    /// @notice Zone of a lake cell: 0 Shore, 1 Mid, 2 Deep. Zones are depth bands for the odds.
+    function zoneOfCell(uint16 cellIndex) internal pure returns (uint8) {
+        uint16 ring = ringOfCell(cellIndex);
 ${zoneBranches}
         return ${lastZone.id};
     }

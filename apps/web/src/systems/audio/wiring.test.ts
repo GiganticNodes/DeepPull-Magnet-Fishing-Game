@@ -344,6 +344,20 @@ describe('body sounds', () => {
     expect(body.step({ ...STILL, splashes: 1, climbSeconds: 0 }).once).toEqual(['water-climb-out']);
   });
 
+  it('sounds a Space stroke at once, and leaves a jump splash to the feet (bug 137)', () => {
+    const body = new BodySounds();
+    body.step(STILL);
+    expect(body.step({ ...STILL, splashes: 1, splashKind: 'stroke', water: 'swim' }).once).toEqual([
+      'swim-stroke',
+    ]);
+    expect(body.step({ ...STILL, splashes: 2, splashKind: 'jump', water: 'wade' }).once).toEqual(
+      [],
+    );
+    expect(body.step({ ...STILL, splashes: 3, splashKind: 'entry', water: 'wade' }).once).toEqual([
+      'water-entry',
+    ]);
+  });
+
   it('splash into deep water and hear the rain on the roof while driving', () => {
     const body = new BodySounds();
     const drive = { ...STILL, onFoot: false, driving: true, vehicleSpeed: 12 };

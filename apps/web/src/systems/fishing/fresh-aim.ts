@@ -1,4 +1,4 @@
-import { GRID_SIZE, ZONES, cellRing, cellZone } from '@deeppull/game-data';
+import { GRID_SIZE, cellRing } from '@deeppull/game-data';
 
 import {
   aimAt,
@@ -10,6 +10,7 @@ import {
   type AimLimits,
   type AimSite,
 } from './aim.ts';
+import { cellInReach } from './cast-reach.ts';
 
 /**
  * Fresh water for the marker (bug 51). While the player has not aimed by hand, the marker rests on
@@ -22,12 +23,14 @@ import {
 /** The public facts that say whether a cell can take a throw. */
 export interface WaterFacts {
   readonly cableLevel: number;
+  /** The shore cell the angler casts from (ADR 0016). */
+  readonly anchorCell: number;
 }
 
-/** True when a throw at `cell` stays on the grid and the cable reaches its zone. */
+/** True when a throw at `cell` stays on the grid and the cable reaches it from the anchor. */
 export function cellOpen(cell: number, facts: WaterFacts): boolean {
   if (!Number.isInteger(cell) || cell < 0 || cell >= GRID_SIZE * GRID_SIZE) return false;
-  return ZONES[cellZone(cell)].cableLevel <= facts.cableLevel;
+  return cellInReach(facts.anchorCell, cell, facts.cableLevel);
 }
 
 /**

@@ -170,11 +170,15 @@ function departurePlacement(departure: Departure): GroundPose {
  * - from `waiting` into the trip it asked for: stay, the trip starts where the vehicle waits;
  * - into a trip nobody saw start (a reload, another tab): the place the chain time says;
  * - from `waiting` back to `parked` at the same place: the `travel` failed, back where it was;
+ * - from a trip into `parked` at its destination with the player driving by hand: stay, the
+ *   vehicle rolls on where it is (bug 140: put on the landing at rest, a fast arrival stopped
+ *   dead there, as if it hit an invisible wall);
  * - into `parked` otherwise: the parking place of the location (an arrival, a first look).
  *
  * @param previous The phase before, or undefined at the first look.
  * @param shape The vehicle, for its wheelbase on a slope and the tow gap.
  * @param truck The tow truck.
+ * @param handDriven True when the player drives the vehicle by hand and stays at the wheel.
  */
 export function placementFor(
   previous: DrivePhase | undefined,
@@ -182,6 +186,7 @@ export function placementFor(
   chainNow: number,
   shape: VehicleShape,
   truck: VehicleShape,
+  handDriven = false,
 ): Placement {
   if (previous !== undefined && phaseKey(previous) === phaseKey(next)) return { kind: 'keep' };
   switch (next.kind) {
@@ -190,6 +195,9 @@ export function placementFor(
     case 'parked':
       if (previous?.kind === 'waiting' && previous.departure.from === next.location) {
         return { kind: 'restore' };
+      }
+      if (handDriven && previous?.kind === 'driving' && previous.trip.to === next.location) {
+        return { kind: 'keep' };
       }
       return { kind: 'place', pose: onGround(parkingPose(next.location)) };
     case 'driving':

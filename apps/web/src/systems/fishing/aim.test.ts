@@ -8,8 +8,10 @@ import {
   LAKE_FRAME,
   LAKE_IDS,
   ZONES,
+  cableLevelToReach,
   cellRing,
   cellZone,
+  zoneCableLevel,
   type LakeId,
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +30,7 @@ import {
 } from '../locations/location-data.ts';
 import { headingOf } from '../world-layout.ts';
 import { castBlocker } from '../fishing-flow.ts';
+import { castAnchor } from './cast-reach.ts';
 import {
   AIM_SWING,
   MIN_THROW_METERS,
@@ -155,17 +158,19 @@ describe.each(LAKE_IDS)('aiming at lake %i', (lakeId) => {
     const cell = aimedCell(site, restingAim(site));
     expect(cell).toBeDefined();
     expect(cellRing(cell ?? 0)).toBe(1);
-    expect(ZONES[cellZone(cell ?? 0)].cableLevel).toBe(1);
+    expect(zoneCableLevel(cellZone(cell ?? 0))).toBe(1);
   });
 
-  it('names the out of reach zones before the throw: the deep cells need cable 3', () => {
+  it('names the cable that reaches the middle before the throw, from where the angler stands', () => {
     const angler = { vehicleClass: 1, cableLevel: 1, magnetLevel: [1, 0, 0, 0], lastCastAt: 0n };
     const middle = frameToWorld(site.frame, 0.5, 0.5);
     const deep = cellAtPoint(site.frame, middle.x, middle.z) ?? -1;
-    expect(castBlocker(angler, deep, 1, 1_000)).toEqual({
-      kind: 'cable',
-      zone: ZONES[2],
-    });
+    const anchor = castAnchor(site);
+    // The middle is 5 to 6 cells from the nearest bank cell: beyond cable 1 from anywhere.
+    const needed = cableLevelToReach(anchor, deep);
+    expect(needed).toBeGreaterThan(1);
+    expect(castBlocker(angler, deep, 1, 1_000, anchor)).toEqual({ kind: 'reach', needed });
+    expect(castBlocker({ ...angler, cableLevel: 3 }, deep, 1, 1_000, anchor)).toBeUndefined();
   });
 
   it('lands a throw where its aim points', () => {

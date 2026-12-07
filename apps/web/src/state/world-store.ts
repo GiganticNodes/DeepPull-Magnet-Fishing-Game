@@ -48,6 +48,12 @@ export interface WorldState extends WorldView {
   /** Who decides when a trip ends in the world besides the chain. `chain` until a driving system sets it. */
   readonly arrivalGate: ArrivalGate;
   /**
+   * True while the player drives the vehicle by hand (not "Drive for me", not a tow): an arrival
+   * then keeps the driver at the wheel where the vehicle is (`syncWorld`, bug 140). Set by the
+   * vehicle's physics step.
+   */
+  readonly handDriving: boolean;
+  /**
    * The lake the player asked a trip to from its own shore (`systems/fishing/trip-here.ts`),
    * until the chain shows that trip: the world then keeps the player where it stands.
    */
@@ -65,6 +71,7 @@ export interface WorldState extends WorldView {
   /** Sets the preset the world renders at, never above the player's setting. */
   readonly setQuality: (quality: Quality) => void;
   readonly setArrivalGate: (gate: ArrivalGate) => void;
+  readonly setHandDriving: (on: boolean) => void;
   /** Takes the equipped cosmetics word of the profile. Called by `useWorldSync` only. */
   readonly setCosmeticsEquipped: (word: bigint) => void;
   /** The vehicle reached the destination area of the trip under way. */
@@ -83,10 +90,18 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   chainOffset: 0,
   cosmeticsEquipped: 0n,
   arrivalGate: 'chain',
+  handDriving: false,
   hereRequest: undefined,
   sync(facts, start, offset) {
     const state = get();
-    const view = syncWorld(state, facts, state.arrivalGate, start, state.hereRequest);
+    const view = syncWorld(
+      state,
+      facts,
+      state.arrivalGate,
+      start,
+      state.hereRequest,
+      state.handDriving,
+    );
     if (
       view === state ||
       (view.mode === state.mode &&
@@ -127,6 +142,9 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   setArrivalGate(arrivalGate) {
     set({ arrivalGate });
   },
+  setHandDriving(handDriving) {
+    if (get().handDriving !== handDriving) set({ handDriving });
+  },
   setCosmeticsEquipped(cosmeticsEquipped) {
     if (get().cosmeticsEquipped !== cosmeticsEquipped) set({ cosmeticsEquipped });
   },
@@ -139,6 +157,7 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       ...INITIAL_WORLD_VIEW,
       hereTrip: undefined,
       hereRequest: undefined,
+      handDriving: false,
       focus: 'free',
       vehicleClass: 1,
       chainOffset: 0,

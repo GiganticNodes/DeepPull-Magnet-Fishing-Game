@@ -1,5 +1,5 @@
 import type { SoundSlotId } from '../../assets/manifest.ts';
-import type { WaterMode } from '../player/water-state.ts';
+import type { SplashKind, WaterMode } from '../player/water-state.ts';
 
 /**
  * The sounds of the player's body in the water and of the vehicle's roof, stepped once a frame
@@ -26,8 +26,13 @@ export interface BodyInput {
   /** The walk's ground speed, m/s. */
   readonly footSpeed: number;
   readonly water: WaterMode;
-  /** `playerWater.splashes`: grows by one each time the player goes into the water. */
+  /** `playerWater.splashes`: grows by one with each splash the player throws. */
   readonly splashes: number;
+  /**
+   * `playerWater.splashKind`: what threw the last splash. Going in sounds the entry, a Space
+   * stroke the stroke; a jump's splashes are the feet's (`footstep-sounds.ts`). Unset: going in.
+   */
+  readonly splashKind?: SplashKind;
   /** `playerWater.climbSeconds`: negative unless the player climbs out. */
   readonly climbSeconds: number;
   readonly driving: boolean;
@@ -56,8 +61,15 @@ export class BodySounds {
     const dt = Math.max(0, Math.min(0.25, input.dt));
 
     // Going into the water (the splash counter of the swim) and climbing out.
-    if (this.splashes !== undefined && input.splashes > this.splashes) once.push('water-entry');
+    const splashed = this.splashes !== undefined && input.splashes > this.splashes;
     this.splashes = input.splashes;
+    const kind = input.splashKind ?? 'entry';
+    if (splashed && kind === 'entry') once.push('water-entry');
+    if (splashed && kind === 'stroke') {
+      once.push('swim-stroke');
+      // The next stroke of a swimmer on the move comes a whole stroke later.
+      this.stroke = 0;
+    }
     const climbing = input.climbSeconds >= 0;
     if (climbing && !this.climbing) once.push('water-climb-out');
     this.climbing = climbing;

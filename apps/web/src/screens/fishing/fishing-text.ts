@@ -20,8 +20,8 @@ export function blockerLine(blocker: ThrowBlocker, now: number): string {
       return 'None of your magnets works here';
     case 'offGrid':
       return 'Aim at the open water';
-    case 'cable':
-      return `${blocker.zone.name} zone: needs cable level ${blocker.zone.cableLevel}`;
+    case 'reach':
+      return reachLine(blocker.needed);
     case 'interval':
       return `Line settling: ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
     case 'busy':
@@ -39,13 +39,23 @@ export function refusalLine(blocker: ThrowBlocker, now: number): string {
       return 'None of your magnets works here';
     case 'offGrid':
       return 'Aim at the open water';
-    case 'cable':
-      return `${blocker.zone.name} zone needs cable level ${blocker.zone.cableLevel}: aim nearer`;
+    case 'reach':
+      return reachLine(blocker.needed);
     case 'interval':
       return `Line settling: throw again in ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
     case 'busy':
       return waitLine();
   }
+}
+
+/**
+ * Why the aim stops at the edge of the cable's reach (ADR 0016): the cable level that reaches
+ * further from here, or a walk along the bank when the aim is past the grid.
+ */
+export function reachLine(needed: number | undefined): string {
+  return needed === undefined
+    ? 'Out of reach: walk along the bank'
+    : `Out of reach: Cable level ${needed} reaches further`;
 }
 
 /**

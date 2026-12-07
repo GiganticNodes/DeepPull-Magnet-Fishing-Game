@@ -33,6 +33,12 @@ import {
   type AimSite,
 } from '../../systems/fishing/aim.ts';
 import { marksAround, withScanWindow, type CellMark } from '../../systems/fishing/aim-marks.ts';
+import {
+  castAnchor,
+  clampToReach,
+  levelForPoint,
+  reachArc,
+} from '../../systems/fishing/cast-reach.ts';
 import { predictedAim, restingControls, stepControls } from '../../systems/fishing/controls.ts';
 import {
   fishingBusy,
@@ -108,7 +114,7 @@ export function FishingRig() {
     fishingLive.charging = false;
     fishingLive.power = 0;
   }, [lakeId, mounted]);
-  // Not fishing: the throw key or a click at a fishing spot starts fishing there.
+  // Not fishing: the click at a fishing spot starts fishing there.
   if (lakeId === undefined) return <SpotThrow />;
   if (mounted?.stance === undefined) return null;
   return <RigAt lakeId={lakeId} mounted={mounted} />;
@@ -139,6 +145,9 @@ const MARK_COLORS: Readonly<Record<CellMark, readonly [number, number, number, n
   open: [0.85, 0.95, 0.95, 0.08],
   scan: [0.6, 0.95, 0.85, 0.3],
 };
+
+/** The edge of the cable's reach on the water (ADR 0016): a faint pale line. */
+const REACH_EDGE_COLOR: readonly [number, number, number, number] = [0.92, 0.97, 1, 0.34];
 
 // Scratch of the frame loop: one rig exists at a time, and nothing here allocates per frame.
 const HAND: Point3 = { x: 0, y: 0, z: 0 };
@@ -184,6 +193,8 @@ interface RigMemory {
   /** What the marks were last drawn for. */
   marksOverlay: FishingOverlay | undefined;
   marksCell: number | undefined;
+  /** Whether the edge of the reach was drawn with the marks. */
+  marksReach: boolean;
 }
 
 function RigAt({
@@ -207,6 +218,11 @@ function RigAt({
     [mounted.frame, stance],
   );
   const limits = useMemo(() => (site === undefined ? undefined : aimLimits(site)), [site]);
+  // The shore cell the angler casts from: the one nearest where it stands (ADR 0016).
+  const anchor = useMemo(() => (site === undefined ? undefined : castAnchor(site)), [site]);
+  useEffect(() => {
+    useFishingStore.getState().setAnchorCell(anchor);
+  }, [anchor]);
   /** The water's height at the lake: the surface over the middle of the grid. */
   const waterY = useMemo(() => {
     const middle = frameToWorld(mounted.frame, 0, 0);
@@ -226,6 +242,7 @@ function RigAt({
     beatAt: 0,
     marksOverlay: undefined,
     marksCell: undefined,
+    marksReach: false,
   });
   const [parts, setParts] = useState<RigParts | undefined>(undefined);
   const magnetRef = useRef<Entity>(null);
@@ -375,19 +392,29 @@ function RigAt({
       limits,
       !busy && store.gear !== undefined,
     );
-    state.controls = step.state;
+    // The cable reaches from where the angler stands (ADR 0016): an aim pushed past its reach
+    // stops at the edge, and the HUD says which cable reaches further.
+    const cable = store.overlay.cableLevel;
+    const held =
+      anchor === undefined ? undefined : clampToReach(site, limits, step.state.aim, anchor, cable);
+    if (held?.pushed === true && anchor !== undefined) {
+      store.pushReach(levelForPoint(site.frame, landingPoint(site, step.state.aim), anchor), now);
+    }
+    state.controls = held === undefined ? step.state : { ...step.state, aim: held.aim };
     // Fresh water: until the player aims by hand, the marker rests on the nearest cell a throw
     // can go to (reached by the cable). After a cast it stays put: the same cell takes the next
     // throw at once (ADR 0015).
     if (!busy && !step.state.charging && !state.handAimed) {
       if (state.freshOverlay !== store.overlay) {
         state.freshOverlay = store.overlay;
-        const facts = { cableLevel: store.overlay.cableLevel };
-        const point = landingPoint(site, step.state.aim);
+        const facts = { cableLevel: store.overlay.cableLevel, anchorCell: anchor ?? 0 };
+        const point = landingPoint(site, state.controls.aim);
         const here = cellAtPoint(site.frame, point.x, point.z);
-        if (here === undefined || !cellOpen(here, facts)) {
-          const fresh = openAimNear(site, limits, step.state.aim, (cell) => cellOpen(cell, facts));
-          if (fresh !== undefined) state.controls = { ...step.state, aim: fresh };
+        if (anchor !== undefined && (here === undefined || !cellOpen(here, facts))) {
+          const fresh = openAimNear(site, limits, state.controls.aim, (cell) =>
+            cellOpen(cell, facts),
+          );
+          if (fresh !== undefined) state.controls = { ...state.controls, aim: fresh };
         }
       }
     }
@@ -408,9 +435,13 @@ function RigAt({
     fishingLive.minDistance = limits.minDistance;
     fishingLive.maxDistance = limits.maxDistance;
     if (step.thrown !== undefined) {
-      const at = landingPoint(site, step.thrown);
+      const thrown =
+        anchor === undefined
+          ? step.thrown
+          : clampToReach(site, limits, step.thrown, anchor, cable).aim;
+      const at = landingPoint(site, thrown);
       store.requestThrow({
-        aim: step.thrown,
+        aim: thrown,
         cell: cellAtPoint(site.frame, at.x, at.z),
         landing: at,
         at: now,
@@ -442,10 +473,16 @@ function RigAt({
     // The quiet marks near the aim: rebuilt only when what they show changes.
     const overlay = store.overlay;
     const marked = busy ? undefined : cell;
-    if (overlay !== state.marksOverlay || marked !== state.marksCell) {
+    const showReach = !busy;
+    if (
+      overlay !== state.marksOverlay ||
+      marked !== state.marksCell ||
+      showReach !== state.marksReach
+    ) {
       state.marksOverlay = overlay;
       state.marksCell = marked;
-      writeMarks(parts.marksMesh, marked, overlay, mounted, waterY);
+      state.marksReach = showReach;
+      writeMarks(parts.marksMesh, marked, overlay, mounted, waterY, showReach);
     }
 
     // The cast: the magnet, the rope, the catch, and the water's stirs.
@@ -705,9 +742,14 @@ function writeMarks(
   overlay: FishingOverlay,
   mounted: MountedLocation,
   waterY: number,
+  showReach: boolean,
 ): void {
   const marks = withScanWindow(marksAround(cell, overlay), overlay.scanWindow, cell);
-  const quads = Math.max(1, marks.length);
+  const edge =
+    showReach && overlay.anchorCell !== undefined
+      ? reachArc(mounted.frame, overlay.anchorCell, overlay.cableLevel)
+      : [];
+  const quads = Math.max(1, marks.length + edge.length);
   const positions = new Float32Array(quads * 6 * 3);
   const colors = new Uint8Array(quads * 6 * 4);
   const half = LAKE_CELL_METERS / 2 - MARK_INSET;
@@ -734,6 +776,24 @@ function writeMarks(
       colors[tint + 1] = Math.round(g * 255);
       colors[tint + 2] = Math.round(b * 255);
       colors[tint + 3] = Math.round(alpha * 255);
+    });
+  });
+  // The edge of the reach, just under the marks so a mark on the edge reads over it.
+  const [er, eg, eb, ea] = REACH_EDGE_COLOR;
+  edge.forEach((quad, offset) => {
+    const index = marks.length + offset;
+    [0, 1, 2, 0, 2, 3].forEach((corner, vertex) => {
+      const point = quad[corner];
+      if (point === undefined) return;
+      const at = (index * 6 + vertex) * 3;
+      positions[at] = point.x;
+      positions[at + 1] = waterY + 0.015;
+      positions[at + 2] = point.z;
+      const tint = (index * 6 + vertex) * 4;
+      colors[tint] = Math.round(er * 255);
+      colors[tint + 1] = Math.round(eg * 255);
+      colors[tint + 2] = Math.round(eb * 255);
+      colors[tint + 3] = Math.round(ea * 255);
     });
   });
   setMarkStreams(mesh, positions, colors);

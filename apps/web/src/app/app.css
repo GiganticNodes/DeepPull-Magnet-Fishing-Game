@@ -116,6 +116,14 @@ h4 {
   max-width: 320px;
 }
 
+/* A season that cannot be played: why, and "Try again" (it is also checked again by itself). */
+.dp-season-problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dp-space-3);
+}
+
 .dp-lakebed {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { useInputDeviceStore, type InputDevice } from '../../state/input-device-store.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import { holdLabel } from '../../systems/fishing/fish-reason.ts';
 import { FISH_LABEL, useShoreStore } from '../../systems/fishing/shore-watch.ts';
 import { padButtonLabel } from '../../systems/input/gamepad.ts';
 import { keyLabel } from '../../systems/interaction/registry.ts';
@@ -61,12 +62,19 @@ export function useFishPrompt(): string | undefined {
     (state) => state.mode === 'onFoot' && state.area !== 'road' && state.focus !== 'fishing',
   );
   if (focus === undefined || !walking) return undefined;
+  // Where no cast can go from (in the water, past the grid's reach) it says why (bug 138).
+  if (focus.hold !== undefined) return holdLabel(focus.hold);
   return label ?? FISH_LABEL;
 }
 
-/** True while the fish prompt of the shore the player stands at only counts down. */
+/**
+ * True while the fish prompt of the shore the player stands at cannot fish yet: it counts down,
+ * it says why not, or no magnet works there. The prompt shows dimmed, and a press only nudges it.
+ */
 export function useFishPromptWaiting(): boolean {
-  return useShoreStore((state) =>
-    state.focus === undefined ? false : (state.waiting[state.focus.lakeId] ?? false),
-  );
+  return useShoreStore((state) => {
+    if (state.focus === undefined) return false;
+    if (state.focus.hold !== undefined) return true;
+    return state.waiting[state.focus.lakeId] ?? false;
+  });
 }

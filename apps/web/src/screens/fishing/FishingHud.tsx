@@ -24,6 +24,7 @@ import {
   blockerLine,
   hintLine,
   hintParts,
+  reachLine,
   refusalLine,
   stageLine,
   type HintKeys,
@@ -36,6 +37,8 @@ const NOTICE_MS = 3_500;
 const RESULT_MS = 6_000;
 /** How often the HUD reads the cast's stage, in milliseconds. */
 const TICK_MS = 200;
+/** How long the out of reach line stays after the aim was last pushed past the reach. */
+const REACH_MS = 1_500;
 
 /**
  * The few words and marks of fishing in the world (a minimal HUD): the wait of a trip to Town
@@ -116,6 +119,7 @@ function FishingLines() {
   const aimedCell = useFishingStore((state) => state.aimedCell);
   const blocker = useFishingStore((state) => state.blocker);
   const refused = useFishingStore((state) => state.refused);
+  const reachPush = useFishingStore((state) => state.reachPush);
   const cast = useFishingStore((state) => state.cast);
   const toolBusy = useFishingStore((state) => state.toolBusy);
   const bindings = useSettingsStore((state) => state.bindings);
@@ -143,7 +147,14 @@ function FishingLines() {
   };
   const refusedNow = refused !== undefined && nowMs - refused.at < NOTICE_MS ? refused : undefined;
   const refusal = refusedNow === undefined || busy ? '' : refusalLine(refusedNow.blocker, now);
-  const whyLine = blocker === undefined || busy || refusal !== '' ? '' : blockerLine(blocker, now);
+  // The aim held at the edge of the cable's reach says why (ADR 0016), before any other reason.
+  const pushed =
+    reachPush !== undefined && nowMs - reachPush.at < REACH_MS && !busy && refusal === '';
+  const whyLine = pushed
+    ? reachLine(reachPush.needed)
+    : blocker === undefined || busy || refusal !== ''
+      ? ''
+      : blockerLine(blocker, now);
   const line = busy ? '' : aimLine(aimedCell, known);
   const castLine =
     stage === undefined || cast === undefined ? '' : stageLine(stage.stage, toolMotion(cast.tool));

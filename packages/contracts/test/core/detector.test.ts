@@ -6,6 +6,7 @@ import { network } from 'hardhat';
 import { zeroAddress } from 'viem';
 
 import { DAY, deployGame, latestTime, namedWallets, purchase } from '../helpers/game.ts';
+import { anchorOf } from '../helpers/lakebed.ts';
 
 /** The signal the detector must report for a roll at a cell: 0 nothing, 1 metal, 2 valuable. */
 function signalOf(lakeId: LakeId, cellIndex: number, roll: number): number {
@@ -129,7 +130,7 @@ void describe('metal detector', async function () {
       [0, 1, 12, 13].map((cellIndex, position) => signalOf(1, cellIndex, rolls[position] ?? 0)),
     );
     // A cell the scan generated is not cooling down: it can be cast at once.
-    await game.write.cast([13, 1], { account: aliceKey.account });
+    await game.write.cast([13, 1, anchorOf(13)], { account: aliceKey.account });
   });
 
   void it('spends a charge per scan and gets one back per 30 minutes, up to two', async function () {

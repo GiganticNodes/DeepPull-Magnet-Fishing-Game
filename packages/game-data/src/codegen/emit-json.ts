@@ -51,6 +51,7 @@ import { OUTCOME_WORD_LAYOUT } from '../tables/outcome-word.ts';
 import { TIERS } from '../tiers.ts';
 import {
   CABLE_LEVEL_PRICES,
+  CABLE_REACH_CELLS,
   CAST_CYCLE_TARGET_SECONDS,
   CLASS_VALUE_MULTIPLIER,
   MAGNET_CAPACITY_GRAMS,
@@ -171,6 +172,7 @@ function buildCatalogDocument() {
       magnetCapacityGrams: MAGNET_CAPACITY_GRAMS,
       magnetLevelPrices: MAGNET_LEVEL_PRICES,
       cableLevelPrices: CABLE_LEVEL_PRICES,
+      cableReachCells: CABLE_REACH_CELLS,
       minCastIntervalSeconds: MIN_CAST_INTERVAL_SECONDS,
       castCycleTargetSeconds: CAST_CYCLE_TARGET_SECONDS,
       classValueMultiplier: CLASS_VALUE_MULTIPLIER,

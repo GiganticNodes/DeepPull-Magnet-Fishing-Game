@@ -205,6 +205,7 @@ function BodySoundsRig({ engine }: { readonly engine: AudioEngine }) {
       footSpeed: playerState.speed,
       water: playerWater.mode,
       splashes: playerWater.splashes,
+      splashKind: playerWater.splashKind,
       climbSeconds: playerWater.climbSeconds,
       driving,
       vehicleSpeed: vehicleTelemetry.speed,
@@ -447,6 +448,9 @@ function DynamicSounds({ session }: { readonly session: AudioSession }) {
     feet.jump = playerJump.phase;
     feet.jumped = playerJump.jumped;
     feet.impact = playerJump.impact;
+    feet.launchWet = playerJump.launchWet;
+    feet.landWet = playerJump.landWet;
+    feet.hop = playerJump.kind === 'hop';
     sounds.feet.step(feet, s.footShots);
     for (const shot of s.footShots) {
       session.engine.play(shot.id, {

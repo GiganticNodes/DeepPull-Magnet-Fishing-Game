@@ -6,11 +6,13 @@ import {
   cellZone,
   magnetSku,
   shopItemBySku,
+  withinCableReach,
 } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import {
   SHORE_CELLS,
+  anchorForCast,
   gasMoney,
   isContainerCode,
   missingResults,
@@ -22,10 +24,16 @@ import {
 } from '../src/smoke-plan.ts';
 
 describe('shore cells', () => {
-  it('are the 80 cells the level 1 cable reaches', () => {
+  it('are the 80 Shore zone cells', () => {
     expect(SHORE_CELLS).toHaveLength(80);
     expect(SHORE_CELLS.every((cell) => cellZone(cell) === 0)).toBe(true);
     expect(SHORE_CELLS[0]).toBe(0);
+  });
+
+  it('are each cast from a shore cell the level 1 cable reaches them from (ADR 0016)', () => {
+    for (const cell of SHORE_CELLS) {
+      expect(withinCableReach(anchorForCast(cell), cell, 1)).toBe(true);
+    }
   });
 });
 

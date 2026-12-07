@@ -54,7 +54,7 @@ describe('revertOf', () => {
     const error = new ContractFunctionExecutionError(reverted, {
       abi: deepPullGameAbi,
       functionName: 'cast',
-      args: [13, 1],
+      args: [13, 1, 1],
     });
     expect(revertOf(error)).toEqual({ name: 'CastTooSoon', args: [1_800_000_900n] });
   });

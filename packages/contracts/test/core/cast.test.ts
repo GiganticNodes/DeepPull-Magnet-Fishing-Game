@@ -7,7 +7,7 @@ import { zeroHash } from 'viem';
 import { HOOKED_RESULT_FLAG } from '@deeppull/game-data';
 
 import { DAY, deployGame, latestTime, namedWallets } from '../helpers/game.ts';
-import { castUntil, entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
+import { anchorOf, castUntil, entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
 
 void describe('cast', async function () {
   const connection = await network.create();
@@ -151,17 +151,17 @@ void describe('cast', async function () {
 
   void it('casts the same cell again as soon as the interval allows: no cell cooldown', async function () {
     await networkHelpers.time.increase(20);
-    await game.write.cast([10, 1], { account: alice.account });
+    await game.write.cast([10, 1, anchorOf(10)], { account: alice.account });
     await viem.assertions.revertWithCustomError(
-      game.write.cast([10, 1], { account: alice.account }),
+      game.write.cast([10, 1, anchorOf(10)], { account: alice.account }),
       game,
       'CastTooSoon',
     );
     // The rope's interval is 15 s: the same cell takes the next cast right after it.
     await networkHelpers.time.increase(15);
-    await game.write.cast([10, 1], { account: alice.account });
+    await game.write.cast([10, 1, anchorOf(10)], { account: alice.account });
     await networkHelpers.time.increase(15);
-    await game.write.cast([10, 1], { account: alice.account });
+    await game.write.cast([10, 1, anchorOf(10)], { account: alice.account });
     const abi: string[] = game.abi.map((entry) => ('name' in entry ? entry.name : ''));
     assert.ok(!abi.includes('CellCoolingDown'), 'the cooldown error is gone from the ABI');
     await networkHelpers.time.increase(20);
@@ -205,7 +205,7 @@ void describe('cast', async function () {
     const hooks = new Set<boolean>();
     for (let cast = 0; cast < 24 && (seen.size < 2 || hooks.size < 2); cast += 1) {
       await networkHelpers.time.increase(15);
-      await game.write.cast([21, 1], { account: aliceKey.account });
+      await game.write.cast([21, 1, anchorOf(21)], { account: aliceKey.account });
       const recordId = (await game.read.recordCount([player])) - 1n;
       const record = await game.read.getRecord([player, recordId]);
       const code = await resultOf(record.result);
@@ -223,26 +223,27 @@ void describe('cast', async function () {
 
   void it('rejects a cell the cable does not reach, an unknown cell, and a tool that is not usable', async function () {
     await networkHelpers.time.increase(20);
-    // Cell (2, 2) lies in the Mid zone, which needs cable level 2.
-    await viem.assertions.revertWithCustomError(
-      game.write.cast([26, 1], { account: alice.account }),
+    // From the middle of the west bank (0, 5) a level 1 cable reaches 3 cells: (4, 5) is too far.
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      game.write.cast([64, 1, 60], { account: alice.account }),
       game,
-      'CableTooShort',
+      'OutOfReach',
+      [60, 64],
     );
     await viem.assertions.revertWithCustomError(
-      game.write.cast([144, 1], { account: alice.account }),
+      game.write.cast([144, 1, anchorOf(144)], { account: alice.account }),
       game,
       'UnknownCell',
     );
     await viem.assertions.revertWithCustomError(
-      game.write.cast([12, 2], { account: alice.account }),
+      game.write.cast([12, 2, anchorOf(12)], { account: alice.account }),
       game,
       'ToolNotOwned',
     );
     // An owned winch magnet needs its pickup, and the player drove the starter car.
     await game.write.setMagnetLevel([player, 2, 1]);
     await viem.assertions.revertWithCustomError(
-      game.write.cast([12, 2], { account: alice.account }),
+      game.write.cast([12, 2, anchorOf(12)], { account: alice.account }),
       game,
       'ToolNeedsItsVehicle',
     );
@@ -250,13 +251,13 @@ void describe('cast', async function () {
 
   void it('rejects a cast from Town and a cast while still traveling', async function () {
     await viem.assertions.revertWithCustomError(
-      game.write.cast([1, 1], { account: bob.account }),
+      game.write.cast([1, 1, anchorOf(1)], { account: bob.account }),
       game,
       'NotAtLake',
     );
     await game.write.travel([1, 1], { account: bob.account });
     await viem.assertions.revertWithCustomError(
-      game.write.cast([1, 1], { account: bob.account }),
+      game.write.cast([1, 1, anchorOf(1)], { account: bob.account }),
       game,
       'NotArrived',
     );
@@ -264,7 +265,7 @@ void describe('cast', async function () {
 
   void it('keeps private lakes apart: another player casts the same cell index at once', async function () {
     await networkHelpers.time.increase(60);
-    await game.write.cast([1, 1], { account: bob.account });
+    await game.write.cast([1, 1, anchorOf(1)], { account: bob.account });
     assert.equal(await game.read.recordCount([bob.account.address]), 1n);
   });
 
@@ -273,8 +274,8 @@ void describe('cast', async function () {
       await game.write.travel([4, 1], { account: wallet.account });
     }
     await networkHelpers.time.increase(600);
-    await game.write.cast([3, 1], { account: alice.account });
-    await game.write.cast([3, 1], { account: bob.account });
+    await game.write.cast([3, 1, anchorOf(3)], { account: alice.account });
+    await game.write.cast([3, 1, anchorOf(3)], { account: bob.account });
     assert.equal(
       await game.read.cellStatus(['0x0000000000000000000000000000000000000000', 4, 3]),
       true,
@@ -347,5 +348,104 @@ void describe('cast', async function () {
     }
     assert.ok(first.hcu < 10_000_000, `total HCU ${first.hcu}`);
     assert.ok(first.depth < 2_500_000, `HCU depth ${first.depth}`);
+  });
+});
+
+void describe('cast reach from the shore cell cast from (ADR 0016)', async function () {
+  const connection = await network.create();
+  const { viem, networkHelpers } = connection;
+  const { alice, aliceKey } = await namedWallets(connection);
+  const { game } = await deployGame(connection);
+  const player = alice.account.address;
+  await game.write.register([aliceKey.account.address, (await latestTime(connection)) + 7n * DAY], {
+    account: alice.account,
+  });
+  await game.write.travel([1, 1], { account: aliceKey.account });
+  await networkHelpers.time.increase(60);
+  const asKey = { account: aliceKey.account };
+  /** Cell (x, y) of the 12 by 12 grid. */
+  const at = (x: number, y: number): number => y * 12 + x;
+  const WEST_BANK = at(0, 5);
+  const castFrom = async (cell: number, anchor: number) => {
+    await networkHelpers.time.increase(20);
+    return game.write.cast([cell, 1, anchor], asKey);
+  };
+  const castsSoFar = async (): Promise<bigint> => game.read.recordCount([player]);
+
+  void it('reaches a Mid cell 3 cells out from the bank with the starting cable', async function () {
+    const before = await castsSoFar();
+    await castFrom(at(3, 5), WEST_BANK);
+    await castFrom(at(2, 7), WEST_BANK);
+    assert.equal(await castsSoFar(), before + 2n);
+  });
+
+  void it('refuses the far bank with the starting cable, although it is a Shore cell', async function () {
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      castFrom(at(11, 5), WEST_BANK),
+      game,
+      'OutOfReach',
+      [WEST_BANK, at(11, 5)],
+    );
+    // A diagonal just past the reach: 3 squared plus 1 squared is more than 3 squared.
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      castFrom(at(3, 6), WEST_BANK),
+      game,
+      'OutOfReach',
+      [WEST_BANK, at(3, 6)],
+    );
+    // Walking to the far bank is how a player gets there: naming it is the same thing.
+    const before = await castsSoFar();
+    await castFrom(at(11, 5), at(11, 5));
+    assert.equal(await castsSoFar(), before + 1n);
+  });
+
+  void it('refuses an anchor that is not a shore cell, so nobody casts from the middle', async function () {
+    for (const anchor of [at(1, 5), at(5, 5), 144, 65_535]) {
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        castFrom(at(5, 5), anchor),
+        game,
+        'NotAShoreCell',
+        [anchor],
+      );
+    }
+  });
+
+  void it('reaches the deep middle with cable level 2 and every cell from any bank with level 3', async function () {
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      castFrom(at(5, 5), WEST_BANK),
+      game,
+      'OutOfReach',
+      [WEST_BANK, at(5, 5)],
+    );
+    await game.write.setCableLevel([player, 2]);
+    await castFrom(at(5, 5), WEST_BANK);
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      castFrom(at(6, 5), WEST_BANK),
+      game,
+      'OutOfReach',
+      [WEST_BANK, at(6, 5)],
+    );
+    await game.write.setCableLevel([player, 3]);
+    // The farthest pair: corner to corner, about 15.6 cells.
+    await castFrom(at(11, 11), at(0, 0));
+    await castFrom(at(0, 11), at(11, 0));
+  });
+
+  void it('checks the reach after the cell and before the interval', async function () {
+    await game.write.setCableLevel([player, 1]);
+    await networkHelpers.time.increase(20);
+    await game.write.cast([at(1, 5), 1, WEST_BANK], asKey);
+    // Too soon and out of reach: the reach is reported, as the contract checks it first.
+    await viem.assertions.revertWithCustomErrorWithArgs(
+      game.write.cast([at(11, 5), 1, WEST_BANK], asKey),
+      game,
+      'OutOfReach',
+      [WEST_BANK, at(11, 5)],
+    );
+    await viem.assertions.revertWithCustomError(
+      game.write.cast([at(1, 5), 1, WEST_BANK], asKey),
+      game,
+      'CastTooSoon',
+    );
   });
 });

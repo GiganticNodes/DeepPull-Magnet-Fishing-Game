@@ -1,4 +1,3 @@
-import { ZONES } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +6,7 @@ import {
   hintLine,
   hintParts,
   offerLine,
+  reachLine,
   refusalLine,
   stageLine,
   waitLine,
@@ -18,7 +18,12 @@ describe('the words of fishing in the world', () => {
   it('says why the throw at the marker cannot go, in one short line', () => {
     expect(blockerLine({ kind: 'noTool' }, 0)).toBe('None of your magnets works here');
     expect(blockerLine({ kind: 'offGrid' }, 0)).toBe('Aim at the open water');
-    expect(blockerLine({ kind: 'cable', zone: ZONES[1] }, 0)).toBe('Mid zone: needs cable level 2');
+    expect(blockerLine({ kind: 'reach', needed: 2 }, 0)).toBe(
+      'Out of reach: Cable level 2 reaches further',
+    );
+    expect(blockerLine({ kind: 'reach', needed: undefined }, 0)).toBe(
+      'Out of reach: walk along the bank',
+    );
     expect(blockerLine({ kind: 'interval', readyAt: 20 }, 0)).toMatch(/^Line settling: /);
     expect(blockerLine({ kind: 'busy' }, 0)).toBe('');
   });
@@ -42,9 +47,10 @@ describe('the words of fishing in the world', () => {
   });
 
   it('says why a throw was refused and what to do about it', () => {
-    expect(refusalLine({ kind: 'cable', zone: ZONES[1] }, 0)).toBe(
-      'Mid zone needs cable level 2: aim nearer',
+    expect(refusalLine({ kind: 'reach', needed: 3 }, 0)).toBe(
+      'Out of reach: Cable level 3 reaches further',
     );
+    expect(reachLine(undefined)).toBe('Out of reach: walk along the bank');
     expect(refusalLine({ kind: 'interval', readyAt: 20 }, 0)).toMatch(
       /^Line settling: throw again in /,
     );

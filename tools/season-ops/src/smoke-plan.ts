@@ -8,6 +8,7 @@ import {
   cargoSku,
   cellZone,
   decodeCastResult,
+  shoreCellFacing,
   shopItemBySku,
   type CastResult,
   type ToolClass,
@@ -24,7 +25,10 @@ export const SMOKE_TOOL: ToolClass = 1;
 export const SMOKE_VEHICLE: ToolClass = 1;
 export const TOWN_ID = TOWN.id;
 
-/** The cells the level 1 cable reaches: the shore zone of a lake. */
+/**
+ * The cells the smoke test casts at: the Shore zone of a lake. Each is cast from the shore cell
+ * facing it (`anchorForCast`), at most one cell away, which the level 1 cable reaches (ADR 0016).
+ */
 export const SHORE_CELLS: readonly number[] = Array.from(
   { length: CELL_COUNT },
   (_, cell) => cell,
@@ -39,6 +43,11 @@ export const SHORE_CELLS: readonly number[] = Array.from(
 export function cellForCast(cast: number): number {
   if (!Number.isInteger(cast) || cast < 1) throw new RangeError('A cast number starts at 1.');
   return SHORE_CELLS[(cast - 1) % SHORE_CELLS.length] ?? 0;
+}
+
+/** The shore cell a cast at `cell` is sent from: the one facing it (ADR 0016). */
+export function anchorForCast(cell: number): number {
+  return shoreCellFacing(cell);
 }
 
 /** How often each result appeared. */

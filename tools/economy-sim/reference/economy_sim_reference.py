@@ -5,7 +5,8 @@ Run: python economy_sim_reference.py [players] [--detector 1|2|3]   or   python 
 The TypeScript simulator in tools/economy-sim must reproduce these medians within 5 percent while reading packages/game-data.
 
 Baseline policy: follows the main purchase path in order, always uses the strongest tool allowed at the lake, fishes the best
-reachable cell (cells have no cooldown, ADR 0015), opens containers at once, and drives back to sell when the cargo is full or
+reachable cell (cells have no cooldown, ADR 0015; the cable reaches by distance from the bank the player
+walks for free, ADR 0016), opens containers at once, and drives back to sell when the cargo is full or
 when coins plus cargo value cover the next purchase. Each cast hooks the object lying in the cell with HOOK_CHANCE, else an
 object drifting through, drawn from the same zone table; the player learns which one from the result. Quarry Lake is simulated without other players. Treasure maps, missions,
 the museum and the Bomb Disposal Kit are not modeled. The detector is off in the baseline; --detector N gives the player
@@ -148,9 +149,11 @@ VALUABLE_SIGNAL_LEVEL = 1                       # lowest level that shows the Va
 
 # Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the
 # lake permits cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700,
-# crane truck +2,800), so the path still totals 34,280.
+# crane truck +2,800). The cable reaches by distance from where the player stands (ADR 0016), so
+# cable level 1 already reaches Mid and level 2 reaches Deep: cable level 2 costs 1,000 to keep the
+# medians, and the path totals 35,040.
 MAIN_PATH = [
-    ("mag", 1, 2, 80), ("mag", 1, 3, 160), ("cable", 2, None, 240), ("veh", 2, None, 1100),
+    ("mag", 1, 2, 80), ("mag", 1, 3, 160), ("cable", 2, None, 1000), ("veh", 2, None, 1100),
     ("mag", 2, 2, 550), ("mag", 2, 3, 850), ("cable", 3, None, 1000), ("veh", 3, None, 2500),
     ("mag", 3, 2, 2200), ("mag", 3, 3, 2600), ("veh", 4, None, 7600), ("mag", 4, 2, 6400),
     ("mag", 4, 3, 9000),
@@ -165,7 +168,22 @@ for i in range(144):
     ring = min(x, y, 11 - x, 11 - y)
     ZONE_OF.append("Shore" if ring <= 1 else "Mid" if ring <= 3 else "Deep")
 ZONE_CELLS = {z: [i for i in range(144) if ZONE_OF[i] == z] for z in ZONES}
-CABLE_ZONES = {1: ["Shore"], 2: ["Shore", "Mid"], 3: ["Shore", "Mid", "Deep"]}
+# The cable reaches every cell whose middle lies within CABLE_REACH_CELLS of the middle of the shore
+# cell (ring 0) the player casts from (ADR 0016). The player walks the bank for free here, so a zone is
+# reachable at a cable level when any of its cells is in reach from any shore cell.
+CABLE_REACH_CELLS = {1: 3, 2: 5, 3: 16}
+SHORE_CELLS = [i for i in range(144) if min(i % 12, i // 12, 11 - i % 12, 11 - i // 12) == 0]
+
+
+def in_reach(anchor, cell, level):
+    dx, dy = anchor % 12 - cell % 12, anchor // 12 - cell // 12
+    return dx * dx + dy * dy <= CABLE_REACH_CELLS[level] ** 2
+
+
+CABLE_ZONES = {
+    level: [z for z in ZONES if any(in_reach(a, i, level) for a in SHORE_CELLS for i in ZONE_CELLS[z])]
+    for level in CABLE_REACH_CELLS
+}
 
 DISTS = {(l, z): distribution(l, z) for l in LAKES for z in ZONES}
 CUM = {}

@@ -28,8 +28,20 @@ export const MAGNET_LEVEL_PRICES: PerClass<PerLevel<number>> = [
   [0, 6_400, 9_000],
 ];
 
-/** Coin price of each cable level (PRD 9.2). Level 1 is included at registration. */
-export const CABLE_LEVEL_PRICES: PerLevel<number> = [0, 240, 1_000];
+/**
+ * Coin price of each cable level (PRD 9.2). Level 1 is included at registration. Level 2 opens
+ * the deep middle from the nearest bank since the reach is measured from where the player stands
+ * (ADR 0016), so it costs as much as level 3.
+ */
+export const CABLE_LEVEL_PRICES: PerLevel<number> = [0, 1_000, 1_000];
+
+/**
+ * How far the cable reaches per level, in cells (PRD 5.2, ADR 0016): the distance between the
+ * middle of the shore cell the player casts from and the middle of the target cell, straight line.
+ * Level 1 reaches 3 cells (9 m), level 2 reaches 5 (15 m, the middle from the nearest bank), and
+ * level 3 reaches every cell from every shore cell (the farthest is about 15.6 cells away).
+ */
+export const CABLE_REACH_CELLS: PerLevel<number> = [3, 5, 16];
 
 /** Minimum seconds between two casts of a player, enforced on chain (PRD 8.2). */
 export const MIN_CAST_INTERVAL_SECONDS: PerClass<number> = [15, 20, 25, 35];

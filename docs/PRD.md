@@ -33,7 +33,7 @@ Version 1.0 had design defects that leaked confidential state, broke the fairnes
 | Seasons | One contract, owner starts seasons | One immutable contract instance per season, 32 player cap |
 | Endgame | None after the last purchase | Museum registry with public, KMS proven finds and first discovery plaques |
 | Judges | Unspecified | Finished showcase season, judge links to pre-progressed wallets |
-| Economy | 45,840 coins main path | 34,280 coins main path, re-simulated with the new rules (median 4 h 39 min); every location open, equipment is the only gate (ADR 0014) |
+| Economy | 45,840 coins main path | 35,040 coins main path, re-simulated with the new rules (median 4 h 34 min); every location open, equipment is the only gate (ADR 0014); the cable reaches by distance from where the player stands (ADR 0016) |
 
 ---
 
@@ -157,13 +157,15 @@ Every location is open from the start; there are no lake permits (ADR 0014). Pro
 
 ### 5.2 Lake grid, zones, and drifters
 
-Each lake is a 12 by 12 grid of cells (144 cells). The cell index is `y * 12 + x`. Zones are rings measured from the shoreline: `ring = min(x, y, 11 - x, 11 - y)`.
+Each lake is a 12 by 12 grid of cells (144 cells), 3 m per cell at every lake. The cell index is `y * 12 + x`. Zones are depth bands for the odds only, measured as rings from the shoreline: `ring = min(x, y, 11 - x, 11 - y)`.
 
-| Zone | Rings | Cells | Unlocked by |
+| Zone | Rings | Cells | Lowest cable level that reaches it from the bank |
 |---|---|---|---|
-| Shore | 0 to 1 | 80 | Cable level 1 |
-| Mid | 2 to 3 | 48 | Cable level 2 |
-| Deep | 4 to 5 | 16 | Cable level 3 |
+| Shore | 0 to 1 | 80 | 1 |
+| Mid | 2 to 3 | 48 | 1 |
+| Deep | 4 to 5 | 16 | 2 |
+
+- **Cable reach** (ADR 0016): a cast is anchored to the shore cell (ring 0) the player stands at. The cable reaches every cell whose middle lies within its reach of the anchor's middle, measured as a straight line in cells: 3 cells (9 m) at cable level 1, 5 cells (15 m) at level 2, and the whole lake (16 cells) at level 3. The far bank needs a walk; the zones in the table are reached by walking along the bank.
 
 - **Generation**: a cell is generated lazily on first contact (cast, scan, or map use). When its contents are removed, the same transaction refills it with a fresh encrypted roll.
 - **Drifters** (ADR 0015): the object lying in a cell (the resident) stays until a cast takes it away, but the magnet does not always meet it. Every cast also draws a drifter, an object passing through with a fresh roll from the same lake zone table, and an encrypted coin decides which one the magnet meets: the resident half of the time (`RESIDENT_HOOK_WEIGHT = 128` of 256), the drifter otherwise. Casting at the same spot therefore does not always give the same result. There is no cooldown per cell: a cell takes the next cast as soon as the player's interval for the tool has passed (section 8.4).
@@ -293,7 +295,7 @@ Client only: driving physics, camera, where exactly the vehicle is parked, anima
 - **Garage**: every owned vehicle stays owned. The vehicle can be changed only in Town.
 - **Tool rule**: the hand rope (Class 1) is always carried and can be used from any vehicle. Winch and crane tools need their vehicle: the tool class must equal the current vehicle class. The tool class must also be allowed at the lake (section 5.1).
 - **Why the rope stays useful**: it has the shortest interval. Where light items dominate, the rope out-earns a crane per minute; a strain reading of Almost tells the player when to switch.
-- **Cable**: one global upgrade. Level 1 reaches Shore, Level 2 adds Mid, Level 3 adds Deep.
+- **Cable**: one global upgrade. It reaches 3 cells (9 m) from the shore cell the player stands at with level 1, 5 cells (15 m) with level 2, and the whole lake with level 3 (section 5.2, ADR 0016).
 - Cast cycle times are targets for the full loop (send, confirm, decrypt, animate) and must be validated on Sepolia (section 21). The minimum interval is enforced on chain per player, so a script cannot fish faster than a person.
 
 ### 8.3 Travel, fuel, and towing
@@ -325,13 +327,13 @@ The client sends `travel` when the player sets off; the 3D drive at normal speed
 
 ### 8.4 Casting and outcome resolution
 
-`cast(cellIndex, toolClass)`. The lake is the player's current location.
+`cast(cellIndex, toolClass, anchorCell)`. The lake is the player's current location. `anchorCell` is the shore cell the player casts from; the client sends the one nearest to the player's position on the bank.
 
 **Public checks**
 1. The caller is a registered player or that player's active session key. The season is running and the game is not paused.
 2. The player is at a lake and has arrived.
 3. Tool rule of section 8.2: owned magnet, `toolClass == 1` or `toolClass == vehicleClass`, class allowed at the lake.
-4. The cell's zone is reachable with the cable level.
+4. `anchorCell` is a shore cell (ring 0), else `NotAShoreCell`, and the cell lies within the cable's reach of it (section 5.2), else `OutOfReach`. Naming another shore cell gives nothing that walking there would not.
 5. The player's minimum interval for that tool class has elapsed. A cell has no wait of its own (ADR 0015).
 
 **Encrypted steps** (the same operations for every outcome, section 7.5)
@@ -447,17 +449,17 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 | 3 | Deep seeker | 5 x 5 cells | 3 | One charge per 15 minutes | 6,000 |
 
 - Every detector level returns all three signals. The levels differ in window size, charges, and recharge time.
-- `scan(centerCell)`: the player is at the lake and holds a charge. The window is clipped at the grid edge and may include zones the cable cannot reach yet.
+- `scan(centerCell)`: the player is at the lake and holds a charge. The window is clipped at the grid edge and may include cells the cable cannot reach yet: the detector has no reach rule (ADR 0016).
 - Cells that were never generated are generated during the scan and persisted, so a signal always describes the real cell.
 - Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. The recharge clock starts when a charge is taken from a full detector. Buying or upgrading the detector fills them. A returning player always has scans waiting.
 - A signal describes the cell's own object at scan time. The client marks it stale once a later own cast took that object away (it met the object, and the result was Empty, Caught, or Hazard), and in Quarry Lake as soon as another player's `Cast` event hits the cell. Own casts that met a drifter, or that left the object (Stuck, Cargo Full), keep it fresh (ADR 0015).
 - Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
-- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 8% (level 1), 18% (level 2), and 24% (level 3) faster.
+- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 9% (level 1), 14% (level 2), and 22% (level 3) faster (December 7, 2026, after ADR 0016; before it 8%, 18%, and 24%).
 
 ### 8.10 Treasure maps
 
 - One of the four Rare container contents is the Torn Treasure Map (code 116). It has no sale value. Opening it increases the player's encrypted map counter.
-- `useTreasureMap(cellIndex)` in a **private** lake, on a reachable cell: the contract computes `hasMap = mapCount > 0`, decreases the counter if true, and replaces the cell's roll with `T_treasure + (FHE.randEuint16() mod span)`, where `span = 65,536 - T_treasure` for that lake zone. If the player has no map, the cell keeps its roll. The call does the same work either way.
+- `useTreasureMap(cellIndex, anchorCell)` in a **private** lake, on a cell the cable reaches from the shore cell `anchorCell` (the rule of `cast`, section 8.4): the contract computes `hasMap = mapCount > 0`, decreases the counter if true, and replaces the cell's roll with `T_treasure + (FHE.randEuint16() mod span)`, where `span = 65,536 - T_treasure` for that lake zone. If the player has no map, the cell keeps its roll. The call does the same work either way.
 - The player then knows an Epic or Legendary item sits in that cell, but not which one or how heavy it is. It stays there until a cast meets it and takes it away; a cast that meets a drifter leaves it in place (ADR 0015). Expected value of such a cell ranges from about 350 coins (Village Pond Shore with the rope) to about 3,500 coins (City River Deep with the crane), so maps are worth saving for the right lake and tool.
 - Maps cannot be used in Quarry Lake: the call is public and other players could take the cell.
 - The modulo adds a bias below 4% toward the lower rolls of the range; it is documented in the published odds.
@@ -633,30 +635,30 @@ All numbers live in `packages/game-data`. The economy in this document was tuned
 
 ### 9.2 Main progression (prices and simulated timing)
 
-The player starts with 50 coins and the starter kit. Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the three lake permits used to cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700, crane truck +2,800), so the path still totals 34,280 coins and keeps about five hours. Without a cooldown per cell (ADR 0015) the simulated player always fishes the best zone it reaches, which took 12 minutes off the median; the 4% drift from 4 h 51 min is inside the 5% band, so no price moved.
+The player starts with 50 coins and the starter kit. Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the three lake permits used to cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700, crane truck +2,800). Without a cooldown per cell (ADR 0015) the simulated player always fishes the best zone it reaches. Since the cable reaches by distance from where the player stands (ADR 0016), cable level 1 already reaches Mid and level 2 reaches Deep; at the old price of 240 coins for cable level 2 the median fell to 4 h 12 min, so cable level 2 now costs 1,000 coins and the path totals 35,040 coins.
 
 | # | Purchase | Price | Median time reached |
 |---|---|---|---|
 | 1 | Class 1 magnet Level 2 | 80 | 5 min |
-| 2 | Class 1 magnet Level 3 | 160 | 13 min |
-| 3 | Cable Level 2 | 240 | 21 min |
-| 4 | Pickup + Winch (Class 2) | 1,100 | 48 min |
-| 5 | Class 2 magnet Level 2 | 550 | 1 h 02 min |
-| 6 | Class 2 magnet Level 3 | 850 | 1 h 17 min |
-| 7 | Cable Level 3 | 1,000 | 1 h 33 min |
-| 8 | Heavy Truck + Winch (Class 3) | 2,500 | 1 h 56 min |
-| 9 | Class 3 magnet Level 2 | 2,200 | 2 h 14 min |
-| 10 | Class 3 magnet Level 3 | 2,600 | 2 h 37 min |
-| 11 | Crane Truck (Class 4) | 7,600 | 3 h 20 min |
-| 12 | Class 4 magnet Level 2 | 6,400 | 3 h 58 min |
-| 13 | Class 4 magnet Level 3 | 9,000 | 4 h 39 min |
-| | **Total** | **34,280** | |
+| 2 | Class 1 magnet Level 3 | 160 | 11 min |
+| 3 | Cable Level 2 | 1,000 | 37 min |
+| 4 | Pickup + Winch (Class 2) | 1,100 | 56 min |
+| 5 | Class 2 magnet Level 2 | 550 | 1 h 06 min |
+| 6 | Class 2 magnet Level 3 | 850 | 1 h 19 min |
+| 7 | Cable Level 3 | 1,000 | 1 h 31 min |
+| 8 | Heavy Truck + Winch (Class 3) | 2,500 | 1 h 54 min |
+| 9 | Class 3 magnet Level 2 | 2,200 | 2 h 12 min |
+| 10 | Class 3 magnet Level 3 | 2,600 | 2 h 31 min |
+| 11 | Crane Truck (Class 4) | 7,600 | 3 h 16 min |
+| 12 | Class 4 magnet Level 2 | 6,400 | 3 h 51 min |
+| 13 | Class 4 magnet Level 3 | 9,000 | 4 h 34 min |
+| | **Total** | **35,040** | |
 
-Simulation results (500 players, baseline policy, December 6, 2026, after ADR 0015):
-- Final level reached: 3 h 34 min (10th percentile), 4 h 39 min (median), 5 h 51 min (90th percentile); the TypeScript simulator gives 3 h 34, 4 h 33, and 5 h 43. With the cell cooldown (before ADR 0015) it was 3 h 47, 4 h 51, and 6 h 11. Before ADR 0014 it was 3 h 45, 4 h 57, and 6 h 15; with the permits simply dropped and no price moved it fell to a 4 h 17 median, which is why the permit coins moved into the vehicles.
-- Income while fishing grows from about 29 coins per minute (Village Pond Shore, rope level 1) to about 600 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 20 coins per minute over the first three purchases and about 240 in the last stage.
-- A median run makes 358 casts, opens 49 containers, drives 22 round trips, and spends about 2,400 coins on fuel: about 501 transactions in total, all sent by the session key.
-- Outcomes over a whole run: Caught 67%, Empty 18%, Stuck 10%, Hazard 4%, Cargo Full 1%.
+Simulation results (500 players, baseline policy, December 7, 2026, after ADR 0016):
+- Final level reached: 3 h 27 min (10th percentile), 4 h 34 min (median), 5 h 49 min (90th percentile); the TypeScript simulator gives 3 h 22, 4 h 31, and 5 h 44. With the ring rule for the cable (before ADR 0016) it was 3 h 34, 4 h 39, and 5 h 51. With the cell cooldown (before ADR 0015) it was 3 h 47, 4 h 51, and 6 h 11. Before ADR 0014 it was 3 h 45, 4 h 57, and 6 h 15; with the permits simply dropped and no price moved it fell to a 4 h 17 median, which is why the permit coins moved into the vehicles.
+- Income while fishing grows from about 39 coins per minute (Village Pond Mid, rope level 1) to about 600 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 32 coins per minute over the first three purchases and about 234 in the last stage.
+- A median run makes 353 casts, opens 51 containers, drives 23 round trips, and spends about 2,300 coins on fuel: about 499 transactions in total, all sent by the session key.
+- Outcomes over a whole run: Caught 66%, Empty 17%, Stuck 11%, Hazard 4%, Cargo Full 2%.
 
 Simulation assumptions: cast cycles of 20, 25, 30, and 40 seconds by class; 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone it reaches, meets the cell's object half of the time and a drifter otherwise (ADR 0015), returns to stuck cells when the strain bound says the tool is strong enough, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
 
@@ -977,13 +979,13 @@ Caller: W = the player's wallet only, P = the player's wallet or active session 
 | `setSession(address sessionKey, uint64 sessionExpiry)` payable | W | Replace or revoke the session key |
 | `travel(uint8 destination, uint8 vehicleClass)` | P | Move between Town and lakes (section 8.3) |
 | `towToTown()` | P | Return to Town when fuel cannot cover the way back |
-| `cast(uint16 cellIndex, uint8 toolClass)` | P | Resolve one cast at the current lake (section 8.4) |
+| `cast(uint16 cellIndex, uint8 toolClass, uint16 anchorCell)` | P | Resolve one cast at the current lake (section 8.4) |
 | `openContainer(uint256 recordId)` | P | Roll container contents (section 8.6) |
 | `sellCargo(uint8 vehicleClass)` | P | Sell a vehicle's whole cargo in Town (section 8.7) |
 | `requestPurchase(uint16 sku, uint16 quantity)` | P | Start a purchase in Town (section 8.8) |
 | `finalizePurchase(address player, uint256 purchaseId, bytes cleartexts, bytes proof)` | A | Apply a purchase after KMS proof verification |
 | `scan(uint16 centerCell)` | P | Detector scan at the current lake (section 8.9) |
-| `useTreasureMap(uint16 cellIndex)` | P | Seed a high value cell in a private lake (section 8.10) |
+| `useTreasureMap(uint16 cellIndex, uint16 anchorCell)` | P | Seed a high value cell in a private lake (section 8.10) |
 | `claimMission(uint32 day, uint8 index)` | P | Claim a verified daily mission |
 | `equipCosmetic(uint8 slot, uint8 cosmeticId)` | P | Equip an owned cosmetic |
 | `exhibit(uint256 recordId)` | P | Ask for a public reveal of one catch (section 8.13) |
@@ -1039,7 +1041,7 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - Constant work tests: for a fixed public state, HCU and gas of `cast` are identical across all seven results and whether the magnet met the cell's object or a drifter.
 - Statistical tests: 10,000 rolls drawn on the mock with `FHE.randEuint16`, as a cast draws them, and mapped through the table of every lake zone; the observed distribution of Empty, hazards, containers, and each tier matches the generated table within five standard deviations, and the rolls are spread evenly over the 16 bit range. Together with the lookup tests this covers what 10,000 casts per lake zone would show, at a cost the test suite can afford (a cast takes about half a second on the mock).
 - Lookup tests: the encrypted and plaintext lookups agree for the first and last roll of every entry of every table.
-- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting again before the tool interval has passed, catching a known object twice by casting at its cell back to back (it is caught once, then the cell holds a new object), drifters moving the cell's object (they never do), using a tool class the lake forbids, buying the retired permit SKUs, reaching and casting at every lake without any purchase while the tool class masks and the cable reach still hold (ADR 0014), using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
+- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting again before the tool interval has passed, catching a known object twice by casting at its cell back to back (it is caught once, then the cell holds a new object), drifters moving the cell's object (they never do), using a tool class the lake forbids, buying the retired permit SKUs, reaching and casting at every lake without any purchase while the tool class masks and the cable reach still hold (ADR 0014), casting or using a map past the cable's reach (the far bank from the near bank, a diagonal past the reach) or from an anchor that is not a shore cell (ADR 0016), using a map in Quarry Lake, finalizing a purchase twice, registering after the cap.
 - Sepolia smoke tests for register, travel, cast, open, sell, purchase, scan, exhibit, and the full reveal on a short season.
 - `tools/economy-sim` reads the same generated tables as the contract.
 
@@ -1113,7 +1115,7 @@ No positions are synced and no confidential value is ever shown for another play
 | Onboarding | Funds check with faucet links, register and session key, permit, tutorial (section 8.19) |
 | HUD | Coins (decrypted), vehicle, fuel gauge, cargo bar with cargo value, time of day, minimap, current zone, detector charges, map count, transaction status chip, session gas indicator |
 | Map and travel | Destinations with distance, fuel needed, allowed vehicles, minimum travel time; every location is open (ADR 0014) |
-| Fishing in the world | At the water's edge: free aim with a marker on the water (zone, stuck markers and strain bounds, detector signals with freshness, map marks shown on the cells near the aim), the reason a throw cannot go (cable, interval, tool), hold to throw with a power arc, magnet selector, detector and maps in a small side card, one line of key hints, the result as a small toast; where most objects within reach are too heavy for the magnet in hand (read from the public tables only), one quiet line names the tool that lifts more (ADR 0014); no separate panel or canvas |
+| Fishing in the world | At the water's edge: free aim with a marker on the water (zone, stuck markers and strain bounds, detector signals with freshness, map marks shown on the cells near the aim), the aim held inside the cable's reach with a faint ring on the water at its edge and a line naming the cable level that reaches further (ADR 0016), the reason a throw cannot go (reach, interval, tool), hold to throw with a power arc, magnet selector, detector and maps in a small side card, one line of key hints, the result as a small toast; where most objects within reach are too heavy for the magnet in hand (read from the public tables only), one quiet line names the tool that lifts more (ADR 0014); no separate panel or canvas |
 | Result card | Item model, name, tier color, weight, value; or Empty, Cargo Full, Hazard, Defused; or Stuck with the strain level and the weight bound in kg |
 | Container opening | Shake, light in tier color, lid opens, item reveal, tier jingle |
 | Inventory and cargo | Records per vehicle and cargo epoch, open actions, cargo value, unopened container warning |
@@ -1324,7 +1326,7 @@ These must be measured early and their results written back into this PRD, `HCU.
 5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles. `test:sepolia` measures it for the rope in three phases (send, mine, and the decryption of result and outcome word) and writes it to `SEPOLIA.md`. Still open until it runs on Sepolia.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers. Found on November 11, 2026 (ADR 0002): the SDK 3.7.1 docs require no header; cross origin isolation only enables multi-threaded encryption, which the client never uses, so none is sent. The wallet check under the production headers on Sepolia is still open.
-8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%. Re-measured on December 6, 2026 after ADR 0015 (no cell cooldown, drifters): the TypeScript simulator reaches the final level at a median of 4 h 33 min (reference: 4 h 39 min) with 359 casts, 47 container openings, 22 round trips, and about 2,400 coins of fuel; the detector saves about 8%, 18%, and 24% (reference).
+8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%. Re-measured on December 6, 2026 after ADR 0015 (no cell cooldown, drifters): the TypeScript simulator reaches the final level at a median of 4 h 33 min (reference: 4 h 39 min) with 359 casts, 47 container openings, 22 round trips, and about 2,400 coins of fuel; the detector saves about 8%, 18%, and 24% (reference). Re-measured on December 7, 2026 after ADR 0016 (cable reach by distance from where the player stands, cable level 2 at 1,000 coins): the TypeScript simulator reaches the final level at a median of 4 h 31 min (reference: 4 h 34 min) with 345 casts, 51 container openings, 22 round trips, and about 2,400 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 6%, 13%, and 20% (reference: 9%, 14%, and 22%).
 9. Availability and quality of each Quaternius animal species.
 10. License terms of any AI generated mesh before use.
 11. Memory per browser tab (section 19, ADR 0007 point 5). Measured on December 6, 2026 in headed Chrome on Windows with the GPU on, canvas 1920x1080, as the sum of the private working set of every Chrome process of the tab; VRAM counted separately. Development build on the local chain, without the Zama SDK WASM and worker (they add to these numbers on Sepolia). Full tables, top consumers, proposed savings, and their risks: `docs/perf/memory-2026-12-06.md`. The savings are not implemented yet.
