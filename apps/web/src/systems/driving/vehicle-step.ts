@@ -46,9 +46,35 @@ import {
 import { vehicleTelemetry } from './telemetry.ts';
 import { noteVehicleStep } from '../audio/vehicle-feed.ts';
 import { useLocationStore } from '../../state/location-store.ts';
-import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
+import { noteSwimHint, useSwimHintStore } from '../../state/swim-hint-store.ts';
+import { playerState } from '../../entities/player/player-state.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
-import { inWater, waterDrive } from './water-drag.ts';
+import { areaAt } from '../world-layout.ts';
+import { inWater } from './water-drag.ts';
+import {
+  createWadeState,
+  measureWater,
+  noteVehicleWater,
+  pushWater,
+  resetWade,
+  restWade,
+  stepWade,
+  wadeGrip,
+  type WadeState,
+} from './wading.ts';
+import {
+  ON_FOOT_REACH_METERS,
+  TIPPED_UPRIGHT,
+  createStuckWatch,
+  recoveryPose,
+  resetStuckWatch,
+  roadLanes,
+  useRecoveryStore,
+  watchStuck,
+  type RecoveryReason,
+  type RecoveryWorld,
+  type StuckWatch,
+} from './vehicle-recovery.ts';
 import { foliageVehicleDrive } from '../foliage/foliage-slow.ts';
 import { takeVehiclePlacement } from './placement-request.ts';
 import {
@@ -116,8 +142,12 @@ export interface VehicleMachine {
   steering: number;
   /** How far the wheels have rolled while the body is kinematic, radians. */
   spin: number;
-  /** True while the engine is drowned in deep water (`water-drag.ts`). */
-  stalled: boolean;
+  /** The water at the wheels and body, and the engine in it (`wading.ts`, `water-drag.ts`). */
+  wade: WadeState;
+  /** Whether the vehicle is stuck, in deep water, or on its side (`vehicle-recovery.ts`). */
+  watch: StuckWatch;
+  /** The presses of "Recover vehicle" already handled. */
+  recoveries: number;
   /** The gear, an upshift under way, and the ground the tires feel (`powertrain.ts`). */
   drivetrain: Drivetrain;
   /** The driver's foot and the gearbox's direction: brake, stop, then reverse (`drive-intent.ts`). */
@@ -138,7 +168,9 @@ export function createVehicleMachine(rescues: number): VehicleMachine {
     settle: 0,
     steering: 0,
     spin: 0,
-    stalled: false,
+    wade: createWadeState(),
+    watch: createStuckWatch(),
+    recoveries: useRecoveryStore.getState().requests,
     drivetrain: createDrivetrain(),
     intent: createDriveIntent(),
     ground: createGroundMemory(),
@@ -209,6 +241,9 @@ function teleport(context: VehicleStep, pose: GroundPose): void {
   machine.steering = 0;
   machine.anchor = undefined;
   forgetGround(machine.ground);
+  // A vehicle put somewhere stands on dry ground with its engine running.
+  resetWade(machine.wade);
+  resetStuckWatch(machine.watch);
 }
 
 /** Moves a kinematic vehicle to a pose by the end of this step. */
@@ -286,6 +321,19 @@ function tow(context: VehicleStep, phase: DrivePhase): number {
   return tripLength(trip.from, trip.to) / duration;
 }
 
+/** The water's surface at a point of the loaded world, or undefined where there is none. */
+function levelAt(x: number, z: number): number | undefined {
+  return waterSurfaceAt(useLocationStore.getState().loaded, x, z)?.level;
+}
+
+const DROWNED_HINT = 'The engine drowned in the deep water.';
+const STALLED_HINT = 'The engine stalled in the water. Let go of the throttle to restart it.';
+
+/** The hint when the engine stops in the water. */
+function stallHint(wade: WadeState): string {
+  return wade.engine.drowned ? DROWNED_HINT : STALLED_HINT;
+}
+
 /** The player drives: the input core to the wheels, then the controller to the chassis. */
 function steer(context: VehicleStep): number {
   const { controller, spec, machine, step } = context;
@@ -293,23 +341,21 @@ function steer(context: VehicleStep): number {
   const speed = controller.currentVehicleSpeed();
   // While the player gets in or out, the vehicle stands: the keys move nothing.
   const input = isBoarding() ? STILL_INPUT : readMove();
-  // In water the engine loses force and the water holds the vehicle; at the doors it drowns.
+  const throttle = throttleOf(input);
+  // The water at the wheels and the body (`wading.ts`): shallow slows it, medium makes it crawl
+  // and may stall a hard pushed engine, over the doors the engine drowns and the body floats.
   const at = context.chassis.translation();
-  const water = waterSurfaceAt(useLocationStore.getState().loaded, at.x, at.z);
-  const drive = waterDrive(
-    spec,
-    water === undefined ? undefined : water.level - at.y,
-    machine.stalled,
-  );
-  if (drive.stalled && !machine.stalled) noteSwimBlocked('stalled');
-  machine.stalled = drive.stalled;
+  const { wade } = machine;
+  const stalls = wade.engine.stalls;
+  measureWater(wade, context.chassis, controller, spec, wheelPlacements(spec).length, levelAt);
+  const drive = stepWade(wade, spec, throttle, speed, step, Math.random);
+  if (wade.engine.stalls !== stalls) noteSwimHint(stallHint(wade));
   // Bushes and reeds hold it back a little more (`foliage-slow.ts`).
   const held = foliageVehicleDrive(drive, at.x, at.y, at.z, spec.width, spec.length);
   // The gearbox, the ground under each wheel (asphalt, paving, gravel, or grass, with its patches
   // and bumps, `surface.ts`), and the breeze on the nose (`wind.ts`). Nothing caps the speed:
   // the pull fades toward the engine's free revs and meets the load.
   const { drivetrain } = machine;
-  const throttle = throttleOf(input);
   const rotation = context.chassis.rotation();
   const heading = headingOfRotation(rotation);
   const ground = groundUnderWheels(spec, at.x, at.z, heading);
@@ -328,7 +374,8 @@ function steer(context: VehicleStep): number {
     slopeOfRotation(rotation),
   );
   // Right after a crash the tires slide for a moment (`crash.ts`, `tireGripAfterCrash`).
-  const grip = drivetrain.slip * crashFeedback.tireGrip;
+  // A wet bed grips a little less (`water-drag.ts`).
+  const grip = drivetrain.slip * crashFeedback.tireGrip * wadeGrip(wade);
   setGroundSlip(controller, spec, wheelPlacements(spec).length, grip);
   // Brake to a stop before the gearbox changes direction (`drive-intent.ts`); the speedometer's
   // `R` follows the gear it engaged.
@@ -342,6 +389,10 @@ function steer(context: VehicleStep): number {
   machine.steering = steerToward(machine.steering, command.steering, spec.steerRate, step);
   applyCommand(controller, wheelPlacements(spec), command, machine.steering);
   controller.updateVehicle(step, context.filterFlags, undefined, context.wheelFilter);
+  // The water's resistance and lift act on the body, not through the brakes: Rapier ignores a
+  // wheel's brake while its engine force is not zero.
+  pushWater(wade, context.chassis, spec, step);
+  noteVehicleWater(wade);
   readDrive(controller, spec, drivetrain, command.engineForce, speed, step);
   // The engine's load, the brake, and each wheel's spring and grip, for the audio.
   noteVehicleStep(
@@ -396,6 +447,91 @@ function groundReading(
     upright: uprightOfRotation(rotation),
     inWater: water !== undefined && water.level > position.y,
   };
+}
+
+/** The world as "Recover vehicle" reads it (`vehicle-recovery.ts`). */
+const RECOVERY_WORLD: RecoveryWorld = {
+  areaAt,
+  dry: (x, z) => levelAt(x, z) === undefined,
+  groundAt: (x, z) => groundHeight(x, z),
+  get lanes() {
+    return roadLanes();
+  },
+};
+
+/**
+ * True when the player may recover the vehicle in this phase: parked or on a trip the player
+ * drives, at the wheel or standing by. Never while it waits to set off, follows the road by
+ * itself, or is towed: the chain's trip moves it then.
+ */
+function recoverable(phase: DrivePhase, mode: BodyMode): boolean {
+  return (
+    (phase.kind === 'parked' || phase.kind === 'driving') && (mode === 'drive' || mode === 'hold')
+  );
+}
+
+/**
+ * A press of "Recover vehicle": the vehicle stands upright, at rest, on the nearest dry ground
+ * near it in the area it is in (`recoveryPose`). Off chain: a placement of the physics only, so
+ * the chain's location and the trip never change.
+ */
+function recover(context: VehicleStep, phase: DrivePhase): void {
+  const { machine, chassis, spec } = context;
+  const recovery = useRecoveryStore.getState();
+  if (recovery.requests === machine.recoveries) return;
+  machine.recoveries = recovery.requests;
+  if (recovery.offer === undefined || machine.bodyMode === undefined) return;
+  if (!recoverable(phase, machine.bodyMode)) return;
+  const at = chassis.translation();
+  const pose = recoveryPose(
+    at,
+    headingOfRotation(chassis.rotation()),
+    machine.ground.pose,
+    RECOVERY_WORLD,
+    () => rescuePlacement(phase, at, context.chainNow, spec, TOW_TRUCK),
+  );
+  if (pose === undefined) {
+    noteSwimHint('No dry ground near the vehicle to put it on.');
+    return;
+  }
+  teleport(context, pose);
+  recovery.setOffer(undefined);
+  // Back on dry ground, a hint about the engine in the water no longer applies.
+  const shown = useSwimHintStore.getState().hint;
+  if (shown?.text === DROWNED_HINT || shown?.text === STALLED_HINT) {
+    useSwimHintStore.getState().clear(shown.shownAt);
+  }
+}
+
+/** Offers "Recover vehicle" while the vehicle is stuck, in deep water, or on its side. */
+function watchRecovery(context: VehicleStep, phase: DrivePhase, mode: BodyMode): void {
+  const { machine, chassis, spec } = context;
+  let offer: RecoveryReason | undefined;
+  if (!recoverable(phase, mode) || machine.settle > 0) {
+    resetStuckWatch(machine.watch);
+  } else if (mode === 'drive') {
+    const at = chassis.translation();
+    offer = watchStuck(machine.watch, {
+      x: at.x,
+      z: at.z,
+      throttle: isBoarding() ? 0 : throttleOf(readMove()),
+      band: machine.wade.band,
+      upright: uprightOfRotation(chassis.rotation()),
+      step: context.step,
+    });
+  } else {
+    // Standing by (the player on foot): a vehicle left in deep water or on its side.
+    resetStuckWatch(machine.watch);
+    const at = chassis.translation();
+    restWade(machine.wade, chassis, spec, levelAt);
+    const near =
+      playerState.onFoot &&
+      Math.hypot(playerState.x - at.x, playerState.z - at.z) <= ON_FOOT_REACH_METERS;
+    const upright = uprightOfRotation(chassis.rotation());
+    if (near && machine.wade.band === 'deep') offer = 'deep';
+    else if (near && upright < TIPPED_UPRIGHT) offer = 'tipped';
+  }
+  useRecoveryStore.getState().setOffer(offer);
 }
 
 /** Tells the world where the vehicle is, and whether it reached its destination. */
@@ -482,6 +618,8 @@ export function stepVehicle(context: VehicleStep): void {
       rescuePlacement(phase, chassis.translation(), context.chainNow, spec, TOW_TRUCK),
     );
   }
+  // "Recover vehicle", pressed while it was offered (`vehicle-recovery.ts`).
+  recover(context, phase);
   // A placement asked for by hand (`placement-request.ts`) moves a parked vehicle only.
   const asked = takeVehiclePlacement();
   if (asked !== undefined && phase.kind === 'parked') teleport(context, asked);
@@ -500,5 +638,6 @@ export function stepVehicle(context: VehicleStep): void {
   if (mode === 'follow') speed = follow(context, phase, drive);
   else if (mode === 'tow') speed = tow(context, phase);
   else if (mode === 'drive') speed = steer(context);
+  watchRecovery(context, phase, mode);
   report(context, phase, speed);
 }

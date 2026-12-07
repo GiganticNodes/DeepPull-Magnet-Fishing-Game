@@ -38,7 +38,8 @@ export type InputAction =
   | 'ready'
   | 'throw'
   | 'magnet'
-  | 'horn';
+  | 'horn'
+  | 'recover';
 
 export const INPUT_ACTIONS = [
   'forward',
@@ -56,6 +57,7 @@ export const INPUT_ACTIONS = [
   'throw',
   'magnet',
   'horn',
+  'recover',
 ] as const satisfies readonly InputAction[];
 
 /** Keys per action, as `KeyboardEvent.code` values: physical keys, whatever the layout. */
@@ -85,6 +87,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   magnet: ['KeyQ'],
   // H sounds the horn at the wheel. A stored set of keys from before it existed gets it too.
   horn: ['KeyH'],
+  // R recovers a vehicle that is stuck, in deep water, or on its side, while that is offered.
+  recover: ['KeyR'],
 };
 
 /** Keys one action may hold at most. */

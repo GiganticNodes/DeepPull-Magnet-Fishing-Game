@@ -96,6 +96,8 @@ export class BodySounds {
       const wet = input.vehicleDepth > WET_DEPTH;
       if (wet && !this.wet && speed > SPLASH_MIN_SPEED) once.push('vehicle-water-splash');
       this.wet = wet;
+      // Wading through it, the wheels and the body push the water (bug 151).
+      if (wet && speed > STAND_SPEED) loops.push('water-wade');
       if (input.raining) loops.push('rain-cabin');
     } else {
       this.wet = false;

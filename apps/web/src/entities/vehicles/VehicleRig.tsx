@@ -36,6 +36,7 @@ import { useGroundProbe } from '../../systems/driving/exit-probe.ts';
 import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
 import { cameraFollows, drivePhase } from '../../systems/driving/trip-machine.ts';
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
+import { WadeEffects } from './WadeEffects.tsx';
 import { GET_IN_LABEL } from '../../systems/driving/vehicle-door.ts';
 import { createVehicleMachine } from '../../systems/driving/vehicle-step.ts';
 import { readMove, useAction } from '../../systems/input/input.ts';
@@ -282,6 +283,7 @@ export function VehicleRig() {
         animateWheels={animateWheels}
       />
       <TowTruck towedClass={vehicleClass} animateWheels={animateWheels} />
+      <WadeEffects spec={VEHICLE_SPECS[vehicleClass]} />
       {cameraFollows(phase, mode) ? (
         <ChaseCamera anchor={anchor} spec={VEHICLE_SPECS[vehicleClass]} />
       ) : null}

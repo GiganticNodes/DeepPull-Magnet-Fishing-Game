@@ -12,6 +12,9 @@ import {
 import { waterSurfaceAt } from '../../systems/locations/water-surface.ts';
 import { waterfallPlace } from '../../systems/placement/lake-dressing.ts';
 import { playerWater, wakeInterval } from '../../systems/player/water-state.ts';
+import { vehicleTelemetry } from '../../systems/driving/telemetry.ts';
+import { vehicleWater } from '../../systems/driving/wading.ts';
+import { wakeRingInterval } from '../../systems/driving/wade-effects.ts';
 import { SKY } from '../sky/sky-state.ts';
 import {
   ANIMAL_STILL_STRENGTH,
@@ -42,6 +45,9 @@ const POOL = new RipplePool();
 const SWIMMER_MOVING = 0.35;
 /** The standing ring where another angler cast at the shared lake. */
 const OTHER_CAST_STRENGTH = 0.6;
+/** The rings of the player's vehicle wading: moving, and standing with the engine idling. */
+const VEHICLE_WAKE_STRENGTH = 1.1;
+const VEHICLE_STILL_STRENGTH = 0.6;
 /** Seconds between the rings of the waterfall's churn. */
 const WATERFALL_BEAT = 0.45;
 
@@ -51,6 +57,8 @@ interface Stirs {
   /** The counters of the cast magnet's stirs last seen (`magnetWater`). */
   magnet: { splashes: number; rings: number; beats: number };
   stroke: number;
+  /** When the wading vehicle last threw a ring. */
+  vehicle: number;
   waterfall: number;
   readonly animals: Map<number, { x: number; z: number; ring: number }>;
 }
@@ -72,6 +80,7 @@ export function WorldWater() {
     splashes: playerWater.splashes,
     magnet: { splashes: magnetWater.splashes, rings: magnetWater.rings, beats: magnetWater.beats },
     stroke: 0,
+    vehicle: 0,
     waterfall: 0,
     animals: new Map(),
   });
@@ -146,6 +155,24 @@ export function WorldWater() {
         last.x = body.x;
         last.z = body.z;
         state.animals.set(index, last);
+      }
+
+      // The player's vehicle wading (bug 151): rings from the body while it pushes through, a
+      // ring that stays while it stands in the water.
+      if (
+        vehicleTelemetry.present &&
+        Number.isFinite(vehicleWater.level) &&
+        vehicleWater.depth > 0
+      ) {
+        const { x, z, speed } = vehicleTelemetry;
+        if (Math.abs(speed) > SWIMMER_MOVING) {
+          if (time - state.vehicle >= wakeRingInterval(speed)) {
+            state.vehicle = time;
+            pool.spawn(x, z, time, VEHICLE_WAKE_STRENGTH);
+          }
+        } else {
+          pool.hold(x, z, VEHICLE_STILL_STRENGTH, 0.4);
+        }
       }
 
       // The waterfall's churn.

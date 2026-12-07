@@ -13,7 +13,7 @@ import { keyLabel } from '../../systems/interaction/registry.ts';
  */
 
 /** The prompts that show a key cap. */
-export type PromptAction = 'interact' | 'ready';
+export type PromptAction = 'interact' | 'ready' | 'recover';
 
 /** What a prompt's key cap shows. */
 export interface PromptKey {

@@ -167,10 +167,13 @@ describe('gamepad bindings across contexts', () => {
   });
 
   it('give the pad every discrete action of the keyboard that plays, except the debug overlay', () => {
-    // The horn (H) is a keyboard extra: controls target the keyboard and mouse first.
+    // The horn (H) and "Recover vehicle" (R) are keyboard extras: controls target the keyboard
+    // and mouse first (the recovery prompt is a button too).
     const keyboardDiscrete = Object.keys(DEFAULT_BINDINGS).filter(
       (action) =>
-        !['forward', 'back', 'left', 'right', 'run', 'throw', 'debug', 'horn'].includes(action),
+        !['forward', 'back', 'left', 'right', 'run', 'throw', 'debug', 'horn', 'recover'].includes(
+          action,
+        ),
     );
     const onPad = new Set([...PAD_ACTIONS.values(), ...FISHING_PAD_ACTIONS.values()]);
     for (const action of keyboardDiscrete) expect(onPad.has(action as never)).toBe(true);

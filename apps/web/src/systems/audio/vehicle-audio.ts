@@ -17,6 +17,7 @@ import { vehicleTelemetry } from '../driving/telemetry.ts';
 import { headlampDemand, headlampsWanted, lightConditionsInto } from '../driving/vehicle-lights.ts';
 import { onAction } from '../input/input.ts';
 import { VEHICLE_SPECS, wheelPlacements } from '../driving/vehicle-specs.ts';
+import { vehicleWater } from '../driving/wading.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
 import { groundKindAt } from '../terrain/ground-kind.ts';
 import { BOARDING_REF_DISTANCE, VEHICLE_MIX, dbToGain } from './audio-mix.ts';
@@ -173,6 +174,8 @@ export class VehicleAudio {
   private sentAbs = 0;
   /** A press of the horn key (H) waiting for the next frame, and its unsubscription. */
   private hornAsked = false;
+  /** The restarts of an engine stalled in the water already heard (`vehicleWater`). */
+  private restarts = vehicleWater.restarts;
   private readonly stopHorn: () => void;
   private readonly panner: PannerNode | undefined;
   private kind: EngineKind | undefined;
@@ -384,7 +387,12 @@ export class VehicleAudio {
     for (const shot of this.boardingShots) {
       this.playAt(shot.id, 1, shot.delay, BOARDING_REF_DISTANCE);
     }
-    const running = driving && this.boardingSounds.engineOn;
+    // An engine stalled or drowned in the water is silent; its restart is heard (`wading.ts`).
+    const running = driving && this.boardingSounds.engineOn && !vehicleWater.stalled;
+    if (vehicleWater.restarts !== this.restarts) {
+      this.restarts = vehicleWater.restarts;
+      if (driving) this.playAt('engine-start', 0.9, 0, BOARDING_REF_DISTANCE);
+    }
 
     // Place the bus at the vehicle.
     if (telemetry.present) this.place(telemetry.x, telemetry.y + 0.6, telemetry.z);
