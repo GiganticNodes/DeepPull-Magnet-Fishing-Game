@@ -172,7 +172,7 @@ def distribution(lake, zone):
     return list(merged.values()), emp
 
 
-CYCLE = {1: 20, 2: 25, 3: 30, 4: 40}           # seconds per cast, full loop
+CYCLE = {1: 20, 2: 20, 3: 20, 4: 20}           # seconds per cast, full loop (ADR 0020)
 OPEN_SECONDS = 20
 SHOP_SECONDS = 30
 PURCHASE_SECONDS = 20

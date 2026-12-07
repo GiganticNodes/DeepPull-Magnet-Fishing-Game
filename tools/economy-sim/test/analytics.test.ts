@@ -169,10 +169,11 @@ describe('fishingIncomePerMinute', () => {
     expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('206.1');
   });
 
-  it('earns 1,642 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {
+  it('earns 3,285 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {
     // Every cast goes to the Deep zone: no cell cooldown spreads casts over the lake (ADR 0015).
-    // The reference prints 1642.4: its sampled cells differ in the last digit.
-    expect(Math.abs(fishingIncomePerMinute(4, 4, 1_500_000, 3) - 1_642.4)).toBeLessThan(0.5);
+    // The reference prints 3284.8 with the 20 s crane cycle (ADR 0020): its sampled cells differ
+    // in the last digits, twice as much as at the old 40 s cycle, so the check allows 1 coin.
+    expect(Math.abs(fishingIncomePerMinute(4, 4, 1_500_000, 3) - 3_284.8)).toBeLessThan(1);
   });
 });
 

@@ -43,11 +43,19 @@ export const CABLE_LEVEL_PRICES: PerLevel<number> = [0, 900, 3_500];
  */
 export const CABLE_REACH_CELLS: PerLevel<number> = [3, 5, 16];
 
-/** Minimum seconds between two casts of a player, enforced on chain (PRD 8.2). */
-export const MIN_CAST_INTERVAL_SECONDS: PerClass<number> = [15, 20, 25, 35];
+/**
+ * Minimum seconds between two casts of a player, enforced on chain (PRD 8.2, ADR 0020). The same
+ * 8 s for every class: well below the client's cast animation (at least 10.5 s), so a person never
+ * waits on it, and still a cap for a script that calls the contract directly.
+ */
+export const MIN_CAST_INTERVAL_SECONDS: PerClass<number> = [8, 8, 8, 8];
 
-/** Target seconds for a whole cast cycle: send, confirm, decrypt, animate (PRD 8.2). */
-export const CAST_CYCLE_TARGET_SECONDS: PerClass<number> = [20, 25, 30, 40];
+/**
+ * Target seconds for a whole cast cycle: send, confirm, decrypt, animate (PRD 8.2, ADR 0020). With
+ * the interval below the animation, the cycle is the animation plus the chain latency, which is the
+ * same for every class.
+ */
+export const CAST_CYCLE_TARGET_SECONDS: PerClass<number> = [20, 20, 20, 20];
 
 /**
  * Sale price multiplier of a direct item by its class (PRD 9.1, ADR 0017). The product with the

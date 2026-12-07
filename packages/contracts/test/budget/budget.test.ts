@@ -81,7 +81,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 369, containerOpenings: 60, roundTrips: 25 } as const;
+const PROGRESSION = { casts: 359, containerOpenings: 59, roundTrips: 24 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [

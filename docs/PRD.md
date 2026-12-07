@@ -287,17 +287,17 @@ Client only: driving physics, camera, where exactly the vehicle is parked, anima
 
 | Class | Tool | Vehicle | Level 1 | Level 2 | Level 3 | Cast cycle (target) | Minimum interval on chain |
 |---|---|---|---|---|---|---|---|
-| 1 | Rope + magnet, thrown by hand | Starter car | 2 kg | 3.5 kg | 5 kg | about 20 s | 15 s |
-| 2 | Winch magnet | Pickup + winch | 10 kg | 17 kg | 25 kg | about 25 s | 20 s |
-| 3 | Large winch magnet | Heavy truck + hydraulic winch | 45 kg | 70 kg | 100 kg | about 30 s | 25 s |
-| 4 | Electromagnet | Crane truck | 400 kg | 900 kg | 1,500 kg | about 40 s | 35 s |
+| 1 | Rope + magnet, thrown by hand | Starter car | 2 kg | 3.5 kg | 5 kg | about 20 s | 8 s |
+| 2 | Winch magnet | Pickup + winch | 10 kg | 17 kg | 25 kg | about 20 s | 8 s |
+| 3 | Large winch magnet | Heavy truck + hydraulic winch | 45 kg | 70 kg | 100 kg | about 20 s | 8 s |
+| 4 | Electromagnet | Crane truck | 400 kg | 900 kg | 1,500 kg | about 20 s | 8 s |
 
 - Buying a vehicle grants its Level 1 magnet and a full tank. Vehicle class k requires owning class k-1.
 - **Garage**: every owned vehicle stays owned. The vehicle can be changed only in Town.
 - **Tool rule**: the hand rope (Class 1) is always carried and can be used from any vehicle. Winch and crane tools need their vehicle: the tool class must equal the current vehicle class. The tool class must also be allowed at the lake (section 5.1).
-- **Why the rope stays useful**: it has the shortest interval. Where light items dominate, the rope out-earns a crane per minute; a strain reading of Almost tells the player when to switch.
+- **The rope**: always carried, works from any vehicle, and allowed at every lake. Since ADR 0020 every tool casts at the same pace, so the rope no longer out-earns a stronger tool per minute where light items dominate; a strain reading of Almost tells the player when a stronger tool is needed.
 - **Cable**: one global upgrade. It reaches 3 cells (9 m) from the shore cell the player stands at with level 1, 5 cells (15 m) with level 2, and the whole lake with level 3 (section 5.2, ADR 0016).
-- Cast cycle times are targets for the full loop (send, confirm, decrypt, animate) and must be validated on Sepolia (section 21). The minimum interval is enforced on chain per player, so a script cannot fish faster than a person.
+- Cast cycle times are targets for the full loop (send, confirm, decrypt, animate) and must be validated on Sepolia (section 21). The minimum interval is 8 s for every class (ADR 0020), well below the client's cast animation (at least 10.5 s), so a person never waits on it. It is enforced on chain per player, from the block time of the last cast, so a script calling the contract directly casts at most 7.5 times a minute (five on Sepolia, one per 12 s slot).
 
 ### 8.3 Travel, fuel, and towing
 
@@ -470,7 +470,7 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 - Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. The recharge clock starts when a charge is taken from a full detector. Buying or upgrading the detector fills them. A returning player always has scans waiting.
 - A signal describes the cell's own object at scan time. The client marks it stale once a later own cast took that object away (it met the object, and the result was Empty, Caught, or Hazard), and in Quarry Lake as soon as another player's `Cast` event hits the cell. Own casts that met a drifter, or that left the object (Stuck, Cargo Full), keep it fresh (ADR 0015).
 - Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
-- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 6% (level 1), 9% (level 2), and 9% (level 3) faster (December 7, 2026, after ADR 0017, which tripled the detector prices; after ADR 0016 it was 9%, 14%, and 22%).
+- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 3% (level 1), 8% (level 2), and 8% (level 3) faster (December 8, 2026, after ADR 0020; after ADR 0017, which tripled the detector prices, it was 6%, 9%, and 9%; after ADR 0016 9%, 14%, and 22%).
 
 ### 8.10 Treasure maps
 
@@ -659,36 +659,37 @@ The player starts with 50 coins and the starter kit. Every lake is open from the
 |---|---|---|---|
 | 1 | Class 1 magnet Level 2 | 250 | 4 min |
 | 2 | Class 1 magnet Level 3 | 600 | 9 min |
-| 3 | Cable Level 2 | 900 | 16 min |
+| 3 | Cable Level 2 | 900 | 15 min |
 | 4 | Pickup + Winch (Class 2) | 4,500 | 47 min |
-| 5 | Class 2 magnet Level 2 | 2,000 | 1 h 01 min |
-| 6 | Class 2 magnet Level 3 | 3,200 | 1 h 14 min |
-| 7 | Cable Level 3 | 3,500 | 1 h 26 min |
-| 8 | Heavy Truck + Winch (Class 3) | 8,000 | 1 h 52 min |
-| 9 | Class 3 magnet Level 2 | 7,000 | 2 h 14 min |
-| 10 | Class 3 magnet Level 3 | 8,000 | 2 h 38 min |
-| 11 | Crane Truck (Class 4) | 19,000 | 3 h 17 min |
-| 12 | Class 4 magnet Level 2 | 15,000 | 3 h 52 min |
-| 13 | Class 4 magnet Level 3 | 22,000 | 4 h 35 min |
+| 5 | Class 2 magnet Level 2 | 2,000 | 58 min |
+| 6 | Class 2 magnet Level 3 | 3,200 | 1 h 10 min |
+| 7 | Cable Level 3 | 3,500 | 1 h 22 min |
+| 8 | Heavy Truck + Winch (Class 3) | 8,000 | 1 h 44 min |
+| 9 | Class 3 magnet Level 2 | 7,000 | 1 h 58 min |
+| 10 | Class 3 magnet Level 3 | 8,000 | 2 h 17 min |
+| 11 | Crane Truck (Class 4) | 19,000 | 2 h 47 min |
+| 12 | Class 4 magnet Level 2 | 15,000 | 3 h 09 min |
+| 13 | Class 4 magnet Level 3 | 22,000 | 3 h 39 min |
 | | **Total** | **93,950** | |
 
-Simulation results (500 players, seed 20261111, baseline policy, December 7, 2026, after ADR 0017), 10th percentile / median / 90th percentile, and the same before ADR 0017:
+Simulation results (500 players, seed 20261111, baseline policy, December 8, 2026, after ADR 0020), 10th percentile / median / 90th percentile, and the same before ADR 0020 (December 7, after ADR 0017):
 
-| Milestone | After ADR 0017 | Before ADR 0017 |
+| Milestone | After ADR 0020 | Before ADR 0020 |
 |---|---|---|
-| First upgrade (rope level 2) | 3 / 4 / 5 min | 3 / 5 / 7 min |
-| Cable level 2 | 9 / 16 / 25 min | 15 / 37 / 54 min |
-| Pickup | 31 / 47 / 65 min | 30 / 56 / 81 min |
-| Heavy truck | 1 h 26 / 1 h 52 / 2 h 17 | 1 h 14 / 1 h 54 / 2 h 31 |
-| Crane truck | 2 h 40 / 3 h 17 / 3 h 59 | 2 h 24 / 3 h 16 / 4 h 09 |
-| Final level | 3 h 50 / 4 h 35 / 5 h 25 | 3 h 27 / 4 h 34 / 5 h 49 |
+| First upgrade (rope level 2) | 3 / 4 / 5 min | 3 / 4 / 5 min |
+| Cable level 2 | 8 / 15 / 25 min | 9 / 16 / 25 min |
+| Pickup | 30 / 47 / 65 min | 31 / 47 / 65 min |
+| Heavy truck | 1 h 22 / 1 h 44 / 2 h 09 | 1 h 26 / 1 h 52 / 2 h 17 |
+| Crane truck | 2 h 15 / 2 h 47 / 3 h 20 | 2 h 40 / 3 h 17 / 3 h 59 |
+| Final level | 2 h 58 / 3 h 39 / 4 h 18 | 3 h 50 / 4 h 35 / 5 h 25 |
 
-- The TypeScript simulator gives 4 / 15 / 45 min for the first three milestones and 3 h 45, 4 h 41, and 5 h 29 for the final level. Without beginner luck the reference reaches rope level 2 at 5 min, cable level 2 at 18 min, and the pickup at 49 min: the luck is a nudge, not a shortcut. Earlier runs: with the ring rule for the cable (before ADR 0016) the final median was 4 h 39, with the cell cooldown (before ADR 0015) 4 h 51, before ADR 0014 4 h 57.
-- Income while fishing grows from about 206 coins per minute (Village Pond, rope level 1) to about 1,640 (Quarry Lake, crane level 3). Net of travel, selling, and buying it is about 103 coins per minute over the first three purchases and about 513 in the last stage.
-- A median run makes 361 casts (15 of them with beginner luck), opens 59 containers, drives 25 round trips, and spends about 4,900 coins on fuel: about 530 transactions in total, all sent by the session key.
-- Outcomes over a whole run: Caught 71%, Stuck 11%, Empty 10%, Hazard 5%, Cargo Full 2%.
+- ADR 0020 gave every tool class the rope's 20 s cycle, so the pickup, the heavy truck, and the crane cast 1.25, 1.5, and 2 times as often as before and the run after the pickup is about a quarter shorter. The final median is now below the 4.5 hours ADR 0017 aimed for; whether to rebalance is open (ADR 0020 lists the options), and no price changed.
+- The TypeScript simulator gives 4 / 15 / 45 min for the first three milestones and 3 h 02, 3 h 40, and 4 h 23 for the final level. Without beginner luck the reference reaches rope level 2 at 5 min, cable level 2 at 18 min, and the pickup at 49 min: the luck is a nudge, not a shortcut. Earlier runs: with the intervals of 15, 20, 25, and 35 s (before ADR 0020) the final median was 4 h 35, with the ring rule for the cable (before ADR 0016) 4 h 39, with the cell cooldown (before ADR 0015) 4 h 51, before ADR 0014 4 h 57.
+- Income while fishing grows from about 206 coins per minute (Village Pond, rope level 1) to about 3,280 (Quarry Lake, crane level 3; 1,640 before ADR 0020). Net of travel, selling, and buying it is about 107 coins per minute over the first three purchases and about 770 in the last stage.
+- A median run makes 361 casts (15 of them with beginner luck), opens 58 containers, drives 24 round trips, and spends about 4,900 coins on fuel: about 520 transactions in total, all sent by the session key.
+- Outcomes over a whole run: Caught 71%, Stuck 12%, Empty 10%, Hazard 4%, Cargo Full 2%.
 
-Simulation assumptions: cast cycles of 20, 25, 30, and 40 seconds by class; 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone it reaches, meets the cell's object half of the time and a drifter otherwise (ADR 0015), returns to stuck cells when the strain bound says the tool is strong enough, casts its first 15 casts with beginner luck, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
+Simulation assumptions: a cast cycle of 20 seconds for every class (ADR 0020; 20, 25, 30, and 40 seconds by class before it); 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone it reaches, meets the cell's object half of the time and a drifter otherwise (ADR 0015), returns to stuck cells when the strain bound says the tool is strong enough, casts its first 15 casts with beginner luck, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
 
 ### 9.3 Outcome rates by stage
 
@@ -1064,13 +1065,13 @@ Every FHE operation is also an EVM call, and every stored handle needs ACL write
 - the Sepolia ETH a full progression needs (about 580 transactions), which sets the amount the client asks the wallet to send to the session key and the funding of judge wallets.
 
 Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
-- The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.9 to 8.5 million gas on a cell that was touched before (50% of the cap) and up to about 8.7 million on the first cast at a cell (52%); before ADR 0015 it was 7.6 to 8.2 million and about 8.8 million. A beginner cast (ADR 0017) uses 4.2 to 4.5 million gas (27%). Gas, not HCU, is the tight budget of a cast.
-- `scan` uses 3.3 million gas for a 3 x 3 window over touched cells and 4.4 million over untouched cells; a 5 x 5 window uses 8.6 million over touched cells and 11.7 million over untouched cells, which is 70% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
+- The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.9 to 8.5 million gas on a cell that was touched before (50% of the cap) and up to about 8.9 million on the first cast at a cell (53%; the mock's gas moves a little from run to run); before ADR 0015 it was 7.6 to 8.2 million and about 8.8 million. A beginner cast (ADR 0017) uses 4.2 to 4.5 million gas (27%). Gas, not HCU, is the tight budget of a cast.
+- `scan` uses 3.0 to 3.3 million gas for a 3 x 3 window over touched cells and 4.1 to 4.4 million over untouched cells (the mock's gas moves a little from run to run); a 5 x 5 window uses 8.6 million over touched cells and 11.7 million over untouched cells, which is 70% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
 - `openContainer` uses 4.0 to 4.3 million gas, and a full `revealRecords` batch of 40 records 4.2 million.
 - `sellItems` (ADR 0019) uses 1.3 to 1.5 million gas for one record, 2.4 to 2.5 million for one opened record, 3.4 million for 8 records none opened, and 10.0 to 10.2 million (61%) for 8 opened records, its largest sale, still below the 5 x 5 `scan`.
 - `register`, `towToTown`, `sellCargo`, `requestPurchase`, `finalizePurchase`, `useTreasureMap`, `claimMission`, `exhibit`, `finalizeExhibit`, `revealScores`, `publishScores`, and `verifyRecord` stay below 0.7 million gas each; `travel`, `setSession`, and `equipCosmetic` below 0.1 million.
 - `initLakeZone` needs 1.1 million gas for the smallest table (9 entries) to 5.2 million for the largest (47 entries), and 57.6 million for all 16 (ADR 0017 added the four beginner tables). Deploying a season costs about 78.9 million gas: 21.3 million for the nine libraries and the game (ADR 0019 added the content value table and `sellItems`), the rest for the tables.
-- A full progression is 581 transactions and about 3.36 billion gas (369 casts of which 15 with beginner luck, 60 container openings, 25 round trips, 38 purchases; re-measured on December 7, 2026 after ADR 0017), 91% of it in casts. That is 3.36 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
+- A full progression is 565 transactions and about 3.27 billion gas (359 casts of which 15 with beginner luck, 59 container openings, 24 round trips, 37 purchases; re-measured on December 8, 2026 after ADR 0020), 91% of it in casts. That is 3.27 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
 - The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
 ### 12.9 Testing
@@ -1342,7 +1343,7 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 |---|---|
 | A function exceeds HCU or gas limits | Measure from week 1 (section 21); budgets leave half of each limit free; split work across transactions; merge adjacent table entries to shrink the tree |
 | The Zama library does not work inside deployed libraries | Tested in week 1; fallback to separate contracts with explicit ACL grants |
-| Cast latency longer than the 20 to 40 second targets | Animation covers the wait; scale all prices by the measured ratio and re-run the simulation; raise the minimum intervals to match |
+| Cast latency longer than the 20 second target | Animation covers the wait; scale all prices by the measured ratio and re-run the simulation; the 8 s minimum interval (ADR 0020) stays below the cycle and needs no change |
 | Sepolia ETH needed per player is too high | Measure in week 1; reduce record writes; fund judge wallets generously; show the cost before registration |
 | Hardhat plugin and `@fhevm/solidity` version mismatch with the testnet | Resolved in ADR 0001: Hardhat 3 with `@fhevm/hardhat-plugin-v3` and `@fhevm/solidity` 0.13.x, the FHEVM version the testnet runs. Recheck the Zama skills and docs before changing the pins |
 | Quarry Lake crowded or empty | Deep scarcity is tuned in the simulator with contention; City River stays a private alternative; presence feed makes a quiet lake feel alive |
@@ -1362,7 +1363,7 @@ These must be measured early and their results written back into this PRD, `HCU.
 2. Gas of every function against the per transaction gas limit on Sepolia; Sepolia ETH for a full progression. Measured on November 11, 2026 on the mock for every function (section 12.8, `GAS.md`). Still open: the same measurements on Sepolia, which also decide whether the 5 x 5 scan stays one transaction. `test:sepolia` measures the core loop on a short Sepolia season (`register`, `travel`, `cast`, `openContainer`, `sellCargo`, `requestPurchase`, `finalizePurchase`) with the cost at the gas price paid, and the season reveal on that season measures `revealScores`, `publishScores`, and `revealRecords`; `scan` needs a detector and is measured separately.
 3. The Zama library inside deployed (delegatecall) libraries; contract sizes. Measured on November 11, 2026 on the Hardhat 3 mock (spike of ADR 0001): FHE operations run unchanged inside a deployed library reached through delegatecall, and the calling contract keeps the ACL ownership. Contract sizes with every system, against the limit of 24,576 bytes: `DeepPullGame` 13,227 (54%), `CastLogic` 10,379, `ShopLogic` 10,273, and the other seven libraries between 4,783 and 6,364 (kept current in `GAS.md`).
 4. Stored leaf handles versus per cast trivial encryption for the select tree. Measured in the same spike for a 48 entry table: 6.45 million gas with stored leaves against 9.10 million with per cast trivial encryption, at the same HCU (5.19 million in total, 0.41 million of depth). Storing the 48 leaves costs 5.31 million gas once per table. Stored leaves are used.
-5. Cast cycle time per class on Sepolia (target 20 to 40 seconds), including user decryption of two handles. `test:sepolia` measures it for the rope in three phases (send, mine, and the decryption of result and outcome word) and writes it to `SEPOLIA.md`. Still open until it runs on Sepolia.
+5. Cast cycle time per class on Sepolia (target 20 seconds for every class, ADR 0020), including user decryption of two handles. `test:sepolia` measures it for the rope in three phases (send, mine, and the decryption of result and outcome word) and writes it to `SEPOLIA.md`. Still open until it runs on Sepolia.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers. Found on November 11, 2026 (ADR 0002): the SDK 3.7.1 docs require no header; cross origin isolation only enables multi-threaded encryption, which the client never uses, so none is sent. The wallet check under the production headers on Sepolia is still open.
 8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%. Re-measured on December 6, 2026 after ADR 0015 (no cell cooldown, drifters): the TypeScript simulator reaches the final level at a median of 4 h 33 min (reference: 4 h 39 min) with 359 casts, 47 container openings, 22 round trips, and about 2,400 coins of fuel; the detector saves about 8%, 18%, and 24% (reference). Re-measured on December 7, 2026 after ADR 0016 (cable reach by distance from where the player stands, cable level 2 at 1,000 coins): the TypeScript simulator reaches the final level at a median of 4 h 31 min (reference: 4 h 34 min) with 345 casts, 51 container openings, 22 round trips, and about 2,400 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 6%, 13%, and 20% (reference: 9%, 14%, and 22%).

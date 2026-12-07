@@ -20,6 +20,7 @@ import {
   DIRECT_ITEMS,
   LAKEBED_ENTRIES,
   LAKES,
+  MIN_CAST_INTERVAL_SECONDS,
   MISSIONS,
   MISSION_COUNTERS,
   BEGINNER_LUCK_CASTS,
@@ -28,7 +29,9 @@ import {
   SHOP_ITEMS,
   TREASURE_MAP_CODE,
   TIERS,
+  TOOL_CLASSES,
   containerTables,
+  forClass,
   contentValue,
   contentValueOfCode,
   contentValueTable,
@@ -175,7 +178,10 @@ describe('Catalog.sol', () => {
     const source = sourceOf('Catalog.sol');
     expect(source).toContain('if (level == 3) return 1500000;');
     expect(source).toContain('if (level == 3) return 4000000;');
-    expect(source).toContain('if (toolClass == 4) return 35;');
+    for (const toolClass of TOOL_CLASSES) {
+      const interval = forClass(MIN_CAST_INTERVAL_SECONDS, toolClass);
+      expect(source).toContain(`if (toolClass == ${toolClass}) return ${interval};`);
+    }
   });
 
   it('embeds the distance and the tool mask of every lake', () => {

@@ -10,23 +10,24 @@ import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../s
  * vehicles (ADR 0014), the cell cooldown gave way to drifters (ADR 0015), the cable came to
  * reach by distance from where the player stands (ADR 0016), and the early game became
  * rewarding: richer odds, heavy things deeper, beginner luck, and higher values and prices
- * (ADR 0017). Times are seconds.
+ * (ADR 0017). Recaptured on December 8, 2026, when every tool class got the 8 s cast interval
+ * and the 20 s cast cycle (ADR 0020). Times are seconds.
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 16_551.6,
+  prdRunFinalMedian: 13_148.4,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    245.2, 550.4, 955.6, 2_828.6, 3_594.2, 4_408.5, 5_179.4, 6_681.0, 8_042.0, 9_565.4, 11_932.2,
-    13_938.2, 16_591.6,
+    245.2, 550.4, 955.6, 2_828.6, 3_489.0, 4_227.6, 4_928.0, 6_264.6, 7_094.2, 8_289.2, 10_126.6,
+    11_435.6, 13_242.0,
   ],
-  casts: 362,
+  casts: 361,
   opens: 59,
-  trips: 25,
-  fuel: 4_926,
-  share: { empty: 0.1033, stuck: 0.1122, hazard: 0.0445, caught: 0.7166, cargoFull: 0.0234 },
+  trips: 24,
+  fuel: 5_070,
+  share: { empty: 0.1031, stuck: 0.1186, hazard: 0.0427, caught: 0.7151, cargoFull: 0.0205 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.057, 0.089, 0.094],
+  detectorSpeedup: [0.032, 0.081, 0.083],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -107,7 +108,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 4 h 35 min', () => {
+  it('finishes within 5 percent of the PRD median of 3 h 39 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );
@@ -147,7 +148,7 @@ describe('metal detector', () => {
     expect(withDetector.every((runs) => runs.every((run) => run.finished))).toBe(true);
   });
 
-  it('saves about 6, 9, and 9 percent of the time at levels 1, 2, 3', () => {
+  it('saves about 3, 8, and 8 percent of the time at levels 1, 2, 3', () => {
     speedups.forEach((speedup, index) => {
       expect(
         Math.abs(speedup - (REFERENCE.detectorSpeedup[index] ?? Number.NaN)),
@@ -158,7 +159,7 @@ describe('metal detector', () => {
 
   it('never saves less time with a higher level', () => {
     // Level 3 costs 18,000 coins (ADR 0017), so it saves about as much as level 2: the reference
-    // gives 8.9 and 9.4 percent. The check allows half a percentage point of sampling noise.
+    // gives 8.1 and 8.3 percent. The check allows half a percentage point of sampling noise.
     speedups.slice(1).forEach((speedup, index) => {
       expect(speedup, `level ${index + 2}`).toBeGreaterThanOrEqual(
         (speedups[index] ?? Number.NaN) - 0.005,

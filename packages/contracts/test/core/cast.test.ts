@@ -4,10 +4,19 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
-import { BEGINNER_LUCK_CASTS, HOOKED_RESULT_FLAG } from '@deeppull/game-data';
+import {
+  BEGINNER_LUCK_CASTS,
+  HOOKED_RESULT_FLAG,
+  MIN_CAST_INTERVAL_SECONDS,
+  TOOL_CLASSES,
+  forClass,
+} from '@deeppull/game-data';
 
 import { DAY, deployGame, latestTime, namedWallets, skipBeginnerLuck } from '../helpers/game.ts';
 import { anchorOf, castUntil, entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
+
+/** The rope's minimum interval between casts, from the generated game data (ADR 0020). */
+const ROPE_INTERVAL = forClass(MIN_CAST_INTERVAL_SECONDS, 1);
 
 void describe('cast', async function () {
   const connection = await network.create();
@@ -163,10 +172,10 @@ void describe('cast', async function () {
       game,
       'CastTooSoon',
     );
-    // The rope's interval is 15 s: the same cell takes the next cast right after it.
-    await networkHelpers.time.increase(15);
+    // Once the rope's interval has passed, the same cell takes the next cast right after it.
+    await networkHelpers.time.increase(ROPE_INTERVAL);
     await game.write.cast([10, 1, anchorOf(10)], { account: alice.account });
-    await networkHelpers.time.increase(15);
+    await networkHelpers.time.increase(ROPE_INTERVAL);
     await game.write.cast([10, 1, anchorOf(10)], { account: alice.account });
     const abi: string[] = game.abi.map((entry) => ('name' in entry ? entry.name : ''));
     assert.ok(!abi.includes('CellCoolingDown'), 'the cooldown error is gone from the ABI');
@@ -210,7 +219,7 @@ void describe('cast', async function () {
     const seen = new Set<number>();
     const hooks = new Set<boolean>();
     for (let cast = 0; cast < 24 && (seen.size < 2 || hooks.size < 2); cast += 1) {
-      await networkHelpers.time.increase(15);
+      await networkHelpers.time.increase(ROPE_INTERVAL);
       await game.write.cast([21, 1, anchorOf(21)], { account: aliceKey.account });
       const recordId = (await game.read.recordCount([player])) - 1n;
       const record = await game.read.getRecord([player, recordId]);
@@ -453,5 +462,54 @@ void describe('cast reach from the shore cell cast from (ADR 0016)', async funct
       game,
       'CastTooSoon',
     );
+  });
+});
+
+/**
+ * The minimum interval between two casts of a player (PRD 8.4 check 5, ADR 0020) is a public rule
+ * checked on chain. It runs from the block time of the last cast and comes from the generated
+ * catalog, the same value for every tool class.
+ */
+void describe('minimum interval between casts (ADR 0020)', async function () {
+  const connection = await network.create();
+  const { viem, networkHelpers } = connection;
+  const { alice, aliceKey } = await namedWallets(connection);
+  const { game } = await deployGame(connection);
+  const player = alice.account.address;
+  await game.write.register([aliceKey.account.address, (await latestTime(connection)) + 7n * DAY], {
+    account: alice.account,
+  });
+  const asKey = { account: aliceKey.account };
+  // City River takes every tool class.
+  const RIVER = 3;
+
+  void it('refuses a cast before the interval of every tool class and takes it exactly at the end', async function () {
+    for (const toolClass of TOOL_CLASSES) {
+      const interval = BigInt(forClass(MIN_CAST_INTERVAL_SECONDS, toolClass));
+      await game.write.setMagnetLevel([player, toolClass, 1]);
+      await game.write.setPosition([player, RIVER, toolClass]);
+      await networkHelpers.time.increase(60);
+      await game.write.cast([1, toolClass, anchorOf(1)], asKey);
+      const readyAt = (await latestTime(connection)) + interval;
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        game.write.cast([1, toolClass, anchorOf(1)], asKey),
+        game,
+        'CastTooSoon',
+        [readyAt],
+      );
+      await networkHelpers.time.setNextBlockTimestamp(readyAt - 1n);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        game.write.cast([1, toolClass, anchorOf(1)], asKey),
+        game,
+        'CastTooSoon',
+        [readyAt],
+      );
+      const before = await game.read.recordCount([player]);
+      await networkHelpers.time.setNextBlockTimestamp(readyAt);
+      await game.write.cast([1, toolClass, anchorOf(1)], asKey);
+      assert.equal(await game.read.recordCount([player]), before + 1n);
+      assert.equal(await latestTime(connection), readyAt);
+    }
   });
 });

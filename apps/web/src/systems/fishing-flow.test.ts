@@ -1,7 +1,9 @@
 import {
   CAST_RESULT,
+  MIN_CAST_INTERVAL_SECONDS,
   cellIndex,
   entryWordValue,
+  forClass,
   lakebedEntryByCode,
   packOutcomeWord,
 } from '@deeppull/game-data';
@@ -94,19 +96,22 @@ describe('castBlocker', () => {
 
   it('lets the same cell take the next cast once the line settled (ADR 0015)', () => {
     const angler = { ...NEWCOMER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_015, CORNER)).toBeUndefined();
+    const ready = 1_000 + forClass(MIN_CAST_INTERVAL_SECONDS, 1);
+    expect(castBlocker(angler, SHORE_CELL, 1, ready, CORNER)).toBeUndefined();
   });
 
   it('waits for the interval of the tool after the last cast', () => {
     const angler = { ...CRANE_DRIVER, lastCastAt: 1_000n };
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_014, CORNER)).toEqual({
+    const ropeReady = 1_000 + forClass(MIN_CAST_INTERVAL_SECONDS, 1);
+    const craneReady = 1_000 + forClass(MIN_CAST_INTERVAL_SECONDS, 4);
+    expect(castBlocker(angler, SHORE_CELL, 1, ropeReady - 1, CORNER)).toEqual({
       kind: 'interval',
-      readyAt: 1_015,
+      readyAt: ropeReady,
     });
-    expect(castBlocker(angler, SHORE_CELL, 1, 1_015, CORNER)).toBeUndefined();
-    expect(castBlocker(angler, SHORE_CELL, 4, 1_034, CORNER)).toEqual({
+    expect(castBlocker(angler, SHORE_CELL, 1, ropeReady, CORNER)).toBeUndefined();
+    expect(castBlocker(angler, SHORE_CELL, 4, craneReady - 1, CORNER)).toEqual({
       kind: 'interval',
-      readyAt: 1_035,
+      readyAt: craneReady,
     });
   });
 });

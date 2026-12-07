@@ -137,10 +137,10 @@ library Catalog {
 
     /// @notice Minimum seconds between two casts of a player, by tool class.
     function minCastIntervalSeconds(uint8 toolClass) internal pure returns (uint64) {
-        if (toolClass == 1) return 15;
-        if (toolClass == 2) return 20;
-        if (toolClass == 3) return 25;
-        if (toolClass == 4) return 35;
+        if (toolClass == 1) return 8;
+        if (toolClass == 2) return 8;
+        if (toolClass == 3) return 8;
+        if (toolClass == 4) return 8;
         revert UnknownCatalogEntry();
     }
 

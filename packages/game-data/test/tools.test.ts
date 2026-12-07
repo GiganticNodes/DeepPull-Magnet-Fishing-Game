@@ -45,9 +45,15 @@ describe('magnets', () => {
     expect(minTool(1_500_001)).toBeUndefined();
   });
 
-  it('keeps the on chain minimum interval below the cast cycle target of each class', () => {
-    expect(MIN_CAST_INTERVAL_SECONDS).toEqual([15, 20, 25, 35]);
-    expect(CAST_CYCLE_TARGET_SECONDS).toEqual([20, 25, 30, 40]);
+  it('keeps the on chain minimum interval at 8 s for every class (ADR 0020)', () => {
+    expect(MIN_CAST_INTERVAL_SECONDS).toEqual([8, 8, 8, 8]);
+  });
+
+  it('targets a 20 s cast cycle for every class, above the minimum interval (ADR 0020)', () => {
+    expect(CAST_CYCLE_TARGET_SECONDS).toEqual([20, 20, 20, 20]);
+    for (const [index, interval] of MIN_CAST_INTERVAL_SECONDS.entries()) {
+      expect(interval).toBeLessThan(CAST_CYCLE_TARGET_SECONDS[index] ?? 0);
+    }
   });
 
   it('prices magnet levels as in PRD 9.2, level 1 being included', () => {
