@@ -158,6 +158,22 @@ describe('player animator', () => {
     expect(x(hips)).toBeCloseTo(0.25, 6);
   });
 
+  it('holds the stride while the gait is held (a running jump in the air), then runs on', () => {
+    const { root, hips } = model();
+    const animator = new PlayerAnimator(root, [
+      { track: track('walk', 1, 0, 1), extras: { speed: 1.4 } },
+    ]);
+    animator.play('walk', 0);
+    animator.setGait(1.4);
+    animator.update(0.25);
+    animator.holdGait(true);
+    animator.update(0.4);
+    expect(x(hips)).toBeCloseTo(0.25, 6);
+    animator.holdGait(false);
+    animator.update(0.25);
+    expect(x(hips)).toBeCloseTo(0.5, 6);
+  });
+
   it('plays the walk alone for a model without a jog', () => {
     const { root, hips } = model();
     const animator = new PlayerAnimator(root, [clip('idle', 0), clip('walk', 1)]);

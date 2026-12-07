@@ -8,15 +8,13 @@ import {
   FALL_CLIP_AFTER,
   HOP_HEIGHT,
   HOP_SPEED,
-  JUMP_CLIP_SECONDS,
   JUMP_HEIGHT,
   JUMP_SPEED,
   LAND_SECONDS,
-  RUN_ON_IMPACT,
+  RUN_WINDUP_SECONDS,
   WINDUP_SECONDS,
   Jump,
   airVelocity,
-  jumpClip,
   landingImpact,
   landingPace,
   playerJump,
@@ -215,38 +213,80 @@ describe('the jump', () => {
   });
 });
 
-describe('the jump clips', () => {
-  it('poses the jump clip by the jump clock, then falls, then lands', () => {
+describe('what the figure reads (`playerJump`)', () => {
+  it('gives the real vertical speed, the ground, and one touchdown per landing', () => {
     const body = new Body();
-    body.run(0.1);
-    expect(jumpClip(playerJump)).toBeUndefined();
+    body.run(0.2);
+    expect(playerJump.grounded).toBe(true);
+    const before = playerJump.landings;
     body.jump.press();
-    body.step();
-    expect(jumpClip(playerJump)?.clip).toBe('jump');
-    expect(jumpClip(playerJump)?.time).toBeLessThanOrEqual(WINDUP_SECONDS);
-    const seen: string[] = [];
-    for (let index = 0; index < 90; index += 1) {
+    let rising = false;
+    let falling = false;
+    for (let index = 0; index < 60; index += 1) {
       body.step();
-      const clip = jumpClip(playerJump);
-      if (clip !== undefined && seen.at(-1) !== clip.clip) seen.push(clip.clip);
-      if (clip?.clip === 'jump') expect(clip.time).toBeLessThan(JUMP_CLIP_SECONDS);
+      if (playerJump.phase === 'air') {
+        expect(playerJump.grounded).toBe(false);
+        // The speed the body really moves with, not a clock.
+        expect(playerJump.fallSpeed).toBeCloseTo(body.fall, 9);
+        if (playerJump.fallSpeed < 0) rising = true;
+        if (playerJump.fallSpeed > 0) falling = true;
+      }
     }
-    expect(seen).toEqual(['jump', 'fall', 'land']);
-    expect(jumpClip({ phase: 'land', seconds: 9, jumped: false, impact: 0 })).toEqual({
-      clip: 'land',
-      time: LAND_SECONDS,
-    });
-    // On the move a light landing runs on in the gait; a hard one still takes the landing.
-    expect(
-      jumpClip({ phase: 'land', seconds: 0.1, jumped: false, impact: 0 }, true),
-    ).toBeUndefined();
-    expect(
-      jumpClip({ phase: 'land', seconds: 0.1, jumped: false, impact: RUN_ON_IMPACT }, true)?.clip,
-    ).toBe('land');
-    expect(jumpClip({ phase: 'air', seconds: 2, jumped: false, impact: 0 })).toEqual({
-      clip: 'fall',
-      time: -1,
-    });
+    expect(rising && falling).toBe(true);
+    expect(playerJump.landings).toBe(before + 1);
+    // Back on flat ground at about the speed it left with.
+    expect(playerJump.landSpeed).toBeGreaterThan(JUMP_SPEED - 0.2);
+    expect(playerJump.landSpeed).toBeLessThan(JUMP_SPEED + 0.2);
+    // Standing on, no new touchdown.
+    body.run(0.5);
+    expect(playerJump.landings).toBe(before + 1);
+    // A reset never takes the count back.
+    body.jump.reset();
+    expect(playerJump.landings).toBe(before + 1);
+  });
+
+  it('takes a shorter wind-up out of a run', () => {
+    expect(RUN_WINDUP_SECONDS).toBeLessThan(WINDUP_SECONDS);
+    expect(WINDUP_SECONDS).toBeLessThanOrEqual(0.15);
+    const windup = (moving: boolean) => {
+      const body = new Body();
+      body.run(0.1);
+      body.jump.press('jump', moving);
+      let steps = 0;
+      while (body.step() === 0 && steps < 30) steps += 1;
+      expect(playerJump.windup).toBe(moving ? RUN_WINDUP_SECONDS : WINDUP_SECONDS);
+      return steps * STEP;
+    };
+    // Counted in whole physics steps, as the wind-up test above.
+    for (const [moving, seconds] of [
+      [false, WINDUP_SECONDS],
+      [true, RUN_WINDUP_SECONDS],
+    ] as const) {
+      expect(windup(moving)).toBeGreaterThanOrEqual(seconds - STEP - 1e-9);
+      expect(windup(moving)).toBeLessThanOrEqual(seconds + 1e-9);
+    }
+  });
+
+  it('counts a touchdown off a drop without a jump, and none on a kerb', () => {
+    const kerb = new Body();
+    kerb.ground = (x) => (x < 1 ? 0.15 : 0);
+    kerb.y = 0.15;
+    kerb.vx = 1.5;
+    kerb.run(0.1);
+    const start = playerJump.landings;
+    kerb.run(1.2);
+    // The kerb is stepped down in one step of falling at most: at most one light touchdown.
+    expect(playerJump.landings - start).toBeLessThanOrEqual(1);
+    expect(playerJump.landSpeed).toBeLessThan(2);
+    const ledge = new Body();
+    ledge.ground = (x) => (x < 1 ? 1.4 : 0);
+    ledge.y = 1.4;
+    ledge.vx = 1.5;
+    ledge.run(0.1);
+    const before = playerJump.landings;
+    ledge.run(2);
+    expect(playerJump.landings).toBe(before + 1);
+    expect(playerJump.landSpeed).toBeGreaterThan(Math.sqrt(2 * GRAVITY * 1.4) - 0.3);
   });
 });
 
@@ -261,9 +301,10 @@ describe('the hop chest deep (bug 137)', () => {
     expect(body.peak).toBeGreaterThan(HOP_HEIGHT - 0.04);
     expect(body.peak).toBeLessThan(HOP_HEIGHT + 0.01);
     expect(body.jump.kind).toBe('hop');
-    expect(jumpClip({ phase: 'air', seconds: 0.1, jumped: true, impact: 0, kind: 'hop' })).toBe(
-      undefined,
-    );
+    // The figure keeps its wading clips for a hop (`PlayerModel`: no jump pose for a hop).
+    body.jump.press('hop');
+    body.step();
+    expect(playerJump.kind).toBe('hop');
   });
 
   it('jumps fully again after a hop, and shows the fall after a walk off a drop', () => {
@@ -278,10 +319,12 @@ describe('the hop chest deep (bug 137)', () => {
     expect(body.peak).toBeGreaterThan(JUMP_HEIGHT - 0.05);
     body.jump.press('hop');
     body.run(1);
-    // Off an edge after a hop: the fall clip, not the wading clips.
+    // Off an edge after a hop: a fall of the jump kind, not a hop's bob.
     body.ground = (x) => (x > 0.05 ? -2 : 0);
     body.vx = 1;
     body.run(0.6);
-    expect(jumpClip(playerJump)?.clip).toBe('fall');
+    expect(playerJump.phase).toBe('air');
+    expect(playerJump.jumped).toBe(false);
+    expect(playerJump.kind).toBe('jump');
   });
 });

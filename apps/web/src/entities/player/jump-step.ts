@@ -4,7 +4,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { isBoarding } from '../../systems/driving/boarding.ts';
 import { onHeldPress } from '../../systems/input/input.ts';
 import { spaceAction, type SpaceAction } from '../../systems/input/space-key.ts';
-import { Jump, playerJump } from '../../systems/player/jump.ts';
+import { Jump, RUN_WINDUP_SPEED, playerJump } from '../../systems/player/jump.ts';
 import {
   MODE_HYSTERESIS,
   SHALLOW_FROM,
@@ -12,6 +12,8 @@ import {
   noteSplash,
   playerWater,
 } from '../../systems/player/water-state.ts';
+
+import { playerState } from './player-state.ts';
 
 /**
  * The jump on foot for the on foot rig (`PlayerRig.tsx`): it hears Space (the throw binding),
@@ -95,7 +97,8 @@ export class JumpStep {
       climbing: playerWater.climbSeconds >= 0,
       canClimb,
     });
-    if (action === 'jump') this.jump.press('jump');
+    // Out of a run the takeoff comes from the stride: a shorter wind-up.
+    if (action === 'jump') this.jump.press('jump', playerState.speed >= RUN_WINDUP_SPEED);
     if (action === 'climb') climb();
     if (action === 'stroke') {
       // Chest deep the feet still reach the bed: a low hop off it. Afloat, a stroke.

@@ -1,5 +1,4 @@
 import type { Place } from '../world-layout.ts';
-import type { PlayerClip } from './player-clips.ts';
 
 /**
  * The jump on foot (presentation only: nothing here reaches the chain). A grounded, realistic
@@ -12,8 +11,9 @@ import type { PlayerClip } from './player-clips.ts';
  * - Jump buffer: a press up to `BUFFER_SECONDS` before touching down jumps on landing.
  * - No double jump: the body must stand on the ground again before the next jump.
  *
- * Walking off a drop longer than a kerb shows the fall clip too. The on foot rig steps it at
- * the physics rate and writes `playerJump` for the figure; the figure plays `jumpClip`. Pure.
+ * The on foot rig steps it at the physics rate and writes `playerJump` for the figure, with the
+ * real vertical speed, the ground contact, and every touchdown: the figure's jump pose follows
+ * them (`jump-motion.ts`, `jump-pose.ts`). Pure.
  */
 
 /** Gravity on the player (the walk's own, `on-foot.ts` GRAVITY), in meters per second squared. */
@@ -30,17 +30,22 @@ export const JUMP_SPEED = Math.sqrt(2 * JUMP_GRAVITY * JUMP_HEIGHT);
 export const HOP_HEIGHT = 0.18;
 /** The upward speed of the hop, in meters per second. */
 export const HOP_SPEED = Math.sqrt(2 * JUMP_GRAVITY * HOP_HEIGHT);
-/** The legs load before the body leaves the ground (the jump clip's crouch), in seconds. */
-export const WINDUP_SECONDS = 0.1;
+/**
+ * The legs load before the body leaves the ground, in seconds: long enough for the crouch and the
+ * arms' back swing to read (`jump-motion.ts`), short enough that Space still feels immediate.
+ */
+export const WINDUP_SECONDS = 0.12;
+/** On the move (from `RUN_WINDUP_SPEED`) the takeoff comes out of the stride: a shorter wind-up. */
+export const RUN_WINDUP_SECONDS = 0.08;
+/** At this ground speed or faster a jump takes the shorter wind-up, meters per second. */
+export const RUN_WINDUP_SPEED = 2.5;
 /** After walking off an edge a press still jumps this long, in seconds. */
 export const COYOTE_SECONDS = 0.12;
 /** A press this long before touching down jumps on landing, in seconds. */
 export const BUFFER_SECONDS = 0.15;
-/** The landing clip's length: the knees take the landing and the body stands up, in seconds. */
+/** The landing's length: the pace is held back this long after a touchdown, in seconds. */
 export const LAND_SECONDS = 0.4;
-/** The jump clip's length: the wind-up, the push, and the rise into the tuck, in seconds. */
-export const JUMP_CLIP_SECONDS = 0.5;
-/** A walk off an edge shows the fall clip after this long in the air (a kerb never does), s. */
+/** A walk off an edge counts as a fall after this long in the air (a kerb never does), s. */
 export const FALL_CLIP_AFTER = 0.25;
 /** How fast the feet steer the body in the air, in meters per second squared: hardly at all. */
 export const AIR_ACCELERATION = 2.5;
@@ -53,8 +58,6 @@ export const HARD_LANDING_PACE = 0.35;
 /** A touchdown this fast (meters per second down) or slower is a light one; this fast a hard one. */
 export const LIGHT_LANDING_SPEED = 3.2;
 export const HARD_LANDING_SPEED = 7;
-/** Landing on the move, a touchdown lighter than this impact runs straight on without the landing clip. */
-export const RUN_ON_IMPACT = 0.5;
 
 export type JumpPhase = 'ground' | 'windup' | 'air' | 'land';
 
@@ -66,7 +69,7 @@ export interface PlayerJump {
   phase: JumpPhase;
   /** Seconds in the phase. */
   seconds: number;
-  /** True while in the air from a jump (the jump clip), false from a walk off an edge. */
+  /** True while in the air from a jump, false from a walk off an edge. */
   jumped: boolean;
   /** How hard the last landing was, 0 (light) to 1 (hard). */
   impact: number;
@@ -76,6 +79,16 @@ export interface PlayerJump {
   launchWet: boolean;
   /** The last landing came down in water (a splash instead of a thud). */
   landWet: boolean;
+  /** The body's speed down after the last step, meters per second (negative while it rises). */
+  fallSpeed: number;
+  /** The body stood on ground after the last step. */
+  grounded: boolean;
+  /** The speed down at the last touchdown, meters per second. */
+  landSpeed: number;
+  /** How many touchdowns after at least one step in the air there were (never goes back). */
+  landings: number;
+  /** The wind-up of the jump under way or of the last one, seconds. */
+  windup: number;
 }
 
 export const playerJump: PlayerJump = {
@@ -86,6 +99,11 @@ export const playerJump: PlayerJump = {
   kind: 'jump',
   launchWet: false,
   landWet: false,
+  fallSpeed: 0,
+  grounded: true,
+  landSpeed: 0,
+  landings: 0,
+  windup: WINDUP_SECONDS,
 };
 
 /** How hard a touchdown at `speed` meters per second down is, 0 (light) to 1 (hard). */
@@ -135,6 +153,17 @@ export class Jump {
   private kindNow: JumpKind = 'jump';
   /** The kind of the press waiting in the buffer. */
   private pressKind: JumpKind = 'jump';
+  /** The press waiting in the buffer came on the move (`RUN_WINDUP_SPEED`). */
+  private pressMoving = false;
+  /** The wind-up of the jump under way, or of the last one, seconds. */
+  private windupNow = WINDUP_SECONDS;
+  /** The last step's length, seconds. */
+  private lastStep = 1 / 60;
+  /** What the last `settle` found: the speed down, the ground, and the touchdowns so far. */
+  private fallSpeedNow = 0;
+  private groundedNow = true;
+  private landSpeedNow = 0;
+  private landingsNow = 0;
 
   /** The phase now. */
   get phase(): JumpPhase {
@@ -156,10 +185,15 @@ export class Jump {
     return this.kindNow;
   }
 
-  /** A new press of the jump input: a jump, or the hop of a player standing chest deep. */
-  press(kind: JumpKind = 'jump'): void {
+  /**
+   * A new press of the jump input: a jump, or the hop of a player standing chest deep. `moving`:
+   * the body runs (`RUN_WINDUP_SPEED`), so the takeoff comes out of the stride with a shorter
+   * wind-up.
+   */
+  press(kind: JumpKind = 'jump', moving = false): void {
     this.sincePress = 0;
     this.pressKind = kind;
+    this.pressMoving = moving;
   }
 
   /** Forgets everything: the player stood up somewhere, went into the water, or got in a vehicle. */
@@ -172,6 +206,11 @@ export class Jump {
     this.impact = 0;
     this.kindNow = 'jump';
     this.pressKind = 'jump';
+    this.pressMoving = false;
+    this.windupNow = WINDUP_SECONDS;
+    this.fallSpeedNow = 0;
+    this.groundedNow = true;
+    // The touchdown count never goes back: the figure tells a new touchdown by a new count.
     this.write();
   }
 
@@ -182,6 +221,7 @@ export class Jump {
    */
   begin(dt: number, allowed: boolean): number {
     const step = Math.max(0, dt);
+    if (step > 0) this.lastStep = step;
     this.seconds += step;
     this.sinceGround += step;
     this.sincePress += step;
@@ -192,7 +232,7 @@ export class Jump {
       return 0;
     }
     if (this.phaseNow === 'windup') {
-      if (this.seconds < WINDUP_SECONDS - 1e-9) {
+      if (this.seconds < this.windupNow - 1e-9) {
         this.write();
         return 0;
       }
@@ -209,6 +249,7 @@ export class Jump {
       // for long, so the body goes at once.
       if (this.sinceGround <= step + 1e-9 && this.phaseNow !== 'air') {
         this.enter('windup');
+        this.windupNow = this.pressMoving ? RUN_WINDUP_SECONDS : WINDUP_SECONDS;
         // This step is the first of the wind-up.
         this.seconds = step;
         this.write();
@@ -228,7 +269,14 @@ export class Jump {
    */
   settle(grounded: boolean, fallSpeed: number): void {
     const rising = fallSpeed < 0;
+    this.fallSpeedNow = Number.isFinite(fallSpeed) ? fallSpeed : 0;
+    this.groundedNow = grounded && !rising;
     if (grounded && !rising) {
+      // Back on the ground after at least one step in the air: a touchdown.
+      if (this.sinceGround > this.lastStep * 1.5) {
+        this.landingsNow += 1;
+        this.landSpeedNow = Math.max(0, this.fallSpeedNow);
+      }
       if (this.phaseNow === 'air') {
         this.impact = landingImpact(fallSpeed);
         this.enter('land');
@@ -236,7 +284,7 @@ export class Jump {
       this.sinceGround = 0;
       this.jumped = false;
     } else if (this.phaseNow === 'ground' || this.phaseNow === 'land') {
-      // Off an edge without a jump: the fall clip once the drop is more than a kerb.
+      // Off an edge without a jump: a fall once the drop is more than a kerb.
       if (this.sinceGround >= FALL_CLIP_AFTER) {
         this.jumped = false;
         this.kindNow = 'jump';
@@ -266,42 +314,10 @@ export class Jump {
     playerJump.jumped = this.jumped;
     playerJump.impact = this.impact;
     playerJump.kind = this.kindNow;
-  }
-}
-
-/** The clip of the figure for the jump, posed at `time` seconds; undefined on the ground or in a hop. */
-export interface JumpClip {
-  readonly clip: Extract<PlayerClip, 'jump' | 'fall' | 'land'>;
-  /** Seconds into the clip to pose it at; -1 lets it play on its own (the fall loop). */
-  readonly time: number;
-}
-
-/**
- * The clip for the jump state: the jump clip from the wind-up through the rise (posed by the
- * jump's own clock, so the crouch lines up with the take-off), then the fall loop, and the
- * landing from touchdown. `moving` (the figure walks or runs): a light landing runs straight on
- * in the gait instead of the landing clip, which ends standing.
- */
-export function jumpClip(
-  jump: Readonly<Pick<PlayerJump, 'phase' | 'seconds' | 'jumped' | 'impact'>> & {
-    readonly kind?: JumpKind;
-  },
-  moving = false,
-): JumpClip | undefined {
-  // The hop chest deep is the body bobbing in the water: the wading clips go on.
-  if (jump.kind === 'hop') return undefined;
-  switch (jump.phase) {
-    case 'ground':
-      return undefined;
-    case 'windup':
-      return { clip: 'jump', time: Math.min(jump.seconds, WINDUP_SECONDS) };
-    case 'air': {
-      const time = WINDUP_SECONDS + jump.seconds;
-      if (jump.jumped && time < JUMP_CLIP_SECONDS) return { clip: 'jump', time };
-      return { clip: 'fall', time: -1 };
-    }
-    case 'land':
-      if (moving && jump.impact < RUN_ON_IMPACT) return undefined;
-      return { clip: 'land', time: Math.min(jump.seconds, LAND_SECONDS) };
+    playerJump.fallSpeed = this.fallSpeedNow;
+    playerJump.grounded = this.groundedNow;
+    playerJump.landSpeed = this.landSpeedNow;
+    playerJump.landings = this.landingsNow;
+    playerJump.windup = this.windupNow;
   }
 }

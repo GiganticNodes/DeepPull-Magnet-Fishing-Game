@@ -13,7 +13,7 @@ import { splitBlendPasses } from '../../engine/scene/blend-passes.ts';
 import { useActivityStore } from '../../state/activity-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
-import { takeFigureHandoff } from '../../systems/driving/boarding.ts';
+import { isBoarding, takeFigureHandoff } from '../../systems/driving/boarding.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 import { fishingFigureClip } from '../../systems/fishing/figure-clip.ts';
 import { poseRopeHold } from '../../systems/fishing/hold-pose.ts';
@@ -56,7 +56,9 @@ import {
 } from '../../systems/player/water-state.ts';
 import { QUALITY_PRESETS } from '../../systems/quality.ts';
 import { poseRunLean } from '../../systems/player/run-lean.ts';
-import { jumpClip, playerJump } from '../../systems/player/jump.ts';
+import { playerJump } from '../../systems/player/jump.ts';
+import type { JumpFacts } from '../../systems/player/jump-motion.ts';
+import { applyJumpPose, stepJumpMotion } from '../../systems/player/jump-pose.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { playerHands } from './hand-anchor.ts';
 import { PlayerAnimator } from './player-animator.ts';
@@ -67,8 +69,6 @@ import { setWet, wetMaterialsOf } from './wet-look.ts';
 const SPEED_DAMPING = 12;
 /** How fast the vest arm angle follows a change of clip, so the arms never jump. */
 const ARM_DAMPING = 8;
-/** The jump, the fall, and the landing blend in fast: the body leaves and meets the ground quickly. */
-const AIR_FADE_SECONDS = 0.08;
 
 /** The figure and what it wears cast shadows, and receive none, as the three meshes did. */
 const SHADOWS = { castShadows: true, receiveShadows: false } as const;
@@ -76,6 +76,36 @@ const SHADOWS = { castShadows: true, receiveShadows: false } as const;
 // Scratch vectors of the frame loop: frame loops run one at a time.
 const WORLD = new Vec3();
 const CAMERA = new Vec3();
+
+/** What the physics of the jump says this frame, written in place (`jumpFacts`). */
+const JUMP_FACTS: { -readonly [K in keyof JumpFacts]: JumpFacts[K] } = {
+  enabled: false,
+  phase: 'ground',
+  jumped: false,
+  fallSpeed: 0,
+  grounded: true,
+  landSpeed: 0,
+  landings: 0,
+  windup: 0.1,
+  groundSpeed: 0,
+};
+
+/**
+ * The facts of the jump for the figure's jump pose (`jump-motion.ts`) from `playerJump`. A hop
+ * chest deep keeps the wading clips, and a jump pose eases away while boarding a vehicle.
+ */
+function jumpFacts(enabled: boolean, groundSpeed: number): JumpFacts {
+  JUMP_FACTS.enabled = enabled && playerJump.kind !== 'hop' && !isBoarding();
+  JUMP_FACTS.phase = playerJump.phase;
+  JUMP_FACTS.jumped = playerJump.jumped;
+  JUMP_FACTS.fallSpeed = playerJump.fallSpeed;
+  JUMP_FACTS.grounded = playerJump.grounded;
+  JUMP_FACTS.landSpeed = playerJump.landSpeed;
+  JUMP_FACTS.landings = playerJump.landings;
+  JUMP_FACTS.windup = playerJump.windup;
+  JUMP_FACTS.groundSpeed = groundSpeed;
+  return JUMP_FACTS;
+}
 
 /** What the figure remembers between frames, on a ref: never React state. */
 interface Motion {
@@ -88,6 +118,8 @@ interface Motion {
   readonly clipArms: { readonly left: Quat; readonly right: Quat };
   /** True while the last frame turned the arms for a vest. */
   armsTurned: boolean;
+  /** True while the last frame's clip was the idle or the gait (a jump may pose over it). */
+  gait: boolean;
 }
 
 /** The mounted player model: its own entities, the clips, and the levels of detail. */
@@ -262,6 +294,7 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     armAngle: 0,
     clipArms: { left: new Quat(), right: new Quat() },
     armsTurned: false,
+    gait: true,
   });
 
   useFrame(({ camera }, delta) => {
@@ -273,7 +306,15 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     // The clip for this frame.
     const groundSpeed = direction?.groundSpeed ?? playerState.speed;
     motion.speed = damp(motion.speed, groundSpeed, SPEED_DAMPING, delta);
-    motion.walking = isWalking(groundSpeed, motion.walking);
+    // On foot the jump (`jump-motion.ts`, `jump-pose.ts`) follows the physics of the body: read
+    // before the clip is chosen, since a jump keeps the clip it began on (the idle or the gait).
+    // A swimmer or a climber never jumps; a wade or the shallows jump like dry land (bug 137).
+    const footed = playerWater.mode !== 'swim' && playerWater.climbSeconds < 0;
+    const jump =
+      direction === undefined
+        ? stepJumpMotion(model.root, jumpFacts(footed && motion.gait, groundSpeed), delta)
+        : undefined;
+    motion.walking = jump?.gaitBase ?? isWalking(groundSpeed, motion.walking);
     const { activities } = useActivityStore.getState();
     const current = usePlayerStore.getState().currentCast;
     const clip =
@@ -287,17 +328,14 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
         now: Date.now(),
         fishing: fishingFigureClip(performance.now()),
       });
-    // On foot in the air: the jump, the fall, and the landing (`systems/player/jump.ts`), only
-    // with the model's own clips (without them the gait goes on). A jump out of the shallows or
-    // a wade plays them too (bug 137); a swimmer or a climber never jumps.
     const gait = clip === 'walk' || clip === 'idle';
-    const footed = playerWater.mode !== 'swim' && playerWater.climbSeconds < 0;
-    const jumping =
-      direction === undefined && footed && gait ? jumpClip(playerJump, motion.walking) : undefined;
-    const air = jumping !== undefined && animator.has(jumping.clip) ? jumping : undefined;
-    // In the water the figure wades, swims, and climbs out instead of walking or standing.
+    motion.gait = gait;
+    // In the water the figure wades, swims, and climbs out instead of walking or standing; a jump
+    // out of the water keeps the idle or the gait from its wind-up to its touchdown.
     const water =
-      direction === undefined && air === undefined && (playerWater.mode === 'swim' || gait)
+      direction === undefined &&
+      jump?.gaitBase === undefined &&
+      (playerWater.mode === 'swim' || gait)
         ? waterClip(
             playerWater.mode,
             playerWater.climbSeconds >= 0,
@@ -311,10 +349,6 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (handoff !== undefined) {
       animator.play(handoff.clip, 0);
       animator.seek(handoff.clip, handoff.time);
-    } else if (air !== undefined) {
-      animator.play(air.clip, AIR_FADE_SECONDS);
-      if (air.time >= 0) animator.seek(air.clip, air.time);
-      else animator.setTimeScale(air.clip, 1);
     } else {
       animator.play(water?.clip ?? clip, direction?.fade ?? CROSS_FADE_SECONDS);
     }
@@ -336,6 +370,8 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     animator.setGait(motion.speed);
     // With less motion asked for, the standing figure holds still instead of breathing.
     animator.setTimeScale('idle', reducedMotion ? 0 : 1);
+    // In the air of a running jump the stride holds (`jump-motion.ts`).
+    animator.holdGait(jump?.holdGait === true);
 
     // The clip poses the skeleton. The vest pose of the last frame is taken back first, so an
     // arm that a clip does not key never turns further frame by frame.
@@ -363,6 +399,8 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (direction === undefined) {
       const gait = animator.current === 'walk' && playerWater.mode !== 'swim';
       poseRunLean(model.root, motion.speed, playerState.heading, delta, gait && !reducedMotion);
+      // The jump over the clip: the crouch, the push, the legs in the air, and the landing.
+      if (jump !== undefined) applyJumpPose(model.root, jump);
       // The angler's hands on the rope (`hold-pose.ts`), then the throw and follow-through over
       // them (`throw-pose.ts`).
       const nowMs = performance.now();

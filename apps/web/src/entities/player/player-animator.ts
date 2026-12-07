@@ -63,6 +63,8 @@ export class PlayerAnimator {
   private groundSpeed = 0;
   /** The gait phase, in cycles; its fraction is where both gait clips are. */
   private gaitPhase = 0;
+  /** True while the gait holds its stride (a running jump in the air). */
+  private gaitHeld = false;
   /** The ground speed of the walk clip, from its glTF extras. */
   readonly walkClipSpeed: number;
   /** The ground speed of the jog clip, from its glTF extras, or undefined without a jog. */
@@ -163,6 +165,14 @@ export class PlayerAnimator {
     action.clip.time = Math.min(action.clip.track.duration, Math.max(0, seconds));
   }
 
+  /**
+   * Holds the gait's stride where it is (true) or lets it run on (false): in the air of a running
+   * jump the legs and arms keep the stride they left the ground with (`jump-motion.ts`).
+   */
+  holdGait(held: boolean): void {
+    this.gaitHeld = held;
+  }
+
   /** The ground speed of the figure this frame, in meters per second: it drives the gait. */
   setGait(groundSpeed: number): void {
     this.groundSpeed = Number.isFinite(groundSpeed) && groundSpeed > 0 ? groundSpeed : 0;
@@ -188,6 +198,7 @@ export class PlayerAnimator {
     this.presence.clear();
     this.playing = undefined;
     this.gaitPhase = 0;
+    this.gaitHeld = false;
   }
 
   private stop(action: Action): void {
@@ -223,7 +234,9 @@ export class PlayerAnimator {
     const walkStride = this.walkClipSpeed * (walk?.track.duration ?? 0);
     const jogStride =
       jog === undefined ? walkStride : (this.jogClipSpeed ?? JOG_CLIP_SPEED) * jog.track.duration;
-    const cycles = gaitCyclesPerSecond(this.groundSpeed, walkStride, jogStride, share);
+    const cycles = this.gaitHeld
+      ? 0
+      : gaitCyclesPerSecond(this.groundSpeed, walkStride, jogStride, share);
     this.gaitPhase = (this.gaitPhase + cycles * delta) % 1;
     for (const clip of [walk, jog]) {
       if (clip === undefined) continue;
