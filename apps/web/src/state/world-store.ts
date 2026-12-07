@@ -25,6 +25,9 @@ import { useSettingsStore } from './settings-store.ts';
 
 export type { ArrivalGate, Trip, WorldArea, WorldFocus, WorldMode } from '../systems/world-sync.ts';
 
+/** Who asked for a trip that keeps the player where it is (`hereRequest`). */
+export type HereOrigin = 'spot' | 'road';
+
 /**
  * What the 3D world shows: where the player is, on foot or at the wheel, the trip under way,
  * what the camera attends to, and how richly the world renders. It follows the public profile
@@ -58,7 +61,13 @@ export interface WorldState extends WorldView {
    * until the chain shows that trip: the world then keeps the player where it stands.
    */
   readonly hereRequest: LocationId | undefined;
-  readonly setHereRequest: (lake: LocationId | undefined) => void;
+  /**
+   * Who asked for the trip of `hereRequest` and `hereTrip`: a shore, a counter, or a travel post
+   * (`spot`), or the departure trigger as the player drives or walks off (`road`, ADR 0018). Only
+   * a `spot` trip to Town shows the "Arriving in Town" line.
+   */
+  readonly hereOrigin: HereOrigin;
+  readonly setHereRequest: (lake: LocationId | undefined, origin?: HereOrigin) => void;
   /**
    * Takes a new look at the chain into account. Called by `useWorldSync` only.
    *
@@ -92,6 +101,7 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   arrivalGate: 'chain',
   handDriving: false,
   hereRequest: undefined,
+  hereOrigin: 'spot',
   sync(facts, start, offset) {
     const state = get();
     const view = syncWorld(
@@ -127,8 +137,8 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       chainOffset: offset,
     });
   },
-  setHereRequest(hereRequest) {
-    set({ hereRequest });
+  setHereRequest(hereRequest, origin = 'spot') {
+    set(hereRequest === undefined ? { hereRequest } : { hereRequest, hereOrigin: origin });
   },
   setMode(mode) {
     set({ mode });
@@ -157,6 +167,7 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       ...INITIAL_WORLD_VIEW,
       hereTrip: undefined,
       hereRequest: undefined,
+      hereOrigin: 'spot',
       handDriving: false,
       focus: 'free',
       vehicleClass: 1,

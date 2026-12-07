@@ -34,5 +34,5 @@ The screen fades to dark before anything moves, and fades back only once the pla
 ## Consequences
 
 - Fast travel cannot change the chain location or skip travel time: the location changes only through `travel`, and the contract still refuses lake actions before arriving (exploit tests "casting during travel" and "selling or buying on the way home, before arriving in Town" in `packages/contracts/test/core/exploits.test.ts`). The client adds its own regression tests in `apps/web/src/systems/fast-travel/fast-travel.test.ts`: exactly one `travel` transaction per trip, the destination never shown before `arrivalTime`, no move before the transaction is mined, nothing changed by a failed transaction, no transaction for a move, and no second fast travel during a trip.
-- An honest driver still waits nothing extra: the chain minimum is 45 s per km, and a fast travel trip waits exactly that, which is shorter than the drive.
+- An honest driver still waits nothing extra: the chain minimum is 12 s per km (45 s per km when this was decided; ADR 0018), and a fast travel trip waits exactly that, which is shorter than the drive.
 - Moving a post is a layout change with its placement tests; marks are keyed by post id, so ids are stable once shipped.

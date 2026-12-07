@@ -1,4 +1,4 @@
-import { travelSeconds, type LocationId } from '@deeppull/game-data';
+import { TOW_TIME_FACTOR, travelSeconds, type LocationId } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -29,8 +29,8 @@ function standingAt(location: LocationId, seenAt: number): WorldView {
 describe('trip times', () => {
   it('follow the contract: the minimum travel time, twice the way home for a tow', () => {
     expect(SHORTEST_TRIP_SECONDS).toBe(travelSeconds(0, 1));
-    expect(SHORTEST_TRIP_SECONDS).toBe(36);
-    expect(tripSeconds(4, 0, true)).toBe(2 * travelSeconds(4, 0));
+    expect(SHORTEST_TRIP_SECONDS).toBe(9);
+    expect(tripSeconds(4, 0, true)).toBe(TOW_TIME_FACTOR * travelSeconds(4, 0));
     expect(LONGEST_TRIP_SECONDS).toBe(tripSeconds(4, 0, true));
   });
 });
@@ -62,7 +62,9 @@ describe('syncWorld', () => {
       startedAt: started,
       arrivalTime: arrival,
       tow: false,
-      known: true,
+      // The shortest trip (9 s) is shorter than the age a profile read may have: another trip
+      // could fit since the sighting, so the start is checked against the events (ADR 0018).
+      known: false,
       reached: false,
     });
     // The next look at the same trip changes nothing.
@@ -172,6 +174,33 @@ describe('a trip started at the shore of its lake', () => {
     expect(arrived.hereTrip).toBeUndefined();
   });
 
+  it('keeps a driver at the wheel when a trip sent on departure arrives (ADR 0018)', () => {
+    const arrival = 1_003 + travelSeconds(0, 1);
+    const driving: WorldView = { ...standingAt(0, 1_000), mode: 'driving' };
+    const sent = syncWorld(driving, facts(1, arrival, 1_004), 'vehicle', undefined, 1, true);
+    expect(sent).toMatchObject({ mode: 'driving', area: 0, trip: undefined });
+    expect(sent.hereTrip).toEqual({ to: 1, arrivalTime: arrival });
+    // The chain arrives while the player still drives on the road: the area changes, nobody moves.
+    const arrived = syncWorld(
+      sent,
+      facts(1, arrival, arrival + 1),
+      'vehicle',
+      undefined,
+      undefined,
+      true,
+    );
+    expect(arrived).toMatchObject({ mode: 'driving', area: 1, trip: undefined });
+    expect(arrived.hereTrip).toBeUndefined();
+    // A walker stays on foot.
+    const walking = syncWorld(
+      syncWorld(standingAt(0, 1_000), facts(1, arrival, 1_004), 'vehicle', undefined, 1),
+      facts(1, arrival, arrival + 1),
+      'vehicle',
+      undefined,
+    );
+    expect(walking).toMatchObject({ mode: 'onFoot', area: 1 });
+  });
+
   it('drives a trip the request does not match, and never fakes the location', () => {
     const arrival = 1_003 + travelSeconds(0, 2);
     const other = syncWorld(standingAt(0, 1_000), facts(2, arrival, 1_004), 'chain', undefined, 1);
@@ -188,14 +217,16 @@ describe('a trip started at the shore of its lake', () => {
 });
 
 describe('resolveTrip', () => {
-  it('tells a drive home from a tow by the time left, when the start was seen', () => {
+  it('tells a drive home from a tow by the time left, from where the player was seen', () => {
     const seen = standingAt(2, 2_000).settled;
     const drive = resolveTrip(facts(0, 2_003 + travelSeconds(2, 0), 2_004), seen, undefined);
-    expect(drive).toMatchObject({ from: 2, tow: false, known: true, startedAt: 2_003 });
+    expect(drive).toMatchObject({ from: 2, tow: false, startedAt: 2_003 });
 
     const towArrival = 2_003 + tripSeconds(2, 0, true);
     const tow = resolveTrip(facts(0, towArrival, 2_004), seen, undefined);
-    expect(tow).toMatchObject({ from: 2, tow: true, known: true, startedAt: 2_003 });
+    expect(tow).toMatchObject({ from: 2, tow: true, startedAt: 2_003 });
+    // Trips are shorter than the age of a profile read (ADR 0018): the events confirm the start.
+    expect([drive.known, tow.known]).toEqual([false, false]);
   });
 
   it('marks the start as a guess when the last sighting is too old to rule out other trips', () => {
@@ -205,19 +236,19 @@ describe('resolveTrip', () => {
   });
 
   it('guesses after a reload: from Town when the time left fits, else the shortest fit', () => {
-    expect(resolveTrip(facts(3, 1_030, 1_000), undefined, undefined)).toMatchObject({
+    expect(resolveTrip(facts(3, 1_010, 1_000), undefined, undefined)).toMatchObject({
       from: 0,
       known: false,
       tow: false,
-      startedAt: 1_030 - travelSeconds(0, 3),
+      startedAt: 1_010 - travelSeconds(0, 3),
     });
-    // 150 seconds left to Quarry Lake: longer than from Town (112), so from City River (166).
-    expect(resolveTrip(facts(4, 1_150, 1_000), undefined, undefined)).toMatchObject({
-      from: 3,
+    // 35 seconds left to Quarry Lake: longer than from Town (30), so from Village Pond (39).
+    expect(resolveTrip(facts(4, 1_035, 1_000), undefined, undefined)).toMatchObject({
+      from: 1,
       known: false,
     });
-    // 100 seconds left to Town: the tow from City River (108) is the shortest fit.
-    expect(resolveTrip(facts(0, 1_100, 1_000), undefined, undefined)).toMatchObject({
+    // 90 seconds left to Town: the tow from City River (98) is the shortest fit.
+    expect(resolveTrip(facts(0, 1_090, 1_000), undefined, undefined)).toMatchObject({
       from: 3,
       tow: true,
       known: false,
@@ -259,14 +290,19 @@ describe('resolveTrip', () => {
 
 describe('tripShare and tripPose', () => {
   it('run from the start of the road at departure to the landing at the arrival', () => {
-    const trip = resolveTrip(facts(1, 1_036, 1_000), standingAt(0, 999).settled, undefined);
+    const seconds = travelSeconds(0, 1);
+    const trip = resolveTrip(
+      facts(1, 1_000 + seconds, 1_000),
+      standingAt(0, 999).settled,
+      undefined,
+    );
     expect(tripShare(trip, 990)).toBe(0);
-    expect(tripShare(trip, 1_018)).toBeCloseTo(0.5, 6);
+    expect(tripShare(trip, 1_000 + seconds / 2)).toBeCloseTo(0.5, 6);
     expect(tripShare(trip, 2_000)).toBe(1);
 
     expect(tripPose(trip, 990)).toMatchObject({ x: 0, z: 0 });
     const halfway = pointAlong(1, roadLength(1) / 2);
-    const middle = tripPose(trip, 1_018);
+    const middle = tripPose(trip, 1_000 + seconds / 2);
     expect(middle.x).toBeCloseTo(halfway.x, 6);
     expect(middle.z).toBeCloseTo(halfway.z, 6);
     const landing = lakeSite(1).landing;

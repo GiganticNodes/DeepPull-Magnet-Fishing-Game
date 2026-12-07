@@ -9,6 +9,7 @@ import { MuseumLayer } from '../scenes/museum/MuseumLayer.tsx';
 import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
+import { DepartureTrigger } from '../systems/departure/DepartureTrigger.tsx';
 import { fishingBusy, useFishingStore } from '../systems/fishing/fishing-store.ts';
 import { useInputCapture } from '../systems/input/input.ts';
 import { useStandingArea } from '../systems/interaction/standing-area.ts';
@@ -137,6 +138,7 @@ export function GameBoard() {
       <Dock place={placePanels(where)} available={panels} open={open} onToggle={togglePanel} />
       <Speedometer />
       <FishingDirector />
+      <DepartureTrigger />
       <FishingHud />
       {/* Fast travel from the map (ADR 0011): its director and its dark screen. */}
       <FastTravelOverlay />

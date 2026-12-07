@@ -173,6 +173,8 @@ function departurePlacement(departure: Departure): GroundPose {
  * - from a trip into `parked` at its destination with the player driving by hand: stay, the
  *   vehicle rolls on where it is (bug 140: put on the landing at rest, a fast arrival stopped
  *   dead there, as if it hit an invisible wall);
+ * - from `parked` into `parked` at another place with the player driving by hand: stay, the
+ *   chain's arrival of a trip sent as the player set off (ADR 0018) finds it on the road;
  * - into `parked` otherwise: the parking place of the location (an arrival, a first look).
  *
  * @param previous The phase before, or undefined at the first look.
@@ -199,6 +201,9 @@ export function placementFor(
       if (handDriven && previous?.kind === 'driving' && previous.trip.to === next.location) {
         return { kind: 'keep' };
       }
+      // A trip the departure trigger sent while the player drives arrives on the way: the world
+      // moves to the destination's place, and the vehicle drives on where it is (ADR 0018).
+      if (handDriven && previous?.kind === 'parked') return { kind: 'keep' };
       return { kind: 'place', pose: onGround(parkingPose(next.location)) };
     case 'driving':
     case 'towing':

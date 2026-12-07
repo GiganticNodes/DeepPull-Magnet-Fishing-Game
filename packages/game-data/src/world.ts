@@ -19,14 +19,22 @@ import { vehicleByClass } from './vehicles.ts';
 export const GRID_SIZE = 12;
 export const CELL_COUNT = GRID_SIZE * GRID_SIZE;
 
-/** Minimum travel time enforced on chain, per km of road (PRD 8.3). */
-export const TRAVEL_SECONDS_PER_KM = 45;
+/**
+ * Minimum travel time enforced on chain, per km of road (PRD 8.3, ADR 0018). The client sends
+ * `travel` when the player sets off, so this must stay shorter than the fastest drive from the
+ * departure point: at 110 km/h the shortest road (Village Pond) leaves 11 s of margin on the
+ * local chain and covers a full 12 s Sepolia slot. Never zero: a trip still takes 9 s or more.
+ */
+export const TRAVEL_SECONDS_PER_KM = 12;
 
 /** Time the 3D drive takes at normal speed, per km of road (PRD 8.3). Client side target. */
 export const DRIVE_SECONDS_PER_KM = 72;
 
-/** A tow takes this many times the minimum travel time (PRD 8.3). */
-export const TOW_TIME_FACTOR = 2;
+/**
+ * A tow takes this many times the minimum travel time (PRD 8.3): 84 s per km, about the 90 s of
+ * the tow before ADR 0018, so the tow truck keeps its pace and the tow its time penalty.
+ */
+export const TOW_TIME_FACTOR = 7;
 
 export interface Zone {
   readonly id: ZoneId;

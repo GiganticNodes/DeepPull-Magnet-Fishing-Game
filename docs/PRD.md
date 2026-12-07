@@ -308,9 +308,17 @@ Location is public state: `location` (Town or a lake), `vehicleClass`, and `arri
 3. If the destination is a lake: `vehicleClass` is allowed there. No permit is needed (ADR 0014).
 4. `distance = distanceFromTown[current] + distanceFromTown[destination]`.
 5. Fuel is deducted: `distance * fuelPerKm[vehicleClass]`. The call reverts if the tank does not hold enough.
-6. `arrivalTime = block.timestamp + distance * 45 s per km`. Location and vehicle are updated.
+6. `arrivalTime = block.timestamp + distance * 12 s per km` (ADR 0018). Location and vehicle are updated. The shortest trip (Town and Village Pond) still takes 9 seconds, so no trip is instant.
 
-The client sends `travel` when the player sets off; the 3D drive at normal speed (about 72 s per km) takes longer than the on chain minimum, so an honest driver never waits on arrival. All lake actions require being at that lake and arrived; selling, purchases, and vehicle changes require being in Town and arrived.
+The client sends `travel` when the player sets off (ADR 0018), with the session key and no popup, so the minimum travel time runs during the drive and the player fishes or uses a counter as soon as it gets there, driving fast or slow:
+
+- **Map trips** ("Drive for me", or taking the wheel after the map's departure), shore trips ("T Fish here"), counter trips, and travel posts send it as before.
+- **Driving off by hand** sends it at fixed points of the road graph. Every road runs from the town junction to one lake and ends there, so leaving Town onto a lake's road (10 m past the Town edge, or joining that road from the fields away from Town) names that lake, and leaving a lake's area (10 m past its edge) names Town. Lake to lake is a trip to Town, then the branch past the junction: the same meters, fuel, and time as one trip.
+- **Walking** sends it when the walker closes in on a place: within run speed times (the trip's minimum time plus 15 s for the block) plus 20 m of its area, so the area is open before the walker reaches it.
+- **Late cases**: a driver closing in on a place off road or after a U-turn (150 m), or anyone entering an area, sends it then; the fish prompt then shows "Starting your trip" and counts down to `arrivalTime`.
+- One transaction at a time, only once the chain has the player arrived, never when the vehicle is not allowed or the tank is short (the shore says why), and a failed send is retried after 3, 10, and 20 s.
+
+At 110 km/h, the top speed of the fastest vehicle, the drive from the trigger point to the destination's area takes 20.5 s to Village Pond, 33.6 s to City River, 43.4 s to Forest Lake, and 76 s to Quarry Lake (the roads are exactly `distanceFromTown` long), against 9, 14, 18, and 30 s on chain: a margin of 11.5 s or more on the local chain, still 0.5 s short with a full 12 s Sepolia slot on the shortest road, which stopping, getting out, and stepping to the bank (about 4 s) cover. All lake actions require being at that lake and arrived; selling, purchases, and vehicle changes require being in Town and arrived.
 
 | Vehicle | Tank (fuel units) | Fuel per km | Range | Full tank price | Tow fee |
 |---|---|---|---|---|---|
@@ -321,7 +329,7 @@ The client sends `travel` when the player sets off; the 3D drive at normal speed
 
 - Fuel costs 3 coins per unit, bought at the fuel station through the purchase flow (section 8.8). The UI shows a gauge and a "Fill up" button, never raw units.
 - Fuel is public. A full Quarry round trip (5 km) costs 150, 450, or 1,200 coins by vehicle, a few percent of what the trip earns. In the reference simulation a full progression spends about 4,900 coins on fuel.
-- **Towing**: if the tank cannot cover the way back to Town, `towToTown()` brings the vehicle home at twice the minimum travel time and charges the tow fee from the encrypted balance (saturating at zero).
+- **Towing**: if the tank cannot cover the way back to Town, `towToTown()` brings the vehicle home at seven times the minimum travel time (84 s per km, about the 90 s it took before ADR 0018) and charges the tow fee from the encrypted balance (saturating at zero).
 - **No dead end**: the starter car needs no fuel and casting costs no coins, so a player with an empty wallet can always fish again.
 - **Travel posts** (ADR 0011): seven posts stand in the world (Town square, one on each lake's road, and two road hubs). Walking up to one marks it ("Mark this spot"); marks are kept in the browser per wallet and season, are not confidential, and show on the map and the minimap. "Travel here" on the map moves the player and the vehicle to a marked post behind a dark screen. When the post belongs to another chain location, it sends the normal `travel` transaction above (same fuel and vehicle rules) and waits until `arrivalTime` ("Travelling... N s"); the client never sets the location. It is refused while fishing, swimming, getting in or out, during a pending transaction or a trip, and while the vehicle moves.
 

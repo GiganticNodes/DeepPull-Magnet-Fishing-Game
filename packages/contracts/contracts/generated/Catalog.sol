@@ -18,8 +18,8 @@ library Catalog {
     uint16 internal constant GRID_SIZE = 12;
     uint16 internal constant CELL_COUNT = 144;
 
-    uint64 internal constant TRAVEL_SECONDS_PER_KM = 45;
-    uint64 internal constant TOW_TIME_FACTOR = 2;
+    uint64 internal constant TRAVEL_SECONDS_PER_KM = 12;
+    uint64 internal constant TOW_TIME_FACTOR = 7;
     uint64 internal constant STARTING_COINS = 50;
     uint64 internal constant SESSION_MAX_SECONDS = 2592000;
     uint64 internal constant LIVE_SEASON_SECONDS = 2592000;

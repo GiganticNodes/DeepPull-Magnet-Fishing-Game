@@ -52,9 +52,9 @@ describe('searchRanges', () => {
   });
 
   it('covers the longest trip in blocks of the shortest block time', () => {
-    // A tow from Quarry Lake takes 224 seconds: 19 Sepolia blocks of 12 seconds, plus 2.
-    expect(recentTripBlocks(12)).toBe(21n);
-    expect(recentTripBlocks(1)).toBe(226n);
+    // A tow from Quarry Lake takes 210 seconds: 18 Sepolia blocks of 12 seconds, plus 2.
+    expect(recentTripBlocks(12)).toBe(20n);
+    expect(recentTripBlocks(1)).toBe(212n);
   });
 });
 

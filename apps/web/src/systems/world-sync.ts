@@ -243,9 +243,10 @@ function sameTrip(trip: Trip | undefined, facts: ChainFacts): trip is Trip {
  *   end with the player on foot beside the parked vehicle.
  * - Otherwise the mode stays what the player chose (for example, at the wheel in Town).
  *
- * - A trip asked for from the shore of its destination (`here`), or at a Town counter for Town,
- *   keeps the player where it stands: the world only notes it (`hereTrip`) until the arrival
- *   settles the player there.
+ * - A trip asked for from the shore of its destination (`here`), at a Town counter for Town, or
+ *   by the departure trigger as the player sets off (ADR 0018), keeps the player where it is:
+ *   the world only notes it (`hereTrip`) until the arrival, which changes the area and keeps the
+ *   mode (a driver stays at the wheel).
  *
  * @param start Where the current trip began, when the player's events were read.
  * @param here The lake the player asked a trip to while standing at its shore, if any.
@@ -287,7 +288,12 @@ export function syncWorld(
   }
   // The vehicle the player drives reached the area: the trip ends with the driver at the wheel.
   const driven = atWheel && gate === 'vehicle' && sameTrip(current, facts) && !current.tow;
-  return { mode: driven ? 'driving' : 'onFoot', area: facts.location, trip: undefined, settled };
+  // A trip that kept the player where it is (a shore, a counter, a post, or the departure
+  // trigger while the player drives or walks off, ADR 0018) keeps the player as it is too: a
+  // driver stays at the wheel wherever the arrival finds it.
+  const kept = current === undefined && view.hereTrip?.to === facts.location;
+  const mode: WorldMode = kept ? (atWheel ? 'driving' : view.mode) : driven ? 'driving' : 'onFoot';
+  return { mode, area: facts.location, trip: undefined, settled };
 }
 
 /** Panels that are a counter in Town: the camera turns to the character behind it. */

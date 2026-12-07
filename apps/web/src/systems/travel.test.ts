@@ -41,7 +41,7 @@ describe('travelOptions', () => {
       'Quarry Lake',
     ]);
     const pond = optionFor(NEWCOMER, 1, 'Village Pond');
-    expect(pond).toMatchObject({ meters: 800, seconds: 36, fuelNeeded: 0, blocker: undefined });
+    expect(pond).toMatchObject({ meters: 800, seconds: 9, fuelNeeded: 0, blocker: undefined });
   });
 
   it('measures a trip between two lakes through the town junction', () => {
@@ -93,8 +93,8 @@ describe('towing', () => {
     expect(needsTow({ ...NEWCOMER, location: 1 })).toBe(false);
   });
 
-  it('takes twice the minimum travel time', () => {
-    expect(towSeconds(4)).toBe(224);
+  it('takes seven times the minimum travel time: about 90 s per km, as before ADR 0018', () => {
+    expect(towSeconds(4)).toBe(210);
   });
 });
 

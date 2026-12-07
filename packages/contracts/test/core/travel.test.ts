@@ -23,7 +23,7 @@ void describe('travel', async function () {
     await networkHelpers.time.increaseTo((await profile()).arrivalTime);
   };
 
-  void it('moves the player and sets the minimum travel time of 45 seconds per km', async function () {
+  void it('moves the player and sets the minimum travel time of 12 seconds per km (ADR 0018)', async function () {
     await travel(1, 1);
     const after = await profile();
     assert.equal(after.location, 1);
@@ -145,7 +145,7 @@ void describe('towing', async function () {
     await viem.assertions.revertWithCustomError(tow(), game, 'TowNotNeeded');
   });
 
-  void it('brings the vehicle home at twice the travel time and charges the fee', async function () {
+  void it('brings the vehicle home at TOW_TIME_FACTOR times the travel time and charges the fee', async function () {
     await game.write.setFuel([player, 2, fuelUnits(0, 4, 2) - 1]);
     await game.write.setCoins([player, 1_000n]);
     await tow();

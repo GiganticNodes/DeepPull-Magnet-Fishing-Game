@@ -14,6 +14,8 @@ import {
   PLAYER_CAP,
   ROLL_SLOTS,
   STARTING_COINS,
+  TOW_TIME_FACTOR,
+  TRAVEL_SECONDS_PER_KM,
   VEHICLES,
   WEIGHT_DENOMINATOR,
   ZONE_CATEGORY_WEIGHTS,
@@ -211,11 +213,25 @@ describe('travel', () => {
     expect(roadMeters(3, 3)).toBe(0);
   });
 
-  it('takes 45 seconds per km, rounded down to whole seconds', () => {
-    expect(travelSeconds(0, 1)).toBe(36);
-    expect(travelSeconds(0, 2)).toBe(67);
-    expect(travelSeconds(1, 2)).toBe(103);
-    expect(travelSeconds(0, 4)).toBe(112);
+  it('takes 12 seconds per km, rounded down to whole seconds (ADR 0018)', () => {
+    expect(travelSeconds(0, 1)).toBe(9);
+    expect(travelSeconds(0, 3)).toBe(14);
+    expect(travelSeconds(0, 2)).toBe(18);
+    expect(travelSeconds(1, 2)).toBe(27);
+    expect(travelSeconds(0, 4)).toBe(30);
+    expect(travelSeconds(2, 4)).toBe(48);
+  });
+
+  it('never lets a trip be instant: the shortest one still takes 9 seconds', () => {
+    const trips = LOCATIONS.flatMap((from) =>
+      LOCATIONS.filter((to) => to.id !== from.id).map((to) => travelSeconds(from.id, to.id)),
+    );
+    expect(Math.min(...trips)).toBe(9);
+  });
+
+  it('keeps a tow at about 90 seconds per km: 84 with the factor of 7', () => {
+    expect(TOW_TIME_FACTOR * TRAVEL_SECONDS_PER_KM).toBe(84);
+    expect(TOW_TIME_FACTOR * travelSeconds(4, 0)).toBe(210);
   });
 
   it('charges 50, 150, 400 fuel for a Quarry round trip', () => {

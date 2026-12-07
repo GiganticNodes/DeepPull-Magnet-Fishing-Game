@@ -59,11 +59,11 @@ describe('what a fishing spot offers', () => {
     expect(spotActs(arrived)).toBe(true);
   });
 
-  it('waits exactly as long as the contract: 45 s per km through the town junction', () => {
-    // Town to Forest Lake is 1.5 km: travel sets arrivalTime 67 s after the block.
+  it('waits exactly as long as the contract: 12 s per km through the town junction', () => {
+    // Town to Forest Lake is 1.5 km: travel sets arrivalTime 18 s after the block (ADR 0018).
     const offer = spotOffer(2, facts());
-    expect(offer).toEqual({ kind: 'trip', seconds: 67 });
-    expect(travelSeconds(0, 2)).toBe(67);
+    expect(offer).toEqual({ kind: 'trip', seconds: 18 });
+    expect(travelSeconds(0, 2)).toBe(18);
   });
 
   it('starts a trip to any lake without a permit (ADR 0014)', () => {

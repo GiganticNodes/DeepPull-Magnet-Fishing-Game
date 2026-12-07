@@ -201,9 +201,11 @@ export function FishingDirector() {
           return;
         }
         // Too early (the trip runs, or its transaction is on its way): the counting prompt
-        // gives a small nudge, never a banner.
+        // gives a small nudge, never a banner. The press is kept: fishing starts by itself at the
+        // arrival if the player still stands at that shore (a trip sent on departure, ADR 0018).
         if (spotWaits(offer, useWorldStore.getState().hereRequest === lakeId)) {
           useShoreStore.getState().nudge(at);
+          autoEnter.current = lakeId;
           return;
         }
         const line = offerLine(offer, lakeById(lakeId).name);

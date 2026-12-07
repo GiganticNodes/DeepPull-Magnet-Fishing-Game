@@ -43,3 +43,15 @@ describe('placementFor at the end of a trip (bug 140)', () => {
     expect(placementFor(DRIVING, river, 4_600, CAR, TOW_TRUCK, true).kind).toBe('place');
   });
 });
+
+describe('placementFor at the arrival of a trip sent on departure (ADR 0018)', () => {
+  const inTown: DrivePhase = { kind: 'parked', location: 0 };
+
+  it('keeps the vehicle the player drives on the road where it is', () => {
+    expect(placementFor(inTown, AT_POND, 1_040, CAR, TOW_TRUCK, true)).toEqual({ kind: 'keep' });
+  });
+
+  it('parks a vehicle nobody drives at the landing, as before', () => {
+    expect(placementFor(inTown, AT_POND, 1_040, CAR, TOW_TRUCK, false).kind).toBe('place');
+  });
+});

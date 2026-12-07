@@ -64,8 +64,10 @@ export function FishingHud() {
  */
 function TownWait() {
   const hereTrip = useWorldStore((state) => state.hereTrip);
+  // A trip home sent as the player drove off (ADR 0018) arrives before Town: no line.
+  const fromRoad = useWorldStore((state) => state.hereOrigin === 'road');
   const now = useChainNow();
-  if (hereTrip?.to !== 0) return null;
+  if (hereTrip?.to !== 0 || fromRoad) return null;
   return (
     <p className="dp-fishing-hud__setup" role="status">
       {townSetupLine(secondsUntil(hereTrip.arrivalTime, now))}
