@@ -16,6 +16,7 @@ import { isSwimming } from '../../systems/player/water-state.ts';
 /** The opening on screen: a new key per opening makes its tag swing. */
 export interface Opening {
   readonly key: number;
+  readonly recordId: bigint;
   readonly container: Container;
   readonly content: ContainerContent | undefined;
 }
@@ -46,7 +47,7 @@ export function useContainerOpener(): {
       return;
     }
     const key = (opening?.key ?? 0) + 1;
-    setOpening({ key, container, content: undefined });
+    setOpening({ key, recordId, container, content: undefined });
     const outcome = await openAndReveal(machine, {
       send: () => client.write(account, 'openContainer', [recordId]),
       confirm: (hash) => client.confirm(hash),
@@ -55,7 +56,7 @@ export function useContainerOpener(): {
       describeFailure,
     });
     if (outcome.ok && outcome.value !== undefined) {
-      setOpening({ key, container, content: contentByCode(outcome.value) });
+      setOpening({ key, recordId, container, content: contentByCode(outcome.value) });
     }
     // A failed read leaves the record as it was; the loader and the next refresh catch up.
     await Promise.all([

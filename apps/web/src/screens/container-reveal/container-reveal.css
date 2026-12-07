@@ -1,0 +1,760 @@
+/*
+ * The container reveal (`ContainerReveal.tsx`): the screen dims, the container takes the middle
+ * and shakes harder while the opening is on its way, then bursts open in the light of the
+ * content's tier. Every animation moves transforms and opacity only, so the compositor runs it;
+ * the stage classes (`dp-reveal--<stage>`) change a few times per opening, never per frame.
+ * Over the sheets and the HUD, under fast travel (150) and the loading screen (200).
+ */
+.dp-reveal {
+  --dp-reveal-color: #fff3d6;
+  --dp-reveal-rays: 0;
+  --dp-reveal-tension: 0;
+
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--dp-reed);
+  font-family: var(--dp-font);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.dp-reveal__dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 42%,
+    rgb(10 24 23 / 60%),
+    rgb(4 10 10 / 90%) 100%
+  );
+  animation: dp-reveal-fade-in 320ms var(--dp-ease-out) both;
+}
+
+.dp-reveal--leave {
+  animation: dp-reveal-fade-out 280ms var(--dp-ease-in) both;
+}
+
+.dp-reveal__scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The camera: it pushes in as the tension rises, and eases back for the reveal. */
+.dp-reveal__stage {
+  position: relative;
+  width: min(560px, 100vw);
+  height: 400px;
+  perspective: 900px;
+  scale: calc(1 + var(--dp-reveal-tension) * 0.018);
+  transition: scale 700ms var(--dp-ease-out);
+}
+
+/* The box: its outer element places it per stage, its body plays the loops. */
+.dp-reveal__box {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  width: 200px;
+  height: 200px;
+  margin-left: -100px;
+  transform-style: preserve-3d;
+  transition:
+    transform 520ms var(--dp-ease-out),
+    opacity 520ms var(--dp-ease-out);
+}
+
+.dp-reveal__body {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 86%;
+}
+
+.dp-reveal__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 14px rgb(0 0 0 / 45%));
+  pointer-events: none;
+}
+
+.dp-reveal__fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--dp-brass);
+}
+
+.dp-reveal__fallback svg {
+  width: 60%;
+  height: 60%;
+}
+
+.dp-reveal__shadow {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 190px;
+  height: 40px;
+  margin-left: -95px;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 55%), rgb(0 0 0 / 0%));
+  transition:
+    transform 520ms var(--dp-ease-out),
+    opacity 520ms var(--dp-ease-out);
+}
+
+/* A warm glow behind the box that grows with the tension; the tier's color once lit. */
+.dp-reveal__glow {
+  position: absolute;
+  bottom: -70px;
+  left: 50%;
+  width: 420px;
+  height: 420px;
+  margin-left: -210px;
+  background: radial-gradient(closest-side, rgb(255 232 180 / 55%), rgb(255 232 180 / 0%));
+  opacity: calc(var(--dp-reveal-tension) * 0.17);
+  transition: opacity 600ms var(--dp-ease-out);
+}
+
+/* Enter: the box drops in. */
+.dp-reveal--enter .dp-reveal__box {
+  animation: dp-reveal-drop 450ms cubic-bezier(0.2, 1.25, 0.4, 1) both;
+}
+
+.dp-reveal--enter .dp-reveal__shadow {
+  animation: dp-reveal-fade-in 450ms var(--dp-ease-out) both;
+}
+
+/* Idle: the box breathes and turns a little, its shadow answers. */
+.dp-reveal--idle .dp-reveal__body {
+  animation: dp-reveal-bob 1600ms ease-in-out infinite;
+}
+
+.dp-reveal--idle .dp-reveal__shadow {
+  animation: dp-reveal-shadow-bob 1600ms ease-in-out infinite;
+}
+
+/* Wobble: something inside moves. */
+.dp-reveal--wobble .dp-reveal__body {
+  animation: dp-reveal-wobble 600ms ease-in-out infinite;
+}
+
+/* Shake: harder each round, with a pulse of the box. */
+.dp-reveal--shake .dp-reveal__body {
+  animation: dp-reveal-shake 120ms linear infinite;
+}
+
+.dp-reveal--shake .dp-reveal__box {
+  animation: dp-reveal-pulse 1000ms ease-in-out both;
+}
+
+/* Charge: the content is known; the hardest shake, the box swells, the glow whitens. */
+.dp-reveal--charge .dp-reveal__body {
+  animation: dp-reveal-shake 80ms linear infinite;
+}
+
+.dp-reveal--charge .dp-reveal__box {
+  transform: translateY(-6px) scale(1.08);
+}
+
+.dp-reveal--charge .dp-reveal__glow {
+  background: radial-gradient(closest-side, rgb(255 250 235 / 70%), rgb(255 250 235 / 0%));
+}
+
+/* Sparks thrown off the shaking box. */
+.dp-reveal__sparks {
+  position: absolute;
+  bottom: 150px;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.dp-reveal__spark {
+  position: absolute;
+  top: -5px;
+  left: -1.5px;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(rgb(255 248 225), var(--dp-brass));
+  opacity: 0;
+  transform-origin: 50% 50%;
+  animation: dp-reveal-spark 700ms var(--dp-ease-out) var(--dp-spark-delay) infinite;
+}
+
+.dp-reveal--charge .dp-reveal__spark {
+  animation-duration: 420ms;
+}
+
+/* The burst: the box recoils and sinks back, the light of the tier takes over. */
+.dp-reveal--burst .dp-reveal__body {
+  animation: dp-reveal-recoil 450ms ease-out both;
+}
+
+.dp-reveal--burst .dp-reveal__box,
+.dp-reveal--rise .dp-reveal__box,
+.dp-reveal--encore .dp-reveal__box {
+  opacity: 0.72;
+  transform: translateY(26px) scale(0.86);
+}
+
+.dp-reveal--card .dp-reveal__box,
+.dp-reveal--leave .dp-reveal__box {
+  opacity: 0.42;
+  transform: translateY(30px) scale(0.82);
+}
+
+.dp-reveal[data-tier] .dp-reveal__shadow {
+  opacity: 0.6;
+  transform: scale(0.85);
+}
+
+.dp-reveal[data-tier] .dp-reveal__glow {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--dp-reveal-color) 60%, transparent),
+    transparent
+  );
+  bottom: 10px;
+  opacity: calc(0.45 + var(--dp-reveal-rays) * 0.45);
+}
+
+.dp-reveal[data-tier] .dp-reveal__stage {
+  scale: 1;
+}
+
+.dp-reveal__flash {
+  position: absolute;
+  inset: -50vmax;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(255 255 255 / 95%),
+    color-mix(in srgb, var(--dp-reveal-color) 55%, transparent) 9%,
+    transparent 26%
+  );
+  opacity: 0;
+  pointer-events: none;
+  animation: dp-reveal-flash 650ms ease-out both;
+}
+
+/* The rays turn slowly around the risen content for as long as the reveal shows. */
+.dp-reveal__rays {
+  position: absolute;
+  bottom: -100px;
+  left: 50%;
+  width: 760px;
+  height: 760px;
+  margin-left: -380px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--dp-reveal-color) 60%, transparent) 0deg 5deg,
+    transparent 5deg 15deg
+  );
+  mask-image: radial-gradient(closest-side, #000 8%, transparent 100%);
+  opacity: var(--dp-reveal-rays);
+  animation:
+    dp-reveal-rays-in 800ms var(--dp-ease-out) both,
+    dp-reveal-spin 28s linear infinite;
+  transition: opacity 600ms var(--dp-ease-out);
+}
+
+.dp-reveal--card .dp-reveal__rays,
+.dp-reveal--leave .dp-reveal__rays {
+  opacity: calc(var(--dp-reveal-rays) * 0.55);
+}
+
+/* The content rises out of the box, turns, and settles above it. */
+.dp-reveal__item {
+  position: absolute;
+  bottom: 45px;
+  left: 50%;
+  width: 190px;
+  height: 190px;
+  margin-left: -95px;
+  opacity: 0;
+  transform-style: preserve-3d;
+}
+
+.dp-reveal__turn {
+  width: 100%;
+  height: 100%;
+}
+
+.dp-reveal[data-tier] .dp-reveal__item .dp-reveal__picture {
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--dp-reveal-color) 70%, transparent))
+    drop-shadow(0 14px 12px rgb(0 0 0 / 40%));
+}
+
+.dp-reveal--burst .dp-reveal__item,
+.dp-reveal--rise .dp-reveal__item,
+.dp-reveal--encore .dp-reveal__item {
+  animation: dp-reveal-rise 1500ms cubic-bezier(0.25, 0.8, 0.3, 1) 180ms both;
+}
+
+.dp-reveal--burst .dp-reveal__turn,
+.dp-reveal--rise .dp-reveal__turn,
+.dp-reveal--encore .dp-reveal__turn {
+  animation: dp-reveal-turn 1500ms ease-out 180ms both;
+}
+
+.dp-reveal--card .dp-reveal__item,
+.dp-reveal--leave .dp-reveal__item {
+  opacity: 1;
+  animation: dp-reveal-float 3200ms ease-in-out infinite;
+}
+
+/* Confetti: a burst by tier; Legendary throws a second wave on its extra beat. */
+.dp-reveal__confetti {
+  position: absolute;
+  bottom: 150px;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.dp-reveal__piece {
+  position: absolute;
+  top: calc(var(--dp-piece-size) / -2);
+  left: calc(var(--dp-piece-size) / -4);
+  width: calc(var(--dp-piece-size) / 2);
+  height: var(--dp-piece-size);
+  border-radius: 1px;
+  background: var(--dp-reveal-color);
+  opacity: 0;
+  animation:
+    dp-reveal-piece-fly 1500ms cubic-bezier(0.15, 0.75, 0.35, 1) var(--dp-piece-delay) both,
+    dp-reveal-piece-fall 1500ms cubic-bezier(0.55, 0, 0.9, 0.45) var(--dp-piece-delay) both;
+}
+
+.dp-reveal__piece--shade-1 {
+  background: color-mix(in srgb, var(--dp-reveal-color), #fff 50%);
+}
+
+.dp-reveal__piece--shade-2 {
+  background: var(--dp-brass);
+}
+
+.dp-reveal__confetti--wave-1 .dp-reveal__piece {
+  animation-duration: 1800ms;
+}
+
+/* The Legendary extra beat: a ring of light. */
+.dp-reveal__ring {
+  position: absolute;
+  bottom: 165px;
+  left: 50%;
+  width: 260px;
+  height: 260px;
+  margin-left: -130px;
+  border: 3px solid var(--dp-reveal-color);
+  border-radius: 50%;
+  opacity: 0;
+  animation: dp-reveal-ring 900ms var(--dp-ease-out) both;
+}
+
+/* The foot: one quiet line while the box shakes, then the catch tag. */
+.dp-reveal__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-3);
+  min-height: 230px;
+}
+
+.dp-reveal__status {
+  margin: var(--dp-space-2) 0 0;
+  color: var(--dp-haze);
+  font: var(--dp-weight-text) var(--dp-text-md) / 1.3 var(--dp-font);
+  animation: dp-reveal-fade-in 400ms var(--dp-ease-out) 200ms both;
+}
+
+.dp-reveal__card {
+  cursor: default;
+}
+
+.dp-reveal__hint {
+  margin: 0;
+  color: var(--dp-haze);
+  font: var(--dp-weight-text) var(--dp-text-xs) / 1.2 var(--dp-font);
+  animation: dp-reveal-fade-in 400ms var(--dp-ease-out) 700ms both;
+}
+
+.dp-reveal__error {
+  max-width: min(380px, calc(100vw - 2 * var(--dp-space-6)));
+  margin-top: var(--dp-space-2);
+  animation: dp-reveal-fade-in 300ms var(--dp-ease-out) both;
+}
+
+/* Failure: the shake dies out and the box sits down, a little darker. */
+.dp-reveal--settle .dp-reveal__body {
+  animation: dp-reveal-settle 700ms ease-out both;
+}
+
+.dp-reveal--settle .dp-reveal__box,
+.dp-reveal--failed .dp-reveal__box {
+  opacity: 0.75;
+  transform: translateY(8px);
+}
+
+.dp-reveal--settle .dp-reveal__glow,
+.dp-reveal--failed .dp-reveal__glow {
+  opacity: 0;
+}
+
+/* Reduced motion: no movement, only short fades. */
+.dp-reveal--reduced .dp-reveal__dim,
+.dp-reveal--reduced .dp-reveal__status,
+.dp-reveal--reduced .dp-reveal__hint,
+.dp-reveal--reduced .dp-reveal__error {
+  animation-duration: 200ms;
+  animation-delay: 0ms;
+}
+
+.dp-reveal--reduced.dp-reveal--leave {
+  animation-duration: 200ms;
+}
+
+.dp-reveal--reduced .dp-reveal__stage {
+  scale: 1;
+  transition: none;
+}
+
+.dp-reveal--reduced .dp-reveal__box,
+.dp-reveal--reduced .dp-reveal__body,
+.dp-reveal--reduced .dp-reveal__shadow,
+.dp-reveal--reduced .dp-reveal__item,
+.dp-reveal--reduced .dp-reveal__turn {
+  animation: none;
+  transform: none;
+  transition: opacity 200ms linear;
+}
+
+.dp-reveal--reduced.dp-reveal--enter .dp-reveal__box {
+  animation: dp-reveal-fade-in 200ms linear both;
+}
+
+.dp-reveal--reduced .dp-reveal__glow {
+  opacity: 0;
+}
+
+.dp-reveal--reduced.dp-reveal--card .dp-reveal__box,
+.dp-reveal--reduced.dp-reveal--leave .dp-reveal__box {
+  opacity: 0;
+}
+
+.dp-reveal--reduced.dp-reveal--card .dp-reveal__item,
+.dp-reveal--reduced.dp-reveal--leave .dp-reveal__item {
+  opacity: 1;
+  animation: dp-reveal-fade-in 200ms linear both;
+}
+
+@media (max-height: 680px) {
+  .dp-reveal__scene {
+    scale: 0.8;
+  }
+}
+
+@media (max-height: 540px) {
+  .dp-reveal__scene {
+    scale: 0.62;
+  }
+}
+
+@keyframes dp-reveal-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dp-reveal-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dp-reveal-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-70px) scale(0.6);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dp-reveal-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotateY(-9deg);
+  }
+
+  50% {
+    transform: translateY(-6px) rotateY(9deg);
+  }
+}
+
+@keyframes dp-reveal-shadow-bob {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(0.92);
+    opacity: 0.8;
+  }
+}
+
+@keyframes dp-reveal-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(calc(-3.5deg * (1 + var(--dp-reveal-tension) * 0.3))) translateY(-2px);
+  }
+
+  60% {
+    transform: rotate(calc(3deg * (1 + var(--dp-reveal-tension) * 0.3)));
+  }
+
+  85% {
+    transform: rotate(calc(-1.2deg * (1 + var(--dp-reveal-tension) * 0.3)));
+  }
+}
+
+@keyframes dp-reveal-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+
+  20% {
+    transform: translate(calc(-2px - var(--dp-reveal-tension) * 1.2px), -1px)
+      rotate(calc(-2.5deg - var(--dp-reveal-tension) * 1deg));
+  }
+
+  45% {
+    transform: translate(calc(2px + var(--dp-reveal-tension) * 1.2px), 1px)
+      rotate(calc(2deg + var(--dp-reveal-tension) * 0.9deg));
+  }
+
+  70% {
+    transform: translate(calc(-1px - var(--dp-reveal-tension) * 0.8px), -2px)
+      rotate(calc(-1.5deg - var(--dp-reveal-tension) * 0.6deg));
+  }
+}
+
+@keyframes dp-reveal-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.045) translateY(-3px);
+  }
+}
+
+@keyframes dp-reveal-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--dp-spark-angle)) translateY(-10px) scaleY(0.6);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--dp-spark-angle)) translateY(calc(-1 * var(--dp-spark-distance)))
+      scaleY(0.2);
+  }
+}
+
+@keyframes dp-reveal-recoil {
+  0% {
+    transform: scale(1.14, 0.84);
+  }
+
+  40% {
+    transform: scale(0.94, 1.08) translateY(-6px);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes dp-reveal-flash {
+  0% {
+    opacity: 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dp-reveal-rays-in {
+  from {
+    scale: 0.15;
+  }
+
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes dp-reveal-spin {
+  from {
+    rotate: 0deg;
+  }
+
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes dp-reveal-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scale(0.3);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  45% {
+    transform: translateY(-185px) scale(1.12);
+  }
+
+  75% {
+    transform: translateY(-148px) scale(0.98);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(-155px) scale(1);
+  }
+}
+
+@keyframes dp-reveal-turn {
+  0% {
+    transform: rotateY(-200deg) rotate(-8deg);
+  }
+
+  55% {
+    transform: rotateY(18deg) rotate(3deg);
+  }
+
+  80% {
+    transform: rotateY(-7deg) rotate(-1deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes dp-reveal-float {
+  0%,
+  100% {
+    transform: translateY(-155px) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-163px) rotate(1.2deg);
+  }
+}
+
+@keyframes dp-reveal-piece-fly {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--dp-piece-angle)) translateY(0) rotate(0deg) scale(0.4);
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--dp-piece-angle)) translateY(calc(-1 * var(--dp-piece-distance)))
+      rotate(var(--dp-piece-spin)) scale(1);
+  }
+}
+
+@keyframes dp-reveal-piece-fall {
+  from {
+    translate: 0 0;
+  }
+
+  to {
+    translate: 0 110px;
+  }
+}
+
+@keyframes dp-reveal-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.25);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes dp-reveal-settle {
+  0% {
+    transform: rotate(-4deg) translateX(-3px);
+  }
+
+  25% {
+    transform: rotate(3deg) translateX(2px);
+  }
+
+  50% {
+    transform: rotate(-1.5deg);
+  }
+
+  75% {
+    transform: rotate(0.6deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}

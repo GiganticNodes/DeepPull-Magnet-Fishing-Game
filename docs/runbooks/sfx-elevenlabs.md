@@ -443,6 +443,8 @@ Brakes (2026-12-06, agent 126, `apps/web/src/systems/audio/brake-sounds.ts`): th
 | `hazard-explosion`  | Hazard not defused                      | Small underwater explosion, muffled boom and water spout                                                                          | 2       | One-shot | 1    | impact (-22)    | v1   | Wired | Yes  |
 | `hazard-defuse`     | Hazard defused with a bomb kit          | Small mechanical click of a fuse removed, then a relieved exhale                                                                  | 1.5     | One-shot | 1    | effect (-26)    | v1   | Wired | Yes  |
 
+Container reveal (2026-12-07, agent 156, `apps/web/src/systems/container-reveal/reveal-sounds.ts`): the gacha style reveal of an opening reuses shipped slots only: `container-rattle` on every hard shake of the anticipation, `hinge-creak` or `safe-door` with the burst and the tier's jingle 0.15 s later, `map-unfold` as a Torn Treasure Map rises, `badge-unlocked` on the Legendary extra beat, and `sell` (coins counted) under the card. Nice to record later, once a commercial plan is active, as new rows of this table: a slow tension riser under the shake loop (`reveal-tension`, loop, about 4 s), a soft burst of light for the moment the lid opens (`reveal-burst`, about 0.8 s), and a short clink of a few coins for the card without the cash drawer of `sell` (`reveal-coins`, about 0.6 s).
+
 ### 5.9 Town, museum, and Town life
 
 | ID               | Trigger                                        | Prompt                                                                                                                     | Seconds | Type     | Var. | Category (LUFS) | Gen. | Slot  | File |

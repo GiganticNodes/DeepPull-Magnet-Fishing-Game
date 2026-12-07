@@ -140,6 +140,11 @@ const SAFE_CODES: ReadonlySet<number> = new Set(
   ),
 );
 
+/** The sound of a container coming open: a safe's heavy door, or a lid's hinge. */
+export function lidSlot(containerCode: number | undefined): SoundSlotId {
+  return containerCode !== undefined && SAFE_CODES.has(containerCode) ? 'safe-door' : 'hinge-creak';
+}
+
 /**
  * A container the player just opened: the lid or the door, then the jingle of the content's
  * tier, and the map unfolding when it held a Torn Treasure Map.
@@ -151,9 +156,7 @@ export function openingCue(record: Pick<OwnRecord, 'outcome' | 'contentCode'>): 
   } catch {
     containerCode = undefined;
   }
-  const cues = [
-    cue(containerCode !== undefined && SAFE_CODES.has(containerCode) ? 'safe-door' : 'hinge-creak'),
-  ];
+  const cues = [cue(lidSlot(containerCode))];
   try {
     cues.push(cue(jingleSlot(contentByCode(record.contentCode).tier), 0.4));
   } catch {

@@ -8,9 +8,13 @@ import { Notice, TIER_TONES, Tag } from '@deeppull/ui';
 
 import { isBusy, type TransactionState } from '../../chain/transaction-machine.ts';
 import { formatCoins } from '../../lib/format.ts';
+import { useVeiledRecords } from '../../systems/container-reveal/reveal-veil.ts';
+import { ContainerReveal } from '../container-reveal/ContainerReveal.tsx';
 import { CatalogThumb } from '../thumbs.tsx';
 
 export interface ContainerOpeningProps {
+  /** The record of the container being opened. */
+  readonly recordId: bigint;
   readonly container: Container;
   readonly state: TransactionState;
   /** What the container held, once decrypted. */
@@ -18,11 +22,29 @@ export interface ContainerOpeningProps {
 }
 
 /**
- * The opening of a container (PRD 14): the chest shakes while the transaction runs, then what
- * was inside hangs on a catch tag in the color of its tier. Mount it with a new key per opening
- * so that its tag swings.
+ * The opening of a container (PRD 14): the reveal over the screen (`ContainerReveal`), and in the
+ * sheet a line while the transaction runs, then what was inside on a catch tag in the color of
+ * its tier (or the error line), which stays after the reveal closes. The tag waits for the
+ * reveal's burst (`reveal-veil.ts`). Mount it with a new key per opening so that the reveal plays
+ * and the tag swings.
  */
-export function ContainerOpening({ container, state, content }: ContainerOpeningProps) {
+export function ContainerOpening(props: ContainerOpeningProps) {
+  return (
+    <>
+      <ContainerReveal
+        recordId={props.recordId}
+        container={props.container}
+        state={props.state}
+        content={props.content}
+      />
+      <OpeningLine {...props} />
+    </>
+  );
+}
+
+/** The opening's line in the sheet. */
+function OpeningLine({ recordId, container, state, content }: ContainerOpeningProps) {
+  const veiled = useVeiledRecords().has(recordId);
   if (state.phase === 'failed') {
     return (
       <Notice tone="error">
@@ -30,7 +52,7 @@ export function ContainerOpening({ container, state, content }: ContainerOpening
       </Notice>
     );
   }
-  if (isBusy(state) || content === undefined) {
+  if (isBusy(state) || content === undefined || veiled) {
     return (
       <p className="dp-opening" role="status">
         <span className="dp-opening__chest">

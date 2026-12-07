@@ -20,6 +20,7 @@ import { useScanCharges } from '../../chain/use-player.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useCargo, useCoins } from '../../chain/use-secrets.ts';
 import { formatCoins, formatPercent, formatWeight } from '../../lib/format.ts';
+import { useOpeningVeiled } from '../../systems/container-reveal/reveal-veil.ts';
 import { detectorOf } from '../../systems/lake-tools.ts';
 import { tankShare } from '../../systems/shop-offers.ts';
 import { vehicleOf } from '../../systems/travel.ts';
@@ -63,8 +64,10 @@ function CargoLine() {
   const cargo = useCargo(vehicleClass);
   const level = profile.cargoLevel[vehicleClass - 1] ?? 0;
   const capacity = isLevel(level) ? cargoCapacityGrams(vehicleClass, level) : 0;
-  // A cast's catch goes into the hold once its magnet is out of the water, not before.
-  const pending = useRevealPending();
+  // A cast's catch goes into the hold once its magnet is out of the water, not before, and an
+  // opened container's content once its reveal bursts open (`reveal-veil.ts`).
+  const casting = useRevealPending();
+  const pending = useOpeningVeiled() || casting;
   const shownGrams = useRevealHold(cargo.value?.grams, pending);
   const shownValue = useRevealHold(cargo.value?.value, pending);
 
@@ -109,7 +112,8 @@ function FuelGauge() {
 function ToolStats() {
   const { wallet, profile } = usePlay();
   const charges = useScanCharges(wallet);
-  const { mapCount } = useRecordBook();
+  // A Torn Treasure Map from a container counts once its reveal bursts open.
+  const mapCount = useRevealHold(useRecordBook().mapCount, useOpeningVeiled());
   const detector = detectorOf(profile.detectorLevel);
   const scans =
     detector === undefined || charges.data === undefined ? null : (

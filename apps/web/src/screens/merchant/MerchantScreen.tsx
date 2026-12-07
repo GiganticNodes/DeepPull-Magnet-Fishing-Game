@@ -52,6 +52,10 @@ import { formatCoins, formatDuration, formatWeight } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
 import { useMerchantStore } from '../../state/merchant-store.ts';
 import { useSaleStore } from '../../state/sale-store.ts';
+import {
+  useHeldWhileVeiled,
+  useVeiledRecords,
+} from '../../systems/container-reveal/reveal-veil.ts';
 import { ownedVehicles, vehicleOf } from '../../systems/travel.ts';
 import { ContainerOpening } from '../inventory/ContainerOpening.tsx';
 import { useContainerOpener } from '../inventory/use-container-opener.ts';
@@ -169,6 +173,7 @@ function CatchRow({
   selected,
   disabled,
   opening,
+  veiled,
   selling,
   onChoose,
   onSell,
@@ -179,32 +184,36 @@ function CatchRow({
   /** True while a sale or an opening runs. */
   readonly disabled: boolean;
   readonly opening: boolean;
+  /** True while the reveal of this container has not burst open yet: it still looks closed. */
+  readonly veiled: boolean;
   /** True while this catch alone is being sold. */
   readonly selling: boolean;
   readonly onChoose: (on: boolean) => void;
   readonly onSell: () => void;
   readonly onOpen: (recordId: bigint, container: Container) => void;
 }) {
-  if (held.kind === 'container' && !sellsOnItsOwn(held)) {
+  if (held.kind === 'container' && (veiled || !sellsOnItsOwn(held))) {
     return (
       <Row
         muted
         media={<CatalogThumb code={held.container.code} name={held.container.name} />}
         label={held.container.name}
-        meta={`Open first, ${formatWeight(held.grams)}`}
+        meta={`${veiled ? 'Opening' : 'Open first'}, ${formatWeight(held.grams)}`}
         select={{ checked: false, disabled: true, onChange: () => undefined }}
         action={
-          <Button
-            tone="quiet"
-            busy={opening}
-            disabled={disabled}
-            aria-label={`Open the ${held.container.name}`}
-            onClick={() => {
-              onOpen(held.record.id, held.container);
-            }}
-          >
-            Open
-          </Button>
+          veiled ? undefined : (
+            <Button
+              tone="quiet"
+              busy={opening}
+              disabled={disabled}
+              aria-label={`Open the ${held.container.name}`}
+              onClick={() => {
+                onOpen(held.record.id, held.container);
+              }}
+            >
+              Open
+            </Button>
+          )
         }
       />
     );
@@ -275,13 +284,17 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
 
   const owned = ownedVehicles(profile);
   const cargoes = useCargoes(owned);
+  // An opening's content stays veiled until its reveal bursts: the rows keep it closed and the
+  // holds' values keep what they showed (`reveal-veil.ts`).
+  const veiled = useVeiledRecords();
+  const shownCargoes = useHeldWhileVeiled(cargoes.value, veiled.size > 0);
   const cargoOf = (vehicleClass: ToolClass): Cargo | undefined =>
-    cargoes.value?.[owned.indexOf(vehicleClass)];
+    shownCargoes?.[owned.indexOf(vehicleClass)];
   const holds = inventoryOf(book.records, profile);
   const closed = holds.flatMap((hold) => hold.unopened);
   const chosen = chosenItems(holds, selected);
   const chosenValue = chosen.reduce((total, item) => total + item.value, 0n);
-  const allValue = cargoes.value?.reduce((total, cargo) => total + cargo.value, 0n);
+  const allValue = shownCargoes?.reduce((total, cargo) => total + cargo.value, 0n);
   const reading = cargoReading(cargoes);
 
   const currentHold = holds.find((hold) => hold.vehicleClass === vehicleOf(profile));
@@ -447,6 +460,7 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
       {opener.opening === undefined ? null : (
         <ContainerOpening
           key={opener.opening.key}
+          recordId={opener.opening.recordId}
           container={opener.opening.container}
           state={opener.state}
           content={opener.opening.content}
@@ -473,6 +487,7 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
                   selected={selected.has(held.record.id)}
                   disabled={locked}
                   opening={opening}
+                  veiled={veiled.has(held.record.id)}
                   selling={working?.kind === 'row' && working.recordId === held.record.id}
                   onChoose={(on) => {
                     choose([held.record.id], on);

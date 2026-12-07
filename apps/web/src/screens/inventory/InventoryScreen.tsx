@@ -10,6 +10,7 @@ import { useChainNow } from '../../chain/use-chain-now.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
+import { useVeiledRecords } from '../../systems/container-reveal/reveal-veil.ts';
 import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
@@ -33,11 +34,14 @@ function TierMeta({ tier, detail }: { readonly tier: TierIndex; readonly detail:
 function HeldRow({
   held,
   busy,
+  veiled,
   onOpen,
   onAsk,
 }: {
   readonly held: HeldItem;
   readonly busy: boolean;
+  /** True while the reveal of this container has not burst open yet: it still looks closed. */
+  readonly veiled: boolean;
   /** Undefined when containers can no longer be opened: the season is over. */
   readonly onOpen: ((recordId: bigint, container: Container) => void) | undefined;
   readonly onAsk: (pending: PendingRegistration) => void;
@@ -54,7 +58,7 @@ function HeldRow({
       />
     );
   }
-  if (held.content !== undefined) {
+  if (held.content !== undefined && !veiled) {
     return (
       <Row
         media={<CatalogThumb code={held.content.code} name={held.content.name} />}
@@ -76,9 +80,9 @@ function HeldRow({
     <Row
       media={<CatalogThumb code={held.container.code} name={held.container.name} />}
       label={held.container.name}
-      meta={`Closed, ${formatWeight(held.grams)}`}
+      meta={`${veiled ? 'Opening' : 'Closed'}, ${formatWeight(held.grams)}`}
       action={
-        onOpen === undefined ? undefined : (
+        onOpen === undefined || veiled ? undefined : (
           <Button
             tone="quiet"
             busy={busy}
@@ -129,6 +133,7 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
   const opener = useContainerOpener();
   const { opening, state } = opener;
   const [pending, setPending] = useState<PendingRegistration>();
+  const veiled = useVeiledRecords();
 
   const holds = book.ready ? inventoryOf(book.records, profile) : [];
   const empty = holds.every((hold) => hold.items.length === 0);
@@ -163,6 +168,7 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
           {opening === undefined ? null : (
             <ContainerOpening
               key={opening.key}
+              recordId={opening.recordId}
               container={opening.container}
               state={state}
               content={opening.content}
@@ -183,6 +189,7 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
                       key={held.record.id.toString()}
                       held={held}
                       busy={isBusy(state)}
+                      veiled={veiled.has(held.record.id)}
                       onOpen={
                         ended
                           ? undefined

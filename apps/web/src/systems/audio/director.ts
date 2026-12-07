@@ -15,6 +15,7 @@ import type { WorldArea } from '../world-sync.ts';
 import { openingCue, outcomeCue, panelCue, phaseCue, scanCue, type SoundCue } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
 import { heardArea } from './heard-place.ts';
+import { takeOpeningClaim } from './opening-claims.ts';
 import { onOutdoorConditions, onSoundRequest, outdoorConditions } from './sound-bus.ts';
 import { soundscapeOf } from './soundscape.ts';
 import { barkOf, spokenFileOf, useSpokenLine } from './voice.ts';
@@ -171,7 +172,8 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
           const record = state.records[index];
           const before = previous.records[index];
           if (record?.opened === true && before !== undefined && !before.opened) {
-            playCues(openingCue(record));
+            // A container reveal on screen plays it with its burst (`opening-claims.ts`).
+            if (!takeOpeningClaim()) playCues(openingCue(record));
           }
         }
       }
