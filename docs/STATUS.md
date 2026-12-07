@@ -10,7 +10,7 @@ Read this first in every new session, then read only the files your task needs. 
 
 ## How to run the game locally
 
-1. Local chain (cleartext FHEVM, season `dev`): `pnpm dev:local` (Hardhat node on 127.0.0.1:8545). It needs `packages/contracts/deployments/localhost/dev.json` (gitignored) and a built `@deeppull/fhe-client`.
+1. Local chain (cleartext FHEVM, season `dev`): `pnpm dev:local` (Hardhat node on 127.0.0.1:8545). It deploys the season with its lake tables, writes `packages/contracts/deployments/localhost/dev.json` (gitignored), and rebuilds `@deeppull/fhe-client` by itself; a fresh clone needs one `pnpm build` first (the codegen reads the compiled ABI). Full steps: README "Run the game locally".
 2. Client: `pnpm --filter @deeppull/web exec vite --port 5173 --strictPort`.
 3. In a fresh browser: "Use the local test wallet", "Renew the session", "Sign the permit", then play or "Skip" the tutorial. All tools share this one test wallet; when a session drops, click "Renew the session".
 4. Keys: WASD or arrows walk, Shift runs, Space jumps (or climbs out of the water at a ledge), E interacts (the "Drive" prompt gets in and out of the vehicle), T fishes at any lake shore, M or the Map button opens the map, F3 shows the debug overlay. Gamepad (bug 90): LB fishes wherever the T prompt shows (LB changes the magnet while fishing, B leaves, RB throws), A interacts; the action and fish prompts show A and LB after a pad press (`state/input-device-store.ts`, `screens/dialogue/prompt-key.ts`). Touch: a magnet button joins the touch controls exactly while the fish prompt shows.

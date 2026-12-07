@@ -42,6 +42,75 @@ All settings live in one git ignored `.env` at the repository root, created from
 | `pnpm dev:local` | Starts a local Hardhat node with a development season       |
 | `pnpm dev`       | Starts the game client at `http://localhost:5173`           |
 
+## Run the game locally
+
+The local chain is a Hardhat node with the cleartext FHEVM stack. It encrypts nothing, the client says so in its header, and it is a development and test target only. The local flow needs no variable in `.env` and no wallet extension.
+
+**Once, after cloning** (Node.js 24 and pnpm as in Requirements):
+
+```powershell
+pnpm install
+Copy-Item .env.example .env   # only if there is no .env yet
+pnpm build                    # compiles the contracts and builds every package the client imports
+```
+
+`pnpm build` also runs the asset pipeline. It writes KTX2 textures only when it finds KTX-Software's `toktx`: set `TOKTX_PATH` in `.env` (for example `C:/Program Files/KTX-Software/bin/toktx.exe`) or put `toktx` on `PATH`. Without it the models keep PNG textures.
+
+**Terminal 1: the local chain.** Keep it open; Ctrl+C stops the node.
+
+```powershell
+pnpm dev:local
+```
+
+This one command starts the node on `127.0.0.1:8545`, deploys the `dev` season (30 days, 32 places) with its lake tables, writes `packages/contracts/deployments/localhost/dev.json`, and rebuilds `@deeppull/fhe-client` so the client finds the season. Wait for "The local season is ready". No separate deploy or build step is needed. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
+
+**Terminal 2: the client.**
+
+```powershell
+pnpm --filter @deeppull/web exec vite --port 5173 --strictPort
+```
+
+`pnpm dev` starts the same development server, but moves to another port when 5173 is taken.
+
+**In the browser**, open `http://localhost:5173`:
+
+1. Click "Use the local test wallet" (Hardhat account 1).
+2. On a new chain, click "Start fishing" to register; if the angler exists but this browser has no session key, click "Renew the session".
+3. Click "Sign the permit" to read your own coins and catches.
+4. Play the tutorial, or press "Skip" on its lines.
+
+**Controls** (keyboard and mouse; every key can be changed in the settings):
+
+| Key            | Action                                                               |
+| -------------- | -------------------------------------------------------------------- |
+| WASD or arrows | Walk, or drive                                                       |
+| Shift          | Run                                                                  |
+| Space          | Jump; handbrake while driving; hold and let go to throw              |
+| H              | Horn while driving                                                   |
+| E              | Interact: doors, counters, people, getting in and out of the vehicle |
+| T              | Take out the magnet at a lake shore to fish, and put it away         |
+| Q              | Change the magnet while fishing                                      |
+| M              | Map                                                                  |
+| Tab, J         | Inventory, journal                                                   |
+| Esc            | Close                                                                |
+| F3             | Debug overlay                                                        |
+
+**Notes**
+
+- The development server picks the season from `?season=` in the address, else `VITE_DEFAULT_SEASON`, else the local season. While no Sepolia season is recorded under `packages/contracts/deployments/sepolia/`, it opens the local one; once one is, open `http://localhost:5173/?season=dev` to play locally.
+- A restart of `pnpm dev:local` starts a fresh chain that forgets every season: the test wallet registers again. The test wallet keeps its connection in memory, so connect it again after a reload and after `dev:local` has rebuilt the client bindings.
+- If the start hangs, reload with Ctrl+Shift+R. If that does not help, click "Reset local game data" when the loading screen offers it: it forgets the settings of this browser, never the angler, coins, or catches.
+- Vite keeps its dependency cache in `apps/web/node_modules/.vite-deeppull`. If it is broken, stop Vite, delete that folder, and start Vite again.
+
+`pnpm dev:local --controls` deploys the season as the test harness instead, whose setters give a registered test wallet coins or treasure maps, so every screen can be reached without playing up to it:
+
+```powershell
+$env:GRANT_COINS = '20000'; $env:GRANT_MAPS = '2'
+pnpm --filter @deeppull/contracts local:grant   # GRANT_WALLET defaults to the local test wallet
+```
+
+The setters have no access control: the harness is for the local node only. Granted maps have no `ContainerOpened` event behind them, so the client cannot place the treasure cells they lead to and hides those marks. A production build of the client never opens the local node: it lists the seasons on Sepolia and nothing else.
+
 ## Repository layout
 
 This is a pnpm workspace monorepo orchestrated by Turborepo. The full target layout is described in `CLAUDE.md` section 2; workspaces are added as the plans in `docs/superpowers/plans` are carried out.
@@ -136,26 +205,6 @@ The interface follows `docs/adr/0004-ui-direction.md` and `docs/style-guide-ui.m
 | `Badge`                  | A state or a tier name next to a value                                                                                                                         |
 | `Spinner`                | A wait that has no chip                                                                                                                                        |
 | `Panel`, `Card`, `Meter` | The screens of the first plan, until they move to `Sheet`, `Row`, and `Gauge`                                                                                  |
-
-### A local season
-
-```powershell
-pnpm dev:local   # terminal 1: Hardhat node, development season, rebuilt client bindings
-pnpm dev         # terminal 2: the client at http://localhost:5173
-```
-
-`pnpm dev:local` starts a Hardhat node with the cleartext FHEVM stack, deploys a 30 day season with 32 places, writes `packages/contracts/deployments/localhost/dev.json`, rebuilds `@deeppull/fhe-client` so the client finds the season, and keeps the node running until Ctrl+C. Add `--verbose` to see every request the node serves. To deploy to a node that already runs, use `pnpm --filter @deeppull/contracts deploy:local`.
-
-`pnpm dev:local --controls` deploys the season as the test harness instead, whose setters give a registered test wallet coins or treasure maps, so every screen can be reached without playing up to it:
-
-```powershell
-$env:GRANT_COINS = '20000'; $env:GRANT_MAPS = '2'
-pnpm --filter @deeppull/contracts local:grant   # GRANT_WALLET defaults to the local test wallet
-```
-
-The setters have no access control: the harness is for the local node only. Granted maps have no `ContainerOpened` event behind them, so the client cannot place the treasure cells they lead to and hides those marks.
-
-The local node encrypts nothing, and the client says so in its header. It is a development and test target only: a production build of the client lists the seasons on Sepolia and nothing else. The client offers the local test wallet (Hardhat account 1), so no browser extension is needed. The test wallet keeps its connection in memory: connect it again after a reload, and after `dev:local` has rebuilt the client bindings. A new node forgets every season, so after a restart the test wallet registers again.
 
 ### What the client keeps to
 
