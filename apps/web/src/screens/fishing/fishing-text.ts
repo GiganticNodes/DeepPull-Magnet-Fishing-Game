@@ -111,9 +111,9 @@ export interface HintPart {
 }
 
 /**
- * The row of control hints while fishing: aim with the mouse, hold the throw key or the left
- * button and let go to throw, change the magnet, leave. While a cast runs it names the pull
- * rhythm instead (visual only: it never changes the result).
+ * The row of control hints while fishing: aim with the mouse, press the throw key or click to
+ * throw, change the magnet, leave. While a cast runs it names the pull rhythm instead (visual
+ * only: it never changes the result).
  */
 export function hintParts(
   keys: HintKeys,
@@ -122,7 +122,7 @@ export function hintParts(
   if (state.busy) return [{ keys: [keys.throwKey, 'Click'], label: 'Tap to pull' }];
   const parts: HintPart[] = [
     { keys: ['Mouse'], label: 'Aim' },
-    { keys: [keys.throwKey, 'Click'], label: 'Hold, let go to throw' },
+    { keys: [keys.throwKey, 'Click'], label: 'Throw' },
   ];
   if (state.tools > 1) parts.push({ keys: [keys.magnetKey], label: 'Magnet' });
   parts.push({ keys: [keys.leaveKey], label: 'Leave' });

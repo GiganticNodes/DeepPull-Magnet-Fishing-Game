@@ -99,7 +99,7 @@
   grid-area: throw;
 }
 
-/* Fishing: hold to wind up the throw, let go to throw. */
+/* Fishing: a press throws. */
 .dp-touch-throw {
   width: 72px;
   height: 72px;

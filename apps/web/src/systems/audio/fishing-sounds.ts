@@ -279,14 +279,13 @@ export interface FishingPlaces {
   readonly magnet: { readonly x: number; readonly y: number; readonly z: number } | undefined;
 }
 
-/** The runtime: the stepper, its loops as steered voices, and the wind-up of a held throw. */
+/** The runtime: the stepper and its loops as steered voices. */
 export class FishingAudio {
   private readonly engine: AudioEngine;
   private readonly sounds = new FishingSounds();
   private readonly loops = createFishingLoops();
   private readonly shots: FishingShot[] = [];
   private readonly voices: Readonly<Record<LoopName, LoopVoice>>;
-  private readonly charge: LoopVoice;
 
   constructor(engine: AudioEngine, context: BaseAudioContext, random: () => number = Math.random) {
     this.engine = engine;
@@ -295,26 +294,17 @@ export class FishingAudio {
       voices[name] = new LoopVoice(engine, context, LOOP_SLOTS[name], { random });
     }
     this.voices = voices;
-    this.charge = new LoopVoice(engine, context, 'throw-charge', { random });
   }
 
   /**
-   * One frame: the cast under way (or none), `now` milliseconds on its clock, `charging` true
-   * while a throw winds up with `power` 0 to 1, `dt` seconds since the last frame.
+   * One frame: the cast under way (or none), `now` milliseconds on its clock, where the angler
+   * and the magnet are, `dt` seconds since the last frame.
    */
-  step(
-    cast: HeardCast | undefined,
-    now: number,
-    charging: boolean,
-    power: number,
-    places: FishingPlaces,
-    dt: number,
-  ): void {
+  step(cast: HeardCast | undefined, now: number, places: FishingPlaces, dt: number): void {
     this.sounds.step(cast, now, this.loops, this.shots);
     for (const name of LOOP_NAMES) {
       this.voices[name].set(this.loops[name], name === 'creak' ? this.loops.creakRate : 1, dt);
     }
-    this.charge.set(charging ? 0.25 + 0.35 * power : 0, 0.9 + 0.25 * power, dt);
     for (const shot of this.shots) {
       if (shot.from === 'self') {
         this.engine.play(shot.id, { gain: shot.gain, delay: shot.delay });
@@ -332,6 +322,5 @@ export class FishingAudio {
 
   dispose(): void {
     for (const name of LOOP_NAMES) this.voices[name].dispose();
-    this.charge.dispose();
   }
 }

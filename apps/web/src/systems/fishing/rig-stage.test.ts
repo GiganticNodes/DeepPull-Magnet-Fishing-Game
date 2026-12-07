@@ -165,7 +165,6 @@ describe('what the magnet and the line do in each stage', () => {
 describe('the angler clip of each stage', () => {
   it('works the hand line by hand', () => {
     expect(fishingClip('ready', 1, undefined)).toBe('fish_ready');
-    expect(fishingClip('charging', 1, undefined)).toBe('fish_ready');
     // The throw is the swing laid over the ready stance (`throw-pose.ts`), not the overhand clip.
     expect(fishingClip('throw', 1, undefined)).toBe('fish_ready');
     expect(fishingClip('throw', 2, undefined)).toBe('fish_ready');

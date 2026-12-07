@@ -277,20 +277,15 @@ export function fishingBusy(
 }
 
 /**
- * The aim of this frame, written by the rig in its frame loop and read by the HUD's power arc:
- * plain numbers on a shared object, so nothing renders per frame.
+ * The aim of this frame, written by the rig in its frame loop and read by the angler and the
+ * camera: plain numbers on a shared object, so nothing renders per frame.
  */
 export const fishingLive = {
   /** True while the rig runs: the angler and the camera face `heading`, through the cast too. */
   aiming: false,
-  /** The power arc of a held throw, 0 to 1. */
-  power: 0,
-  charging: false,
-  /** Seconds the throw button has been held (0 when it is not): the angler's wind-up swings. */
-  held: 0,
   /** The heading of the aim: the angler and the camera face it. */
   heading: 0,
-  /** Where the throw would land if let go now (the marker), and the water's height there. */
+  /** Where a throw lands (the marker), and the water's height there. */
   x: 0,
   z: 0,
   y: 0,

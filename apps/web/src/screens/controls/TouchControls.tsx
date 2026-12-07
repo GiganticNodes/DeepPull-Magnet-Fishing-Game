@@ -21,9 +21,9 @@ const HandIcon = createIcon(
 );
 
 /**
- * The Space button (the throw action held from the touch source): while fishing hold to wind up
- * the throw and let go to throw; on foot it jumps or climbs out of the water, at the wheel it
- * holds the brakes (`systems/input/space-key.ts`). Lost releases end the hold too.
+ * The Space button (the throw action held from the touch source): while fishing a press throws;
+ * on foot it jumps or climbs out of the water, at the wheel it holds the brakes
+ * (`systems/input/space-key.ts`). Lost releases end the hold too.
  */
 function ThrowButton({ label }: { readonly label: string }) {
   const release = (): void => {

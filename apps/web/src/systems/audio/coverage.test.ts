@@ -31,6 +31,8 @@ import {
 const UNTRIGGERED: Readonly<Partial<Record<SoundSlotId, string>>> = {
   'traffic-door':
     'unused: the ambient drivers never stop to get in or out (no such event in car-brain.ts); kept for when they do',
+  'throw-charge':
+    'unused: the throw has no held wind-up any more (bug 158); the rope whoosh of the swing stays',
 };
 
 /** Animal calls are steered by the wildlife (`animal-sounds.ts`) and checked by `wiring.test.ts`. */

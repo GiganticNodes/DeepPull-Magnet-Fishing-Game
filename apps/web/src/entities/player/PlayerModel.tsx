@@ -363,11 +363,11 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (direction === undefined) {
       const gait = animator.current === 'walk' && playerWater.mode !== 'swim';
       poseRunLean(model.root, motion.speed, playerState.heading, delta, gait && !reducedMotion);
-      // The angler's hands on the rope (`hold-pose.ts`), then the wind-up, throw, and
-      // follow-through over them (`throw-pose.ts`).
+      // The angler's hands on the rope (`hold-pose.ts`), then the throw and follow-through over
+      // them (`throw-pose.ts`).
       const nowMs = performance.now();
       poseRopeHold(model.root, nowMs, reducedMotion);
-      poseThrow(model.root, nowMs, reducedMotion);
+      poseThrow(model.root, nowMs);
     }
 
     // One level of detail at a time, by the distance from the camera (ADR 0008).

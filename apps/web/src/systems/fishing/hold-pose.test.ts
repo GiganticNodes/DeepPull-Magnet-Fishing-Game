@@ -167,7 +167,7 @@ describe('the hold of the rope on the figure', () => {
       seen.add(stage);
       rig.replayClip();
       poseRopeHold(rig.root, now);
-      poseThrow(rig.root, now, false);
+      poseThrow(rig.root, now);
       const arm = rightArm(rig, rightKnuckle);
       // The throw straightens the elbow to its soft limit, never through it.
       expect(arm.flex).toBeLessThan(ELBOW_FLEX_MAX + 1e-3);
@@ -200,7 +200,7 @@ describe('the hold of the rope on the figure', () => {
     for (let now = 1_000; now < 9_000; now += 1_000 / 60) {
       rig.replayClip();
       poseRopeHold(rig.root, now);
-      poseThrow(rig.root, now, false);
+      poseThrow(rig.root, now);
       const { stage, seconds } = castStage(cast, now);
       const hand = new Vec3().copy(rig.right.hand.getPosition());
       if (last !== undefined && stage !== 'throw') {

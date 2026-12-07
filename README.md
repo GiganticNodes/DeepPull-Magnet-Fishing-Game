@@ -87,7 +87,7 @@ pnpm --filter @deeppull/web exec vite --port 5173 --strictPort
 | -------------- | -------------------------------------------------------------------- |
 | WASD or arrows | Walk, or drive                                                       |
 | Shift          | Run                                                                  |
-| Space          | Jump; handbrake while driving; hold and let go to throw              |
+| Space          | Jump; handbrake while driving; throw while fishing (one press)       |
 | H              | Horn while driving                                                   |
 | E              | Interact: doors, counters, people, getting in and out of the vehicle |
 | T              | Take out the magnet at a lake shore to fish, and put it away         |

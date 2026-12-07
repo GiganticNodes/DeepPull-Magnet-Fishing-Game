@@ -117,34 +117,6 @@
   top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 96px);
 }
 
-.dp-fishing-hud__arc {
-  width: 96px;
-  height: 52px;
-  opacity: 0;
-  transition: opacity var(--dp-motion-quick) var(--dp-ease-out);
-}
-
-.dp-fishing-hud__arc[data-shown='true'] {
-  opacity: 1;
-}
-
-.dp-fishing-hud__arc-back,
-.dp-fishing-hud__arc-fill {
-  fill: none;
-  stroke-linecap: round;
-  stroke-width: 7;
-}
-
-.dp-fishing-hud__arc-back {
-  stroke: rgb(22 48 47 / 70%);
-}
-
-.dp-fishing-hud__arc-fill {
-  stroke: var(--dp-brass);
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-}
-
 .dp-fishing-hud__toast {
   display: flex;
   align-items: center;
@@ -282,10 +254,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dp-fishing-hud__arc {
-    transition: none;
-  }
-
   .dp-fishing-hud__line--refused {
     animation: none;
   }

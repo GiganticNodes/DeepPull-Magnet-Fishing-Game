@@ -27,11 +27,9 @@ export { flightSeconds, releaseSeconds };
  * the same. Presentation only; it never reaches the chain.
  */
 
-/** The angler with the magnet in hand, before a throw. */
-export type HandStage = 'ready' | 'charging';
-
 export type RigStage =
-  | HandStage
+  /** The angler with the magnet in hand, before a throw. */
+  | 'ready'
   | 'throw'
   | 'flight'
   | 'sink'
@@ -165,7 +163,7 @@ export function castStage(progress: CastProgress, now: number): StageNow {
 
 /** True while the magnet is off the angler's hand: from the throw's release to the end. */
 export function magnetAway(stage: RigStage | 'rest'): boolean {
-  return stage !== 'ready' && stage !== 'charging' && stage !== 'rest' && stage !== 'throw';
+  return stage !== 'ready' && stage !== 'rest' && stage !== 'throw';
 }
 
 /** True while the magnet is under the water. */
@@ -217,7 +215,6 @@ export function fishingClip(
   switch (stage) {
     case 'rest':
     case 'ready':
-    case 'charging':
       return 'fish_ready';
     case 'throw':
       return motion === 'crane' ? 'crane' : 'fish_ready';

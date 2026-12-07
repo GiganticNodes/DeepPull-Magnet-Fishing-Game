@@ -42,7 +42,7 @@ import {
   levelForPoint,
   reachArc,
 } from '../../systems/fishing/cast-reach.ts';
-import { predictedAim, restingControls, stepControls } from '../../systems/fishing/controls.ts';
+import { restingControls, stepControls, throwPressed } from '../../systems/fishing/controls.ts';
 import {
   fishingBusy,
   fishingLive,
@@ -104,7 +104,7 @@ import { cellOpen, openAimNear } from '../../systems/fishing/fresh-aim.ts';
 import { markerBrightness } from '../../systems/fishing/marker-look.ts';
 import { ThrowGate } from '../../systems/fishing/spot-throw.ts';
 import { markerTone, type MarkerTone } from '../../systems/fishing/throw-check.ts';
-import { isHeld, readMove } from '../../systems/input/input.ts';
+import { isHeld, onHeldPress, readMove } from '../../systems/input/input.ts';
 import { frameToWorld } from '../../systems/locations/location-data.ts';
 import { waterSurfaceAt } from '../../systems/locations/water-surface.ts';
 import { groundUnder } from '../../systems/player/walk-ground.ts';
@@ -117,8 +117,8 @@ import { ROPE_SIDES, ropeIndices, ropeTube } from './rope-mesh.ts';
 import { SpotThrow } from './SpotThrow.tsx';
 
 /**
- * Fishing in the world (PRD 13.2 and 13.3): the angler at the lake's stance aims over the water,
- * winds up, and throws the magnet on its rope; the magnet flies, splashes, sinks, is dragged
+ * Fishing in the world (PRD 13.2 and 13.3): the angler at the lake's stance aims over the water
+ * and throws the magnet with one press on its rope; the magnet flies, splashes, sinks, is dragged
  * along the bottom, and comes up with what it caught. This component reads the controls once per
  * frame (`stepControls`), writes the aim to the fishing store, and draws the aim marker, the
  * quiet marks on the water near it, the magnet, its rope from the angler's hand, and the catch.
@@ -133,8 +133,6 @@ export function FishingRig() {
   useEffect(() => {
     if (lakeId !== undefined && mounted?.stance !== undefined) return;
     fishingLive.aiming = false;
-    fishingLive.charging = false;
-    fishingLive.power = 0;
   }, [lakeId, mounted]);
   // Not fishing: the click at a fishing spot starts fishing there.
   if (lakeId === undefined) return <SpotThrow />;
@@ -223,13 +221,7 @@ const FEET = new FeetGround();
 const MAGNET_AXIS = new Vec3(0, 1, 0);
 
 /** Stages in which the magnet hangs from the hand on its short drop of rope. */
-const IN_HAND: ReadonlySet<RigStage | 'rest'> = new Set([
-  'rest',
-  'ready',
-  'charging',
-  'throw',
-  'show',
-]);
+const IN_HAND: ReadonlySet<RigStage | 'rest'> = new Set(['rest', 'ready', 'throw', 'show']);
 /** The sideways breeze on the rope in the air, meters per second squared. */
 const ROPE_BREEZE = 0.35;
 /** A magnet farther than this from the hand (a teleport, a stand-up) hangs afresh, meters. */
@@ -263,7 +255,11 @@ interface RigParts {
 interface RigMemory {
   controls: ReturnType<typeof restingControls>;
   pointer: FishingPointer | undefined;
-  throwWasHeld: boolean;
+  /**
+   * True when the throw key, the right bumper, or the touch throw button went down since the last
+   * frame.
+   */
+  pressLatch: boolean;
   /** Holds back the press that started fishing until it is let go. */
   gate: ThrowGate;
   /** True once the player moved the aim since fishing began or the last cast ended. */
@@ -335,7 +331,7 @@ function RigAt({
   const memory = useRef<RigMemory>({
     controls: restingControls(site === undefined ? { heading: 0, distance: 4 } : restingAim(site)),
     pointer: undefined,
-    throwWasHeld: false,
+    pressLatch: false,
     gate: new ThrowGate(isHeld('throw')),
     handAimed: false,
     freshOverlay: undefined,
@@ -359,13 +355,19 @@ function RigAt({
   const magnetRef = useRef<Entity>(null);
   const catchRef = useRef<Entity>(null);
 
-  // The pointer over the world aims and throws.
+  // The pointer over the world aims and throws; a press of any throw input is caught even when
+  // it is let go again before the next frame reads it.
   useEffect(() => {
     const pointer = trackFishingPointer(canvas, window);
     const held = memory.current;
     held.pointer = pointer;
+    const stopPress = onHeldPress('throw', () => {
+      held.pressLatch = true;
+    });
     return () => {
       pointer.stop();
+      stopPress();
+      held.pressLatch = false;
       if (held.pointer === pointer) held.pointer = undefined;
     };
   }, [canvas]);
@@ -483,26 +485,25 @@ function RigAt({
     const busy = fishingBusy(store, now);
     const sheetOpen = usePlayerStore.getState().panel !== undefined;
 
-    // The controls: aim, wind up, throw; a tap on a taut line is the pull rhythm (visual only).
+    // The controls: aim, and one press throws; a press on a taut line is the pull rhythm (visual
+    // only).
     const pointerMove = state.pointer?.takeMove() ?? { dx: 0, dy: 0 };
+    const pressedNow = (state.pointer?.takePress() ?? false) || state.pressLatch;
+    state.pressLatch = false;
     const throwHeld = state.gate.pass(
       !sheetOpen && (isHeld('throw') || (state.pointer?.throwHeld() ?? false)),
+      !sheetOpen && pressedNow,
     );
-    const pressed = throwHeld && !state.throwWasHeld;
-    if (busy && pressed) store.tug(now);
-    // No magnet to throw: the press is refused with its reason instead of doing nothing.
-    if (!busy && pressed && store.gear === undefined) store.refuse({ kind: 'noTool' }, now);
-    state.throwWasHeld = throwHeld;
     const axes = sheetOpen ? { x: 0, y: 0 } : readMove();
     const pointerDx = sheetOpen ? 0 : pointerMove.dx;
     const pointerDy = sheetOpen ? 0 : pointerMove.dy;
+    const input = { axes, pointerDx, pointerDy, throwHeld, dt: delta };
+    const pressed = throwPressed(state.controls, input);
+    if (busy && pressed) store.tug(now);
+    // No magnet to throw: the press is refused with its reason instead of doing nothing.
+    if (!busy && pressed && store.gear === undefined) store.refuse({ kind: 'noTool' }, now);
     if (axes.x !== 0 || axes.y !== 0 || pointerDx !== 0 || pointerDy !== 0) state.handAimed = true;
-    const step = stepControls(
-      state.controls,
-      { axes, pointerDx, pointerDy, throwHeld, dt: delta },
-      limits,
-      !busy && store.gear !== undefined,
-    );
+    const step = stepControls(state.controls, input, limits, !busy && store.gear !== undefined);
     // The cable reaches from where the angler stands (ADR 0016): an aim pushed past its reach
     // stops at the edge, and the HUD says which cable reaches further.
     const cable = store.overlay.cableLevel;
@@ -515,7 +516,7 @@ function RigAt({
     // Fresh water: until the player aims by hand, the marker rests on the nearest cell a throw
     // can go to (reached by the cable). After a cast it stays put: the same cell takes the next
     // throw at once (ADR 0015).
-    if (!busy && !step.state.charging && !state.handAimed) {
+    if (!busy && !state.handAimed) {
       if (state.freshOverlay !== store.overlay) {
         state.freshOverlay = store.overlay;
         const facts = { cableLevel: store.overlay.cableLevel, anchorCell: anchor ?? 0 };
@@ -529,21 +530,17 @@ function RigAt({
         }
       }
     }
-    const predicted = predictedAim(limits, state.controls);
-    const landing = landingPoint(site, predicted);
+    const aimed = state.controls.aim;
+    const landing = landingPoint(site, aimed);
     const cell = cellAtPoint(site.frame, landing.x, landing.z);
     store.setAimedCell(cell);
-    const heldSeconds = step.state.heldSeconds;
     // The angler keeps facing the aim through the cast: the aim stays put while the magnet is away.
     fishingLive.aiming = true;
-    fishingLive.charging = step.state.charging;
-    fishingLive.power = step.state.charging ? Math.min(1, heldSeconds / 1.1) : 0;
-    fishingLive.held = step.state.charging ? heldSeconds : 0;
     fishingLive.heading = state.controls.aim.heading;
     fishingLive.x = landing.x;
     fishingLive.z = landing.z;
     fishingLive.y = waterY;
-    fishingLive.distance = predicted.distance;
+    fishingLive.distance = aimed.distance;
     fishingLive.minDistance = limits.minDistance;
     fishingLive.maxDistance = limits.maxDistance;
     if (step.thrown !== undefined) {
@@ -567,8 +564,7 @@ function RigAt({
     if (!busy) {
       parts.marker.setPosition(landing.x, waterY + 0.03, landing.z);
       const pulse = reducedMotion ? 1 : 1 + 0.08 * Math.sin(now / 160);
-      const grow = step.state.charging ? 0.85 + 0.3 * fishingLive.power : 1;
-      const scale = (refused ? 1.4 : grow) * pulse;
+      const scale = (refused ? 1.4 : 1) * pulse;
       parts.marker.setLocalScale(scale, 1, scale);
       // Unlit: it follows the night (`marker-look.ts`) instead of shining like a lamp.
       const bright = markerBrightness(SKY.lampGlow);
@@ -601,11 +597,7 @@ function RigAt({
     const cast = store.cast?.lakeId === lakeId ? store.cast : undefined;
     const timeline = cast === undefined ? undefined : castStage(cast, now);
     const stage: RigStage | 'rest' =
-      timeline !== undefined && timeline.stage !== 'rest'
-        ? timeline.stage
-        : step.state.charging
-          ? 'charging'
-          : 'ready';
+      timeline !== undefined && timeline.stage !== 'rest' ? timeline.stage : 'ready';
     if (cast !== undefined && state.castAt !== cast.startedAt) {
       state.castAt = cast.startedAt;
       state.stage = undefined;
@@ -1028,7 +1020,6 @@ function placeCast(
   switch (stage) {
     case 'rest':
     case 'ready':
-    case 'charging':
     case 'throw':
     case 'show':
       return;

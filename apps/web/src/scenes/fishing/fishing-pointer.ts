@@ -2,10 +2,9 @@ import { onInputReset } from '../../systems/input/input.ts';
 
 /**
  * The pointer over the world while the player fishes (PRD 13.7): a mouse moved over the world
- * turns the aim and moves it nearer or farther without any button, and its left button is the
- * throw (hold to wind up, let go to throw); a finger dragged over the world aims too, while the
- * throw button of the touch controls throws. Movement adds up between frames and the rig takes
- * it once per frame (`takeMove`).
+ * turns the aim and moves it nearer or farther without any button, and a press of its left button
+ * throws; a finger dragged over the world aims too, while the throw button of the touch controls
+ * throws. Movement adds up between frames and the rig takes it once per frame (`takeMove`).
  */
 
 /** The part of an element the pointer listens to. */
@@ -19,6 +18,11 @@ export interface FishingPointer {
   readonly takeMove: () => { readonly dx: number; readonly dy: number };
   /** True while the left mouse button is held over the world. */
   readonly throwHeld: () => boolean;
+  /**
+   * True once after the left button went down over the world since the last call, then cleared:
+   * a click shorter than a frame still throws.
+   */
+  readonly takePress: () => boolean;
   /** Removes every listener. */
   readonly stop: () => void;
 }
@@ -35,6 +39,7 @@ export function trackFishingPointer(surface: PointerSurface, page: PointerPage):
   let dx = 0;
   let dy = 0;
   let held = false;
+  let pressed = false;
   /** The finger that aims, and where it was. */
   let finger: { id: number; x: number; y: number } | undefined;
 
@@ -53,7 +58,10 @@ export function trackFishingPointer(surface: PointerSurface, page: PointerPage):
   };
   const down = (event: PointerEvent): void => {
     if (event.pointerType === 'mouse') {
-      if (event.button === 0) held = true;
+      if (event.button === 0) {
+        held = true;
+        pressed = true;
+      }
       return;
     }
     if (event.isPrimary) finger = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -67,6 +75,7 @@ export function trackFishingPointer(surface: PointerSurface, page: PointerPage):
   };
   const release = (): void => {
     held = false;
+    pressed = false;
     finger = undefined;
   };
 
@@ -84,6 +93,11 @@ export function trackFishingPointer(surface: PointerSurface, page: PointerPage):
       return taken;
     },
     throwHeld: () => held,
+    takePress() {
+      const taken = pressed;
+      pressed = false;
+      return taken;
+    },
     stop() {
       surface.removeEventListener('pointerdown', down);
       page.removeEventListener('pointermove', move);

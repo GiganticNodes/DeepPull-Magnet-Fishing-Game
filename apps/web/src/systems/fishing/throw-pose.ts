@@ -3,21 +3,20 @@ import { Quat, Vec3, type GraphNode } from 'playcanvas';
 import { RAD_TO_DEG } from '../../engine/math/scalar.ts';
 import { abductionRotation, rotateInWorld } from '../player/arm-clearance.ts';
 import { toolMotion } from '../player/player-clips.ts';
-import { fishingLive, useFishingStore } from './fishing-store.ts';
+import { useFishingStore } from './fishing-store.ts';
 import { castStage } from './rig-stage.ts';
 import { FOLLOW_SECONDS, ThrowSwing, type SwingFacts, type SwingPose } from './throw-motion.ts';
 
 /**
- * The angler's throw on the figure (presentation only): the wind-up swings of the right arm while
- * the throw button is held, the last swing back and the swing forward to the release, and the
- * follow-through, laid over the fishing clips after they posed the skeleton (`fish_ready` with
- * the magnet in hand, `fish_payout` once it flies). The elbow straightens for the swing, the arm
- * is held a little out from the side so the magnet clears the leg, the chest turns away on the
- * back swing and into the throw, the trunk rocks back and forward, and the neck turns back the
- * other way so the head keeps looking at the water. The machine magnets of the crane are swung
- * out by the boom, so the crane's clip plays alone. Nothing here reads or decides an outcome: the
- * swing follows the throw button and the timeline of the cast (`castStage`), which depends only
- * on the distance of the throw.
+ * The angler's throw on the figure (presentation only): from the press of the throw button the
+ * right arm swings back and forward to the release, then follows through, laid over the fishing
+ * clips after they posed the skeleton (`fish_ready` with the magnet in hand, `fish_payout` once it
+ * flies). The elbow straightens for the swing, the arm is held a little out from the side so the
+ * magnet clears the leg, the chest turns away on the back swing and into the throw, the trunk
+ * rocks back and forward, and the neck turns back the other way so the head keeps looking at the
+ * water. The machine magnets of the crane are swung out by the boom, so the crane's clip plays
+ * alone. Nothing here reads or decides an outcome: the swing follows the throw request and the
+ * timeline of the cast (`castStage`), which depends only on the distance of the throw.
  */
 
 /** The bones the swing turns, by their glTF names (the Mixamo skeleton of the player model). */
@@ -111,11 +110,6 @@ const FOLLOW_FACTS: Writable<Extract<SwingFacts, { kind: 'follow' }>> = {
   seconds: 0,
   distance: 0,
 };
-const WIND_UP_FACTS: Writable<Extract<SwingFacts, { kind: 'windUp' }>> = {
-  kind: 'windUp',
-  held: 0,
-  power: 0,
-};
 
 function moving(
   out: Writable<Extract<SwingFacts, { kind: 'throw' | 'follow' }>>,
@@ -131,9 +125,8 @@ function moving(
 
 /**
  * What the angler does with the magnet at `nowMs` (`performance.now()`), from the fishing store:
- * winding up while the throw button is held, throwing from the moment it is let go (the throw
- * request, then the cast's `throw` stage), following through as the magnet flies. The object
- * returned is reused by the next call.
+ * throwing from the moment the throw button is pressed (the throw request, then the cast's `throw`
+ * stage), following through as the magnet flies. The object returned is reused by the next call.
  */
 export function swingFacts(nowMs: number): SwingFacts {
   const state = useFishingStore.getState();
@@ -149,16 +142,11 @@ export function swingFacts(nowMs: number): SwingFacts {
   }
   const tool = state.gear?.tool ?? state.tool;
   if (tool !== undefined && toolMotion(tool) === 'crane') return NONE;
-  // Let go, not yet taken up as a cast: the throw has begun all the same.
+  // Pressed, not yet taken up as a cast: the throw has begun all the same.
   const request = state.throwRequest;
   if (request !== undefined) {
     const seconds = Math.max(0, (nowMs - request.at) / 1_000);
     return moving(THROW_FACTS, request.at, seconds, request.aim.distance);
-  }
-  if (fishingLive.charging && (cast === undefined || castStage(cast, nowMs).stage === 'rest')) {
-    WIND_UP_FACTS.held = fishingLive.held;
-    WIND_UP_FACTS.power = fishingLive.power;
-    return WIND_UP_FACTS;
   }
   return NONE;
 }
@@ -184,14 +172,14 @@ const GAP_SECONDS = 0.5;
 
 /**
  * Advances and poses the throw on the player model under `root` for one frame, after its clip
- * (and the vest's arm turn) posed the skeleton. `reducedMotion` keeps the wind-up from swinging.
+ * (and the vest's arm turn) posed the skeleton.
  */
-export function poseThrow(root: GraphNode, nowMs: number, reducedMotion: boolean): void {
+export function poseThrow(root: GraphNode, nowMs: number): void {
   const rig = rigOf(root);
   const gap = (nowMs - rig.posedAt) / 1_000;
   rig.posedAt = nowMs;
   const delta = gap > 0 && gap < GAP_SECONDS ? gap : 0;
-  const pose = rig.swing.update(swingFacts(nowMs), delta, reducedMotion);
+  const pose = rig.swing.update(swingFacts(nowMs), delta);
   // A bone the clip left alone still holds last frame's swing: back to its pose before it.
   for (const turned of rig.turned) {
     if (turned.live && sameRotation(turned.bone.getLocalRotation(), turned.written)) {

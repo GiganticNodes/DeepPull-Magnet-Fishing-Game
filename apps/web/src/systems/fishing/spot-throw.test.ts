@@ -91,6 +91,16 @@ describe('the throw at a fishing spot', () => {
     expect(gate.pass(true)).toBe(true);
   });
 
+  it('counts a new press even when it was let go before the frame read it', () => {
+    const gate = new ThrowGate(true);
+    // The click that started fishing, still down: held back.
+    expect(gate.pass(true)).toBe(false);
+    // Let go and clicked again between two frames: a new press throws.
+    expect(gate.pass(false, true)).toBe(true);
+    expect(gate.pass(false)).toBe(false);
+    expect(new ThrowGate(false).pass(false, true)).toBe(true);
+  });
+
   it('counts a left click on the world that does not drag', () => {
     const { canvas, page, clicks, advance } = setup();
     canvas.fire('pointerdown', mouse(100, 100));

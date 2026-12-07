@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ToolClass } from '@deeppull/game-data';
 
-import { fishingLive, resetFishing, useFishingStore } from './fishing-store.ts';
+import { resetFishing, useFishingStore } from './fishing-store.ts';
 import { backSwingSeconds, releaseSeconds } from './throw-motion.ts';
 import { THROW_BONES, poseThrow } from './throw-pose.ts';
 
@@ -51,33 +51,38 @@ function throwAt(distance: number, tool: ToolClass = 1): void {
   });
 }
 
+/** A throw pressed at `at` milliseconds, not yet taken up as a cast. */
+function requestAt(distance: number, at: number): void {
+  useFishingStore.getState().requestThrow({
+    aim: { heading: 0, distance },
+    cell: 13,
+    landing: { x: 0, z: distance },
+    at,
+  });
+}
+
 const handAt = (hand: GraphNode) => new Vec3().copy(hand.getPosition());
 
 describe('the throw on the figure', () => {
   afterEach(() => {
     resetFishing();
-    fishingLive.charging = false;
-    fishingLive.held = 0;
-    fishingLive.power = 0;
   });
 
   it('leaves the clip alone while the angler only holds the magnet', () => {
     const { root, hand } = angler();
     fishWith(1);
     const before = handAt(hand);
-    poseThrow(root, 0, false);
+    poseThrow(root, 0);
     expect(handAt(hand).distance(before)).toBeLessThan(1e-6);
   });
 
-  it('swings the straightened arm back first while the throw button is held', () => {
+  it('swings the straightened arm back first from the press of the throw button', () => {
     const { root, upper, hand } = angler();
     fishWith(1);
     const shoulder = handAt(upper);
     const before = handAt(hand);
-    fishingLive.charging = true;
-    fishingLive.held = 0.3;
-    fishingLive.power = 0.3;
-    poseThrow(root, 0, false);
+    requestAt(12, 500);
+    poseThrow(root, 500 + backSwingSeconds(12) * 1_000);
     const after = handAt(hand);
     expect(after.z).toBeLessThan(before.z - 0.1);
     // The elbow opened: the fist is further from the shoulder.
@@ -89,11 +94,11 @@ describe('the throw on the figure', () => {
     fishWith(1);
     throwAt(3);
     const shoulder = handAt(lob.upper);
-    poseThrow(lob.root, 1_000 + backSwingSeconds(3) * 1_000, false);
+    poseThrow(lob.root, 1_000 + backSwingSeconds(3) * 1_000);
     expect(handAt(lob.hand).z).toBeLessThan(shoulder.z);
 
     const short = angler();
-    poseThrow(short.root, 1_000 + (releaseSeconds(3) - 0.002) * 1_000, false);
+    poseThrow(short.root, 1_000 + (releaseSeconds(3) - 0.002) * 1_000);
     const lobRelease = handAt(short.hand);
     expect(lobRelease.z).toBeGreaterThan(shoulder.z + 0.2);
 
@@ -101,7 +106,7 @@ describe('the throw on the figure', () => {
     fishWith(1);
     throwAt(40);
     const long = angler();
-    poseThrow(long.root, 1_000 + (releaseSeconds(40) - 0.002) * 1_000, false);
+    poseThrow(long.root, 1_000 + (releaseSeconds(40) - 0.002) * 1_000);
     const fullRelease = handAt(long.hand);
     expect(fullRelease.y).toBeGreaterThan(lobRelease.y + 0.15);
     // A full swing turns the chest into the throw: the right shoulder comes forward.
@@ -111,13 +116,11 @@ describe('the throw on the figure', () => {
   it('never turns a bone further when the clip did not pose it again', () => {
     const { root, spine, upper } = angler();
     fishWith(1);
-    fishingLive.charging = true;
-    fishingLive.held = 0.4;
-    fishingLive.power = 0.5;
-    poseThrow(root, 0, false);
+    requestAt(12, 0);
+    poseThrow(root, 200);
     const spineOnce = spine.getLocalRotation().clone();
     const armOnce = upper.getLocalRotation().clone();
-    poseThrow(root, 0, false);
+    poseThrow(root, 200);
     expect(spine.getLocalRotation().equalsApprox(spineOnce, 1e-6)).toBe(true);
     expect(upper.getLocalRotation().equalsApprox(armOnce, 1e-6)).toBe(true);
   });
@@ -127,7 +130,7 @@ describe('the throw on the figure', () => {
     fishWith(4);
     throwAt(10, 4);
     const before = handAt(hand);
-    poseThrow(root, 1_000 + 300, false);
+    poseThrow(root, 1_000 + 300);
     expect(handAt(hand).distance(before)).toBeLessThan(1e-6);
   });
 });

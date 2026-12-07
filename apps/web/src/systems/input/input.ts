@@ -34,7 +34,7 @@ export interface MoveAxes {
 
 /**
  * Actions that count while their key is down: the four directions, run on foot, and the throw
- * of fishing, which winds up while it is held and throws when it is let go.
+ * button (fishing throws when it goes down, the vehicle brakes while it is down).
  */
 export type HeldAction = 'forward' | 'back' | 'left' | 'right' | 'run' | 'throw';
 

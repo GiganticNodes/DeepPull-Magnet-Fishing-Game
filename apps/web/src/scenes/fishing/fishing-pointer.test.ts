@@ -58,6 +58,20 @@ describe('the pointer while fishing', () => {
     pointer.stop();
   });
 
+  it('keeps a click shorter than a frame as one press', () => {
+    const { canvas, page, pointer } = setup();
+    expect(pointer.takePress()).toBe(false);
+    canvas.fire('pointerdown', { ...mouse, button: 0 });
+    page.fire('pointerup', { ...mouse, button: 0 });
+    expect(pointer.throwHeld()).toBe(false);
+    expect(pointer.takePress()).toBe(true);
+    expect(pointer.takePress()).toBe(false);
+    // The right button never throws.
+    canvas.fire('pointerdown', { ...mouse, button: 2 });
+    expect(pointer.takePress()).toBe(false);
+    pointer.stop();
+  });
+
   it('ends a hold whose release it never heard', () => {
     const { canvas, page, pointer } = setup();
     canvas.fire('pointerdown', { ...mouse, button: 0 });

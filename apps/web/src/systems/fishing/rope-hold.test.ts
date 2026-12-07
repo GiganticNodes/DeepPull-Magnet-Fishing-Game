@@ -218,7 +218,7 @@ describe('the tail of the rope', () => {
     ] as const) {
       expect(coilAtFeet(stage)).toBe(true);
     }
-    for (const stage of ['rest', 'ready', 'charging', 'throw', 'flight', 'sink'] as const) {
+    for (const stage of ['rest', 'ready', 'throw', 'flight', 'sink'] as const) {
       expect(coilAtFeet(stage)).toBe(false);
     }
     expect(tailLength(0.6, 0)).toBeGreaterThan(0.6 + 0.3);

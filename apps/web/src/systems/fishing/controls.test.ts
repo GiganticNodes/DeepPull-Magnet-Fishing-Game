@@ -4,16 +4,12 @@ import type { AimLimits } from './aim.ts';
 import {
   AIM_POINTER_TURN,
   AIM_TURN_RATE,
-  CHARGE_SECONDS,
-  FULL_POWER,
-  TAP_SECONDS,
-  chargePower,
-  poweredAim,
-  predictedAim,
   restingControls,
   stepControls,
+  throwPressed,
   type ControlInput,
 } from './controls.ts';
+import { ThrowGate } from './spot-throw.ts';
 
 const LIMITS: AimLimits = { minDistance: 2, maxDistance: 30, middle: 0, swing: 2 };
 const START = restingControls({ heading: 0, distance: 12 });
@@ -75,46 +71,67 @@ describe('aiming', () => {
       false,
     );
     expect(away.state.aim).toEqual(START.aim);
-    expect(away.state.charging).toBe(false);
     expect(away.thrown).toBeUndefined();
   });
 });
 
 describe('throwing', () => {
-  it('winds up while held and throws on release', () => {
-    let step = stepControls(START, input({ throwHeld: true }), LIMITS, true);
-    expect(step.state.charging).toBe(true);
-    expect(step.thrown).toBeUndefined();
-    for (let frame = 0; frame < 5; frame += 1) {
-      step = stepControls(step.state, input({ throwHeld: true }), LIMITS, true);
+  it('throws onto the marker on the press itself, with nothing to hold', () => {
+    const press = stepControls(START, input({ throwHeld: true }), LIMITS, true);
+    expect(press.thrown).toEqual(START.aim);
+    expect(press.state.held).toBe(true);
+    // Held on, or let go: no second throw.
+    const holding = stepControls(press.state, input({ throwHeld: true, dt: 2 }), LIMITS, true);
+    expect(holding.thrown).toBeUndefined();
+    const released = stepControls(holding.state, input(), LIMITS, true);
+    expect(released.thrown).toBeUndefined();
+    expect(released.state.held).toBe(false);
+    // The next press throws again.
+    expect(stepControls(released.state, input({ throwHeld: true }), LIMITS, true).thrown).toEqual(
+      START.aim,
+    );
+  });
+
+  it('throws where the marker is this frame, at any distance', () => {
+    const far = stepControls(START, input({ throwHeld: true, axes: { x: 0, y: 1 } }), LIMITS, true);
+    expect(far.thrown).toEqual(far.state.aim);
+    expect(far.thrown?.distance).toBeGreaterThan(12);
+    const near = restingControls({ heading: 0.4, distance: LIMITS.minDistance });
+    expect(stepControls(near, input({ throwHeld: true }), LIMITS, true).thrown).toEqual(near.aim);
+  });
+
+  it('never throws a press that began while the magnet was away', () => {
+    // A tug of the pull rhythm held down past the end of the cast.
+    const away = stepControls(START, input({ throwHeld: true }), LIMITS, false);
+    expect(away.thrown).toBeUndefined();
+    expect(away.state.held).toBe(true);
+    const back = stepControls(away.state, input({ throwHeld: true }), LIMITS, true);
+    expect(back.thrown).toBeUndefined();
+    const again = stepControls(
+      stepControls(back.state, input(), LIMITS, true).state,
+      input({ throwHeld: true }),
+      LIMITS,
+      true,
+    );
+    expect(again.thrown).toEqual(START.aim);
+  });
+
+  it('never throws with the press that started fishing, only with the next one', () => {
+    // The press that started fishing is still down when the controls first read it.
+    const gate = new ThrowGate(true);
+    let state = START;
+    for (const down of [true, true, false, false]) {
+      const step = stepControls(state, input({ throwHeld: gate.pass(down) }), LIMITS, true);
+      expect(step.thrown).toBeUndefined();
+      state = step.state;
     }
-    expect(step.state.heldSeconds).toBeCloseTo(0.5, 9);
-    const released = stepControls(step.state, input(), LIMITS, true);
-    expect(released.thrown).toBeDefined();
-    expect(released.state.charging).toBe(false);
-    // Half wound: short of the marker.
-    expect(released.thrown?.distance ?? 99).toBeLessThan(12);
-    expect(released.thrown?.distance ?? 0).toBeGreaterThan(LIMITS.minDistance);
+    const next = stepControls(state, input({ throwHeld: gate.pass(true) }), LIMITS, true);
+    expect(next.thrown).toEqual(START.aim);
   });
 
-  it('throws a quick tap onto the marker', () => {
-    const held = stepControls(START, input({ throwHeld: true, dt: TAP_SECONDS / 2 }), LIMITS, true);
-    const tap = stepControls(held.state, input(), LIMITS, true);
-    expect(tap.thrown?.distance).toBeCloseTo(12, 9);
-  });
-
-  it('lands a full arc on the marker', () => {
-    expect(chargePower(CHARGE_SECONDS)).toBe(1);
-    expect(chargePower(CHARGE_SECONDS * 3)).toBe(1);
-    expect(chargePower(-1)).toBe(0);
-    expect(chargePower(Number.NaN)).toBe(0);
-    expect(poweredAim(LIMITS, START.aim, FULL_POWER).distance).toBeCloseTo(12, 9);
-    expect(poweredAim(LIMITS, START.aim, 0).distance).toBe(LIMITS.minDistance);
-  });
-
-  it('predicts where a throw let go now would land', () => {
-    expect(predictedAim(LIMITS, START)).toEqual(START.aim);
-    const charging = { aim: START.aim, charging: true, heldSeconds: CHARGE_SECONDS / 2 };
-    expect(predictedAim(LIMITS, charging).distance).toBeLessThan(12);
+  it('names a press only when the button goes down', () => {
+    expect(throwPressed(START, input({ throwHeld: true }))).toBe(true);
+    expect(throwPressed({ ...START, held: true }, input({ throwHeld: true }))).toBe(false);
+    expect(throwPressed(START, input())).toBe(false);
   });
 });

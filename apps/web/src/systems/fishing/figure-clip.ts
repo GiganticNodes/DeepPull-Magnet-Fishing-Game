@@ -1,5 +1,5 @@
 import type { PlayerClip } from '../player/player-clips.ts';
-import { fishingLive, useFishingStore } from './fishing-store.ts';
+import { useFishingStore } from './fishing-store.ts';
 import { castStage, fishingClip } from './rig-stage.ts';
 
 /**
@@ -14,7 +14,7 @@ export function fishingFigureClip(nowMs: number): PlayerClip | undefined {
   if (state.lakeId === undefined) return undefined;
   const cast = state.cast;
   if (cast?.lakeId !== state.lakeId) {
-    return fishingClip(fishingLive.charging ? 'charging' : 'ready', state.tool ?? 1, undefined);
+    return fishingClip('ready', state.tool ?? 1, undefined);
   }
   const { stage, seconds } = castStage(cast, nowMs);
   return fishingClip(stage, cast.tool, cast.view, seconds);

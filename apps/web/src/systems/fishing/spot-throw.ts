@@ -30,7 +30,9 @@ export function spotPressLake(press: SpotPress): LakeId | undefined {
 
 /**
  * Holds a throw back until the throw input has been seen up once: a press that was already
- * down when fishing began (the press that began it) neither winds up nor throws.
+ * down when fishing began (the press that began it) never throws. A press that went down since
+ * the last frame (`pressed`) is new, so it always counts, even when it was let go again before
+ * the frame read the input.
  */
 export class ThrowGate {
   private armed: boolean;
@@ -40,9 +42,9 @@ export class ThrowGate {
   }
 
   /** The throw input as the controls should see it this frame. */
-  pass(held: boolean): boolean {
-    if (!held) this.armed = true;
-    return this.armed && held;
+  pass(held: boolean, pressed = false): boolean {
+    if (!held || pressed) this.armed = true;
+    return this.armed && (held || pressed);
   }
 }
 

@@ -19,7 +19,7 @@ export const ACTION_LABELS: Readonly<Record<InputAction, string>> = {
   close: 'Close',
   debug: 'Debug overlay',
   ready: 'Fish',
-  throw: 'Jump, brake, throw (hold)',
+  throw: 'Jump, brake, throw',
   magnet: 'Change magnet',
   horn: 'Horn',
   recover: 'Recover vehicle',

@@ -1,7 +1,7 @@
 import './fishing-hud.css';
 
 import { vehicleByClass } from '@deeppull/game-data';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
 import { useChainNow } from '../../chain/use-chain-now.ts';
@@ -9,7 +9,7 @@ import { secondsUntil } from '../../lib/time.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { townSetupLine } from '../../systems/interaction/town-trip.ts';
-import { fishingBusy, fishingLive, useFishingStore } from '../../systems/fishing/fishing-store.ts';
+import { fishingBusy, useFishingStore } from '../../systems/fishing/fishing-store.ts';
 import { liftHint, liftHintLine } from '../../systems/fishing/lift-hint.ts';
 import { activeTool } from '../../systems/fishing/magnet-choice.ts';
 import { castStage } from '../../systems/fishing/rig-stage.ts';
@@ -44,8 +44,8 @@ const REACH_MS = 1_500;
 /**
  * The few words and marks of fishing in the world (a minimal HUD): the wait of a trip to Town
  * started at a counter, then while fishing one line of key hints, one line about the aimed
- * water, the throw's power arc, the magnets to choose from, the detector and maps behind a small
- * button, and the result of a cast as a small toast. The water stays in view.
+ * water, the magnets to choose from, the detector and maps behind a small button, and the result
+ * of a cast as a small toast. The water stays in view.
  */
 export function FishingHud() {
   const lakeId = useFishingStore((state) => state.lakeId);
@@ -195,7 +195,6 @@ function FishingLines() {
           </p>
         )}
         {line === '' ? null : <p className="dp-fishing-hud__line">{line}</p>}
-        <PowerArc />
         <ControlHints keys={keys} busy={busy} tools={tools.length} />
       </div>
       <div className="dp-fishing-hud__bar">
@@ -275,39 +274,6 @@ function ControlHints({
         </span>
       ))}
     </p>
-  );
-}
-
-/** The throw's power arc, filled from the rig's live numbers without a React render per frame. */
-function PowerArc() {
-  const fill = useRef<SVGPathElement>(null);
-  const box = useRef<SVGSVGElement>(null);
-  useEffect(() => {
-    let frame = 0;
-    const draw = (): void => {
-      const path = fill.current;
-      const svg = box.current;
-      if (path !== null && svg !== null) {
-        svg.dataset.shown = fishingLive.charging ? 'true' : 'false';
-        path.style.strokeDashoffset = String(100 - Math.round(fishingLive.power * 100));
-      }
-      frame = window.requestAnimationFrame(draw);
-    };
-    frame = window.requestAnimationFrame(draw);
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, []);
-  return (
-    <svg ref={box} className="dp-fishing-hud__arc" viewBox="0 0 100 54" aria-hidden="true">
-      <path d="M 8 50 A 42 42 0 0 1 92 50" pathLength={100} className="dp-fishing-hud__arc-back" />
-      <path
-        ref={fill}
-        d="M 8 50 A 42 42 0 0 1 92 50"
-        pathLength={100}
-        className="dp-fishing-hud__arc-fill"
-      />
-    </svg>
   );
 }
 

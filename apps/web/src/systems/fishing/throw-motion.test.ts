@@ -20,7 +20,6 @@ import {
   sinkDepth,
   throwStrength,
   throwSwing,
-  windUpSwing,
   ThrowSwing,
 } from './throw-motion.ts';
 
@@ -128,29 +127,25 @@ describe('the magnet sinks against the water drag', () => {
   });
 });
 
-describe('the figure winds up, throws, and follows through', () => {
-  it('starts the wind-up from the ready pose and swings back first, wider with power', () => {
-    const swing = restingSwing();
-    windUpSwing(swing, 0, 0, false);
-    expect(swing.weight).toBe(0);
-    expect(swing.arm).toBeCloseTo(0, 9);
-    windUpSwing(swing, 0.2, 0.2, false);
-    expect(swing.arm).toBeLessThan(0);
-    const weak = Math.abs(windUpSwing(restingSwing(), 0.31, 0, false).arm);
-    const strong = Math.abs(windUpSwing(restingSwing(), 0.31, 1, false).arm);
-    expect(strong).toBeGreaterThan(weak * 2);
+describe('the figure throws and follows through', () => {
+  it('starts a press from the ready pose and swings back first', () => {
+    const press = throwSwing(restingSwing(), 0, 9, restingSwing());
+    expect(press.arm).toBeCloseTo(0, 9);
+    expect(press.weight).toBe(0);
+    const early = throwSwing(restingSwing(), backSwingSeconds(9) / 2, 9, restingSwing());
+    expect(early.arm).toBeLessThan(0);
+    expect(early.weight).toBeGreaterThan(0.5);
+    // The hand opens 0.6 to 0.7 s after the press, by the distance.
+    expect(releaseSeconds(3)).toBeCloseTo(0.6, 6);
+    expect(releaseSeconds(30)).toBeCloseTo(0.7, 6);
   });
 
-  it('carries the throw on from wherever the wind-up left the arm', () => {
-    const wound = windUpSwing(restingSwing(), 0.9, 0.8, false);
-    const start = { ...wound };
-    const first = throwSwing(restingSwing(), 0, 9, start);
-    expect(first.arm).toBeCloseTo(wound.arm, 6);
-    expect(first.twist).toBeCloseTo(wound.twist, 6);
-    // A tap without a wind-up starts from the clip.
-    const tap = throwSwing(restingSwing(), 0, 9, restingSwing());
-    expect(tap.arm).toBeCloseTo(0, 9);
-    expect(tap.weight).toBe(0);
+  it('carries the throw on from wherever the arm was', () => {
+    const fading = { arm: 0.3, armSpeed: 1, twist: 0.1, lean: 0.05, weight: 0.6 };
+    const first = throwSwing(restingSwing(), 0, 9, fading);
+    expect(first.arm).toBeCloseTo(fading.arm, 6);
+    expect(first.twist).toBeCloseTo(fading.twist, 6);
+    expect(first.weight).toBeCloseTo(fading.weight, 6);
   });
 
   it('comes to rest at the back of the swing, then swings forward to the release', () => {
@@ -190,7 +185,7 @@ describe('the figure winds up, throws, and follows through', () => {
 });
 
 describe('the swing layer carries on from one motion to the next', () => {
-  it('goes from the wind-up into the throw and the follow-through without a jump', () => {
+  it('goes from the ready pose into the throw and the follow-through without a jump', () => {
     const layer = new ThrowSwing();
     let last = { ...layer.update({ kind: 'none' }, 1 / 60) };
     const step = (facts: Parameters<ThrowSwing['update']>[0]) => {
@@ -202,9 +197,7 @@ describe('the swing layer carries on from one motion to the next', () => {
       expect(Math.abs(shown - before)).toBeLessThan(releaseSpeed(20) / 60 + 0.02);
       last = { ...pose };
     };
-    for (let frame = 0; frame < 70; frame += 1) {
-      step({ kind: 'windUp', held: frame / 60, power: Math.min(1, frame / 66) });
-    }
+    for (let frame = 0; frame < 30; frame += 1) step({ kind: 'none' });
     const release = releaseSeconds(20);
     for (let frame = 0; frame * (1 / 60) < release; frame += 1) {
       step({ kind: 'throw', id: 1, seconds: frame / 60, distance: 20 });
@@ -216,10 +209,10 @@ describe('the swing layer carries on from one motion to the next', () => {
     expect(layer.pose.weight).toBe(0);
   });
 
-  it('blends back to the clip when a wind-up ends without a throw', () => {
+  it('blends back to the clip when a throw is called off before it went', () => {
     const layer = new ThrowSwing();
-    for (let frame = 0; frame < 30; frame += 1) {
-      layer.update({ kind: 'windUp', held: frame / 60, power: 0.5 }, 1 / 60);
+    for (let frame = 0; frame < 15; frame += 1) {
+      layer.update({ kind: 'throw', id: 1, seconds: frame / 60, distance: 20 }, 1 / 60);
     }
     const wound = layer.pose.arm * layer.pose.weight;
     expect(Math.abs(wound)).toBeGreaterThan(0.05);

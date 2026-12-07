@@ -2,12 +2,11 @@ import type { Point3 } from './line-path.ts';
 
 /**
  * How the angler throws the magnet, as a magnet fisher does it (presentation only, never game
- * state): holding the throw button swings the magnet on its short drop of rope at the right side
- * like a pendulum, each swing a little wider; letting go brings the arm back once more and
- * swings it forward and up, and the hand opens at the front. A short cast is a gentle underarm
- * lob, a long one a full swing with the chest turning into it. The magnet then flies on a true
- * ballistic arc under gravity to the landing point the game already chose, splashes, and sinks
- * through the water against its drag.
+ * state): a press of the throw button brings the arm back with the magnet on its short drop of
+ * rope at the right side and swings it forward and up, and the hand opens at the front. A short
+ * cast is a gentle underarm lob, a long one a full swing with the chest turning into it. The
+ * magnet then flies on a true ballistic arc under gravity to the landing point the game already
+ * chose, splashes, and sinks through the water against its drag.
  *
  * Pure math on plain numbers: the rig and the figure call it every frame without allocating, and
  * the tests check it. Nothing here reads or decides an outcome: the landing point is the aimed
@@ -33,7 +32,7 @@ export const NOMINAL_RELEASE_HEIGHT = 1.6;
 export const LOB_LAUNCH = (52 * Math.PI) / 180;
 export const FULL_LAUNCH = (38 * Math.PI) / 180;
 
-/** Seconds from letting go of the button to the hand opening: the gentlest lob, the full swing. */
+/** Seconds from the press of the button to the hand opening: the gentlest lob, the full swing. */
 export const LOB_BACK_SECONDS = 0.28;
 export const FULL_BACK_SECONDS = 0.4;
 export const LOB_FORWARD_SECONDS = 0.32;
@@ -70,7 +69,7 @@ export function launchAngle(strength: number): number {
   return LOB_LAUNCH + (FULL_LAUNCH - LOB_LAUNCH) * clamp01(strength);
 }
 
-/** Seconds of the last swing back after the button is let go. */
+/** Seconds of the swing back after the button is pressed. */
 export function backSwingSeconds(distance: number): number {
   const s = throwStrength(distance);
   return LOB_BACK_SECONDS + (FULL_BACK_SECONDS - LOB_BACK_SECONDS) * s;
@@ -82,7 +81,7 @@ export function forwardSwingSeconds(distance: number): number {
   return LOB_FORWARD_SECONDS + (FULL_FORWARD_SECONDS - LOB_FORWARD_SECONDS) * s;
 }
 
-/** Seconds from letting go of the button to the magnet leaving the hand. */
+/** Seconds from the press of the button to the magnet leaving the hand. */
 export function releaseSeconds(distance: number): number {
   return backSwingSeconds(distance) + forwardSwingSeconds(distance);
 }
@@ -140,20 +139,15 @@ export function sinkDepth(seconds: number, entry: number, depth: number): number
   return Math.min(Math.max(0, finite(depth)), sunk);
 }
 
-// --- the figure: wind-up, throw, follow-through ------------------------------------------------
+// --- the figure: throw, follow-through ---------------------------------------------------------
 
 const DEG = Math.PI / 180;
 
-/** Seconds of one swing back and forth of the arm while the button is held. */
-export const SWING_PERIOD = 1.25;
-/** The arm's swing at no power and at full power, either way, in radians. */
-export const SWING_MIN = 12 * DEG;
-export const SWING_MAX = 42 * DEG;
 /** How far the elbow straightens from the ready pose for the swing, in radians. */
 export const ELBOW_EXTEND = 65 * DEG;
 /** How far the arm is held out from the side for the swing, so the magnet clears the leg. */
 export const SWING_ABDUCT = 9 * DEG;
-/** Seconds the swing layer takes to come in when the button is pressed. */
+/** Seconds the swing layer takes to come in when the throw starts. */
 export const LAYER_IN_SECONDS = 0.18;
 
 /**
@@ -164,7 +158,7 @@ export const LAYER_IN_SECONDS = 0.18;
  */
 export interface SwingPose {
   arm: number;
-  /** The arm's swing speed, radians per second (to carry a throw on from the wind-up). */
+  /** The arm's swing speed, radians per second (to carry a throw on from the last pose). */
   armSpeed: number;
   elbow: number;
   abduct: number;
@@ -201,36 +195,6 @@ function releaseLean(strength: number): number {
   return (5 + 9 * strength) * DEG;
 }
 
-/**
- * The wind-up while the button is held `held` seconds with the arc at `power` (0 to 1): the arm
- * swings back first, then forward, back and forth at `SWING_PERIOD`, each swing a little wider,
- * the chest turning a little with it. With `still` (reduced motion) the arm only draws back.
- */
-export function windUpSwing(
-  out: SwingPose,
-  held: number,
-  power: number,
-  still: boolean,
-): SwingPose {
-  const t = Math.max(0, finite(held));
-  const amplitude = SWING_MIN + (SWING_MAX - SWING_MIN) * clamp01(power);
-  const omega = (2 * Math.PI) / SWING_PERIOD;
-  const weight = smooth(t / LAYER_IN_SECONDS);
-  if (still) {
-    out.arm = -amplitude * 0.6;
-    out.armSpeed = 0;
-  } else {
-    out.arm = -amplitude * Math.sin(omega * t);
-    out.armSpeed = -amplitude * omega * Math.cos(omega * t);
-  }
-  out.elbow = ELBOW_EXTEND * weight;
-  out.abduct = SWING_ABDUCT * weight;
-  out.twist = 0.28 * out.arm;
-  out.lean = 0.08 * out.arm;
-  out.weight = weight;
-  return out;
-}
-
 /** A cubic Hermite from value `a` with slope `va` to `b` with slope `vb` over `span` seconds. */
 function hermite(a: number, va: number, b: number, vb: number, span: number, t: number): number {
   const u = clamp01(t / span);
@@ -255,10 +219,11 @@ export interface SwingStart {
 }
 
 /**
- * The throw `seconds` after the button was let go, for a throw `distance` meters long: from where
- * the wind-up left the arm (`start`), one last swing back that comes to rest at `backAngle`, then
- * the swing forward that speeds up to the release at `releaseAngle` (`releaseSeconds`). The chest
- * turns away on the back swing and into the throw, the trunk rocks back and then forward.
+ * The throw `seconds` after the button was pressed, for a throw `distance` meters long: from
+ * where the arm was (`start`, the ready pose or a swing still fading out), the swing back that
+ * comes to rest at `backAngle`, then the swing forward that speeds up to the release at
+ * `releaseAngle` (`releaseSeconds`). The chest turns away on the back swing and into the throw,
+ * the trunk rocks back and then forward.
  */
 export function throwSwing(
   out: SwingPose,
@@ -338,9 +303,7 @@ export function followSwing(out: SwingPose, seconds: number, distance: number): 
 /** What the figure does with the magnet this frame, for the swing layer. */
 export type SwingFacts =
   | { readonly kind: 'none' }
-  /** The throw button held `held` seconds with the arc at `power`. */
-  | { readonly kind: 'windUp'; readonly held: number; readonly power: number }
-  /** `seconds` since the button was let go for a throw `distance` meters long; `id` names it. */
+  /** `seconds` since the button was pressed for a throw `distance` meters long; `id` names it. */
   | {
       readonly kind: 'throw';
       readonly id: number;
@@ -373,10 +336,10 @@ function copySwing(out: SwingPose, from: SwingPose): SwingPose {
 }
 
 /**
- * The swing layer over time: the wind-up, the throw, and the follow-through, each carrying on
- * from the last. The throw starts from wherever the wind-up left the arm (captured once per
- * throw); anything else that changes the motion (a throw refused before it went, fishing put
- * away mid swing) blends from the last pose over `SWING_BLEND_SECONDS`. Pure: no engine.
+ * The swing layer over time: the throw and the follow-through, each carrying on from the last.
+ * The throw starts from wherever the arm was (captured once per throw); anything else that
+ * changes the motion (a throw refused before it went, fishing put away mid swing) blends from the
+ * last pose over `SWING_BLEND_SECONDS`. Pure: no engine.
  */
 export class ThrowSwing {
   /** The pose of the last update. */
@@ -390,19 +353,18 @@ export class ThrowSwing {
   private blend = SWING_BLEND_SECONDS;
 
   /** One frame `delta` seconds long with what the figure does now. */
-  update(facts: SwingFacts = NONE, delta: number, still = false): SwingPose {
+  update(facts: SwingFacts = NONE, delta: number): SwingPose {
     const dt = Number.isFinite(delta) ? Math.max(0, delta) : 0;
     if (facts.kind === 'throw' && facts.id !== this.startedFor) {
-      // A new throw: from the pose the last frame showed, wind-up or not.
+      // A new throw: from the pose the last frame showed.
       this.startedFor = facts.id;
       this.start = { ...this.pose };
     }
     const carries =
       facts.kind === this.kind ||
-      // A throw starts from the pose it captured, wound up or not.
+      // A throw starts from the pose it captured.
       facts.kind === 'throw' ||
       (this.kind === 'throw' && facts.kind === 'follow') ||
-      (this.kind === 'none' && facts.kind === 'windUp') ||
       (this.kind === 'follow' && facts.kind === 'none');
     if (!carries) {
       copySwing(this.from, this.pose);
@@ -410,9 +372,6 @@ export class ThrowSwing {
     }
     this.kind = facts.kind;
     switch (facts.kind) {
-      case 'windUp':
-        windUpSwing(this.target, facts.held, facts.power, still);
-        break;
       case 'throw':
         throwSwing(this.target, facts.seconds, facts.distance, this.start);
         break;

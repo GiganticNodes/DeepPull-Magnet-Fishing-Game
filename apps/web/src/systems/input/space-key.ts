@@ -4,7 +4,7 @@ import type { WaterMode } from '../player/water-state.ts';
  * What a press of Space means (the throw binding: Space, the right bumper, the touch throw
  * button), by priority:
  *
- * 1. Fishing: only while the player fishes, it winds up and throws
+ * 1. Fishing: only while the player fishes, a press throws
  *    (`scenes/fishing/FishingRig.tsx`). The fish prompt at a shore never takes it: T starts
  *    fishing there, and Space still jumps (bug 137).
  * 2. The vehicle: at the wheel it holds the brakes on (`systems/driving/handling.ts`).

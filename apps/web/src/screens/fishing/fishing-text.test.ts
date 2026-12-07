@@ -39,7 +39,7 @@ describe('the words of fishing in the world', () => {
   it('names the keys as a row of key caps', () => {
     expect(hintParts(KEYS, { busy: false, tools: 1 })).toEqual([
       { keys: ['Mouse'], label: 'Aim' },
-      { keys: ['Space', 'Click'], label: 'Hold, let go to throw' },
+      { keys: ['Space', 'Click'], label: 'Throw' },
       { keys: ['T'], label: 'Leave' },
     ]);
     expect(hintParts(KEYS, { busy: false, tools: 2 })).toContainEqual({
@@ -50,7 +50,7 @@ describe('the words of fishing in the world', () => {
       { keys: ['Space', 'Click'], label: 'Tap to pull' },
     ]);
     expect(hintLine(KEYS, { busy: false, tools: 1 })).toBe(
-      'Mouse: Aim, Space or Click: Hold, let go to throw, T: Leave',
+      'Mouse: Aim, Space or Click: Throw, T: Leave',
     );
   });
 

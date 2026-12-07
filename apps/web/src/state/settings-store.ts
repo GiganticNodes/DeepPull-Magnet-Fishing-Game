@@ -79,9 +79,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   journal: ['KeyJ'],
   close: ['Escape'],
   debug: ['F3'],
-  // Fishing in the world: T takes out the magnet at a lake's shore (and puts it away), Space
-  // (or the left mouse button over the world) is held to wind up and let go to throw, Q
-  // changes the magnet. E stays for doors, counters, characters, vehicles, and travel posts.
+  // Fishing in the world: T takes out the magnet at a lake's shore (and puts it away), a press
+  // of Space (or the left mouse button over the world) throws, Q changes the magnet. E stays for
+  // doors, counters, characters, vehicles, and travel posts.
   ready: ['KeyT'],
   throw: ['Space'],
   magnet: ['KeyQ'],

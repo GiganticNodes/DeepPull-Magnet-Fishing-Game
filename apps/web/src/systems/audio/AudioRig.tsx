@@ -14,7 +14,7 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore, worldChainTime } from '../../state/world-store.ts';
 import { vehicleTelemetry } from '../driving/telemetry.ts';
-import { fishingLive, useFishingStore } from '../fishing/fishing-store.ts';
+import { useFishingStore } from '../fishing/fishing-store.ts';
 import { waterSurfaceAt } from '../locations/water-surface.ts';
 import { crusherPlace, waterfallPlace as dressedWaterfall } from '../placement/lake-dressing.ts';
 import { playerJump } from '../player/jump.ts';
@@ -474,14 +474,7 @@ function DynamicSounds({ session }: { readonly session: AudioSession }) {
     } else {
       s.places.magnet = undefined;
     }
-    sounds.fishing.step(
-      cast,
-      performance.now(),
-      fishingLive.charging,
-      fishingLive.power,
-      s.places,
-      dt,
-    );
+    sounds.fishing.step(cast, performance.now(), s.places, dt);
 
     // Nature and Town life.
     const nature = s.nature;

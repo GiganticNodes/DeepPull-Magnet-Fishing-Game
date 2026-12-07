@@ -15,7 +15,7 @@ import type { DiscreteAction, HeldAction, MoveAxes } from './input.ts';
  * | X (left) | Inventory |
  * | Y (top) | Map |
  * | View (Back) | Journal |
- * | Right bumper, held | Fishing: winds up the throw, let go to throw (on foot: jumps) |
+ * | Right bumper, held | Fishing: a press throws (on foot: jumps; at the wheel: brakes) |
  * | Left bumper | At a lake's shore: fishes, as T does. While fishing: changes the magnet |
  *
  * The left bumper is the pad's fish key (bug 90): on foot it is free, so wherever the fish
