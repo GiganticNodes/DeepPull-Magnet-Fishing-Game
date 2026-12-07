@@ -94,6 +94,20 @@ export function magnetThumbnail(toolClass: ToolClass, level: number): Thumbnail 
   return thumbnailOf(`magnet-class-${toolClass}-level-${level}`);
 }
 
+/** The cable of a level: the hand rope, the winch cable, or the crane cable. */
+export function cableThumbnail(level: number): Thumbnail | undefined {
+  const id = CABLE_ICONS[level];
+  return id === undefined ? undefined : thumbnailOf(id);
+}
+
+export function detectorThumbnail(level: number): Thumbnail | undefined {
+  return thumbnailOf(`detector-level-${level}`);
+}
+
+export function bombKitThumbnail(): Thumbnail | undefined {
+  return thumbnailOf('bomb-kit');
+}
+
 /** A lake as its view from the fishing spot. */
 export function lakeThumbnail(lakeId: LakeId): Thumbnail | undefined {
   return thumbnailOf(`lake-${lakeLocationSlug(lakeId)}`);
@@ -145,16 +159,14 @@ export function shopItemThumbnail(item: ShopItem): Thumbnail | undefined {
     case SKU_FAMILY.vehicle:
     case SKU_FAMILY.fuel:
       return vehicleThumbnail(index as ToolClass);
-    case SKU_FAMILY.cable: {
-      const id = CABLE_ICONS[index];
-      return id === undefined ? undefined : thumbnailOf(id);
-    }
+    case SKU_FAMILY.cable:
+      return cableThumbnail(index);
     case SKU_FAMILY.cargo:
       return vehicleThumbnail(classOf(index));
     case SKU_FAMILY.detector:
-      return thumbnailOf(`detector-level-${index}`);
+      return detectorThumbnail(index);
     case SKU_FAMILY.bombKit:
-      return thumbnailOf('bomb-kit');
+      return bombKitThumbnail();
     case SKU_FAMILY.cosmetic: {
       const cosmetic = COSMETICS.find((candidate) => candidate.id === index);
       return cosmetic === undefined ? undefined : cosmeticThumbnail(cosmetic);

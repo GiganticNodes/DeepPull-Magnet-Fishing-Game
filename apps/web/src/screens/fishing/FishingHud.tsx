@@ -1,6 +1,5 @@
 import './fishing-hud.css';
 
-import { vehicleByClass } from '@deeppull/game-data';
 import { useEffect, useState } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
@@ -14,6 +13,7 @@ import { liftHint, liftHintLine } from '../../systems/fishing/lift-hint.ts';
 import { activeTool } from '../../systems/fishing/magnet-choice.ts';
 import { castStage } from '../../systems/fishing/rig-stage.ts';
 import { usableTools, type CastView } from '../../systems/fishing-flow.ts';
+import { ownedMagnetLabel } from '../../systems/gear.ts';
 import { keyLabel } from '../../systems/input/bindings.ts';
 import { toolMotion } from '../../systems/player/player-clips.ts';
 import { CatalogThumb } from '../thumbs.tsx';
@@ -221,7 +221,7 @@ function FishingLines() {
                   useFishingStore.getState().chooseTool(candidate);
                 }}
               >
-                {vehicleByClass(candidate).toolName}
+                {ownedMagnetLabel(profile, candidate)}
               </button>
             ))}
           </div>

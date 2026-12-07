@@ -10,7 +10,8 @@ import { useChainNow } from '../../chain/use-chain-now.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
-import { useVeiledRecords } from '../../systems/container-reveal/reveal-veil.ts';
+import { useOpeningVeiled, useVeiledRecords } from '../../systems/container-reveal/reveal-veil.ts';
+import { useRevealHold } from '../hud/use-reveal-hold.ts';
 import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
@@ -18,6 +19,7 @@ import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 import { CatalogThumb } from '../thumbs.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
+import { GearView, UpgradeFoot } from './GearView.tsx';
 import { useContainerOpener } from './use-container-opener.ts';
 
 /** The tier of a catch and its weight, under its name. */
@@ -110,6 +112,14 @@ function SaleFoot({ onSell }: { readonly onSell: (() => void) | undefined }) {
   return <Button onClick={onSell}>Sell at the merchant</Button>;
 }
 
+/** The pages of the inventory: the catches in the holds, and the equipment. */
+type InventoryPage = 'catches' | 'gear';
+
+const PAGE_LABEL: Readonly<Record<InventoryPage, string>> = {
+  catches: 'Catches',
+  gear: 'Gear',
+};
+
 /** What the inventory takes from the game board. */
 export interface InventoryScreenProps extends SheetPanelProps {
   /**
@@ -117,14 +127,20 @@ export interface InventoryScreenProps extends SheetPanelProps {
    * sold there, never from this sheet. Undefined anywhere else.
    */
   readonly onSell?: (() => void) | undefined;
+  /**
+   * Opens the mechanic's Workshop, while the chain puts the player in Town: upgrades are bought
+   * there. Undefined anywhere else.
+   */
+  readonly onUpgrade?: (() => void) | undefined;
 }
 
 /**
- * The inventory (PRD 14): the catches in every hold, with the containers to open. Opening
- * works anywhere while the catch is still in its cargo; a closed container sells for nothing.
- * The catches are sold at the merchant's counter, which the foot of the sheet opens in Town.
+ * The inventory (PRD 14): the catches in every hold, with the containers to open, and the gear.
+ * Opening works anywhere while the catch is still in its cargo; a closed container sells for
+ * nothing. The catches are sold at the merchant's counter, which the foot of the sheet opens in
+ * Town; the Gear page shows the level of every piece of equipment and leads to the Workshop.
  */
-export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps) {
+export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryScreenProps) {
   const { instance } = useGame();
   const { profile } = usePlay();
   const book = useRecordBook();
@@ -134,6 +150,9 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
   const { opening, state } = opener;
   const [pending, setPending] = useState<PendingRegistration>();
   const veiled = useVeiledRecords();
+  const [page, setPage] = useState<InventoryPage>('catches');
+  // A Torn Treasure Map from a container counts once its reveal bursts open, as on the HUD.
+  const mapCount = useRevealHold(book.mapCount, useOpeningVeiled());
 
   const holds = book.ready ? inventoryOf(book.records, profile) : [];
   const empty = holds.every((hold) => hold.items.length === 0);
@@ -144,12 +163,19 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
       onClose={onClose}
       title="Inventory"
       help={
-        ended
-          ? 'The season is over: containers stay closed.'
-          : 'Open containers anywhere; a closed one sells for nothing.'
+        page === 'gear'
+          ? 'Your equipment and what its next level costs.'
+          : ended
+            ? 'The season is over: containers stay closed.'
+            : 'Open containers anywhere; a closed one sells for nothing.'
       }
       footer={
-        pending === undefined ? (
+        page === 'gear' ? (
+          // After the season end the contract refuses every purchase: no way to the Workshop.
+          ended ? undefined : (
+            <UpgradeFoot onUpgrade={onUpgrade} />
+          )
+        ) : pending === undefined ? (
           sale
         ) : (
           <RegisterConfirm
@@ -161,7 +187,23 @@ export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps)
         )
       }
     >
-      {book.ready ? (
+      <div className="dp-segments" role="group" aria-label="Inventory pages">
+        {(Object.keys(PAGE_LABEL) as InventoryPage[]).map((candidate) => (
+          <Button
+            key={candidate}
+            tone="quiet"
+            aria-pressed={candidate === page}
+            onClick={() => {
+              setPage(candidate);
+            }}
+          >
+            {PAGE_LABEL[candidate]}
+          </Button>
+        ))}
+      </div>
+      {page === 'gear' ? (
+        <GearView profile={profile} mapCount={mapCount} />
+      ) : book.ready ? (
         <>
           <RecordBookLag book={book} />
           <ExhibitStatus />

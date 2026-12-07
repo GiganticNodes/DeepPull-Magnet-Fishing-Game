@@ -157,6 +157,13 @@ export function GameBoard() {
                 }
               : undefined
           }
+          onUpgrade={
+            panels.includes('workshop')
+              ? () => {
+                  openPanel('workshop');
+                }
+              : undefined
+          }
         />
       ) : null}
       {shown === 'journal' ? <JournalScreen {...sheet('journal')} /> : null}
