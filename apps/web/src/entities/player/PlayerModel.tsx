@@ -16,6 +16,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { takeFigureHandoff } from '../../systems/driving/boarding.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 import { fishingFigureClip } from '../../systems/fishing/figure-clip.ts';
+import { poseThrow } from '../../systems/fishing/throw-pose.ts';
 import {
   BOOT_TUCKS,
   disposeTucks,
@@ -357,6 +358,8 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (direction === undefined) {
       const gait = animator.current === 'walk' && playerWater.mode !== 'swim';
       poseRunLean(model.root, motion.speed, playerState.heading, delta, gait && !reducedMotion);
+      // The angler's wind-up, throw, and follow-through over the fishing clips (`throw-pose.ts`).
+      poseThrow(model.root, performance.now(), reducedMotion);
     }
 
     // One level of detail at a time, by the distance from the camera (ADR 0008).

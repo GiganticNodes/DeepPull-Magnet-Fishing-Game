@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { fishingBusy, resetFishing, useFishingStore, type FishingCast } from './fishing-store.ts';
-import { THROW_SECONDS } from './rig-stage.ts';
+import { releaseSeconds } from './rig-stage.ts';
 
 function cast(overrides: Partial<FishingCast> = {}): FishingCast {
   return {
@@ -85,7 +85,7 @@ describe('the fishing store', () => {
     expect(fishingBusy({ cast: cast(), toolBusy: false }, 60_000)).toBe(true);
     // A failed cast keeps the player until its empty line is in.
     const failed = cast({ phase: 'failed', reached: { preparing: 0, failed: 10 } });
-    expect(fishingBusy({ cast: failed, toolBusy: false }, THROW_SECONDS * 1_000)).toBe(true);
+    expect(fishingBusy({ cast: failed, toolBusy: false }, releaseSeconds(10) * 1_000)).toBe(true);
     expect(fishingBusy({ cast: failed, toolBusy: false }, 60_000)).toBe(false);
   });
 });

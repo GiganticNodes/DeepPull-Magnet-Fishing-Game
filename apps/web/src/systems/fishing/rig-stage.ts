@@ -3,6 +3,9 @@ import type { ToolClass } from '@deeppull/game-data';
 import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import type { CastView } from '../fishing-flow.ts';
 import { toolMotion, type PlayerClip, type ToolMotion } from '../player/player-clips.ts';
+import { flightSeconds, releaseSeconds } from './throw-motion.ts';
+
+export { flightSeconds, releaseSeconds };
 
 /**
  * What the angler, the magnet, and the line show during a cast (PRD 13.3), as a pure timeline of
@@ -12,7 +15,7 @@ import { toolMotion, type PlayerClip, type ToolMotion } from '../player/player-c
  *
  * | Chain state | Stage |
  * | --- | --- |
- * | preparing | `throw`: the wind-up and the overhand throw |
+ * | preparing | `throw`: the last swing back and the swing forward to the release (`throw-motion.ts`) |
  * | pending | `flight`, `sink`: the magnet flies, splashes, and sinks while the rope pays out |
  * | confirmed | `tighten`: the rope goes taut and the angler starts to pull |
  * | decrypting | `pull`: hand over hand, or the crank, with strain |
@@ -55,8 +58,11 @@ export interface CastProgress {
   readonly view: CastView | undefined;
 }
 
-/** The least time of each stage, in seconds. */
-export const THROW_SECONDS = 1.05;
+/**
+ * The least time of each stage, in seconds. The throw lasts `releaseSeconds` and the flight
+ * `flightSeconds` of the throw's distance (`throw-motion.ts`): a lob leaves the hand sooner and
+ * lands sooner than a full swing, and the magnet flies under real gravity.
+ */
 export const SINK_SECONDS = 1.4;
 export const TIGHTEN_SECONDS = 0.9;
 export const PULL_SECONDS = 1.6;
@@ -65,12 +71,6 @@ export const SHOW_SECONDS = 2.6;
 export const GIVE_UP_SECONDS = 2;
 export const BLAST_SECONDS = 1;
 export const SLACK_SECONDS = 2.2;
-
-/** Seconds the magnet flies: a longer throw stays in the air longer. */
-export function flightSeconds(distance: number): number {
-  const meters = Number.isFinite(distance) ? Math.max(0, distance) : 0;
-  return 0.45 + 0.028 * meters;
-}
 
 /** Seconds a stuck magnet fights before the angler gives up: longer the heavier it is. */
 export function stuckSeconds(view: CastView | undefined): number {
@@ -122,7 +122,7 @@ export function castStage(progress: CastProgress, now: number): StageNow {
     sinceThrow,
   });
 
-  const flight = progress.startedAt + THROW_SECONDS * ms;
+  const flight = progress.startedAt + releaseSeconds(progress.distance) * ms;
   const sink = flight + flightSeconds(progress.distance) * ms;
   if (now < flight) return at('throw', progress.startedAt);
   if (now < sink) return at('flight', flight);
@@ -190,7 +190,8 @@ export function gladResult(view: CastView | undefined): boolean {
  *
  * - With the magnet in hand: `fish_ready`, the magnet hanging from the right hand on a short
  *   drop of rope and the coil in the left.
- * - The throw: the overhand `cast`; the crane magnet is swung out with the levers (`crane`).
+ * - The throw: still `fish_ready`, with the swing of the throw laid over it (`throw-pose.ts`);
+ *   the crane magnet is swung out with the levers (`crane`).
  * - Flying and sinking: `fish_payout`, the rope running out through the left hand.
  * - Tightening and pulling: hand over hand (`reel`), or the crank of the winch magnets (`winch`),
  *   or the crane levers (`crane`).
@@ -212,7 +213,7 @@ export function fishingClip(
     case 'charging':
       return 'fish_ready';
     case 'throw':
-      return motion === 'crane' ? 'crane' : 'cast';
+      return motion === 'crane' ? 'crane' : 'fish_ready';
     case 'flight':
     case 'sink':
       return motion === 'crane' ? 'crane' : 'fish_payout';

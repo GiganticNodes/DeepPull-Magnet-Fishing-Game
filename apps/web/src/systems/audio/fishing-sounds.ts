@@ -3,6 +3,7 @@ import type { ToolClass } from '@deeppull/game-data';
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import type { CastView } from '../fishing-flow.ts';
 import { castStage, type CastProgress, type RigStage } from '../fishing/rig-stage.ts';
+import { releaseSeconds } from '../fishing/throw-motion.ts';
 import { outcomeCue } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
 import { LoopVoice } from './loop-voice.ts';
@@ -54,6 +55,14 @@ export interface FishingLoops {
 
 export function createFishingLoops(): FishingLoops {
   return { bubbles: 0, reel: 0, winch: 0, hum: 0, creak: 0, drip: 0, pump: 0, creakRate: 1 };
+}
+
+/** Seconds the whoosh of the rope comes before the release: the length of the swing forward. */
+const WHOOSH_LEAD = 0.3;
+
+/** When the rope's whoosh starts after the button is let go, for a throw this long. */
+export function swingDelay(distance: number): number {
+  return Math.max(0, releaseSeconds(distance) - WHOOSH_LEAD);
 }
 
 /** The splash of a magnet by the tool that throws it. */
@@ -148,7 +157,12 @@ export class FishingSounds {
     const tool = cast.tool;
     switch (stage) {
       case 'throw':
-        out.push(shot(tool === 4 ? 'crane-creak' : 'rope-swing', tool === 1 ? 0.7 : 0.5, 0.45));
+        // The rope's whoosh rides the swing forward that ends with the release (`throw-motion.ts`).
+        out.push(
+          tool === 4
+            ? shot('crane-creak', 0.5, 0.45)
+            : shot('rope-swing', tool === 1 ? 0.7 : 0.5, swingDelay(cast.distance)),
+        );
         return;
       case 'flight':
         out.push(shot('line-whizz', 0.35 + 0.35 * Math.min(1, cast.distance / 20), 0));

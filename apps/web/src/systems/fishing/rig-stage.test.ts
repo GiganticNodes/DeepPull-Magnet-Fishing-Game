@@ -10,13 +10,13 @@ import {
   SINK_SECONDS,
   SLACK_SECONDS,
   SURFACE_SECONDS,
-  THROW_SECONDS,
   TIGHTEN_SECONDS,
   castStage,
   fishingClip,
   flightSeconds,
   gladResult,
   lineTaut,
+  releaseSeconds,
   magnetAway,
   magnetUnderwater,
   stuckSeconds,
@@ -26,8 +26,9 @@ import {
 const MS = 1_000;
 const DISTANCE = 10;
 const FLIGHT = flightSeconds(DISTANCE);
+const RELEASE = releaseSeconds(DISTANCE);
 /** When the sink starts and the earliest the chain lets the line tighten. */
-const SINK_AT = (THROW_SECONDS + FLIGHT) * MS;
+const SINK_AT = (RELEASE + FLIGHT) * MS;
 const TIGHTEN_AT = SINK_AT + SINK_SECONDS * MS;
 const PULL_AT = TIGHTEN_AT + TIGHTEN_SECONDS * MS;
 const OUTCOME_AT = PULL_AT + PULL_SECONDS * MS;
@@ -68,7 +69,7 @@ describe('the stages of a cast follow the transaction', () => {
   it('throws while preparing and flies and sinks while pending', () => {
     expect(castStage(progress(), 100).stage).toBe('throw');
     const pending = progress({ phase: 'pending', reached: { preparing: 0, pending: 200 } });
-    expect(castStage(pending, THROW_SECONDS * MS + 10).stage).toBe('flight');
+    expect(castStage(pending, RELEASE * MS + 10).stage).toBe('flight');
     expect(castStage(pending, SINK_AT + 10).stage).toBe('sink');
     // Without a confirmation the magnet stays down, however long the chain takes.
     expect(castStage(pending, SINK_AT + 60 * MS).stage).toBe('sink');
@@ -163,7 +164,9 @@ describe('the angler clip of each stage', () => {
   it('works the hand line by hand', () => {
     expect(fishingClip('ready', 1, undefined)).toBe('fish_ready');
     expect(fishingClip('charging', 1, undefined)).toBe('fish_ready');
-    expect(fishingClip('throw', 1, undefined)).toBe('cast');
+    // The throw is the swing laid over the ready stance (`throw-pose.ts`), not the overhand clip.
+    expect(fishingClip('throw', 1, undefined)).toBe('fish_ready');
+    expect(fishingClip('throw', 2, undefined)).toBe('fish_ready');
     expect(fishingClip('flight', 1, undefined)).toBe('fish_payout');
     expect(fishingClip('sink', 1, undefined)).toBe('fish_payout');
     expect(fishingClip('tighten', 1, undefined)).toBe('reel');

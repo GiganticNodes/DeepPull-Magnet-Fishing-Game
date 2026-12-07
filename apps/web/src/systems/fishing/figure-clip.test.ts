@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { fishingFigureClip } from './figure-clip.ts';
 import { fishingLive, resetFishing, useFishingStore } from './fishing-store.ts';
+import { releaseSeconds } from './throw-motion.ts';
 
 describe('the angler clip while fishing', () => {
   afterEach(() => {
@@ -30,7 +31,10 @@ describe('the angler clip while fishing', () => {
       view: undefined,
       failure: undefined,
     });
-    expect(fishingFigureClip(100)).toBe('cast');
+    // The throw keeps the ready stance (the swing is laid over it), and the rope pays out as
+    // soon as the magnet leaves the hand.
+    expect(fishingFigureClip(100)).toBe('fish_ready');
+    expect(fishingFigureClip(releaseSeconds(10) * 1_000 + 50)).toBe('fish_payout');
     expect(fishingFigureClip(60_000)).toBe('fish_payout');
   });
 });

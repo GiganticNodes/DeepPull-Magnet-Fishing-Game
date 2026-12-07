@@ -17,9 +17,11 @@ import { FakeContext, settle, type FakeBuffer } from './fake-audio.ts';
 import {
   FishingSounds,
   createFishingLoops,
+  swingDelay,
   type FishingShot,
   type HeardCast,
 } from './fishing-sounds.ts';
+import { releaseSeconds } from '../fishing/throw-motion.ts';
 import {
   FootstepSounds,
   contactsBetween,
@@ -489,6 +491,23 @@ describe('the fishing rig', () => {
     const out: FishingShot[] = [];
     sounds.step(cast(), 2_500, createFishingLoops(), out);
     expect(out).toEqual([]);
+  });
+
+  it('whoosh the rope on the swing forward of a hand throw, ending as the magnet leaves', () => {
+    const sounds = new FishingSounds();
+    const out: FishingShot[] = [];
+    for (const distance of [3, 30]) {
+      sounds.step(
+        cast({ tool: 1, distance, startedAt: distance }),
+        distance,
+        createFishingLoops(),
+        out,
+      );
+      const whoosh = out.find((shot) => shot.id === 'rope-swing');
+      expect(whoosh?.delay).toBeCloseTo(swingDelay(distance), 9);
+      expect(swingDelay(distance)).toBeGreaterThan(0.2);
+      expect(swingDelay(distance)).toBeLessThan(releaseSeconds(distance));
+    }
   });
 });
 

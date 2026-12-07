@@ -3,13 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BED_DEPTH,
   DRAG_SHARE,
-  arcHeight,
   dragPoint,
   ease,
-  flightPoint,
   mix,
   ropePoints,
-  sinkPoint,
   type Point3,
 } from './line-path.ts';
 
@@ -27,20 +24,6 @@ describe('the path of the magnet', () => {
     expect(mix(point(), HAND, LANDING, 0.5).y).toBeCloseTo(0.45, 9);
   });
 
-  it('flies an arc from the hand to the landing point, highest in the middle', () => {
-    expect(flightPoint(point(), HAND, LANDING, 0)).toEqual(HAND);
-    expect(flightPoint(point(), HAND, LANDING, 1)).toEqual(LANDING);
-    const middle = flightPoint(point(), HAND, LANDING, 0.5);
-    expect(middle.y).toBeCloseTo((HAND.y + LANDING.y) / 2 + arcHeight(10), 9);
-    expect(arcHeight(20)).toBeGreaterThan(arcHeight(5));
-  });
-
-  it('sinks from the surface to the bed', () => {
-    expect(sinkPoint(point(), LANDING, WATER, 0).y).toBe(WATER);
-    expect(sinkPoint(point(), LANDING, WATER, 1).y).toBeCloseTo(WATER - BED_DEPTH, 9);
-    expect(sinkPoint(point(), LANDING, WATER, 0.5).z).toBe(LANDING.z);
-  });
-
   it('drags along the bottom toward the shore, slowing, never past its share of the way', () => {
     const shore: Point3 = { x: 0, y: WATER, z: 1 };
     const start = dragPoint(point(), LANDING, shore, WATER, 0);
@@ -52,6 +35,12 @@ describe('the path of the magnet', () => {
     expect(much.z).toBeLessThan(later.z);
     expect(much.z).toBeGreaterThanOrEqual(LANDING.z + (shore.z - LANDING.z) * DRAG_SHARE - 1e-9);
     expect(much.y).toBeGreaterThan(start.y);
+  });
+
+  it('drags along the bed where the magnet landed, deep or shallow', () => {
+    const shore: Point3 = { x: 0, y: WATER, z: 1 };
+    expect(dragPoint(point(), LANDING, shore, WATER, 0, 4).y).toBeCloseTo(WATER - 4, 9);
+    expect(dragPoint(point(), LANDING, shore, WATER, 0, 0.8).y).toBeCloseTo(WATER - 0.8, 9);
   });
 });
 

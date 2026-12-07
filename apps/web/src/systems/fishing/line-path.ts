@@ -1,9 +1,9 @@
 /**
  * The path of the magnet and the shape of its rope (presentation only, never game state). Pure
  * math on plain numbers, so the rig in the world draws it without allocating and the tests can
- * check it: the throw's arc from the hand to the water, the sink to the bed, the drag along the
- * bottom toward the shore, the lift out of the water, and the rope between the hand and the
- * magnet, sagging while it is slack and straight while it is taut.
+ * check it: the drag along the bottom toward the shore and the rope between the hand and the
+ * magnet in the hand. The throw, the flight, and the sink are in `throw-motion.ts`, the thrown
+ * rope's physics in `rope-chain.ts`.
  */
 
 /** A point in the world, written in place. */
@@ -36,35 +36,11 @@ export function ease(t: number): number {
   return k * k * (3 - 2 * k);
 }
 
-/** The height of the throw's arc over the straight line, in meters, for a throw this long. */
-export function arcHeight(distance: number): number {
-  return 1.2 + 0.16 * Math.max(0, distance);
-}
-
-/**
- * The magnet in flight: from `from` (the hand at the release) to `to` (the landing point on the
- * water), a parabola `arcHeight` above the straight line at its middle. `t` runs from 0 to 1.
- */
-export function flightPoint(out: Point3, from: Point3, to: Point3, t: number): Point3 {
-  const k = Math.min(1, Math.max(0, t));
-  const distance = Math.hypot(to.x - from.x, to.z - from.z);
-  mix(out, from, to, k);
-  out.y += 4 * arcHeight(distance) * k * (1 - k);
-  return out;
-}
-
-/** The magnet sinking from the surface to the bed, eased, `t` from 0 to 1. */
-export function sinkPoint(out: Point3, landing: Point3, waterLevel: number, t: number): Point3 {
-  out.x = landing.x;
-  out.z = landing.z;
-  out.y = waterLevel - BED_DEPTH * ease(t);
-  return out;
-}
-
 /**
  * The magnet dragged along the bottom toward the shore point `shore` (where the line leaves the
  * water), `seconds` into the drag: fast at first, then slower, never past `DRAG_SHARE` of the
- * way. The bed rises a little toward the shore.
+ * way. The bed (`depth` under the surface where the magnet landed) rises a little toward the
+ * shore.
  */
 export function dragPoint(
   out: Point3,
@@ -72,11 +48,12 @@ export function dragPoint(
   shore: Point3,
   waterLevel: number,
   seconds: number,
+  depth = BED_DEPTH,
 ): Point3 {
   const share = DRAG_SHARE * (1 - Math.exp(-Math.max(0, seconds) / DRAG_SECONDS));
   out.x = landing.x + (shore.x - landing.x) * share;
   out.z = landing.z + (shore.z - landing.z) * share;
-  out.y = waterLevel - BED_DEPTH * (1 - 0.35 * (share / DRAG_SHARE));
+  out.y = waterLevel - depth * (1 - 0.35 * (share / DRAG_SHARE));
   return out;
 }
 
