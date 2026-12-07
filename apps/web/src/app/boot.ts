@@ -72,12 +72,14 @@ function messageOf(error: unknown): string {
 }
 
 const MODULE_LOAD_FAILURE =
-  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep|Unable to preload CSS/i;
+  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep|Unable to preload CSS|does not provide an export named|import not found:|Importing binding name/i;
 
 /**
  * True for an error of a module that did not load (a lazy part of the client, such as the 3D
- * world): an outdated cached file, a dependency the dev server optimized again, or a dropped
- * request. A reload fixes these.
+ * world): an outdated cached file, a dependency the dev server optimized again, a dropped
+ * request, or a file that was served in the middle of a save and lacks an export another
+ * module imports (Chrome "does not provide an export named", Firefox "import not found",
+ * Safari "Importing binding name ... is not found"; bug 149). A reload fixes these.
  */
 export function isModuleLoadFailure(error: unknown): boolean {
   return MODULE_LOAD_FAILURE.test(messageOf(error));

@@ -15,12 +15,13 @@ import {
   TouchDevice,
   WebglGraphicsDevice,
 } from 'playcanvas';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { initAssetDecoders } from '../assets/decoders.ts';
 import { installThreeFog } from '../scene/three-fog.ts';
 import { MAX_FRAME_SECONDS } from '../physics/fixed-step.ts';
 import { LastView } from './camera-start.ts';
+import { ContextLossWatch } from './context-loss.ts';
 import { CameraStack } from './camera-stack.ts';
 import { EngineContext, type Engine, type FrameState } from './engine-context.ts';
 import { FrameLimiter, limitFrames } from './frame-limiter.ts';
@@ -52,6 +53,11 @@ export interface EngineCanvasProps {
   /** The color behind everything until a scene sets its own, `#rrggbb`. */
   readonly clearColor?: string;
   readonly className?: string;
+  /**
+   * Called once when the WebGL context was lost and did not come back within
+   * `CONTEXT_RESTORE_GRACE_MS` (`context-loss.ts`): the canvas would stay blank.
+   */
+  readonly onContextFailure?: (() => void) | undefined;
   readonly children?: ReactNode;
 }
 
@@ -250,6 +256,7 @@ interface EngineHostProps {
   readonly paused: boolean;
   readonly maxFps: number | null;
   readonly options: EngineOptions;
+  readonly onContextFailure?: (() => void) | undefined;
   readonly children?: ReactNode;
 }
 
@@ -262,7 +269,15 @@ interface EngineHostProps {
  * hide (its frames stop while hidden) and is destroyed after every cleanup of the scene has run
  * (`useRetained`). `useApp` and `useParent` of `@playcanvas/react` keep working inside.
  */
-function EngineHost({ canvas, antialias, paused, maxFps, options, children }: EngineHostProps) {
+function EngineHost({
+  canvas,
+  antialias,
+  paused,
+  maxFps,
+  options,
+  onContextFailure,
+  children,
+}: EngineHostProps) {
   const [host, setHost] = useState<Host | null>(null);
   // The options of the first render: a host is recreated rather than restyled.
   const initial = useRef(options);
@@ -286,6 +301,31 @@ function EngineHost({ canvas, antialias, paused, maxFps, options, children }: En
   useLayoutEffect(() => {
     host?.running.setMaxFps(maxFps);
   }, [host, maxFps]);
+
+  // A context that is lost and does not come back is reported, never left as a blank canvas.
+  const contextFailure = useRef(onContextFailure);
+  useEffect(() => {
+    contextFailure.current = onContextFailure;
+  }, [onContextFailure]);
+  useEffect(() => {
+    if (host === null) return undefined;
+    const device = host.app.graphicsDevice;
+    const watch = new ContextLossWatch(() => {
+      console.error('Deep Pull: the 3D view lost its WebGL context and it did not come back.');
+      contextFailure.current?.();
+    });
+    const lost = device.on('devicelost', () => {
+      watch.lost();
+    });
+    const restored = device.on('devicerestored', () => {
+      watch.restored();
+    });
+    return () => {
+      lost.off();
+      restored.off();
+      watch.dispose();
+    };
+  }, [host]);
 
   // The clear color may change while the host runs; the other options are fixed per host.
   useLayoutEffect(() => {
@@ -319,6 +359,7 @@ export function EngineCanvas({
   maxFps = null,
   clearColor = '#000000',
   className,
+  onContextFailure,
   children,
 }: EngineCanvasProps) {
   if (!webgl2Available()) throw new WebglUnavailableError();
@@ -339,6 +380,7 @@ export function EngineCanvas({
           paused={paused}
           maxFps={maxFps}
           options={options}
+          onContextFailure={onContextFailure}
         >
           {children}
         </EngineHost>

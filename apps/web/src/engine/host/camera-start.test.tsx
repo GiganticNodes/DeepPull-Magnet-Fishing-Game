@@ -151,6 +151,24 @@ describe('LastView', () => {
       ),
     ).toBeCloseTo(1, 5);
   });
+
+  it('puts a camera left at NaN back at the last good pose (bug 149)', () => {
+    const { engine, frame } = testHost();
+    const camera = engine.cameras.active;
+    camera.setPosition(4, 20, -9);
+    frame();
+    // A rig aimed its camera at a player pose that went bad.
+    camera.setPosition(Number.NaN, 20, Number.NaN);
+    frame();
+    expect(camera.getPosition().distance(new Vec3(4, 20, -9))).toBeLessThan(1e-5);
+    camera.setPosition(Infinity, 0, 0);
+    expect(engine.view.keep(camera)).toBe(false);
+    expect(Number.isFinite(camera.getPosition().x)).toBe(true);
+    // A good pose is noted again.
+    camera.setPosition(1, 2, 3);
+    expect(engine.view.keep(camera)).toBe(true);
+    expect(engine.view.position.distance(new Vec3(1, 2, 3))).toBeLessThan(1e-5);
+  });
 });
 
 describe('a camera that takes over the view', () => {

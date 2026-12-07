@@ -32,4 +32,38 @@ export class LastView {
     camera.setPosition(this.position);
     camera.setRotation(this.rotation);
   }
+
+  /**
+   * Notes the pose `camera` draws this frame from when it is a real pose. A camera that a rig put
+   * at NaN or infinity (a player or vehicle pose that went bad) would draw nothing at all, so it
+   * goes back to the last good pose instead, and the rig that owns it can recover its subject
+   * (bug 149). Returns false when the camera was put back.
+   */
+  keep(camera: Entity): boolean {
+    const position = camera.getPosition();
+    const rotation = camera.getRotation();
+    if (finitePose(position, rotation)) {
+      this.position.copy(position);
+      this.rotation.copy(rotation);
+      return true;
+    }
+    this.place(camera);
+    return false;
+  }
+}
+
+/** True when every part of a position and a rotation is a finite number. */
+export function finitePose(
+  position: { readonly x: number; readonly y: number; readonly z: number },
+  rotation: { readonly x: number; readonly y: number; readonly z: number; readonly w: number },
+): boolean {
+  return (
+    Number.isFinite(position.x) &&
+    Number.isFinite(position.y) &&
+    Number.isFinite(position.z) &&
+    Number.isFinite(rotation.x) &&
+    Number.isFinite(rotation.y) &&
+    Number.isFinite(rotation.z) &&
+    Number.isFinite(rotation.w)
+  );
 }

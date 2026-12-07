@@ -4,6 +4,7 @@ import type { RapierCollider, RapierRigidBody } from '../../engine/physics/rapie
 import { useWorldStore } from '../../state/world-store.ts';
 import { isHeld, readMove, type MoveAxes } from '../input/input.ts';
 import { forwardOf, tripLength } from '../world-layout.ts';
+import { inWorld } from '../player/position-guard.ts';
 import { isBoarding } from './boarding.ts';
 import { crashFeedback } from './crash.ts';
 import { useDriveStore, type DriveState } from './drive-store.ts';
@@ -425,12 +426,16 @@ function report(context: VehicleStep, phase: DrivePhase, speed: number): void {
     vehicleTelemetry.tireGrip = 0;
   }
   if (machine.bodyMode === 'drive') {
-    machine.pose = onGround({ x: position.x, z: position.z, heading });
-    if (position.y < groundHeight(position.x, position.z) - FALL_METERS) {
+    // A body at NaN or off the land is recovered like a fall (bug 149); the last pose it held
+    // stands in for where it is, so the last resort is still found near it.
+    const lost = !inWorld(position);
+    const near = lost ? (machine.pose ?? { x: 0, z: 0 }) : position;
+    if (!lost) machine.pose = onGround({ x: position.x, z: position.z, heading });
+    if (lost || position.y < groundHeight(position.x, position.z) - FALL_METERS) {
       // Back onto the last firm ground near the fall; the parking place or the route only as
       // the last resort (bug 109: a fall used to send the vehicle back to where it was parked).
       const back = fallRecovery(machine.ground, context.now, () =>
-        rescuePlacement(phase, position, context.chainNow, context.spec, TOW_TRUCK),
+        rescuePlacement(phase, near, context.chainNow, context.spec, TOW_TRUCK),
       );
       teleport(context, back);
     } else {

@@ -390,7 +390,7 @@
         );
 
         var MODULE_LOAD =
-          /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i;
+          /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep|does not provide an export named|import not found:|Importing binding name/i;
 
         window.addEventListener('unhandledrejection', function (event) {
           if (guard.started) return;

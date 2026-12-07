@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +19,7 @@ import {
   devCacheControl,
   isDependencyCachePath,
 } from './src/lib/dev-http-cache.ts';
+import { SETTLED_WATCH, isClientSource, readSettled } from './src/lib/settled-read.ts';
 import { isWorkspaceBuildFile } from './src/lib/workspace-build-reload.ts';
 import { devOnlyMarkersIn } from './src/systems/dev-debug/production-guard.ts';
 import hosting from './vercel.json' with { type: 'json' };
@@ -204,6 +206,28 @@ function reloadOnWorkspaceBuild(repositoryRoot: string): Plugin {
 }
 
 /**
+ * Never compiles a client source file read in the middle of a save (bug 149): a file read empty
+ * is read again until its text arrives (`src/lib/settled-read.ts`). Without it the dev server
+ * cached an empty module for hours and the 3D world failed to load on every page load.
+ */
+function settledSourceRead(sourceRoot: string): Plugin {
+  const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  return {
+    name: 'deeppull:settled-source-read',
+    apply: 'serve',
+    enforce: 'pre',
+    async load(id) {
+      if (!isClientSource(id, sourceRoot)) return null;
+      const text = await readSettled({ read: () => readFile(id, 'utf8'), wait }).catch(
+        () => undefined,
+      );
+      // Undefined: the file had text at once, and Vite loads it as usual.
+      return text === undefined || text === '' ? null : text;
+    },
+  };
+}
+
+/**
  * Fails a production build that still holds the development debug API (`window.__deepPullDebug`,
  * `src/systems/dev-debug/production-guard.ts`): it must stay in development builds only.
  */
@@ -279,10 +303,16 @@ export default defineConfig({
     hostingHeaders(),
     basisTranscoder(),
     devHttpCache(),
+    settledSourceRead(path.join(CONFIG_DIRECTORY, 'src')),
     reloadOnWorkspaceBuild(ENV_DIRECTORY),
     noDevDebug(),
     clientEnvGuard(ENV_DIRECTORY),
   ],
+  server: {
+    // A change is reported once the file's size held still, never for the empty file of a
+    // save in progress (bug 149, `src/lib/settled-read.ts`).
+    watch: { awaitWriteFinish: SETTLED_WATCH },
+  },
   build: {
     assetsDir: HASHED_ASSETS_DIRECTORY,
   },

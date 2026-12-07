@@ -11,6 +11,8 @@ interface ErrorBoundaryProps {
    * button, never an empty page.
    */
   readonly fallback?: ReactNode;
+  /** Told about the crash after it was logged, for a part that explains it in place. */
+  readonly onCrash?: (error: unknown) => void;
 }
 
 interface ErrorBoundaryState {
@@ -48,6 +50,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     // A lazy part of the client did not load (an outdated cached file, a dependency the dev
     // server optimized again): one automatic reload fixes it; the crash screen shows meanwhile.
     if (isModuleLoadFailure(error)) recoverModuleLoad(window, error, import.meta.env.DEV);
+    this.props.onCrash?.(error);
   }
 
   override render(): ReactNode {

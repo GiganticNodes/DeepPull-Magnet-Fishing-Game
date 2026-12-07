@@ -429,6 +429,19 @@ describe('the boot guard of index.html', () => {
     expect(reloads).toHaveBeenCalledTimes(1);
   });
 
+  it('counts a module served without an export another imports as one that did not load', () => {
+    // Bug 149: the dev server served a file read in the middle of a save, empty.
+    const chrome = new SyntaxError(
+      "The requested module '/src/systems/input/space-key.ts?t=1' does not provide an export named 'spaceAction'",
+    );
+    expect(isModuleLoadFailure(chrome)).toBe(true);
+    expect(isModuleLoadFailure(new SyntaxError('import not found: spaceAction'))).toBe(true);
+    expect(
+      isModuleLoadFailure(new SyntaxError("Importing binding name 'spaceAction' is not found.")),
+    ).toBe(true);
+    expect(isModuleLoadFailure(new SyntaxError('Unexpected token'))).toBe(false);
+  });
+
   it('shows the reload note after 15 s when the game has not rendered', () => {
     vi.advanceTimersByTime(14_999);
     expect(bootState()).toBeNull();

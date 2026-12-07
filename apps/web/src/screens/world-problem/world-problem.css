@@ -1,0 +1,34 @@
+/*
+ * The note over the world area when the 3D view is not shown (bug 149): small, in the middle of
+ * the window, under the HUD, the dock, and every panel.
+ */
+.dp-world-problem {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-3);
+  width: max-content;
+  max-width: min(360px, calc(100vw - 2 * var(--dp-space-6)));
+  padding: var(--dp-space-4) var(--dp-space-6);
+  border-radius: var(--dp-radius);
+  background: var(--dp-surface);
+  box-shadow: var(--dp-sheet-shadow);
+  color: var(--dp-reed);
+  text-align: center;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.dp-world-problem--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dp-world-problem__text {
+  margin: 0;
+  font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
+}

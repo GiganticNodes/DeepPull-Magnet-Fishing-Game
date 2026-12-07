@@ -73,7 +73,14 @@ import { nextPace, RUN_SPEED } from './pace.ts';
 import { traceCamera } from './camera-trace.ts';
 import { PlayerFigure } from './PlayerFigure.tsx';
 import { PlayerModel } from './PlayerModel.tsx';
-import { playerState, takeSpawnRequest, takeStandAgain, type SpawnPose } from './player-state.ts';
+import {
+  playerState,
+  requestSpawn,
+  takeSpawnRequest,
+  takeStandAgain,
+  type SpawnPose,
+} from './player-state.ts';
+import { inWorld, recoveryPose, saneSpawn } from '../../systems/player/position-guard.ts';
 import { channelGround } from '../../systems/locations/water-surface.ts';
 import { isSwimming, playerWater, waterTopSpeed } from '../../systems/player/water-state.ts';
 import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
@@ -225,7 +232,8 @@ function standUp(
   state: Motion,
   ground: (x: number, z: number) => number,
 ): void {
-  const pose: SpawnPose = takeSpawnRequest() ?? spawnPose(area);
+  // A request that went bad (NaN, off the land) gives way to the area's spawn (bug 149).
+  const pose: SpawnPose = saneSpawn(takeSpawnRequest(), spawnPose(area));
   // On the surface the asker found, else the highest ground there (a raised road, a bridge
   // deck stands over the terrain), else the terrain.
   const feet = { x: pose.x, y: pose.y ?? ground(pose.x, pose.z), z: pose.z };
@@ -249,6 +257,19 @@ function standUp(
   // check its ground against the body once the step after next sees it.
   state.reseat = RESEAT_STEPS;
   state.firm.known = false;
+}
+
+/**
+ * True when the body stands at a real place of the world. When it does not (NaN, infinity, off
+ * the land, under the world), the player is asked to stand up again at the nearest safe spawn:
+ * the last firm ground, else the area's spawn (bug 149, `position-guard.ts`).
+ */
+function keepInWorld(rigid: RapierRigidBody, area: LocationId, state: Motion): boolean {
+  // A stand up already asked for places the body anew (a pending spawn request stays its own).
+  if (state.spawnPending || inWorld(rigid.translation())) return true;
+  requestSpawn(recoveryPose(state.firm, state.heading, spawnPose(area)));
+  state.spawnPending = true;
+  return false;
 }
 
 /**
@@ -437,6 +458,7 @@ export function PlayerRig() {
     const dt = physics.timestep;
     const state = motion.current;
     if (takeStandAgain()) standAgain(state);
+    keepInWorld(rigid, nowArea, state);
     if (state.spawnPending) {
       standUp(physicsApi, rigid, nowArea, state, groundAt);
       groundSpeed.reset();
@@ -641,6 +663,13 @@ export function PlayerRig() {
     const state = motion.current;
     const { area: nowArea } = useWorldStore.getState();
     if (takeStandAgain()) standAgain(state);
+    if (nowArea !== 'road') keepInWorld(rigid, nowArea, state);
+    // A view turned by NaN would aim the camera nowhere: it turns back behind the player.
+    if (!Number.isFinite(state.yaw) || !Number.isFinite(state.pitch)) {
+      state.yaw = Number.isFinite(state.heading) ? state.heading : 0;
+      state.pitch = CAMERA_PITCH;
+      state.cameraPlaced = false;
+    }
     // Placed here too, so a paused physics world still shows the player where it stands up.
     if (state.spawnPending && nowArea !== 'road') {
       standUp(physicsApi, rigid, nowArea, state, groundAt);

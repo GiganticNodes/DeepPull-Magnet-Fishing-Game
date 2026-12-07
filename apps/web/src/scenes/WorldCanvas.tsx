@@ -114,6 +114,8 @@ function OverviewCamera() {
 export interface WorldCanvasProps {
   /** True while another canvas is open (the lake view of the fishing panel): nothing renders. */
   readonly paused: boolean;
+  /** The WebGL context was lost for good: the world layer explains it (bug 149). */
+  readonly onContextFailure?: (() => void) | undefined;
 }
 
 /**
@@ -137,7 +139,7 @@ export interface WorldCanvasProps {
  * | `DevDebug` (development builds only) | `scenes/DevDebug.tsx` |
  * | `WorldReadiness`, `WorldMounted` | `scenes/WorldReadiness.tsx` (the loading screen's gate) |
  */
-export function WorldCanvas({ paused }: WorldCanvasProps) {
+export function WorldCanvas({ paused, onContextFailure }: WorldCanvasProps) {
   // Antialiasing is fixed when the context is created: off on a device that starts at low.
   const [antialias] = useState(() => useSettingsStore.getState().quality !== 'low');
   // At most 60 frames a second by default, whatever the screen's refresh rate (Settings, Graphics).
@@ -150,6 +152,7 @@ export function WorldCanvas({ paused }: WorldCanvasProps) {
       toneMapping="aces"
       maxFps={maxFps}
       clearColor={WORLD_COLORS.sky}
+      onContextFailure={onContextFailure}
     >
       {/* First: it starts the downloads of the start set before anything else mounts. */}
       <WorldReadiness />
