@@ -3,7 +3,8 @@ dist
 coverage
 artifacts
 cache
-packages/contracts/contracts/generated
+# packages/contracts/contracts/generated is checked on purpose: the game-data codegen emits it
+# in the Prettier layout, and this check keeps it that way.
 packages/fhe-client/src/generated
 packages/contracts/HCU.md
 packages/contracts/GAS.md

@@ -72,6 +72,44 @@ const HEADER = `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 `;
 
+/**
+ * Print width of `*.sol` files in the shared Prettier preset (`@deeppull/config/prettier`). The
+ * generated sources are laid out the way prettier-plugin-solidity prints them, so the root
+ * `prettier --check` passes on them without a formatting pass after codegen.
+ */
+export const SOLIDITY_PRINT_WIDTH = 120;
+
+/** Four spaces per nesting level, the `tabWidth` of `*.sol` files in the Prettier preset. */
+function indentOf(depth: number): string {
+  return '    '.repeat(depth);
+}
+
+/**
+ * `head tail` on one line when it fits the print width, otherwise `tail` on the next line one
+ * level deeper. This is how Prettier breaks a `return` statement or a constant initializer whose
+ * value (a long hex literal) cannot be split.
+ */
+function breakAfter(depth: number, head: string, tail: string): string {
+  const flat = `${indentOf(depth)}${head} ${tail}`;
+  if (flat.length <= SOLIDITY_PRINT_WIDTH) return flat;
+  return `${indentOf(depth)}${head}\n${indentOf(depth + 1)}${tail}`;
+}
+
+/** A `return <expression>;` statement at a nesting depth, laid out as Prettier prints it. */
+export function returnStatement(depth: number, expression: string): string {
+  return breakAfter(depth, 'return', `${expression};`);
+}
+
+/**
+ * `if (<condition>) return <expression>;` at a nesting depth, laid out as Prettier prints it: on
+ * one line when it fits, otherwise the return statement on its own line one level deeper.
+ */
+export function guardedReturn(depth: number, condition: string, expression: string): string {
+  const flat = `${indentOf(depth)}if (${condition}) return ${expression};`;
+  if (flat.length <= SOLIDITY_PRINT_WIDTH) return flat;
+  return `${indentOf(depth)}if (${condition})\n${returnStatement(depth + 1, expression)}`;
+}
+
 function hexOf(value: bigint | number, bytes: number): string {
   return BigInt(value)
     .toString(16)
@@ -99,7 +137,7 @@ const SLOT_DOC = `Zone: 0 Shore, 1 Mid, 2 Deep, or ${BEGINNER_TABLE} for the lak
 function buildLakeTablesSource(): string {
   const tables = lakeTables();
   const branches = (render: (table: RollTable) => string): string =>
-    tables.map((table) => `        if (key == ${tableKey(table)}) ${render(table)}`).join('\n');
+    tables.map((table) => guardedReturn(2, `key == ${tableKey(table)}`, render(table))).join('\n');
 
   return `${HEADER}
 /// @title Lake zone tables of Deep Pull
@@ -152,7 +190,7 @@ library LakeTables {
         uint8 zone
     ) external pure returns (uint16 tMetal, uint16 tValuable, uint16 tTreasure) {
         uint256 key = _key(lakeId, zone);
-${branches((table) => `return (${table.tMetal}, ${table.tValuable}, ${table.tTreasure});`)}
+${branches((table) => `(${table.tMetal}, ${table.tValuable}, ${table.tTreasure})`)}
         revert UnknownLakeZone(lakeId, zone);
     }
 
@@ -186,13 +224,13 @@ ${branches((table) => `return (${table.tMetal}, ${table.tValuable}, ${table.tTre
 
     function _lowerBounds(uint8 lakeId, uint8 zone) private pure returns (bytes memory) {
         uint256 key = _key(lakeId, zone);
-${branches((table) => `return hex"${encodeLowerBounds(table)}";`)}
+${branches((table) => `hex"${encodeLowerBounds(table)}"`)}
         revert UnknownLakeZone(lakeId, zone);
     }
 
     function _words(uint8 lakeId, uint8 zone) private pure returns (bytes memory) {
         uint256 key = _key(lakeId, zone);
-${branches((table) => `return hex"${encodeWords(table)}";`)}
+${branches((table) => `hex"${encodeWords(table)}"`)}
         revert UnknownLakeZone(lakeId, zone);
     }
 
@@ -220,7 +258,7 @@ function keyedLookup(
   pairs: readonly (readonly [number, number | bigint | boolean])[],
 ): string {
   const branches = pairs
-    .map(([key, value]) => `        if (${parameter} == ${key}) return ${String(value)};`)
+    .map(([key, value]) => guardedReturn(2, `${parameter} == ${key}`, String(value)))
     .join('\n');
   return `    /// @notice ${doc}
     function ${name}(uint8 ${parameter}) internal pure returns (${returnType}) {
@@ -237,9 +275,8 @@ function classLevelLookup(
   table: PerClass<PerLevel<number>>,
 ): string {
   const branches = TOOL_CLASSES.map((toolClass) => {
-    const levels = MAGNET_LEVELS.map(
-      (level) =>
-        `            if (level == ${level}) return ${forLevel(forClass(table, toolClass), level)};`,
+    const levels = MAGNET_LEVELS.map((level) =>
+      guardedReturn(3, `level == ${level}`, String(forLevel(forClass(table, toolClass), level))),
     ).join('\n');
     return `        if (${parameter} == ${toolClass}) {\n${levels}\n        }`;
   }).join('\n');
@@ -296,11 +333,11 @@ function buildCatalogSource(): string {
   // Every zone but the outermost gets a ring test; the last one is the fall through.
   const [shoreZone, midZone, lastZone] = ZONES;
   const zoneBranches = [shoreZone, midZone]
-    .map((zone) => `        if (ring <= ${zone.maxRing}) return ${zone.id};`)
+    .map((zone) => guardedReturn(2, `ring <= ${zone.maxRing}`, String(zone.id)))
     .join('\n');
 
-  const skuBranches = SHOP_ITEMS.map(
-    (item) => `        if (sku == ${item.sku}) return (${item.price}, true);`,
+  const skuBranches = SHOP_ITEMS.map((item) =>
+    guardedReturn(2, `sku == ${item.sku}`, `(${item.price}, true)`),
   ).join('\n');
 
   return `${HEADER}
@@ -370,8 +407,7 @@ ${counterConstants}
 
     /// @dev Museum points by code, one byte per code from 0 to LAST_CONTENT_CODE. A code outside
     /// the collection carries 0.
-    bytes private constant MUSEUM_POINTS =
-        hex"${encodeMuseumPoints()}";
+${breakAfter(1, 'bytes private constant MUSEUM_POINTS =', `hex"${encodeMuseumPoints()}";`)}
 
 ${classLevelLookup(
   'magnetCapacityGrams',
@@ -610,19 +646,19 @@ library ContainerTables {
     /// @notice Lower bounds of the threshold lookup, keyed by the item code, 2 bytes each. Entry k
     /// holds container ${firstCode} + k, and the first bound is 0.
     function lowerBounds() internal pure returns (bytes memory) {
-        return hex"${lowerBounds}";
+${returnStatement(2, `hex"${lowerBounds}"`)}
     }
 
     /// @notice Packed thresholds of the containers in code order, 8 bytes each: threshold i sits at
     /// bit ${CONTAINER_THRESHOLD_BITS} * i.
     function thresholdWords() internal pure returns (bytes memory) {
-        return hex"${thresholdWords}";
+${returnStatement(2, `hex"${thresholdWords}"`)}
     }
 
     /// @notice One word per content tier from Junk to Legendary, 8 bytes each: the coin value above
     /// bit 8, the first content code of the tier in bits 0 to 7.
     function tierWords() internal pure returns (bytes memory) {
-        return hex"${tierWords}";
+${returnStatement(2, `hex"${tierWords}"`)}
     }
 
     /// @notice The cumulative thresholds of a container in plaintext.

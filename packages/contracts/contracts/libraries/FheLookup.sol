@@ -53,11 +53,7 @@ library FheLookup {
     /// @param lowerBounds Sorted lower bounds of the roll ranges, 2 bytes each, big endian.
     /// @param leaves One stored leaf handle per roll range.
     /// @return word The encrypted outcome word.
-    function lookup(
-        euint16 roll,
-        bytes memory lowerBounds,
-        euint64[] storage leaves
-    ) internal returns (euint64 word) {
+    function lookup(euint16 roll, bytes memory lowerBounds, euint64[] storage leaves) internal returns (euint64 word) {
         uint256 count = leaves.length;
         if (count == 0) revert EmptyTable();
         if (lowerBounds.length != count * BOUND_BYTES) {

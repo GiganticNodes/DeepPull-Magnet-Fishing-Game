@@ -34,8 +34,8 @@ library TownLogic {
         s.missionClaimed[wallet][day] |= bit;
 
         // The reward is public, the balance is not. It does not count as lifetime earnings.
-        uint64 reward = Catalog.missionRewardUnits(missionId) *
-            Catalog.missionRewardUnit(_highestVehicle(s.players[wallet]));
+        uint64 reward =
+            Catalog.missionRewardUnits(missionId) * Catalog.missionRewardUnit(_highestVehicle(s.players[wallet]));
         GameTypes.PlayerSecret storage secret = s.secrets[wallet];
         euint64 coins = FHE.add(secret.coins, reward);
         secret.coins = coins;

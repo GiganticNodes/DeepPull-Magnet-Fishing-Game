@@ -63,12 +63,7 @@ library LakebedLogic {
     /// @param cellIndex Target cell, `y * 12 + x`.
     /// @param anchorCell The shore cell the player stands at; the cable must reach the cell from
     /// it, as for a cast (ADR 0016).
-    function useTreasureMap(
-        GameTypes.State storage s,
-        address wallet,
-        uint16 cellIndex,
-        uint16 anchorCell
-    ) external {
+    function useTreasureMap(GameTypes.State storage s, address wallet, uint16 cellIndex, uint16 anchorCell) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         uint8 lakeId = _lakeOf(player);
         // The call is public: in the shared lake another player could take the cell.

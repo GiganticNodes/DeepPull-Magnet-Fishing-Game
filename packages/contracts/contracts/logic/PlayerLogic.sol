@@ -18,12 +18,7 @@ library PlayerLogic {
     /// @param sessionKey Session key to authorize, or the zero address for none.
     /// @param sessionExpiry Timestamp at which the session key stops working.
     /// @param gasMoney ETH to forward to the session key.
-    function register(
-        GameTypes.State storage s,
-        address sessionKey,
-        uint64 sessionExpiry,
-        uint256 gasMoney
-    ) external {
+    function register(GameTypes.State storage s, address sessionKey, uint64 sessionExpiry, uint256 gasMoney) external {
         address wallet = msg.sender;
         if (s.tablesInitialized != GameTypes.TABLE_COUNT) revert IDeepPullGame.TablesNotReady();
         if (block.timestamp >= s.seasonEnd) revert IDeepPullGame.SeasonEnded();
@@ -162,9 +157,7 @@ library PlayerLogic {
             player.sessionKey = address(0);
             player.sessionExpiry = 0;
         } else {
-            if (
-                sessionKey == wallet || s.players[sessionKey].registered || s.sessionOwner[sessionKey] != address(0)
-            ) {
+            if (sessionKey == wallet || s.players[sessionKey].registered || s.sessionOwner[sessionKey] != address(0)) {
                 revert IDeepPullGame.InvalidSessionKey();
             }
             if (sessionExpiry <= block.timestamp || sessionExpiry > block.timestamp + Catalog.SESSION_MAX_SECONDS) {

@@ -187,9 +187,8 @@ library RevealLogic {
 
         // A content exists only for a caught container, and only of a tier that container holds.
         uint8 code = uint8(word);
-        bool caughtContainer = result == RESULT_CAUGHT &&
-            code >= Catalog.FIRST_CONTAINER_CODE &&
-            code <= Catalog.LAST_CONTAINER_CODE;
+        bool caughtContainer =
+            result == RESULT_CAUGHT && code >= Catalog.FIRST_CONTAINER_CODE && code <= Catalog.LAST_CONTAINER_CODE;
         return caughtContainer ? _contentPossible(code, content) : content == 0;
     }
 

@@ -127,10 +127,7 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     }
 
     /// @inheritdoc IDeepPullGame
-    function getScan(
-        address player,
-        uint256 scanId
-    ) external view returns (GameTypes.ScanRecord memory scanRecord) {
+    function getScan(address player, uint256 scanId) external view returns (GameTypes.ScanRecord memory scanRecord) {
         return _s.scans[player][scanId];
     }
 
@@ -236,11 +233,7 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     }
 
     /// @inheritdoc IDeepPullGame
-    function cellStatus(
-        address owner,
-        uint8 lakeId,
-        uint16 cellIndex
-    ) external view returns (bool generated) {
+    function cellStatus(address owner, uint8 lakeId, uint16 cellIndex) external view returns (bool generated) {
         return _s.cells[owner][lakeId][cellIndex].generated;
     }
 

@@ -27,7 +27,8 @@ library ContainerTables {
     /// @notice Packed thresholds of the containers in code order, 8 bytes each: threshold i sits at
     /// bit 9 * i.
     function thresholdWords() internal pure returns (bytes memory) {
-        return hex"00001007e3a1604000000ff7d391605000000fe7a3512c3c00000fe7a3492c4600000fc76300f02800000fa722c0c81e00000f86e280a01400000ee611e0640a00000e6551683c00";
+        return
+            hex"00001007e3a1604000000ff7d391605000000fe7a3512c3c00000fe7a3492c4600000fc76300f02800000fa722c0c81e00000f86e280a01400000ee611e0640a00000e6551683c00";
     }
 
     /// @notice One word per content tier from Junk to Legendary, 8 bytes each: the coin value above

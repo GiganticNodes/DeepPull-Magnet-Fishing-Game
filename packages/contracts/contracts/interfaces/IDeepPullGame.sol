@@ -226,11 +226,7 @@ interface IDeepPullGame {
     /// @param lakeId Lake, 1 to 4.
     /// @param cellIndex Cell, `y * 12 + x`.
     /// @return generated Whether the cell has been touched.
-    function cellStatus(
-        address owner,
-        uint8 lakeId,
-        uint16 cellIndex
-    ) external view returns (bool generated);
+    function cellStatus(address owner, uint8 lakeId, uint16 cellIndex) external view returns (bool generated);
 
     /// @notice Opens a cast record that is still in the cargo. A container adds the value of its
     /// content to the cargo, or a Torn Treasure Map to the map counter; any other record produces
@@ -258,10 +254,7 @@ interface IDeepPullGame {
     /// @param player The wallet address.
     /// @param scanId Position of the scan, starting at 0.
     /// @return scanRecord The scan record.
-    function getScan(
-        address player,
-        uint256 scanId
-    ) external view returns (GameTypes.ScanRecord memory scanRecord);
+    function getScan(address player, uint256 scanId) external view returns (GameTypes.ScanRecord memory scanRecord);
 
     /// @notice Scan charges a player's detector holds now.
     /// @param player The wallet address.

@@ -99,11 +99,7 @@ library CastLogic {
     /// @dev A beginner cast: one fresh roll in the beginner table of the lake, resolved, settled,
     /// and recorded like any other cast. The result never carries the hooked flag: the magnet met
     /// a drifter, so the cell keeps its secret and the player learns nothing about it.
-    function _castBeginner(
-        GameTypes.State storage s,
-        GameTypes.PlayerPublic storage player,
-        Context memory c
-    ) private {
+    function _castBeginner(GameTypes.State storage s, GameTypes.PlayerPublic storage player, Context memory c) private {
         euint16 roll = FHE.randEuint16();
         Outcome memory o = _resolve(s, c, Catalog.BEGINNER_TABLE, roll);
         _settle(s, c, o);
