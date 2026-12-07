@@ -17,6 +17,7 @@ import {
   curatorBoard,
   exhibitable,
   freshCodes,
+  freshPoints,
   plaquesOf,
   progressBoard,
   tierSets,
@@ -242,6 +243,17 @@ describe('freshCodes', () => {
     const boxKnown = { itemMask: itemMaskOf([TIN_COIN_BOX]), contentMask: 0 };
     expect(freshCodes(find, boxKnown)).toEqual([COPPER_COINS]);
     expect(freshCodes(find, { ...boxKnown, contentMask: 1 << (COPPER_COINS - 101) })).toEqual([]);
+  });
+
+  it('adds up the museum points of the new codes only', () => {
+    const [find] = exhibitable([opened], HOLDER);
+    if (find === undefined) throw new Error('No find.');
+    const box = catalogEntry(TIN_COIN_BOX).points;
+    const coins = catalogEntry(COPPER_COINS).points;
+    expect(freshPoints(find, EMPTY)).toBe(box + coins);
+    const boxKnown = { itemMask: itemMaskOf([TIN_COIN_BOX]), contentMask: 0 };
+    expect(freshPoints(find, boxKnown)).toBe(coins);
+    expect(freshPoints(find, { ...boxKnown, contentMask: 1 << (COPPER_COINS - 101) })).toBe(0);
   });
 });
 

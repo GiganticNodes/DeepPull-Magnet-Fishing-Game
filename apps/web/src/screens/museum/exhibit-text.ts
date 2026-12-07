@@ -62,6 +62,17 @@ export function recordName(record: OwnRecord): string | undefined {
   return code === 0 ? undefined : catalogEntry(code).name;
 }
 
+/**
+ * The first words of the confirmation of a registration: the find goes to the museum, and the
+ * museum points its new entries earn. `points` is undefined while the collection is read.
+ */
+export function registerLead(name: string, points: number | undefined): string {
+  const lead = `Register the ${name} at the museum`;
+  if (points === undefined) return `${lead}.`;
+  if (points === 0) return `${lead}. It is in your collection already: no new points.`;
+  return `${lead}: +${formatCount(points)} museum ${points === 1 ? 'point' : 'points'}.`;
+}
+
 /** The warning before a registration: what it makes public. */
 export function publicityWarning(name: string, lakeId: number, cell: number): string {
   const lake = isLakeId(lakeId) ? lakeById(lakeId).name : 'the lake';

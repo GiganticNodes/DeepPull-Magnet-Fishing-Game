@@ -201,6 +201,14 @@ export function freshCodes(find: Find, museum: MuseumMasks): number[] {
   return codes.filter((code) => !isRegistered(museum, code));
 }
 
+/**
+ * The museum points the new entries of a find earn. A first discovery and a completed tier set
+ * add more, which only the registration itself settles.
+ */
+export function freshPoints(find: Find, museum: MuseumMasks): number {
+  return freshCodes(find, museum).reduce((sum, code) => sum + catalogEntry(code).points, 0);
+}
+
 /** Own records whose registration was requested and waits for its finalization. */
 export function waitingExhibits(records: readonly OwnRecord[]): OwnRecord[] {
   return records.filter(

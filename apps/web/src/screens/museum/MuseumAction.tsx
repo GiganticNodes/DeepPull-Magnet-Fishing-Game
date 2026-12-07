@@ -1,9 +1,8 @@
 import { Badge } from '@deeppull/ui';
 
 import { usePlay } from '../../app/PlayContext.tsx';
-import { EXHIBIT_STATE } from '../../chain/exhibit.ts';
-import { findOf } from '../../knowledge/museum.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
+import { IN_MUSEUM_LABEL, MUSEUM_BUTTON_LABEL, museumActionOf } from './museum-action.ts';
 import { RegisterButton, type PendingRegistration } from './RegisterButton.tsx';
 
 export interface MuseumActionProps {
@@ -15,19 +14,23 @@ export interface MuseumActionProps {
 }
 
 /**
- * The museum part of a catch outside the museum: the register button when the catch can be
+ * The museum part of a catch outside the museum: the "Museum" button when the catch can be
  * registered now, or how far its registration is. A closed container gets nothing here: it is
- * opened first (PRD 8.13).
+ * opened first (PRD 8.13). The button sits beside the coin value of the row, so it names the
+ * museum rather than "Register", which reads like a listing for sale.
  */
 export function MuseumAction({ record, name, onAsk }: MuseumActionProps) {
   const { profile } = usePlay();
-  if (record.exhibitState === EXHIBIT_STATE.registered) {
-    return <Badge tone="good">Registered</Badge>;
+  switch (museumActionOf(record, profile)) {
+    case 'registered':
+      return <Badge tone="good">{IN_MUSEUM_LABEL}</Badge>;
+    case 'registering':
+      return <Badge tone="warning">Registering</Badge>;
+    case 'register':
+      return (
+        <RegisterButton record={record} name={name} onAsk={onAsk} label={MUSEUM_BUTTON_LABEL} />
+      );
+    case undefined:
+      return null;
   }
-  if (record.exhibitState !== EXHIBIT_STATE.none) {
-    return <Badge tone="warning">Registering</Badge>;
-  }
-  return findOf(record, profile)?.status === 'ready' ? (
-    <RegisterButton record={record} name={name} onAsk={onAsk} />
-  ) : null;
 }

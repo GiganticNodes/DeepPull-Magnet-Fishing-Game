@@ -22,11 +22,10 @@ import { isBusy } from '../../chain/transaction-machine.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { useRoster, type MuseumView } from '../../chain/use-roster.ts';
 import {
-  catalogEntry,
   collectionCounts,
   collectionOf,
   exhibitable,
-  freshCodes,
+  freshPoints,
   plaquesOf,
   tierSets,
   waitingExhibits,
@@ -60,11 +59,6 @@ const PAGE_LABEL: Readonly<Record<MuseumPage, string>> = {
   collection: 'Collection',
   boards: 'Boards',
 };
-
-/** The points the new entries of a find earn. */
-function freshPoints(find: Find, museum: MuseumView): number {
-  return freshCodes(find, museum).reduce((sum, code) => sum + catalogEntry(code).points, 0);
-}
 
 /** The row of a find that can be registered, or that has to be opened first. */
 function FindRow({

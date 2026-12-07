@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { anglerName, findTag, formatCount, publicityWarning } from './exhibit-text.ts';
+import {
+  anglerName,
+  findTag,
+  formatCount,
+  publicityWarning,
+  registerLead,
+} from './exhibit-text.ts';
 
 const WRENCH = 16;
 const TIN_COIN_BOX = 49;
@@ -83,5 +89,29 @@ describe('publicityWarning', () => {
     expect(publicityWarning('Wrench', 3, 25)).toBe(
       'Everybody will see that the Wrench came from City River, cell B3.',
     );
+  });
+});
+
+describe('registerLead', () => {
+  it('says the find goes to the museum and the points its new entries earn', () => {
+    expect(registerLead('Old Dagger', 15)).toBe(
+      'Register the Old Dagger at the museum: +15 museum points.',
+    );
+    expect(registerLead('Bottle Caps', 1)).toBe(
+      'Register the Bottle Caps at the museum: +1 museum point.',
+    );
+    expect(registerLead('Meteorite Fragment', 1200)).toBe(
+      'Register the Meteorite Fragment at the museum: +1,200 museum points.',
+    );
+  });
+
+  it('says when the collection holds the find already', () => {
+    expect(registerLead('Horseshoe', 0)).toBe(
+      'Register the Horseshoe at the museum. It is in your collection already: no new points.',
+    );
+  });
+
+  it('names only the museum while the collection is read', () => {
+    expect(registerLead('Horseshoe', undefined)).toBe('Register the Horseshoe at the museum.');
   });
 });

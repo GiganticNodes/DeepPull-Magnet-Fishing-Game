@@ -9,11 +9,18 @@ import { isBusy } from '../../chain/transaction-machine.ts';
 import { useChainNow } from '../../chain/use-chain-now.ts';
 import { useRecordBook } from '../../chain/use-record-book.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
+import type { Holder as MuseumHolder } from '../../knowledge/museum.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
 import { useOpeningVeiled, useVeiledRecords } from '../../systems/container-reveal/reveal-veil.ts';
 import { useRevealHold } from '../hud/use-reveal-hold.ts';
 import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
+import {
+  MUSEUM_HINT,
+  museumActionOf,
+  showsMuseumHint,
+  type MuseumActionKind,
+} from '../museum/museum-action.ts';
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
@@ -30,6 +37,19 @@ function TierMeta({ tier, detail }: { readonly tier: TierIndex; readonly detail:
       <Badge tone={tone}>{tierLabel(tone)}</Badge> {detail}
     </>
   );
+}
+
+/**
+ * The museum part of a row: only a catch and an opened container whose content is revealed show
+ * one, the same rows `HeldRow` gives a `MuseumAction`.
+ */
+function rowMuseumAction(
+  held: HeldItem,
+  veiled: boolean,
+  holder: MuseumHolder,
+): MuseumActionKind | undefined {
+  const shown = held.kind === 'item' || (held.content !== undefined && !veiled);
+  return shown ? museumActionOf(held.record, holder) : undefined;
 }
 
 /** The row of one catch in a hold. */
@@ -157,6 +177,11 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
   const holds = book.ready ? inventoryOf(book.records, profile) : [];
   const empty = holds.every((hold) => hold.items.length === 0);
   const sale = ended || empty ? undefined : <SaleFoot onSell={onSell} />;
+  const museumHint = showsMuseumHint(
+    holds.flatMap((hold) =>
+      hold.items.map((held) => rowMuseumAction(held, veiled.has(held.record.id), profile)),
+    ),
+  );
   return (
     <Sheet
       open={open}
@@ -166,8 +191,8 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
         page === 'gear'
           ? 'Your equipment and what its next level costs.'
           : ended
-            ? 'The season is over: containers stay closed.'
-            : 'Open containers anywhere; a closed one sells for nothing.'
+            ? 'The season is over: containers stay closed, and finds can still go to the museum.'
+            : 'Open containers anywhere; a closed one sells for nothing. Sell at the merchant, show finds at the museum.'
       }
       footer={
         page === 'gear' ? (
@@ -217,6 +242,7 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
             />
           )}
           {empty ? <p className="dp-quiet">Nothing in your holds.</p> : null}
+          {museumHint ? <p className="dp-quiet">{MUSEUM_HINT}</p> : null}
           {holds.map((hold) =>
             hold.items.length === 0 ? null : (
               <section
