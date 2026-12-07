@@ -7,11 +7,12 @@ import {
   COSMETICS,
   DETECTOR_LEVELS,
   DETECTOR_SIGNAL,
-  MISSION_REWARD_BY_CLASS,
+  MISSION_REWARD_UNIT_BY_CLASS,
   MISSIONS,
   MUSEUM_CONTAINER_POINTS,
   MUSEUM_HAZARD_POINTS,
   completeCollectionPoints,
+  missionReward,
   missionsForDay,
   museumEntryPoints,
 } from '../src/index.ts';
@@ -28,9 +29,9 @@ describe('metal detector', () => {
         detector.price,
       ]),
     ).toEqual([
-      [1, 'Pinpointer', 1, 2, 1_800, 400],
-      [2, 'Coil detector', 2, 2, 1_800, 1_500],
-      [3, 'Deep seeker', 2, 3, 900, 6_000],
+      [1, 'Pinpointer', 1, 2, 1_800, 1_200],
+      [2, 'Coil detector', 2, 2, 1_800, 4_500],
+      [3, 'Deep seeker', 2, 3, 900, 18_000],
     ]);
   });
 
@@ -63,8 +64,21 @@ describe('daily missions', () => {
     expect(() => missionsForDay(0.5)).toThrow(RangeError);
   });
 
-  it('rewards 100, 300, 900, 2,000 coins by highest vehicle class', () => {
-    expect(MISSION_REWARD_BY_CLASS).toEqual([100, 300, 900, 2_000]);
+  it('pays 50, 300, 900, 2,000 coins a reward unit by highest vehicle class', () => {
+    expect(MISSION_REWARD_UNIT_BY_CLASS).toEqual([50, 300, 900, 2_000]);
+  });
+
+  it('weighs the missions 3, 2, 2, 3, 1, 1 units, so the starter car earns 50 to 150 coins', () => {
+    expect(MISSIONS.map((mission) => mission.rewardUnits)).toEqual([3, 2, 2, 3, 1, 1]);
+    expect(MISSIONS.map((mission) => missionReward(mission.id, 1))).toEqual([
+      150, 100, 100, 150, 50, 50,
+    ]);
+    expect(missionReward(0, 4)).toBe(6_000);
+    expect(missionReward(4, 2)).toBe(300);
+  });
+
+  it('rejects a mission that does not exist', () => {
+    expect(() => missionReward(6, 1)).toThrow(RangeError);
   });
 });
 
@@ -113,37 +127,37 @@ describe('cosmetics', () => {
     expect(
       COSMETICS.slice(0, 6).map((cosmetic) => [cosmetic.category, cosmetic.name, cosmetic.price]),
     ).toEqual([
-      ['hat', 'Bucket Hat', 500],
-      ['hat', 'Hard Hat', 1_500],
-      ['hat', 'Captain Hat', 5_000],
-      ['vest', 'Fishing Vest', 800],
-      ['vest', 'Hi-Vis Vest', 2_000],
-      ['boots', 'Rubber Boots', 600],
+      ['hat', 'Bucket Hat', 1_500],
+      ['hat', 'Hard Hat', 4_500],
+      ['hat', 'Captain Hat', 15_000],
+      ['vest', 'Fishing Vest', 2_400],
+      ['vest', 'Hi-Vis Vest', 6_000],
+      ['boots', 'Rubber Boots', 1_800],
     ]);
   });
 
   it('offers three paint finishes for each of the four vehicles', () => {
     const paints = COSMETICS.filter((cosmetic) => cosmetic.category === 'paint');
     expect(paints.map((paint) => [paint.id, paint.vehicleClass, paint.price])).toEqual([
-      [7, 1, 1_000],
-      [8, 1, 3_000],
-      [9, 1, 8_000],
-      [10, 2, 1_000],
-      [11, 2, 3_000],
-      [12, 2, 8_000],
-      [13, 3, 1_000],
-      [14, 3, 3_000],
-      [15, 3, 8_000],
-      [16, 4, 1_000],
-      [17, 4, 3_000],
-      [18, 4, 8_000],
+      [7, 1, 3_000],
+      [8, 1, 9_000],
+      [9, 1, 24_000],
+      [10, 2, 3_000],
+      [11, 2, 9_000],
+      [12, 2, 24_000],
+      [13, 3, 3_000],
+      [14, 3, 9_000],
+      [15, 3, 24_000],
+      [16, 4, 3_000],
+      [17, 4, 9_000],
+      [18, 4, 24_000],
     ]);
   });
 
-  it('offers 8 stickers at 500 coins each with ids 19 to 26', () => {
+  it('offers 8 stickers at 1,500 coins each with ids 19 to 26', () => {
     const stickers = COSMETICS.filter((cosmetic) => cosmetic.category === 'sticker');
     expect(stickers.map((sticker) => sticker.id)).toEqual([19, 20, 21, 22, 23, 24, 25, 26]);
-    expect(new Set(stickers.map((sticker) => sticker.price))).toEqual(new Set([500]));
+    expect(new Set(stickers.map((sticker) => sticker.price))).toEqual(new Set([1_500]));
     expect(new Set(stickers.map((sticker) => sticker.name)).size).toBe(8);
   });
 
@@ -169,10 +183,10 @@ describe('cosmetics', () => {
         skin.price,
       ]),
     ).toEqual([
-      [27, 'Rusty Gold', 4_000],
-      [28, 'Neon', 6_000],
-      [29, 'Diamond Plate', 10_000],
-      [30, 'Golden Magnet', 25_000],
+      [27, 'Rusty Gold', 12_000],
+      [28, 'Neon', 18_000],
+      [29, 'Diamond Plate', 30_000],
+      [30, 'Golden Magnet', 75_000],
     ]);
   });
 

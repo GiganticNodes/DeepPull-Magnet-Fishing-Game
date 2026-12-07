@@ -19,12 +19,13 @@ import {
   LAKES,
   MISSIONS,
   MISSION_COUNTERS,
-  MISSION_REWARD_BY_CLASS,
+  BEGINNER_LUCK_CASTS,
+  MISSION_REWARD_UNIT_BY_CLASS,
   SHOP_ITEMS,
   TIERS,
   containerTables,
   getLakeZoneTable,
-  lakeZoneTables,
+  lakeTables,
   missionsForDay,
   museumEntryPoints,
   toolMask,
@@ -92,9 +93,10 @@ describe('LakeTables.sol', () => {
     expect(decode(encodeWords(table), 8)).toEqual(table.entries.map((entry) => entry.word));
   });
 
-  it('embeds the byte strings of all 12 tables', () => {
+  it('embeds the byte strings of all 16 tables: three zones and the beginner table per lake', () => {
     const source = sourceOf('LakeTables.sol');
-    for (const table of lakeZoneTables()) {
+    expect(lakeTables()).toHaveLength(16);
+    for (const table of lakeTables()) {
       expect(source).toContain(`hex"${encodeLowerBounds(table)}"`);
       expect(source).toContain(`hex"${encodeWords(table)}"`);
     }
@@ -102,7 +104,7 @@ describe('LakeTables.sol', () => {
 
   it('embeds the three thresholds of every table', () => {
     const source = sourceOf('LakeTables.sol');
-    for (const table of lakeZoneTables()) {
+    for (const table of lakeTables()) {
       expect(source).toContain(`return (${table.tMetal}, ${table.tValuable}, ${table.tTreasure});`);
     }
   });
@@ -166,9 +168,21 @@ describe('Catalog.sol', () => {
       expect(source).toContain(`${branch} ${MISSION_COUNTERS.indexOf(mission.counter)};`);
       expect(source).toContain(`${branch} ${mission.target};`);
     }
-    for (const [index, reward] of MISSION_REWARD_BY_CLASS.entries()) {
-      expect(source).toContain(`if (vehicleClass == ${index + 1}) return ${reward};`);
+    for (const mission of MISSIONS) {
+      expect(source).toContain(`if (missionId == ${mission.id}) return ${mission.rewardUnits};`);
     }
+    for (const [index, unit] of MISSION_REWARD_UNIT_BY_CLASS.entries()) {
+      expect(source).toContain(`if (vehicleClass == ${index + 1}) return ${unit};`);
+    }
+  });
+
+  it('embeds the beginner luck constants', () => {
+    const source = sourceOf('Catalog.sol');
+    expect(source).toContain(
+      `uint32 internal constant BEGINNER_LUCK_CASTS = ${BEGINNER_LUCK_CASTS};`,
+    );
+    expect(source).toContain('uint8 internal constant BEGINNER_TABLE = 3;');
+    expect(source).toContain('uint8 internal constant TABLE_SLOT_COUNT = 4;');
   });
 
   it('embeds the museum points of all 85 codes in one byte each', () => {

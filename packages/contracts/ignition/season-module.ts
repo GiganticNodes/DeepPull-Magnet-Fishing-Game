@@ -1,4 +1,4 @@
-import { LAKE_IDS, ZONE_IDS } from '@deeppull/game-data';
+import { LAKE_IDS, TABLE_SLOTS } from '@deeppull/game-data';
 import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
 
 /**
@@ -49,9 +49,9 @@ export function buildSeasonModule(
     });
 
     for (const lakeId of LAKE_IDS) {
-      for (const zone of ZONE_IDS) {
-        m.call(game, 'initLakeZone', [lakeId, zone], {
-          id: `initLake${String(lakeId)}Zone${String(zone)}`,
+      for (const slot of TABLE_SLOTS) {
+        m.call(game, 'initLakeZone', [lakeId, slot], {
+          id: `initLake${String(lakeId)}Zone${String(slot)}`,
         });
       }
     }

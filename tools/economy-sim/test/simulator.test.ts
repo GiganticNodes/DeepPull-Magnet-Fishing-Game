@@ -7,25 +7,26 @@ import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../s
 /**
  * Numbers of tools/economy-sim/reference/economy_sim_reference.py, captured on
  * December 7, 2026, after every lake opened without a permit and the permit coins moved into the
- * vehicles (ADR 0014), the cell cooldown gave way to drifters (ADR 0015), and the cable came to
- * reach by distance from where the player stands, with cable level 2 at 1,000 coins (ADR 0016).
- * Times are seconds.
+ * vehicles (ADR 0014), the cell cooldown gave way to drifters (ADR 0015), the cable came to
+ * reach by distance from where the player stands (ADR 0016), and the early game became
+ * rewarding: richer odds, heavy things deeper, beginner luck, and higher values and prices
+ * (ADR 0017). Times are seconds.
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 16_490.6,
+  prdRunFinalMedian: 16_551.6,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    285.2, 690.4, 2_186.0, 3_336.4, 3_982.3, 4_758.5, 5_446.0, 6_773.7, 7_908.4, 9_184.3, 11_692.0,
-    13_921.8, 16_410.7,
+    245.2, 550.4, 955.6, 2_828.6, 3_594.2, 4_408.5, 5_179.4, 6_681.0, 8_042.0, 9_565.4, 11_932.2,
+    13_938.2, 16_591.6,
   ],
-  casts: 349,
-  opens: 51,
-  trips: 23,
-  fuel: 2_371,
-  share: { empty: 0.17, stuck: 0.1103, hazard: 0.0423, caught: 0.6604, cargoFull: 0.017 },
+  casts: 362,
+  opens: 59,
+  trips: 25,
+  fuel: 4_926,
+  share: { empty: 0.1033, stuck: 0.1122, hazard: 0.0445, caught: 0.7166, cargoFull: 0.0234 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.087, 0.144, 0.216],
+  detectorSpeedup: [0.057, 0.089, 0.094],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -38,8 +39,8 @@ const finalMedian = (runs: readonly PlayerRun[]): number => stepMedian(runs, STE
 const relativeError = (value: number, reference: number): number => Math.abs(value / reference - 1);
 
 /**
- * A step median moves in whole cast cycles. The first step takes about 16 rope casts, so one
- * cycle alone is 6% of it: the step check grants one rope cycle before it applies the 5%.
+ * A step median moves in whole cast cycles. The first step takes about 12 rope casts, so one
+ * cycle alone is 8% of it: the step check grants one rope cycle before it applies the 5%.
  */
 const ROPE_CYCLE_SECONDS = forClass(CAST_CYCLE_TARGET_SECONDS, 1);
 
@@ -106,7 +107,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 4 h 34 min', () => {
+  it('finishes within 5 percent of the PRD median of 4 h 35 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );
@@ -146,7 +147,7 @@ describe('metal detector', () => {
     expect(withDetector.every((runs) => runs.every((run) => run.finished))).toBe(true);
   });
 
-  it('saves about 9, 14, and 22 percent of the time at levels 1, 2, 3', () => {
+  it('saves about 6, 9, and 9 percent of the time at levels 1, 2, 3', () => {
     speedups.forEach((speedup, index) => {
       expect(
         Math.abs(speedup - (REFERENCE.detectorSpeedup[index] ?? Number.NaN)),
@@ -155,8 +156,15 @@ describe('metal detector', () => {
     });
   });
 
-  it('saves more time with every level', () => {
-    expect(speedups).toEqual([...speedups].sort((a, b) => a - b));
+  it('never saves less time with a higher level', () => {
+    // Level 3 costs 18,000 coins (ADR 0017), so it saves about as much as level 2: the reference
+    // gives 8.9 and 9.4 percent. The check allows half a percentage point of sampling noise.
+    speedups.slice(1).forEach((speedup, index) => {
+      expect(speedup, `level ${index + 2}`).toBeGreaterThanOrEqual(
+        (speedups[index] ?? Number.NaN) - 0.005,
+      );
+    });
+    expect(speedups[1] ?? Number.NaN).toBeGreaterThan(speedups[0] ?? Number.NaN);
   });
 
   it('scans only when a detector is owned', () => {

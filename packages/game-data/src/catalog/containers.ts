@@ -13,7 +13,7 @@ export interface Container {
   readonly tierWeights: PerTier<number>;
 }
 
-const { villagePond: pond, forestLake: forest, cityRiver: river, quarryLake: quarry } = LAKE;
+const { forestLake: forest, cityRiver: river, quarryLake: quarry } = LAKE;
 const all = LAKE_IDS;
 
 function container(
@@ -37,7 +37,7 @@ function container(
 
 /** PRD sections 10.3 and 11.1. */
 export const CONTAINERS: readonly Container[] = [
-  container(49, 'Tin Coin Box', 1, 1.2, [pond, river], [64, 112, 56, 20, 4, 0]),
+  container(49, 'Tin Coin Box', 1, 1.2, all, [64, 112, 56, 20, 4, 0]),
   container(50, 'Small Wooden Chest (iron banded)', 1, 4, all, [80, 96, 52, 22, 5, 1]),
   container(51, 'Wooden Chest (iron banded)', 2, 12, [forest, river], [60, 90, 62, 32, 10, 2]),
   container(52, 'Ammo Crate (steel, locked)', 2, 8, [forest], [70, 80, 60, 34, 10, 2]),

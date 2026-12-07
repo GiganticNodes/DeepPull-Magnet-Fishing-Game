@@ -17,11 +17,11 @@ import type { Game, Wallet } from './game.ts';
 /** Catalog codes that Village Pond Shore holds. The rope at level 1 lifts 2 kg. */
 export const POND_SHORE_CODE = {
   empty: 0,
-  bottleCaps: 1, // 0.05 kg, Junk, sells for 2
+  bottleCaps: 1, // 0.05 kg, Junk, sells for 5
   fencePanel: 6, // 8 kg: Heavy for a 2 kg magnet
   charcoalIron: 27, // 3.5 kg: Almost for a 2 kg magnet
   sewingMachine: 31, // 30 kg: Immovable for a 2 kg magnet
-  oldGrenade: 58, // 0.6 kg hazard, penalty 15
+  oldGrenade: 58, // 0.6 kg hazard, penalty 50
 } as const;
 
 /**

@@ -14,7 +14,7 @@ export interface Vehicle {
   readonly toolName: string;
   /** Coin price; buying it grants the level 1 magnet and a full tank (PRD 8.2). */
   readonly price: number;
-  /** Tank size in fuel units; a full tank costs one coin per unit (PRD 8.3). */
+  /** Tank size in fuel units; a unit costs `FUEL_PRICE_PER_UNIT` coins (PRD 8.3). */
   readonly tankUnits: number;
   readonly fuelPerKm: number;
   /** Fee charged by `towToTown` (PRD 8.3). */
@@ -35,28 +35,28 @@ export const VEHICLES: PerClass<Vehicle> = [
     vehicleClass: 2,
     name: 'Pickup',
     toolName: 'Winch magnet',
-    price: 1_100,
+    price: 4_500,
     tankUnits: 200,
     fuelPerKm: 10,
-    towFee: 150,
+    towFee: 450,
   },
   {
     vehicleClass: 3,
     name: 'Heavy truck',
     toolName: 'Large winch magnet',
-    price: 2_500,
+    price: 8_000,
     tankUnits: 600,
     fuelPerKm: 30,
-    towFee: 450,
+    towFee: 1_350,
   },
   {
     vehicleClass: 4,
     name: 'Crane truck',
     toolName: 'Electromagnet',
-    price: 7_600,
+    price: 19_000,
     tankUnits: 1_600,
     fuelPerKm: 80,
-    towFee: 1_200,
+    towFee: 3_600,
   },
 ];
 
@@ -68,12 +68,12 @@ export const CARGO_CAPACITY_GRAMS: PerClass<PerLevel<number>> = [
   [2_000_000, 3_000_000, 4_000_000],
 ];
 
-/** Coin price of each cargo level (PRD 9.4). Level 1 is included with the vehicle. */
+/** Coin price of each cargo level (PRD 9.4, ADR 0017). Level 1 is included with the vehicle. */
 export const CARGO_LEVEL_PRICES: PerClass<PerLevel<number>> = [
-  [0, 60, 140],
-  [0, 600, 1_200],
-  [0, 2_000, 4_000],
-  [0, 5_000, 9_000],
+  [0, 180, 420],
+  [0, 1_800, 3_600],
+  [0, 6_000, 12_000],
+  [0, 15_000, 27_000],
 ];
 
 export function vehicleByClass(vehicleClass: ToolClass): Vehicle {

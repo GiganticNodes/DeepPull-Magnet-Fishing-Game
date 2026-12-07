@@ -13,16 +13,30 @@ export interface DetectorLevel {
 }
 
 export const DETECTOR_LEVELS: PerLevel<DetectorLevel> = [
-  { level: 1, name: 'Pinpointer', radius: 1, maxCharges: 2, rechargeSeconds: 1_800, price: 400 },
+  {
+    level: 1,
+    name: 'Pinpointer',
+    radius: 1,
+    maxCharges: 2,
+    rechargeSeconds: 1_800,
+    price: 1_200,
+  },
   {
     level: 2,
     name: 'Coil detector',
     radius: 2,
     maxCharges: 2,
     rechargeSeconds: 1_800,
-    price: 1_500,
+    price: 4_500,
   },
-  { level: 3, name: 'Deep seeker', radius: 2, maxCharges: 3, rechargeSeconds: 900, price: 6_000 },
+  {
+    level: 3,
+    name: 'Deep seeker',
+    radius: 2,
+    maxCharges: 3,
+    rechargeSeconds: 900,
+    price: 18_000,
+  },
 ];
 
 /**

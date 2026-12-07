@@ -1,25 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BEGINNER_TABLE,
   DEFAULT_TABLE_INPUTS,
-  LAKE_CLASS_WEIGHTS,
   LAKE_IDS,
+  LAKE_ZONE_CLASS_WEIGHTS,
   ROLL_SLOTS,
+  TABLE_SLOTS,
   ZONE_IDS,
+  ZONE_LIGHT_FAVOUR,
+  buildBeginnerTable,
   buildLakeZoneTable,
   entryWordValue,
   forClass,
   forLake,
+  getBeginnerTable,
+  getLakeTable,
   getLakeZoneTable,
+  lakeTables,
   lakeZoneTables,
   lakebedEntryByCode,
+  lightLimitGrams,
   lookupPlain,
   unpackOutcomeWord,
   type LakeZoneEntry,
-  type LakeZoneTable,
+  type RollTable,
 } from '../../src/index.ts';
 
 const tables = lakeZoneTables();
+const beginnerTables = LAKE_IDS.map((lakeId) => getBeginnerTable(lakeId));
 
 /** Position of an entry in the roll range order of PRD 8.5. */
 function orderRank(entry: LakeZoneEntry): number {
@@ -36,7 +45,7 @@ function orderRank(entry: LakeZoneEntry): number {
   }
 }
 
-const label = (table: LakeZoneTable): string => `lake ${table.lakeId} zone ${table.zone}`;
+const label = (table: RollTable): string => `lake ${table.lakeId} slot ${table.slot}`;
 
 describe('lake zone tables', () => {
   it('builds 12 tables, lake by lake and zone by zone', () => {
@@ -45,16 +54,16 @@ describe('lake zone tables', () => {
     );
   });
 
-  it('has 42, 27, 48, 45 entries in every zone of lakes 1 to 4', () => {
+  it('has 41, 28, 47, 42 entries in every zone of lakes 1 to 4', () => {
     expect(
       LAKE_IDS.map((lakeId) =>
         ZONE_IDS.map((zone) => getLakeZoneTable(lakeId, zone).entries.length),
       ),
     ).toEqual([
+      [41, 41, 41],
+      [28, 28, 28],
+      [47, 47, 47],
       [42, 42, 42],
-      [27, 27, 27],
-      [48, 48, 48],
-      [45, 45, 45],
     ]);
   });
 
@@ -76,11 +85,11 @@ describe('lake zone tables', () => {
     }
   });
 
-  it('holds 8 slots in its rarest entry', () => {
+  it('holds 11 slots in its rarest entry', () => {
     const rarest = Math.min(
       ...tables.flatMap((table) => table.entries.map((entry) => entry.slots)),
     );
-    expect(rarest).toBe(8);
+    expect(rarest).toBe(11);
   });
 
   it('orders entries Empty, hazards, Junk to Uncommon, Rare, containers, Epic, Legendary', () => {
@@ -106,7 +115,7 @@ describe('lake zone tables', () => {
         if (entry.kind === 'empty') continue;
         const { toolClass } = lakebedEntryByCode(entry.code);
         expect(
-          forClass(forLake(LAKE_CLASS_WEIGHTS, table.lakeId), toolClass),
+          forClass(forLake(LAKE_ZONE_CLASS_WEIGHTS, table.lakeId)[table.zone], toolClass),
           label(table),
         ).toBeGreaterThan(0);
       }
@@ -119,15 +128,32 @@ describe('lake zone tables', () => {
     expect([1, 2, 3, 4, 5, 16].every((code) => codes.has(code))).toBe(true);
     // Door Hinge is a City River class 1 Common item and must not leak into the pond.
     expect(codes.has(13)).toBe(false);
-    // The pond has no class 1 Rare item of its own, so both global ones appear.
-    expect(codes.has(34) && codes.has(35)).toBe(true);
+    // Old Dagger is a class 1 Rare item of every lake, so the City River Small Cannonball stays out.
+    expect(codes.has(34)).toBe(true);
+    expect(codes.has(35)).toBe(false);
+    // The pond has no class 3 Rare item of its own, so both global ones appear.
+    expect(codes.has(38) && codes.has(39)).toBe(true);
   });
 
-  it('splits a pool evenly between its members', () => {
+  it('splits a pool evenly between members of the same weight', () => {
     const slots = getLakeZoneTable(1, 0)
       .entries.filter((entry) => entry.code >= 1 && entry.code <= 5)
       .map((entry) => entry.slots);
     expect(Math.max(...slots) - Math.min(...slots)).toBeLessThanOrEqual(1);
+  });
+
+  it('favours what the level 1 magnet of a class lifts by 4 to 1 at Shore and not deeper', () => {
+    expect(ZONE_LIGHT_FAVOUR).toEqual([4, 1, 1]);
+    // Village Pond class 1 Uncommon: Skeleton Key and Horseshoe weigh at most 2 kg, Charcoal Iron does not.
+    const slots = (zone: 0 | 1, code: number): number =>
+      getLakeZoneTable(1, zone).entries.find((entry) => entry.code === code)?.slots ?? 0;
+    const limit = lightLimitGrams(1);
+    expect(lakebedEntryByCode(27).grams).toBeGreaterThan(limit);
+    for (const light of [24, 25]) {
+      expect(lakebedEntryByCode(light).grams).toBeLessThanOrEqual(limit);
+      expect(Math.abs(slots(0, light) - 4 * slots(0, 27))).toBeLessThanOrEqual(4);
+      expect(Math.abs(slots(1, light) - slots(1, 27))).toBeLessThanOrEqual(1);
+    }
   });
 
   it('packs each word from the catalog entry and Empty as zero', () => {
@@ -165,9 +191,9 @@ describe('lake zone tables', () => {
 });
 
 describe('thresholds', () => {
-  it('puts tMetal at 13456, 13312, 14176, 14560 in the Shore zone of lakes 1 to 4', () => {
+  it('puts tMetal at 8240, 8192, 8528, 8672 in the Shore zone of lakes 1 to 4', () => {
     expect(LAKE_IDS.map((lakeId) => getLakeZoneTable(lakeId, 0).tMetal)).toEqual([
-      13_456, 13_312, 14_176, 14_560,
+      8_240, 8_192, 8_528, 8_672,
     ]);
   });
 
@@ -200,13 +226,88 @@ describe('thresholds', () => {
     }
   });
 
-  it('makes 14.3%, 21.7%, 30.3% of rolls valuable in Shore, Mid, Deep of every lake', () => {
+  it('makes 30.9%, 39.3%, 48.5% of rolls valuable in Shore, Mid, Deep of every lake', () => {
     for (const lakeId of LAKE_IDS) {
       const chances = ZONE_IDS.map((zone) =>
         (((ROLL_SLOTS - getLakeZoneTable(lakeId, zone).tValuable) / ROLL_SLOTS) * 100).toFixed(1),
       );
-      expect(chances, `lake ${lakeId}`).toEqual(['14.3', '21.7', '30.3']);
+      expect(chances, `lake ${lakeId}`).toEqual(['30.9', '39.3', '48.5']);
     }
+  });
+});
+
+describe('beginner tables', () => {
+  const ropeLimit = lightLimitGrams(1);
+
+  it('builds one beginner table per lake in slot 3, next to the three zones', () => {
+    expect(BEGINNER_TABLE).toBe(3);
+    expect(TABLE_SLOTS).toEqual([0, 1, 2, 3]);
+    expect(beginnerTables.map((table) => [table.lakeId, table.slot])).toEqual(
+      LAKE_IDS.map((lakeId) => [lakeId, BEGINNER_TABLE]),
+    );
+    expect(lakeTables().map((table) => [table.lakeId, table.slot])).toEqual(
+      LAKE_IDS.flatMap((lakeId) => TABLE_SLOTS.map((slot) => [lakeId, slot])),
+    );
+    expect(getLakeTable(2, BEGINNER_TABLE)).toBe(getBeginnerTable(2));
+    expect(getLakeTable(2, 1)).toBe(getLakeZoneTable(2, 1));
+  });
+
+  it('has 12, 11, 14, 9 entries in lakes 1 to 4 and totals 65,536 slots', () => {
+    expect(beginnerTables.map((table) => table.entries.length)).toEqual([12, 11, 14, 9]);
+    for (const table of beginnerTables) {
+      expect(table.entries.reduce((slots, entry) => slots + entry.slots, 0)).toBe(ROLL_SLOTS);
+      expect(table.entries[0]?.lowerBound).toBe(0);
+    }
+  });
+
+  it('holds only class 1 objects the starting rope lifts: never Empty, never a hazard', () => {
+    for (const table of beginnerTables) {
+      for (const entry of table.entries) {
+        expect(['item', 'container'], label(table)).toContain(entry.kind);
+        const catalogEntry = lakebedEntryByCode(entry.code);
+        expect(catalogEntry.toolClass, label(table)).toBe(1);
+        expect(catalogEntry.grams, label(table)).toBeLessThanOrEqual(ropeLimit);
+      }
+    }
+  });
+
+  it('keeps the PRD 8.5 entry order and makes 41.9% of rolls valuable', () => {
+    for (const table of beginnerTables) {
+      const keys = table.entries.map((entry) => orderRank(entry) * 1_000 + entry.code);
+      expect(keys, label(table)).toEqual([...keys].sort((a, b) => a - b));
+      expect((((ROLL_SLOTS - table.tValuable) / ROLL_SLOTS) * 100).toFixed(1)).toBe('41.9');
+      expect(table.tMetal).toBe(0);
+    }
+  });
+
+  it('gives every lake a Legendary in its beginner table', () => {
+    for (const table of beginnerTables) {
+      expect(
+        table.entries.some((entry) => {
+          const catalogEntry = lakebedEntryByCode(entry.code);
+          return catalogEntry.kind === 'item' && catalogEntry.tier === 5;
+        }),
+        label(table),
+      ).toBe(true);
+    }
+  });
+
+  it('rebuilds the shipped beginner table from the default inputs', () => {
+    expect(buildBeginnerTable(DEFAULT_TABLE_INPUTS, 4)).toEqual(getBeginnerTable(4));
+  });
+
+  it('fails when the beginner weights allow a hazard', () => {
+    const inputs = {
+      ...DEFAULT_TABLE_INPUTS,
+      beginnerCategoryWeights: { empty: 0, item: 216, container: 32, hazard: 8 },
+    };
+    expect(() => buildBeginnerTable(inputs, 1)).toThrow(/hazard/);
+  });
+
+  it('looks up a beginner roll through lookupPlain with slot 3', () => {
+    const table = getBeginnerTable(3);
+    expect(lookupPlain(3, BEGINNER_TABLE, 0)).toBe(table.entries[0]);
+    expect(lookupPlain(3, BEGINNER_TABLE, 65_535)).toBe(table.entries.at(-1));
   });
 });
 

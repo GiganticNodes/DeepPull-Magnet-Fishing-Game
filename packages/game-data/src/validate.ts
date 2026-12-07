@@ -2,7 +2,9 @@ import { CODE_RANGES, entryWordValue, type LakebedEntry } from './catalog/index.
 import { ROLL_SLOTS, WEIGHT_DENOMINATOR } from './odds.ts';
 import {
   DEFAULT_TABLE_INPUTS,
+  buildBeginnerTable,
   buildLakeZoneTable,
+  lightLimitGrams,
   type TableInputs,
 } from './tables/lake-tables.ts';
 import { packOutcomeWord } from './tables/outcome-word.ts';
@@ -10,6 +12,7 @@ import { TIER, TIERS } from './tiers.ts';
 import { CABLE_REACH_CELLS, MAGNET_CAPACITY_GRAMS } from './tools.ts';
 import {
   CABLE_LEVELS,
+  TIER_INDICES,
   TOOL_CLASSES,
   ZONE_IDS,
   forClass,
@@ -78,11 +81,30 @@ function checkWeightRows(problems: string[], inputs: ValidationInputs): void {
     checkWeightRow(problems, `Zone tier weights of ${zone.name}`, inputs.zoneTierWeights[zone.id]);
   }
   for (const lake of inputs.lakes) {
-    checkWeightRow(
-      problems,
-      `Lake class weights of ${lake.name}`,
-      forLake(inputs.lakeClassWeights, lake.id),
-    );
+    for (const zone of ZONES) {
+      checkWeightRow(
+        problems,
+        `Class weights of ${lake.name} ${zone.name}`,
+        forLake(inputs.lakeZoneClassWeights, lake.id)[zone.id],
+      );
+    }
+  }
+  const beginner = inputs.beginnerCategoryWeights;
+  checkWeightRow(problems, 'Beginner category weights', [
+    beginner.empty,
+    beginner.item,
+    beginner.container,
+    beginner.hazard,
+  ]);
+  if (beginner.empty !== 0 || beginner.hazard !== 0) {
+    problems.push('Beginner luck is never Empty and never a hazard: both weights must be 0.');
+  }
+  checkWeightRow(problems, 'Beginner tier weights', inputs.beginnerTierWeights);
+  for (const zone of ZONES) {
+    const favour = inputs.zoneLightFavour[zone.id];
+    if (!Number.isInteger(favour) || favour < 1) {
+      problems.push(`The light favour of ${zone.name} must be a whole number of at least 1.`);
+    }
   }
   for (const container of inputs.containers) {
     checkWeightRow(problems, `Tier weights of ${container.name}`, container.tierWeights);
@@ -122,13 +144,15 @@ function checkCodes(problems: string[], inputs: ValidationInputs): void {
 /** A lake gives weight only to classes it allows, so nothing unliftable can spawn (PRD 8.5). */
 function checkClassWeights(problems: string[], inputs: ValidationInputs): void {
   for (const lake of inputs.lakes) {
-    const classWeights = forLake(inputs.lakeClassWeights, lake.id);
-    for (const toolClass of TOOL_CLASSES) {
-      const weight = forClass(classWeights, toolClass);
-      if (weight > 0 && !lake.toolClasses.includes(toolClass)) {
-        problems.push(
-          `${lake.name} gives weight ${weight} to class ${toolClass}, which is not allowed there.`,
-        );
+    for (const zone of ZONES) {
+      const classWeights = forLake(inputs.lakeZoneClassWeights, lake.id)[zone.id];
+      for (const toolClass of TOOL_CLASSES) {
+        const weight = forClass(classWeights, toolClass);
+        if (weight > 0 && !lake.toolClasses.includes(toolClass)) {
+          problems.push(
+            `${lake.name} ${zone.name} gives weight ${weight} to class ${toolClass}, which is not allowed there.`,
+          );
+        }
       }
     }
   }
@@ -167,10 +191,12 @@ function checkFuel(problems: string[], inputs: ValidationInputs): void {
 /**
  * Builds every lake zone table and checks what only the finished table shows:
  * no lake can spawn an object that its allowed tools cannot lift at magnet
- * level 3, and every zone has a treasure range.
+ * level 3, every zone has a treasure range, and the Shore of every lake holds a
+ * class 1 item of every tier that the starting rope lifts (ADR 0017).
  */
 function checkTables(problems: string[], inputs: ValidationInputs): void {
   const found = new Set<string>();
+  const ropeLimit = lightLimitGrams(1, inputs.magnetCapacityGrams);
   for (const lake of inputs.lakes) {
     const strongestCapacity = Math.max(
       ...lake.toolClasses.map((toolClass) =>
@@ -203,9 +229,61 @@ function checkTables(problems: string[], inputs: ValidationInputs): void {
           );
         }
       }
+      if (zone !== 0) continue;
+      for (const tier of TIER_INDICES) {
+        const liftable = table.entries.some(({ code }) => {
+          const entry = entryByCode.get(code);
+          return (
+            entry?.kind === 'item' &&
+            entry.toolClass === 1 &&
+            entry.tier === tier &&
+            entry.grams <= ropeLimit
+          );
+        });
+        if (!liftable) {
+          found.add(
+            `${lake.name} Shore holds no ${TIERS[tier].name} class 1 item of at most ${ropeLimit} g, ` +
+              'so the starting rope cannot lift one.',
+          );
+        }
+      }
     }
+    checkBeginnerTable(found, inputs, lake, entryByCode, ropeLimit);
   }
   problems.push(...found);
+}
+
+/**
+ * The beginner table of a lake (ADR 0017) holds only objects the starting rope lifts: never Empty,
+ * never a hazard, never anything heavier than the rope's level 1 capacity.
+ */
+function checkBeginnerTable(
+  found: Set<string>,
+  inputs: ValidationInputs,
+  lake: Lake,
+  entryByCode: ReadonlyMap<number, LakebedEntry>,
+  ropeLimit: number,
+): void {
+  let table;
+  try {
+    table = buildBeginnerTable(inputs, lake.id);
+  } catch (error) {
+    found.add(`${lake.name} beginner table: ${messageOf(error)}`);
+    return;
+  }
+  for (const { code, kind } of table.entries) {
+    const entry = entryByCode.get(code);
+    if (kind === 'empty' || kind === 'hazard' || entry === undefined) {
+      found.add(
+        `The beginner table of ${lake.name} holds ${kind === 'hazard' ? 'a hazard' : 'Empty'}.`,
+      );
+    } else if (entry.toolClass !== 1 || entry.grams > ropeLimit) {
+      found.add(
+        `The beginner table of ${lake.name} holds ${entry.name} (${entry.grams} g, class ${entry.toolClass}), ` +
+          `which the starting rope cannot lift.`,
+      );
+    }
+  }
 }
 
 /**

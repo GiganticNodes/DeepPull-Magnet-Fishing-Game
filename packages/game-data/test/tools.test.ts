@@ -52,23 +52,23 @@ describe('magnets', () => {
 
   it('prices magnet levels as in PRD 9.2, level 1 being included', () => {
     expect(MAGNET_LEVEL_PRICES).toEqual([
-      [0, 80, 160],
-      [0, 550, 850],
-      [0, 2_200, 2_600],
-      [0, 6_400, 9_000],
+      [0, 250, 600],
+      [0, 2_000, 3_200],
+      [0, 7_000, 8_000],
+      [0, 15_000, 22_000],
     ]);
   });
 
-  it('prices cable levels 2 and 3 at 1,000 each (ADR 0016)', () => {
-    expect(CABLE_LEVEL_PRICES).toEqual([0, 1_000, 1_000]);
+  it('prices cable levels 2 and 3 at 900 and 3,500 (ADR 0017)', () => {
+    expect(CABLE_LEVEL_PRICES).toEqual([0, 900, 3_500]);
   });
 
   it('reaches 3, 5, and 16 cells per cable level (ADR 0016)', () => {
     expect(CABLE_REACH_CELLS).toEqual([3, 5, 16]);
   });
 
-  it('multiplies item values by 1, 3, 8, 20 per class', () => {
-    expect(CLASS_VALUE_MULTIPLIER).toEqual([1, 3, 8, 20]);
+  it('multiplies item values by 1, 2.5, 6, 14 per class', () => {
+    expect(CLASS_VALUE_MULTIPLIER).toEqual([1, 2.5, 6, 14]);
   });
 
   it('reports strain as Almost up to 2 times and Heavy up to 8 times the capacity', () => {
@@ -89,9 +89,9 @@ describe('vehicles', () => {
       ]),
     ).toEqual([
       [1, 'Starter car', 0, 0, 0, 0],
-      [2, 'Pickup', 1_100, 200, 10, 150],
-      [3, 'Heavy truck', 2_500, 600, 30, 450],
-      [4, 'Crane truck', 7_600, 1_600, 80, 1_200],
+      [2, 'Pickup', 4_500, 200, 10, 450],
+      [3, 'Heavy truck', 8_000, 600, 30, 1_350],
+      [4, 'Crane truck', 19_000, 1_600, 80, 3_600],
     ]);
   });
 
@@ -112,10 +112,10 @@ describe('vehicles', () => {
 
   it('prices cargo levels as in PRD 9.4, level 1 being included', () => {
     expect(CARGO_LEVEL_PRICES).toEqual([
-      [0, 60, 140],
-      [0, 600, 1_200],
-      [0, 2_000, 4_000],
-      [0, 5_000, 9_000],
+      [0, 180, 420],
+      [0, 1_800, 3_600],
+      [0, 6_000, 12_000],
+      [0, 15_000, 27_000],
     ]);
   });
 });

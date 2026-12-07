@@ -9,7 +9,8 @@ reachable cell (cells have no cooldown, ADR 0015; the cable reaches by distance 
 walks for free, ADR 0016), opens containers at once, and drives back to sell when the cargo is full or
 when coins plus cargo value cover the next purchase. Each cast hooks the object lying in the cell with HOOK_CHANCE, else an
 object drifting through, drawn from the same zone table; the player learns which one from the result. Quarry Lake is simulated without other players. Treasure maps, missions,
-the museum and the Bomb Disposal Kit are not modeled. The detector is off in the baseline; --detector N gives the player
+the museum and the Bomb Disposal Kit are not modeled. A player's first BEGINNER_CASTS casts are beginner luck (ADR 0017): each meets
+a lucky drifter from the lake's beginner table (light class 1 items and containers only), and the cell is not touched. The detector is off in the baseline; --detector N gives the player
 that detector level from the first minute and scans whenever a charge is available.
 """
 import random
@@ -19,11 +20,11 @@ import sys
 LAKES = ["Village Pond", "Forest Lake", "City River", "Quarry Lake"]
 ZONES = ["Shore", "Mid", "Deep"]
 TIERS = ["Junk", "Common", "Uncommon", "Rare", "Epic", "Legendary"]
-TIER_BASE = {"Junk": 2, "Common": 8, "Uncommon": 25, "Rare": 80, "Epic": 300, "Legendary": 1200}
-CLASS_MULT = {1: 1, 2: 3, 3: 8, 4: 20}
+TIER_BASE = {"Junk": 5, "Common": 15, "Uncommon": 40, "Rare": 120, "Epic": 400, "Legendary": 1500}
+CLASS_MULT = {1: 1, 2: 2.5, 3: 6, 4: 14}  # price = tier base x multiplier, rounded half up
 CAPACITY_KG = {1: [2, 3.5, 5], 2: [10, 17, 25], 3: [45, 70, 100], 4: [400, 900, 1500]}
-HAZARD_PENALTY = {1: 15, 2: 45, 3: 120, 4: 300}
-CONTENT_VALUE = [5, 25, 80, 300, 1200, 5000]
+HAZARD_PENALTY = {1: 50, 2: 150, 3: 400, 4: 1000}
+CONTENT_VALUE = [8, 35, 100, 350, 1400, 5500]
 MAP_TIER_INDEX, MAP_VARIANTS = 3, 1  # one of the four Rare contents is the Torn Treasure Map (no coin value)
 
 ALL = LAKES
@@ -42,22 +43,22 @@ ITEMS = [
     (17, "Steel Jerry Can", 2, 5.5, "Common", [P]), (18, "Kick Scooter", 2, 6, "Common", [R]),
     (19, "Toolbox", 2, 7, "Common", ALL), (20, "Rusty Bicycle", 2, 15, "Common", [R]),
     (21, "Outboard Motor", 3, 30, "Common", [R]), (22, "Rail Segment", 3, 60, "Common", [Q]),
-    (23, "Boat Engine Block", 4, 200, "Common", [R]), (24, "Skeleton Key", 1, 0.2, "Uncommon", [P, F]),
-    (25, "Horseshoe", 1, 0.6, "Uncommon", [P]), (26, "Iron Lantern", 1, 1.5, "Uncommon", [F]),
+    (23, "Boat Engine Block", 4, 200, "Common", [R]), (24, "Skeleton Key", 1, 0.2, "Uncommon", [P, F, R]),
+    (25, "Horseshoe", 1, 0.6, "Uncommon", [P, R]), (26, "Iron Lantern", 1, 1.5, "Uncommon", [F, Q]),
     (27, "Charcoal Iron", 1, 3.5, "Uncommon", [P]), (28, "Cast Iron Camp Stove", 2, 8, "Uncommon", [F]),
     (29, "Bear Trap", 2, 9, "Uncommon", [F]), (30, "Antique Street Lamp", 2, 12, "Uncommon", [R]),
     (31, "Antique Sewing Machine", 3, 30, "Uncommon", [P]), (32, "Heavy Chain", 3, 40, "Uncommon", [Q, R]),
-    (33, "Mine Engine", 4, 400, "Uncommon", [Q]), (34, "Old Dagger", 1, 0.8, "Rare", [F]),
+    (33, "Mine Engine", 4, 400, "Uncommon", [Q]), (34, "Old Dagger", 1, 0.8, "Rare", ALL),
     (35, "Small Cannonball", 1, 3, "Rare", [R]), (36, "Vintage Road Sign", 2, 6, "Rare", [R]),
     (37, "Cast Iron Cauldron", 2, 10, "Rare", [P]), (38, "Mine Cart", 3, 80, "Rare", [Q]),
     (39, "Sunken Motorbike", 3, 90, "Rare", [R]), (40, "Ship Anchor", 4, 300, "Rare", [R]),
-    (41, "Knight Gauntlet", 1, 1.2, "Epic", [F]), (42, "Antique Typewriter", 2, 12, "Epic", [R]),
+    (41, "Knight Gauntlet", 1, 1.2, "Epic", ALL), (42, "Antique Typewriter", 2, 12, "Epic", [R]),
     (43, "Vintage Cash Register", 3, 35, "Epic", [R]), (44, "Sunken Car", 4, 900, "Epic", [R]),
-    (45, "Meteorite Fragment", 1, 2.5, "Legendary", [Q]), (46, "Armor Chestplate", 2, 14, "Legendary", [F]),
+    (45, "Meteorite Fragment", 1, 1.8, "Legendary", ALL), (46, "Armor Chestplate", 2, 14, "Legendary", [F]),
     (47, "Fort Cannon", 3, 95, "Legendary", [R]), (48, "Steam Tractor", 4, 1200, "Legendary", [Q]),
 ]
 CONTAINERS = [
-    (49, "Tin Coin Box", 1, 1.2, [P, R], (64, 112, 56, 20, 4, 0)),
+    (49, "Tin Coin Box", 1, 1.2, ALL, (64, 112, 56, 20, 4, 0)),
     (50, "Small Wooden Chest", 1, 4, ALL, (80, 96, 52, 22, 5, 1)),
     (51, "Wooden Chest", 2, 12, [F, R], (60, 90, 62, 32, 10, 2)),
     (52, "Ammo Crate", 2, 8, [F], (70, 80, 60, 34, 10, 2)),
@@ -72,9 +73,21 @@ HAZARDS = [
     (60, "Rusty Landmine", 2, 7, [Q]), (61, "Aerial Bomb", 4, 250, [R]),
 ]
 
-CATEGORY = {"Shore": (52, 170, 22, 12), "Mid": (46, 162, 34, 14), "Deep": (40, 152, 48, 16)}  # empty, item, container, hazard
-TIER_W = {"Shore": (100, 90, 44, 16, 5, 1), "Mid": (76, 90, 56, 24, 8, 2), "Deep": (56, 84, 66, 34, 12, 4)}
-CLASS_W = {P: (200, 44, 12, 0), F: (144, 112, 0, 0), R: (48, 96, 72, 40), Q: (16, 48, 104, 88)}
+CATEGORY = {"Shore": (32, 184, 28, 12), "Mid": (30, 174, 38, 14), "Deep": (26, 162, 52, 16)}  # empty, item, container, hazard
+TIER_W = {"Shore": (50, 75, 60, 45, 22, 4), "Mid": (36, 66, 62, 56, 28, 8), "Deep": (24, 56, 62, 64, 36, 14)}
+# class weights by lake and zone (ADR 0017): heavy things lie deeper
+CLASS_W = {
+    P: {"Shore": (224, 28, 4, 0), "Mid": (192, 48, 16, 0), "Deep": (152, 72, 32, 0)},
+    F: {"Shore": (208, 48, 0, 0), "Mid": (144, 112, 0, 0), "Deep": (96, 160, 0, 0)},
+    R: {"Shore": (160, 56, 28, 12), "Mid": (40, 104, 72, 40), "Deep": (16, 80, 96, 64)},
+    Q: {"Shore": (144, 48, 40, 24), "Mid": (16, 48, 104, 88), "Deep": (8, 32, 104, 112)},
+}
+# weight of an item or container its class's level 1 magnet lifts, against 1 for a heavier one in the same pool
+LIGHT_FAVOUR = {"Shore": 4, "Mid": 1, "Deep": 1}
+BEGINNER_CASTS = 15
+BEGINNER_CATEGORY = (0, 224, 32, 0)  # empty, item, container, hazard
+BEGINNER_TIER_W = (32, 64, 74, 58, 23, 5)
+FUEL_PRICE = 3  # coins per fuel unit
 MAX_CLASS = {P: 3, F: 2, R: 4, Q: 4}  # highest tool class allowed at each lake (on chain mask)
 DIST_KM = {P: 0.8, R: 1.2, F: 1.5, Q: 2.5}
 
@@ -92,7 +105,7 @@ def container_ev(odds):
 def entries():
     out = []
     for c, n, k, kg, t, lk in ITEMS:
-        out.append(dict(code=c, name=n, cls=k, kg=kg, tier=t, lakes=lk, kind="item", val=TIER_BASE[t] * CLASS_MULT[k]))
+        out.append(dict(code=c, name=n, cls=k, kg=kg, tier=t, lakes=lk, kind="item", val=int(TIER_BASE[t] * CLASS_MULT[k] + 0.5)))
     for c, n, k, kg, lk, odds in CONTAINERS:
         out.append(dict(code=c, name=n, cls=k, kg=kg, tier=None, lakes=lk, kind="cont", val=container_ev(odds), odds=odds))
     for c, n, k, kg, lk in HAZARDS:
@@ -109,22 +122,48 @@ def pool(kind, lake, cls, tier=None):
     return home or f
 
 
+def shares(p, zone, kind):
+    """Split of a pool. Items and containers the class level 1 magnet lifts weigh LIGHT_FAVOUR[zone]; hazards split evenly."""
+    if kind == "haz":
+        return [(x, 1 / len(p)) for x in p]
+    w = [LIGHT_FAVOUR[zone] if x["kg"] <= CAPACITY_KG[x["cls"]][0] else 1 for x in p]
+    return [(x, wi / sum(w)) for x, wi in zip(p, w)]
+
+
+def light(x):
+    return x["cls"] == 1 and x["kg"] <= CAPACITY_KG[1][0]
+
+
+def beginner_distribution(lake):
+    """The beginner table of a lake: light class 1 items (home first, else every light one) and light class 1 containers."""
+    _, it, co, _ = BEGINNER_CATEGORY
+    d = []
+    for ti, t in enumerate(TIERS):
+        f = [x for x in E if x["kind"] == "item" and x["tier"] == t and light(x)]
+        p = [x for x in f if lake in x["lakes"]] or f
+        d += [(x, it / 256 * BEGINNER_TIER_W[ti] / 256 / len(p)) for x in p]
+    f = [x for x in E if x["kind"] == "cont" and light(x)]
+    p = [x for x in f if lake in x["lakes"]] or f
+    d += [(x, co / 256 / len(p)) for x in p]
+    return d
+
+
 def distribution(lake, zone):
     """Returns ([(entry, probability)], empty_probability)."""
     e, it, co, hz = CATEGORY[zone]
     d, emp = [], e / 256
     for c in range(1, 5):
-        pc = CLASS_W[lake][c - 1] / 256
+        pc = CLASS_W[lake][zone][c - 1] / 256
         if pc == 0:
             continue
         for ti, t in enumerate(TIERS):
             p = pool("item", lake, c, t)
-            d += [(x, it / 256 * pc * TIER_W[zone][ti] / 256 / len(p)) for x in p]
+            d += [(x, it / 256 * pc * TIER_W[zone][ti] / 256 * s) for x, s in shares(p, zone, "item")]
         p = pool("cont", lake, c)
-        d += [(x, co / 256 * pc / len(p)) for x in p]
+        d += [(x, co / 256 * pc * s) for x, s in shares(p, zone, "cont")]
         p = pool("haz", lake, c)
         if p:
-            d += [(x, hz / 256 * pc / len(p)) for x in p]
+            d += [(x, hz / 256 * pc * s) for x, s in shares(p, zone, "haz")]
         else:
             emp += hz / 256 * pc
     merged = {}
@@ -150,13 +189,14 @@ VALUABLE_SIGNAL_LEVEL = 1                       # lowest level that shows the Va
 # Every lake is open from the start (ADR 0014): the main path is equipment only. The 3,950 coins the
 # lake permits cost moved into the vehicle that makes each lake pay (pickup +450, heavy truck +700,
 # crane truck +2,800). The cable reaches by distance from where the player stands (ADR 0016), so
-# cable level 1 already reaches Mid and level 2 reaches Deep: cable level 2 costs 1,000 to keep the
-# medians, and the path totals 35,040.
+# cable level 1 already reaches Mid and level 2 reaches Deep. The early game economy revision (ADR 0017)
+# raised every price with the sale values: the first upgrade in about 5 minutes, cable level 2 in about
+# 15, the pickup in about 50, the whole path in about 4.5 hours; the path totals 93,950.
 MAIN_PATH = [
-    ("mag", 1, 2, 80), ("mag", 1, 3, 160), ("cable", 2, None, 1000), ("veh", 2, None, 1100),
-    ("mag", 2, 2, 550), ("mag", 2, 3, 850), ("cable", 3, None, 1000), ("veh", 3, None, 2500),
-    ("mag", 3, 2, 2200), ("mag", 3, 3, 2600), ("veh", 4, None, 7600), ("mag", 4, 2, 6400),
-    ("mag", 4, 3, 9000),
+    ("mag", 1, 2, 250), ("mag", 1, 3, 600), ("cable", 2, None, 900), ("veh", 2, None, 4500),
+    ("mag", 2, 2, 2000), ("mag", 2, 3, 3200), ("cable", 3, None, 3500), ("veh", 3, None, 8000),
+    ("mag", 3, 2, 7000), ("mag", 3, 3, 8000), ("veh", 4, None, 19000), ("mag", 4, 2, 15000),
+    ("mag", 4, 3, 22000),
 ]
 STEP_NAMES = ["Class 1 magnet L2", "Class 1 magnet L3", "Cable L2", "Pickup + winch", "Class 2 magnet L2",
               "Class 2 magnet L3", "Cable L3", "Heavy truck + winch", "Class 3 magnet L2", "Class 3 magnet L3",
@@ -193,6 +233,22 @@ for key, (d, emp) in DISTS.items():
         acc += p
         cum.append((acc, x))
     CUM[key] = cum
+
+
+BEGINNER_CUM = {}
+for _lake in LAKES:
+    _acc, BEGINNER_CUM[_lake] = 0.0, []
+    for _x, _p in beginner_distribution(_lake):
+        _acc += _p
+        BEGINNER_CUM[_lake].append((_acc, _x))
+
+
+def sample_beginner(lake, rng):
+    r = rng.random()
+    for acc, x in BEGINNER_CUM[lake]:
+        if r < acc:
+            return x
+    return BEGINNER_CUM[lake][-1][1]
 
 
 def sample(lake, zone, rng):
@@ -273,7 +329,7 @@ class Player:
         fill_min = CARGO_KG[c] / kg if kg > 0 else 1e9
         fill_min = min(fill_min, 25)
         trip_min = 2 * DIST_KM[lake] * DRIVE_S_PER_KM / 60 + SHOP_SECONDS / 60
-        fuel = 2 * DIST_KM[lake] * FUEL_PER_KM[c]
+        fuel = 2 * DIST_KM[lake] * FUEL_PER_KM[c] * FUEL_PRICE
         return (ev * fill_min - fuel) / (fill_min + trip_min)
 
     def price(self):
@@ -370,10 +426,15 @@ class Player:
             if i is None:
                 break
             cell = self.cells[lake][i]
-            if cell["content"] == "new":
-                cell["content"] = sample(lake, ZONE_OF[i], self.rng)
-            hooked = self.rng.random() < HOOK_CHANCE
-            x = cell["content"] if hooked else sample(lake, ZONE_OF[i], self.rng)
+            if self.casts < BEGINNER_CASTS:
+                # beginner luck (ADR 0017): a lucky drifter from the beginner table; the cell is not touched
+                hooked = False
+                x = sample_beginner(lake, self.rng)
+            else:
+                if cell["content"] == "new":
+                    cell["content"] = sample(lake, ZONE_OF[i], self.rng)
+                hooked = self.rng.random() < HOOK_CHANCE
+                x = cell["content"] if hooked else sample(lake, ZONE_OF[i], self.rng)
             self.t += CYCLE[c]
             self.casts += 1
 
@@ -430,7 +491,7 @@ class Player:
             refill()
         self.t += DIST_KM[lake] * DRIVE_S_PER_KM + SHOP_SECONDS
         self.sales += 1
-        fuel = 2 * DIST_KM[lake] * FUEL_PER_KM[c]
+        fuel = 2 * DIST_KM[lake] * FUEL_PER_KM[c] * FUEL_PRICE
         self.fuel_spent += fuel
         self.coins = max(0.0, self.coins + cargo_val - fuel)
         self.buy()
@@ -462,6 +523,10 @@ def print_tables():
             val = sum(p for x, p in d if 34 <= x["code"] <= 57)
             el = sum(p for x, p in d if x["kind"] == "item" and x["tier"] in ("Epic", "Legendary"))
             print(f"  {lake:13s} {zone:5s} entries={len(d) + 1:2d} empty={emp:.3f} valuable={val:.3f} span={el * 65536:5.0f}")
+    print("beginner tables (ADR 0017): entries and expected coins per cast")
+    for lake in LAKES:
+        d = beginner_distribution(lake)
+        print(f"  {lake:13s} entries={len(d):2d} coins={sum(p * x['val'] for x, p in d):6.1f}")
 
 
 if __name__ == "__main__":

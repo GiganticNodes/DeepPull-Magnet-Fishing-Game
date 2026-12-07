@@ -10,9 +10,9 @@ Judges get three pre-progressed wallets on the live season (PRD section 18.3): o
 
   | Stage            | Purchases                                                                | Coins  |
   | ---------------- | ------------------------------------------------------------------------ | ------ |
-  | `rope`           | Rope magnet levels 2 and 3, cable level 2                                | 480    |
-  | `heavyTruck`     | The main progression up to the heavy truck (10 purchases)                | 6,480  |
-  | `craneDetector3` | The main progression up to the crane truck, then detector levels 1, 2, 3 | 26,780 |
+  | `rope`           | Rope magnet levels 2 and 3, cable level 2                                | 1,750  |
+  | `heavyTruck`     | The main progression up to the heavy truck (8 purchases)                 | 22,950 |
+  | `craneDetector3` | The main progression up to the crane truck, then detector levels 1, 2, 3 | 80,650 |
 
 - It fishes the lake with the best estimated income with the strongest tool allowed there, casts the best cell its cable reaches, returns to stuck objects once its tool lifts them, opens caught containers at once, uses a treasure map in a private lake, sells when the hold reports Cargo Full or the next purchase is affordable, fills the tank before a trip the fuel does not cover, and buys with the two step purchase and its KMS proof.
 - It obeys every on chain limit like a player: it waits for the arrival and the minimum interval between casts instead of sending a transaction that would revert. A cell has no cooldown (ADR 0015): the bot may cast the same cell again at once, and it learns from a cast's result only when the magnet met the cell's own object, not a drifter.
@@ -105,7 +105,7 @@ One loop per wallet runs in parallel. A wallet stops with `target <stage> reache
 pnpm --filter @deeppull/demo-bot status
 ```
 
-Each line shows the address, the ETH balance, the stage progress (`rope 3/3`, `heavyTruck 10/10`, `craneDetector3 17/17`), the place, and the kit. Then open each judge link once yourself in a private browser window (step 7) and check that the banner, the vehicle, and the tools match.
+Each line shows the address, the ETH balance, the stage progress (`rope 3/3`, `heavyTruck 8/8`, `craneDetector3 14/14`), the place, and the kit. Then open each judge link once yourself in a private browser window (step 7) and check that the banner, the vehicle, and the tools match.
 
 ## 7. Form the judge links
 

@@ -11,8 +11,9 @@ library GameTypes {
     /// @dev Number of cast results: Empty, Caught, Hazard, Cargo Full, and three strain levels.
     uint8 internal constant RESULT_COUNT = 7;
 
-    /// @dev Number of lake zone tables: 4 lakes times 3 zones.
-    uint8 internal constant TABLE_COUNT = 12;
+    /// @dev Number of lake tables: 4 lakes times 4 table slots (3 zones and the beginner table,
+    /// ADR 0017).
+    uint8 internal constant TABLE_COUNT = 16;
 
     /// @notice Everything about a player that is public by design (PRD 7.2).
     struct PlayerPublic {
@@ -70,6 +71,7 @@ library GameTypes {
         uint64 timestamp;
         bool opened;
         uint8 exhibitState; // one of the EXHIBIT constants
+        bool beginnerLuck; // public: the roll came from the lake's beginner table (ADR 0017)
         euint16 roll; // the roll this cast used; contract only until the season reveal
         euint8 result; // 0 to 6, plus 8 when the cast hooked the object of the cell
         euint64 outcome; // zero unless Caught or Hazard
@@ -136,7 +138,7 @@ library GameTypes {
         mapping(address player => CastRecord[]) records;
         mapping(address player => PendingPurchase) pendingPurchase;
         mapping(address player => uint64) purchaseCount;
-        mapping(uint8 lakeId => mapping(uint8 zone => euint64[] leaves)) leaves;
+        mapping(uint8 lakeId => mapping(uint8 tableSlot => euint64[] leaves)) leaves;
         euint8[7] resultCodes; // trivial encryptions of 0 to 6, stored once
         euint64 zero64; // trivial encryption of 0, stored once
         euint32 zero32; // trivial encryption of 0, stored once

@@ -171,12 +171,17 @@ library RevealLogic {
         }
 
         // The hooked flag tells which object the magnet met (ADR 0015). The coin behind it is not
-        // stored, so any result may carry it; the roll the record keeps decides the rest.
-        if (result >= Catalog.HOOKED_RESULT_FLAG) result -= Catalog.HOOKED_RESULT_FLAG;
+        // stored, so any result may carry it; the roll the record keeps decides the rest. A
+        // beginner cast (ADR 0017) draws no coin and never carries the flag.
+        if (result >= Catalog.HOOKED_RESULT_FLAG) {
+            if (record.beginnerLuck) return false;
+            result -= Catalog.HOOKED_RESULT_FLAG;
+        }
         if (result > RESULT_IMMOVABLE) return false;
 
-        // What the public table says the magnet met.
-        uint64 word = LakeTables.lookupPlain(record.lakeId, Catalog.zoneOfCell(record.cellIndex), roll);
+        // What the public table says the magnet met: the zone of the cell, or the beginner table.
+        uint8 slot = record.beginnerLuck ? Catalog.BEGINNER_TABLE : Catalog.zoneOfCell(record.cellIndex);
+        uint64 word = LakeTables.lookupPlain(record.lakeId, slot, roll);
         if (!_castConsistent(word, record.capacityGrams, result, outcome)) return false;
         if (!opened) return true;
 

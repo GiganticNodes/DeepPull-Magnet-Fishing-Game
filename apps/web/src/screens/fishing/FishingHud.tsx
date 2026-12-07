@@ -21,6 +21,7 @@ import { knowledgeText } from './cell-label.ts';
 import { FishingTools } from './FishingTools.tsx';
 import {
   aimLine,
+  beginnerLuckLine,
   blockerLine,
   hintLine,
   hintParts,
@@ -133,6 +134,7 @@ function FishingLines() {
   const tool = activeTool(tools, chosen);
   // Every lake is open (ADR 0014): where most finds are too heavy, name the tool that lifts more.
   const lift = tool === undefined ? undefined : liftHint(lakeId, profile, tool);
+  const luck = beginnerLuckLine(profile.casts);
   const busy = fishingBusy({ cast, toolBusy }, nowMs);
   const stage = cast === undefined ? undefined : castStage(cast, nowMs);
   const known = knowledgeText(
@@ -195,6 +197,11 @@ function FishingLines() {
         <ControlHints keys={keys} busy={busy} tools={tools.length} />
       </div>
       <div className="dp-fishing-hud__bar">
+        {luck === '' ? null : (
+          <span className="dp-fishing-hud__note" role="note">
+            {luck}
+          </span>
+        )}
         {lift === undefined || tool === undefined ? null : (
           <span className="dp-fishing-hud__note dp-fishing-hud__note--lift" role="note">
             {liftHintLine(lift, tool)}

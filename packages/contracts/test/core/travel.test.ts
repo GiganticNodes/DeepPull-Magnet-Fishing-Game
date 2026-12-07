@@ -155,7 +155,8 @@ void describe('towing', async function () {
       after.arrivalTime,
       (await latestTime(connection)) + BigInt(TOW_TIME_FACTOR * travelSeconds(4, 0)),
     );
-    assert.equal(await coins(), 850n);
+    // The pickup's tow fee is 450 coins (PRD 8.3, ADR 0017).
+    assert.equal(await coins(), 550n);
   });
 
   void it('never takes the balance below zero', async function () {

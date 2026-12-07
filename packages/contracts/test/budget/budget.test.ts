@@ -4,14 +4,15 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  BEGINNER_LUCK_CASTS,
   cosmeticSku,
   detectorSku,
   fuelUnits,
-  getLakeZoneTable,
+  getLakeTable,
   LAKE_IDS,
   magnetSku,
   MAIN_PROGRESSION,
-  ZONE_IDS,
+  TABLE_SLOTS,
 } from '@deeppull/game-data';
 import { network } from 'hardhat';
 import { parseEther } from 'viem';
@@ -67,7 +68,7 @@ const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
 const WRITE_REPORTS = process.env.npm_lifecycle_event === 'test:budget';
 
 /** Medians of a full progression in `tools/economy-sim` (PRD section 21, item 8). */
-const PROGRESSION = { casts: 345, containerOpenings: 51, roundTrips: 22 } as const;
+const PROGRESSION = { casts: 369, containerOpenings: 60, roundTrips: 25 } as const;
 
 /** The rows of both reports, in the order they are printed. */
 const ROWS = [
@@ -78,6 +79,7 @@ const ROWS = [
   { id: 'travel', fn: 'travel', rule: RULES.none },
   { id: 'travelFueled', fn: 'travel', rule: RULES.none },
   { id: 'towToTown', fn: 'towToTown', rule: RULES.constant },
+  { id: 'castBeginner', fn: 'cast', rule: RULES.half },
   { id: 'castUntouched', fn: 'cast', rule: RULES.half },
   { id: 'castTouched', fn: 'cast', rule: RULES.half },
   { id: 'openContainer', fn: 'openContainer', rule: RULES.container },
@@ -237,13 +239,13 @@ void describe('HCU and gas budgets', async function () {
     );
   });
 
-  void it('measures the setup of the 12 lake zone tables', async function () {
+  void it('measures the setup of the 16 lake tables', async function () {
     const tables: { entries: number; sample: Sample }[] = [];
     for (const lakeId of LAKE_IDS) {
-      for (const zone of ZONE_IDS) {
-        const stored = await sample(await game.write.initLakeZone([lakeId, zone]));
+      for (const slot of TABLE_SLOTS) {
+        const stored = await sample(await game.write.initLakeZone([lakeId, slot]));
         tableSetupGas += stored.gas;
-        tables.push({ entries: getLakeZoneTable(lakeId, zone).entries.length, sample: stored });
+        tables.push({ entries: getLakeTable(lakeId, slot).entries.length, sample: stored });
       }
     }
     tables.sort((a, b) => a.entries - b.entries);
@@ -282,6 +284,28 @@ void describe('HCU and gas budgets', async function () {
   void it('measures casting', async function () {
     const toPond = await sample(await game.write.travel([1, 1], asKey));
     await arrive();
+
+    // The first casts of a wallet are beginner casts (ADR 0017): a catch, and a full cargo. The
+    // very first one starts the cargo from an empty handle, one trivial encryption more; that is
+    // public state (no cast yet), so the rows start after it.
+    await game.write.cast([3, 1, anchorOf(3)], asKey);
+    await networkHelpers.time.increase(20);
+    const beginner: Sample[] = [];
+    for (const cell of [1, 2]) {
+      beginner.push(await sample(await game.write.cast([cell, 1, anchorOf(cell)], asKey)));
+      await networkHelpers.time.increase(20);
+    }
+    await game.write.setCargo([player, 1, 14_990, 100n]);
+    beginner.push(await sample(await game.write.cast([4, 1, anchorOf(4)], asKey)));
+    await game.write.setCargo([player, 1, 0, 0n]);
+    record(
+      'castBeginner',
+      'Beginner luck (ADR 0017): one roll in the beginner table of the lake, the cell untouched; a catch or a full cargo',
+      ...beginner,
+    );
+    await game.write.setCastCount([player, BEGINNER_LUCK_CASTS]);
+    await networkHelpers.time.increase(20);
+
     record(
       'castUntouched',
       'First cast at a cell: the roll of the cell is drawn as well',
@@ -555,7 +579,16 @@ void describe('HCU and gas budgets', async function () {
       tableSetupGas,
       progression: [
         { label: '`register`', count: 1, gasEach: gasOf('register') },
-        { label: '`cast`', count: PROGRESSION.casts, gasEach: gasOf('castTouched') },
+        {
+          label: '`cast`, beginner luck',
+          count: BEGINNER_LUCK_CASTS,
+          gasEach: gasOf('castBeginner'),
+        },
+        {
+          label: '`cast`, after beginner luck',
+          count: PROGRESSION.casts - BEGINNER_LUCK_CASTS,
+          gasEach: gasOf('castTouched'),
+        },
         {
           label: '`openContainer`',
           count: PROGRESSION.containerOpenings,

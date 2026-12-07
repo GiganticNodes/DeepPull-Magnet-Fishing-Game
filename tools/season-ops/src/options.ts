@@ -46,8 +46,11 @@ export interface SmokeOptions extends CommonOptions {
 /** Hardhat test accounts of the local node that the scripts sign with when none is named. */
 export const DEFAULT_LOCAL_ACCOUNT = { reveal: 9, smoke: 2 } as const;
 
-/** Casts of a smoke test when `--casts` is not given. */
-export const DEFAULT_SMOKE_CASTS = 30;
+/**
+ * Casts of a smoke test when `--casts` is not given: the 15 casts of beginner luck (ADR 0017),
+ * which are never Empty, stuck, or a hazard, then 30 casts on the cells.
+ */
+export const DEFAULT_SMOKE_CASTS = 45;
 
 /** A lake has 144 cells; the smoke test casts at the 80 cells of the shore zone. */
 export const MAX_SMOKE_CASTS = 80;

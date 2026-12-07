@@ -1,7 +1,9 @@
 import {
+  BEGINNER_TABLE,
   CAST_RESULT,
   HOOKED_RESULT_FLAG,
   cellIndex,
+  getBeginnerTable,
   getLakeZoneTable,
   lookupInTable,
   type LakeZoneEntry,
@@ -48,7 +50,14 @@ function wordOf(code: number): bigint {
 }
 
 function record(overrides: Partial<CheckedRecord> = {}): CheckedRecord {
-  return { lakeId: POND, cell: SHORE_CELL, capacityGrams: ROPE, opened: false, ...overrides };
+  return {
+    lakeId: POND,
+    cell: SHORE_CELL,
+    capacityGrams: ROPE,
+    opened: false,
+    beginnerLuck: false,
+    ...overrides,
+  };
 }
 
 describe('checkRecord', () => {
@@ -84,6 +93,26 @@ describe('checkRecord', () => {
     const roll = 40_000;
     const check = checkRecord(record({ cell: deepCell }), { roll, result: 0, outcome: 0n });
     expect(check.entry).toBe(lookupInTable(getLakeZoneTable(POND, 2), roll));
+  });
+
+  it('uses the beginner table for a beginner cast, which never carries the hooked flag', () => {
+    expect(BEGINNER_TABLE).toBe(3);
+    const roll = 0;
+    const entry = lookupInTable(getBeginnerTable(POND), roll);
+    const lucky = record({ beginnerLuck: true });
+    const caught = checkRecord(lucky, { roll, result: CAST_RESULT.caught, outcome: entry.word });
+    expect(caught).toEqual({ entry, expected: 'Caught or Cargo full', consistent: true });
+    expect(
+      checkRecord(lucky, {
+        roll,
+        result: CAST_RESULT.caught + HOOKED_RESULT_FLAG,
+        outcome: entry.word,
+      }).consistent,
+    ).toBe(false);
+    // Roll 0 of the Shore table is Empty, so the same values do not fit an ordinary cast.
+    expect(
+      checkRecord(record(), { roll, result: CAST_RESULT.caught, outcome: entry.word }).consistent,
+    ).toBe(false);
   });
 
   it('reads an item that fits as Caught with its word or as Cargo full without one', () => {

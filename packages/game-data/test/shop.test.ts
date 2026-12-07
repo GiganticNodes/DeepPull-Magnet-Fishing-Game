@@ -84,7 +84,7 @@ describe('SKU encoding', () => {
 describe('prices', () => {
   it('follows the main progression of PRD 9.2 in order', () => {
     expect(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price)).toEqual([
-      80, 160, 1_000, 1_100, 550, 850, 1_000, 2_500, 2_200, 2_600, 7_600, 6_400, 9_000,
+      250, 600, 900, 4_500, 2_000, 3_200, 3_500, 8_000, 7_000, 8_000, 19_000, 15_000, 22_000,
     ]);
   });
 
@@ -106,43 +106,43 @@ describe('prices', () => {
     ]);
   });
 
-  it('sums the main progression to 35,040 coins (cable level 2 opens the deep middle, ADR 0016)', () => {
-    expect(sum(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price))).toBe(35_040);
+  it('sums the main progression to 93,950 coins (ADR 0017)', () => {
+    expect(sum(MAIN_PROGRESSION.map((sku) => shopItemBySku(sku).price))).toBe(93_950);
   });
 
-  it('totals cargo upgrades at 22,000 coins', () => {
-    expect(sum(pricesOfFamily(SKU_FAMILY.cargo))).toBe(22_000);
+  it('totals cargo upgrades at 66,000 coins', () => {
+    expect(sum(pricesOfFamily(SKU_FAMILY.cargo))).toBe(66_000);
   });
 
-  it('totals the detector levels at 7,900 coins', () => {
-    expect(sum(pricesOfFamily(SKU_FAMILY.detector))).toBe(7_900);
+  it('totals the detector levels at 23,700 coins', () => {
+    expect(sum(pricesOfFamily(SKU_FAMILY.detector))).toBe(23_700);
   });
 
-  it('prices the Bomb Disposal Kit at 2,500 coins', () => {
-    expect(BOMB_KIT_PRICE).toBe(2_500);
-    expect(shopItemBySku(BOMB_KIT_SKU).price).toBe(2_500);
+  it('prices the Bomb Disposal Kit at 7,500 coins', () => {
+    expect(BOMB_KIT_PRICE).toBe(7_500);
+    expect(shopItemBySku(BOMB_KIT_SKU).price).toBe(7_500);
   });
 
-  it('totals the optional upgrades at 32,400 coins', () => {
+  it('totals the optional upgrades at 97,200 coins', () => {
     expect(
       sum(pricesOfFamily(SKU_FAMILY.cargo)) +
         sum(pricesOfFamily(SKU_FAMILY.detector)) +
         sum(pricesOfFamily(SKU_FAMILY.bombKit)),
-    ).toBe(32_400);
+    ).toBe(97_200);
   });
 
-  it('totals the cosmetics at 107,400 coins', () => {
-    expect(sum(pricesOfFamily(SKU_FAMILY.cosmetic))).toBe(107_400);
+  it('totals the cosmetics at 322,200 coins', () => {
+    expect(sum(pricesOfFamily(SKU_FAMILY.cosmetic))).toBe(322_200);
   });
 
-  it('sells fuel at one coin per unit, so full tanks cost 200, 600, 1,600', () => {
-    expect(FUEL_PRICE_PER_UNIT).toBe(1);
-    expect(pricesOfFamily(SKU_FAMILY.fuel)).toEqual([1, 1, 1]);
+  it('sells fuel at three coins per unit, so full tanks cost 600, 1,800, 4,800', () => {
+    expect(FUEL_PRICE_PER_UNIT).toBe(3);
+    expect(pricesOfFamily(SKU_FAMILY.fuel)).toEqual([3, 3, 3]);
     expect(
       VEHICLES.filter((vehicle) => vehicle.tankUnits > 0).map(
         (vehicle) => vehicle.tankUnits * FUEL_PRICE_PER_UNIT,
       ),
-    ).toEqual([200, 600, 1_600]);
+    ).toEqual([600, 1_800, 4_800]);
   });
 });
 

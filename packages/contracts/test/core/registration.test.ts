@@ -191,7 +191,7 @@ void describe('registration limits', async function () {
     );
   });
 
-  void it('rejects registration until all 12 lake tables are initialized', async function () {
+  void it('rejects registration until all 16 lake tables are initialized', async function () {
     const { game } = await deployGame(connection, { initTables: false });
     assert.equal(await game.read.tablesReady(), false);
     await viem.assertions.revertWithCustomError(

@@ -176,9 +176,9 @@ interface IDeepPullGame {
     /// @notice The public prerequisite of this SKU is not met, or it is already owned.
     error PrerequisiteMissing(uint16 sku);
 
-    /// @notice Stores the leaf handles of one lake zone table. Anyone may call it, once per table.
+    /// @notice Stores the leaf handles of one lake table. Anyone may call it, once per table.
     /// @param lakeId Lake, 1 to 4.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone Table slot: 0 Shore, 1 Mid, 2 Deep, 3 the beginner table (ADR 0017).
     function initLakeZone(uint8 lakeId, uint8 zone) external;
 
     /// @notice Registers the calling wallet, authorizes a session key, and forwards the attached

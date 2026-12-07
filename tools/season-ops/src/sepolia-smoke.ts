@@ -361,7 +361,8 @@ class SmokeRun {
       ]);
       const decrypted = performance.now();
 
-      this.record('cast', receipt);
+      // The first casts of a wallet read the beginner table (ADR 0017): their gas is its own row.
+      this.record(record.beginnerLuck ? 'cast (beginner luck)' : 'cast', receipt);
       this.cycles.push({
         sendMs: sent - started,
         mineMs: minedAt - sent,
@@ -376,7 +377,8 @@ class SmokeRun {
         caught ??= recordId;
         if (isContainerCode(unpackOutcomeWord(outcome).code)) container ??= recordId;
       }
-      const label = `${RESULT_LABEL[result]}${hooked ? '' : ' (drifter)'}`;
+      const kind = record.beginnerLuck ? ' (beginner luck)' : hooked ? '' : ' (drifter)';
+      const label = `${RESULT_LABEL[result]}${kind}`;
       this.log(
         `Cast ${cast} of ${this.options.casts} at cell ${cell}: ${label}. ${hash}, gas ${count(receipt.gasUsed)}. Send ${seconds(sent - started)}, mine ${seconds(minedAt - sent)}, decrypt ${seconds(decrypted - minedAt)}.`,
       );

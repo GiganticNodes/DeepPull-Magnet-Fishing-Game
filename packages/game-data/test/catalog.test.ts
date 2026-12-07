@@ -16,17 +16,20 @@ import {
   minTool,
 } from '../src/index.ts';
 
-/** Sell price column of PRD section 10.1, codes 1 to 48. */
+/**
+ * Sell price column of PRD section 10.1, codes 1 to 48: tier base times class multiplier, rounded
+ * half up (class 2 Junk 12.5 sells for 13, class 2 Common 37.5 for 38).
+ */
 const PRD_PRICES = [
-  2, 2, 2, 2, 2, 6, 6, 6, 16, 16, 40, 8, 8, 8, 8, 8, 24, 24, 24, 24, 64, 64, 160, 25, 25, 25, 25,
-  75, 75, 75, 200, 200, 500, 80, 80, 240, 240, 640, 640, 1600, 300, 900, 2400, 6000, 1200, 3600,
-  9600, 24000,
+  5, 5, 5, 5, 5, 13, 13, 13, 30, 30, 70, 15, 15, 15, 15, 15, 38, 38, 38, 38, 90, 90, 210, 40, 40,
+  40, 40, 100, 100, 100, 240, 240, 560, 120, 120, 300, 300, 720, 720, 1680, 400, 1000, 2400, 5600,
+  1500, 3750, 9000, 21000,
 ];
 
 /** Minimum tool column of PRD sections 10.1 to 10.3 as "class.level", codes 1 to 61. */
 const PRD_MIN_TOOLS =
   '1.1 1.1 1.1 1.1 1.1 2.1 2.1 2.2 3.1 3.1 4.1 1.1 1.1 1.1 1.1 1.1 2.1 2.1 2.1 2.2 3.1 3.2 4.1 ' +
-  '1.1 1.1 1.1 1.2 2.1 2.1 2.2 3.1 3.1 4.1 1.1 1.2 2.1 2.1 3.3 3.3 4.1 1.1 2.2 3.1 4.2 1.2 2.2 ' +
+  '1.1 1.1 1.1 1.2 2.1 2.1 2.2 3.1 3.1 4.1 1.1 1.2 2.1 2.1 3.3 3.3 4.1 1.1 2.2 3.1 4.2 1.1 2.2 ' +
   '3.3 4.3 1.1 1.3 2.2 2.1 2.3 3.1 3.3 4.1 4.2 1.1 1.3 2.1 4.1';
 
 const codesOf = (entries: readonly { code: number }[]): number[] =>
@@ -113,12 +116,13 @@ describe('catalog values', () => {
   it('stores weights in grams', () => {
     expect(lakebedEntryByCode(1).grams).toBe(50);
     expect(lakebedEntryByCode(12).grams).toBe(150);
+    expect(lakebedEntryByCode(45).grams).toBe(1_800);
     expect(lakebedEntryByCode(48).grams).toBe(1_200_000);
     expect(lakebedEntryByCode(57).grams).toBe(700_000);
   });
 
   it('gives an item its sell price as the outcome word value', () => {
-    expect(entryWordValue(lakebedEntryByCode(48))).toBe(24_000);
+    expect(entryWordValue(lakebedEntryByCode(48))).toBe(21_000);
   });
 
   it('gives a container the outcome word value zero', () => {
@@ -126,7 +130,7 @@ describe('catalog values', () => {
   });
 
   it('gives a hazard its penalty as the outcome word value', () => {
-    expect(HAZARDS.map(entryWordValue)).toEqual([15, 15, 45, 300]);
+    expect(HAZARDS.map(entryWordValue)).toEqual([50, 50, 150, 1_000]);
   });
 });
 
@@ -141,8 +145,8 @@ describe('container contents', () => {
   });
 
   it('prices contents by tier', () => {
-    expect([101, 105, 109, 113, 117, 121].map(contentValue)).toEqual([5, 25, 80, 300, 1200, 5000]);
-    expect(contentValue(115)).toBe(300);
+    expect([101, 105, 109, 113, 117, 121].map(contentValue)).toEqual([8, 35, 100, 350, 1400, 5500]);
+    expect(contentValue(115)).toBe(350);
   });
 
   it('gives the Torn Treasure Map no coin value', () => {

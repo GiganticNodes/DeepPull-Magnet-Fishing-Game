@@ -34,7 +34,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 0,
     toolClass: 1,
     level: 1,
-    prd: [21, 27, 2, 50, 9.6],
+    prd: [13, 16, 2, 69, 63.5],
   },
   {
     label: 'Rope level 3, Village Pond Mid',
@@ -42,7 +42,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 1,
     toolClass: 1,
     level: 3,
-    prd: [18, 18, 4, 60, 24.8],
+    prd: [12, 22, 4, 62, 75.3],
   },
   {
     label: 'Pickup level 3, Forest Lake Deep',
@@ -50,7 +50,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 2,
     level: 3,
-    prd: [16, 0, 6, 78, 78.4],
+    prd: [10, 0, 6, 84, 244.5],
   },
   {
     label: 'Pickup level 3, City River Deep',
@@ -58,7 +58,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 2,
     level: 3,
-    prd: [17, 35, 4, 44, 55.6],
+    prd: [13, 54, 2, 31, 108.7],
   },
   {
     label: 'Heavy truck level 3, City River Deep',
@@ -66,7 +66,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 3,
     level: 3,
-    prd: [17, 13, 4, 66, 144.0],
+    prd: [13, 22, 2, 63, 396.7],
   },
   {
     label: 'Crane level 1, Quarry Lake Deep',
@@ -74,7 +74,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 4,
     level: 1,
-    prd: [18, 1, 4, 77, 268.4],
+    prd: [13, 5, 4, 78, 558.9],
   },
   {
     label: 'Crane level 3, Quarry Lake Deep',
@@ -82,7 +82,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 4,
     level: 3,
-    prd: [18, 0, 4, 78, 402.4],
+    prd: [13, 0, 4, 84, 1_094.7],
   },
 ];
 
@@ -126,9 +126,9 @@ describe('castOutcome', () => {
     expect(outcome.stuck).toBeCloseTo(1 - outcome.empty, 12);
   });
 
-  it('counts 14.3 percent of Shore cells as valuable whatever the tool', () => {
-    expect((castOutcome(1, 0, 0).valuableChance * 100).toFixed(1)).toBe('14.3');
-    expect((castOutcome(4, 0, 1_500_000).valuableChance * 100).toFixed(1)).toBe('14.3');
+  it('counts 30.9 percent of Shore cells as valuable whatever the tool', () => {
+    expect((castOutcome(1, 0, 0).valuableChance * 100).toFixed(1)).toBe('30.9');
+    expect((castOutcome(4, 0, 1_500_000).valuableChance * 100).toFixed(1)).toBe('30.9');
   });
 
   it('earns the valuable share of the coins from valuable cells', () => {
@@ -164,14 +164,15 @@ describe('zones', () => {
 });
 
 describe('fishingIncomePerMinute', () => {
-  it('earns 39.2 coins per minute at the start, as the reference prints', () => {
+  it('earns 206.1 coins per minute at the start, as the reference prints', () => {
     // The rope already reaches Mid from the bank, which pays more than Shore (ADR 0016).
-    expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('39.2');
+    expect(fishingIncomePerMinute(1, 1, 2_000, 1).toFixed(1)).toBe('206.1');
   });
 
-  it('earns 603.6 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {
+  it('earns 1,642 coins per minute with the level 3 crane at Quarry Lake, as the reference prints', () => {
     // Every cast goes to the Deep zone: no cell cooldown spreads casts over the lake (ADR 0015).
-    expect(fishingIncomePerMinute(4, 4, 1_500_000, 3).toFixed(1)).toBe('603.6');
+    // The reference prints 1642.4: its sampled cells differ in the last digit.
+    expect(Math.abs(fishingIncomePerMinute(4, 4, 1_500_000, 3) - 1_642.4)).toBeLessThan(0.5);
   });
 });
 

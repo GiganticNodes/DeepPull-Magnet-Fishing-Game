@@ -1,4 +1,5 @@
 import {
+  BEGINNER_TABLE,
   CAST_RESULT,
   CODE_RANGES,
   CONTENT_VARIANTS,
@@ -34,6 +35,8 @@ export interface CheckedRecord {
   /** The magnet capacity of the cast, the public snapshot in the record. */
   readonly capacityGrams: number;
   readonly opened: boolean;
+  /** The roll came from the lake's beginner table (ADR 0017), which the record states in public. */
+  readonly beginnerLuck: boolean;
 }
 
 /** The values of a cast record that the season reveal made public. */
@@ -143,16 +146,20 @@ function contentTiers(containerCode: number): string {
 
 /**
  * Checks a revealed cast record against the published tables, the way `verifyRecord` does on
- * chain: the roll selects the table entry of the lake zone of the cell, the capacity snapshot
- * decides between a catch and a strain, and the content of an opened record has to be one the
- * caught container can hold.
+ * chain: the roll selects the table entry of the lake zone of the cell (or of the beginner table
+ * for a beginner cast), the capacity snapshot decides between a catch and a strain, and the
+ * content of an opened record has to be one the caught container can hold.
  */
 export function checkRecord(record: CheckedRecord, clear: RevealedValues): RecordCheck {
-  const entry = lookupPlain(record.lakeId, cellZone(record.cell), clear.roll);
+  const slot = record.beginnerLuck ? BEGINNER_TABLE : cellZone(record.cell);
+  const entry = lookupPlain(record.lakeId, slot, clear.roll);
   const allowed = allowedResults(entry.word, record.capacityGrams);
   const results = allowed.map((option) => resultName(option.result)).join(' or ');
   // The hooked flag only says which of the two drawn rolls the cast used; the roll is that one.
-  const result = isCastResultCode(clear.result) ? decodeCastResult(clear.result).result : -1;
+  // A beginner cast draws no coin, so it never carries the flag.
+  const decoded = isCastResultCode(clear.result) ? decodeCastResult(clear.result) : undefined;
+  const result =
+    decoded === undefined || (record.beginnerLuck && decoded.hooked) ? -1 : decoded.result;
   const castConsistent = allowed.some(
     (option) => option.result === result && option.outcome === clear.outcome,
   );

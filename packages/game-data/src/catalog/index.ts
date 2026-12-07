@@ -45,9 +45,14 @@ export function lakebedEntryByCode(code: number): LakebedEntry {
   return entry;
 }
 
-/** Sale price of a direct item: tier base value times class multiplier (PRD 9.1). */
-export function itemSellPrice(item: DirectItem): number {
-  return TIERS[item.tier].itemBaseValue * forClass(CLASS_VALUE_MULTIPLIER, item.toolClass);
+/**
+ * Sale price of a direct item: tier base value times class multiplier (PRD 9.1), rounded half up to
+ * whole coins (a class 2 Junk item is 5 x 2.5 = 12.5, so 13 coins).
+ */
+export function itemSellPrice(item: Pick<DirectItem, 'tier' | 'toolClass'>): number {
+  return Math.round(
+    TIERS[item.tier].itemBaseValue * forClass(CLASS_VALUE_MULTIPLIER, item.toolClass),
+  );
 }
 
 /**

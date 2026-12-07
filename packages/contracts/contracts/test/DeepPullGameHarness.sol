@@ -54,6 +54,13 @@ contract DeepPullGameHarness is DeepPullGame {
         _s.players[player].arrivalTime = 0;
     }
 
+    /// @notice Sets the public cast counter, for example past beginner luck (ADR 0017).
+    /// @param player The wallet address.
+    /// @param casts Casts the player has made.
+    function setCastCount(address player, uint32 casts) external {
+        _s.players[player].casts = casts;
+    }
+
     /// @notice Sets whether the player owns the Bomb Disposal Kit.
     /// @param player The wallet address.
     /// @param owned Whether the kit is owned.
@@ -147,6 +154,14 @@ contract DeepPullGameHarness is DeepPullGame {
             record.contentCode = FHE.asEuint16(contentCode);
             FHE.allowThis(record.contentCode);
         }
+    }
+
+    /// @notice Marks a record as a beginner cast or not (ADR 0017), for the verification tests.
+    /// @param player The wallet address.
+    /// @param recordId Index of the record.
+    /// @param beginnerLuck Whether the record claims a roll of the beginner table.
+    function setRecordBeginnerLuck(address player, uint256 recordId, bool beginnerLuck) external {
+        _s.records[player][recordId].beginnerLuck = beginnerLuck;
     }
 
     /// @notice Appends a cast record and opens it with a chosen tier roll and variant.

@@ -37,7 +37,11 @@ function item(
   };
 }
 
-/** PRD section 10.1. Codes are ordered by tier, so Rare or better is codes 34 to 48. */
+/**
+ * PRD section 10.1. Codes are ordered by tier, so Rare or better is codes 34 to 48. Every lake holds
+ * a class 1 item of at most 2 kg in every tier, so the starting rope can lift a find of each tier at
+ * any Shore (ADR 0017).
+ */
 export const DIRECT_ITEMS: readonly DirectItem[] = [
   item(1, 'Bottle Caps', 1, 0.05, junk, all),
   item(2, 'Rusty Nails', 1, 0.1, junk, all),
@@ -64,9 +68,9 @@ export const DIRECT_ITEMS: readonly DirectItem[] = [
   item(22, 'Rail Segment', 3, 60, common, [quarry]),
   item(23, 'Boat Engine Block', 4, 200, common, [river]),
 
-  item(24, 'Skeleton Key', 1, 0.2, uncommon, [pond, forest]),
-  item(25, 'Horseshoe', 1, 0.6, uncommon, [pond]),
-  item(26, 'Iron Lantern', 1, 1.5, uncommon, [forest]),
+  item(24, 'Skeleton Key', 1, 0.2, uncommon, [pond, forest, river]),
+  item(25, 'Horseshoe', 1, 0.6, uncommon, [pond, river]),
+  item(26, 'Iron Lantern', 1, 1.5, uncommon, [forest, quarry]),
   item(27, 'Charcoal Iron', 1, 3.5, uncommon, [pond]),
   item(28, 'Cast Iron Camp Stove', 2, 8, uncommon, [forest]),
   item(29, 'Bear Trap', 2, 9, uncommon, [forest]),
@@ -75,7 +79,7 @@ export const DIRECT_ITEMS: readonly DirectItem[] = [
   item(32, 'Heavy Chain', 3, 40, uncommon, [quarry, river]),
   item(33, 'Mine Engine', 4, 400, uncommon, [quarry]),
 
-  item(34, 'Old Dagger', 1, 0.8, rare, [forest]),
+  item(34, 'Old Dagger', 1, 0.8, rare, all),
   item(35, 'Small Cannonball', 1, 3, rare, [river]),
   item(36, 'Vintage Road Sign', 2, 6, rare, [river]),
   item(37, 'Cast Iron Cauldron', 2, 10, rare, [pond]),
@@ -83,12 +87,12 @@ export const DIRECT_ITEMS: readonly DirectItem[] = [
   item(39, 'Sunken Motorbike', 3, 90, rare, [river]),
   item(40, 'Ship Anchor', 4, 300, rare, [river]),
 
-  item(41, 'Knight Gauntlet', 1, 1.2, epic, [forest]),
+  item(41, 'Knight Gauntlet', 1, 1.2, epic, all),
   item(42, 'Antique Typewriter', 2, 12, epic, [river]),
   item(43, 'Vintage Cash Register', 3, 35, epic, [river]),
   item(44, 'Sunken Car', 4, 900, epic, [river]),
 
-  item(45, 'Meteorite Fragment (iron nickel)', 1, 2.5, legendary, [quarry]),
+  item(45, 'Meteorite Fragment (iron nickel)', 1, 1.8, legendary, all),
   item(46, 'Armor Chestplate', 2, 14, legendary, [forest]),
   item(47, 'Fort Cannon', 3, 95, legendary, [river]),
   item(48, 'Steam Tractor', 4, 1_200, legendary, [quarry]),

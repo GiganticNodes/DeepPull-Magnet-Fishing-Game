@@ -38,12 +38,12 @@ describe('TARGET_PLANS', () => {
     ]);
   });
 
-  it('costs what PRD 9.2 and 8.9 list (cable level 2 at 1,000 coins, ADR 0016)', () => {
+  it('costs what PRD 9.2 and 8.9 list (ADR 0017)', () => {
     const total = (plan: readonly number[]): number =>
       plan.reduce((sum, sku) => sum + priceOf(sku), 0);
-    expect(total(TARGET_PLANS.rope)).toBe(1_240);
-    expect(total(TARGET_PLANS.heavyTruck)).toBe(7_240);
-    expect(total(TARGET_PLANS.craneDetector3)).toBe(19_640 + 7_900);
+    expect(total(TARGET_PLANS.rope)).toBe(1_750);
+    expect(total(TARGET_PLANS.heavyTruck)).toBe(22_950);
+    expect(total(TARGET_PLANS.craneDetector3)).toBe(56_950 + 23_700);
   });
 });
 

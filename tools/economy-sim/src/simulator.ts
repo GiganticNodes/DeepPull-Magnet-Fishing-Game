@@ -1,4 +1,6 @@
 import {
+  BEGINNER_LUCK_CASTS,
+  BEGINNER_TABLE,
   CAST_CYCLE_TARGET_SECONDS,
   CELL_COUNT,
   CODE_RANGES,
@@ -225,7 +227,8 @@ function windowCells(center: number, radius: number): number[] {
  * once, and drive back to sell when the cargo is full or the next purchase is
  * affordable. Each cast hooks the object lying in the cell with `HOOK_CHANCE`,
  * else an object drifting through, drawn from the same table; the player learns
- * which one from the result.
+ * which one from the result. The first `BEGINNER_LUCK_CASTS` casts are beginner
+ * luck: a lucky drifter from the lake's beginner table, the cell untouched (ADR 0017).
  */
 class PlayerSimulation {
   private readonly random: Random;
@@ -372,7 +375,7 @@ class PlayerSimulation {
     }
   }
 
-  private sample(lakeId: LakeId, zone: ZoneId): CellContent {
+  private sample(lakeId: LakeId, zone: ZoneId | typeof BEGINNER_TABLE): CellContent {
     const entry = lookupPlain(lakeId, zone, this.random.int(ROLL_SLOTS));
     return entry.kind === 'empty' ? 'empty' : lakebedEntryByCode(entry.code);
   }
@@ -519,10 +522,15 @@ class PlayerSimulation {
 
       const cell = cellAt(cells, index);
       const zone = cellZone(index);
-      // The cell is generated on first contact, whichever object the magnet meets.
-      if (cell.content === 'unknown') cell.content = this.sample(lakeId, zone);
-      const hooked = this.random.int(WEIGHT_DENOMINATOR) < RESIDENT_HOOK_WEIGHT;
-      const met = hooked ? cell.content : this.sample(lakeId, zone);
+      // Beginner luck (ADR 0017): the first casts meet a lucky drifter from the lake's beginner
+      // table and leave the cell alone. Afterwards the cell is generated on first contact,
+      // whichever object the magnet meets.
+      const beginner = this.casts < BEGINNER_LUCK_CASTS;
+      if (!beginner && cell.content === 'unknown') cell.content = this.sample(lakeId, zone);
+      const hooked = !beginner && this.random.int(WEIGHT_DENOMINATOR) < RESIDENT_HOOK_WEIGHT;
+      let met: CellContent;
+      if (beginner) met = this.sample(lakeId, BEGINNER_TABLE);
+      else met = hooked ? cell.content : this.sample(lakeId, zone);
       this.time += cycleSeconds;
       this.casts += 1;
 

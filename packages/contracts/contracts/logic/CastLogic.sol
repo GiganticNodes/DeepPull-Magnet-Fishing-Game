@@ -20,6 +20,13 @@ import {GameTypes} from "../libraries/GameTypes.sol";
 /// the player owns the Bomb Disposal Kit) the same FHE operations run whatever the cell holds and
 /// whichever object the magnet meets. Every condition on an encrypted value is a select, never a
 /// branch.
+///
+/// Beginner luck (ADR 0017): while the public cast counter of the wallet is below
+/// `Catalog.BEGINNER_LUCK_CASTS`, the magnet meets a lucky drifter instead. One fresh roll is
+/// looked up in the lake's beginner table (table slot `Catalog.BEGINNER_TABLE`), which holds only
+/// class 1 objects the starting rope lifts: never Empty, never a hazard. The cell is not read and
+/// not written, and no coin is drawn. Whether a cast is a beginner cast is public, so the two
+/// paths may differ in work; each one is constant work on its own.
 library CastLogic {
     /// @dev Public facts of the cast, fixed by the checks.
     struct Context {
@@ -70,16 +77,37 @@ library CastLogic {
     ) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         Context memory c = _checkPublicRules(player, wallet, cellIndex, toolClass, anchorCell);
-        GameTypes.Cell storage cell = _cellOf(s, c);
         // The cast counters are about to change: keep what they were at the start of the day.
         DayCounters.touch(s, wallet);
 
+        // Public branch: the counter is public and counts every cast of the wallet, whichever key
+        // sent it. It only grows, and a wallet registers once, so nothing resets it.
+        if (player.casts < Catalog.BEGINNER_LUCK_CASTS) {
+            _castBeginner(s, player, c);
+            return;
+        }
+
+        GameTypes.Cell storage cell = _cellOf(s, c);
         Draw memory d = _draw(cell);
-        Outcome memory o = _resolve(s, c, d.roll);
+        Outcome memory o = _resolve(s, c, c.zone, d.roll);
         o.result = FHE.select(d.hooked, FHE.add(o.result, Catalog.HOOKED_RESULT_FLAG), o.result);
         _settle(s, c, o);
         _refill(cell, d, o.removed);
-        _record(s, player, c, d.roll, o);
+        _record(s, player, c, d.roll, o, false);
+    }
+
+    /// @dev A beginner cast: one fresh roll in the beginner table of the lake, resolved, settled,
+    /// and recorded like any other cast. The result never carries the hooked flag: the magnet met
+    /// a drifter, so the cell keeps its secret and the player learns nothing about it.
+    function _castBeginner(
+        GameTypes.State storage s,
+        GameTypes.PlayerPublic storage player,
+        Context memory c
+    ) private {
+        euint16 roll = FHE.randEuint16();
+        Outcome memory o = _resolve(s, c, Catalog.BEGINNER_TABLE, roll);
+        _settle(s, c, o);
+        _record(s, player, c, roll, o, true);
     }
 
     /// @dev Public rules of PRD 8.4, steps 2 to 5. They read public state only.
@@ -140,9 +168,15 @@ library CastLogic {
         d.roll = FHE.select(d.hooked, d.resident, d.drifter);
     }
 
-    /// @dev Lookup, unpacking, flags, and the result code (PRD 8.4, steps 7 to 10).
-    function _resolve(GameTypes.State storage s, Context memory c, euint16 roll) private returns (Outcome memory o) {
-        o.word = FheLookup.lookup(roll, LakeTables.lowerBounds(c.lakeId, c.zone), s.leaves[c.lakeId][c.zone]);
+    /// @dev Lookup, unpacking, flags, and the result code (PRD 8.4, steps 7 to 10). `slot` is the
+    /// table of the lake: the zone of the cell, or the beginner table.
+    function _resolve(
+        GameTypes.State storage s,
+        Context memory c,
+        uint8 slot,
+        euint16 roll
+    ) private returns (Outcome memory o) {
+        o.word = FheLookup.lookup(roll, LakeTables.lowerBounds(c.lakeId, slot), s.leaves[c.lakeId][slot]);
         euint8 code;
         (code, o.grams, o.value) = FheLookup.unpack(o.word);
 
@@ -223,7 +257,8 @@ library CastLogic {
         GameTypes.PlayerPublic storage player,
         Context memory c,
         euint16 roll,
-        Outcome memory o
+        Outcome memory o,
+        bool beginnerLuck
     ) private {
         // The outcome word is disclosed to the player only when the item left the lakebed.
         euint64 outcome = FHE.select(FHE.or(o.caught, o.boom), o.word, s.zero64);
@@ -240,6 +275,7 @@ library CastLogic {
         record.roll = roll;
         record.result = o.result;
         record.outcome = outcome;
+        record.beginnerLuck = beginnerLuck;
 
         // ACL matrix: the roll stays with the contract; result and outcome go to the wallet. The
         // coin is not stored: the hooked flag in the result is all the player learns of it.

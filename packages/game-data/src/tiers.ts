@@ -5,9 +5,9 @@ export interface Tier {
   readonly name: string;
   /** Display color name. The UI maps it to its palette and adds a shape and a label. */
   readonly color: 'gray' | 'white' | 'green' | 'blue' | 'purple' | 'gold';
-  /** Sale value of a class 1 direct item of this tier (PRD 9.1). */
+  /** Sale value of a class 1 direct item of this tier (PRD 9.1, ADR 0017). */
   readonly itemBaseValue: number;
-  /** Coin value of a container content of this tier (PRD 9.1). */
+  /** Coin value of a container content of this tier (PRD 9.1, ADR 0017). */
   readonly contentValue: number;
   /** Museum points for a direct item or a container content of this tier (PRD 8.13). */
   readonly museumPoints: number;
@@ -29,8 +29,8 @@ export const TIERS: PerTier<Tier> = [
     index: 0,
     name: 'Junk',
     color: 'gray',
-    itemBaseValue: 2,
-    contentValue: 5,
+    itemBaseValue: 5,
+    contentValue: 8,
     museumPoints: 1,
     setBonus: 20,
   },
@@ -38,8 +38,8 @@ export const TIERS: PerTier<Tier> = [
     index: 1,
     name: 'Common',
     color: 'white',
-    itemBaseValue: 8,
-    contentValue: 25,
+    itemBaseValue: 15,
+    contentValue: 35,
     museumPoints: 2,
     setBonus: 30,
   },
@@ -47,8 +47,8 @@ export const TIERS: PerTier<Tier> = [
     index: 2,
     name: 'Uncommon',
     color: 'green',
-    itemBaseValue: 25,
-    contentValue: 80,
+    itemBaseValue: 40,
+    contentValue: 100,
     museumPoints: 5,
     setBonus: 50,
   },
@@ -56,8 +56,8 @@ export const TIERS: PerTier<Tier> = [
     index: 3,
     name: 'Rare',
     color: 'blue',
-    itemBaseValue: 80,
-    contentValue: 300,
+    itemBaseValue: 120,
+    contentValue: 350,
     museumPoints: 15,
     setBonus: 100,
   },
@@ -65,8 +65,8 @@ export const TIERS: PerTier<Tier> = [
     index: 4,
     name: 'Epic',
     color: 'purple',
-    itemBaseValue: 300,
-    contentValue: 1_200,
+    itemBaseValue: 400,
+    contentValue: 1_400,
     museumPoints: 50,
     setBonus: 200,
   },
@@ -74,8 +74,8 @@ export const TIERS: PerTier<Tier> = [
     index: 5,
     name: 'Legendary',
     color: 'gold',
-    itemBaseValue: 1_200,
-    contentValue: 5_000,
+    itemBaseValue: 1_500,
+    contentValue: 5_500,
     museumPoints: 200,
     setBonus: 500,
   },

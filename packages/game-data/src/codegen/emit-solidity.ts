@@ -15,10 +15,15 @@ import {
   MISSION_COUNTERS,
   MISSION_DAY_SECONDS,
   MISSION_ID_STEP,
-  MISSION_REWARD_BY_CLASS,
+  MISSION_REWARD_UNIT_BY_CLASS,
 } from '../missions.ts';
 import { museumEntryPoints } from '../museum.ts';
-import { RESIDENT_HOOK_WEIGHT, ROLL_SLOTS, WEIGHT_DENOMINATOR } from '../odds.ts';
+import {
+  BEGINNER_LUCK_CASTS,
+  RESIDENT_HOOK_WEIGHT,
+  ROLL_SLOTS,
+  WEIGHT_DENOMINATOR,
+} from '../odds.ts';
 import { HOOKED_RESULT_FLAG } from '../results.ts';
 import {
   LIVE_SEASON_SECONDS,
@@ -28,7 +33,7 @@ import {
 } from '../rules.ts';
 import { BOMB_KIT_SKU, SHOP_ITEMS, SKU_FAMILY } from '../shop.ts';
 import { CONTAINER_THRESHOLD_BITS, containerTables } from '../tables/container-tables.ts';
-import { lakeZoneTables, type LakeZoneTable } from '../tables/lake-tables.ts';
+import { BEGINNER_TABLE, TABLE_SLOTS, lakeTables, type RollTable } from '../tables/lake-tables.ts';
 import { TIERS } from '../tiers.ts';
 import {
   CABLE_REACH_CELLS,
@@ -74,35 +79,39 @@ function hexOf(value: bigint | number, bytes: number): string {
 }
 
 /** The lower bounds of a table as hex: two big endian bytes per entry. */
-export function encodeLowerBounds(table: LakeZoneTable): string {
+export function encodeLowerBounds(table: RollTable): string {
   return table.entries.map((entry) => hexOf(entry.lowerBound, 2)).join('');
 }
 
 /** The outcome words of a table as hex: eight big endian bytes per entry. */
-export function encodeWords(table: LakeZoneTable): string {
+export function encodeWords(table: RollTable): string {
   return table.entries.map((entry) => hexOf(entry.word, 8)).join('');
 }
 
-/** Key of a lake zone in the generated dispatch: `lakeId * zoneCount + zone`. */
-function tableKey(table: LakeZoneTable): number {
-  return table.lakeId * ZONE_IDS.length + table.zone;
+/** Key of a lake table in the generated dispatch: `lakeId * slotCount + slot`. */
+function tableKey(table: RollTable): number {
+  return table.lakeId * TABLE_SLOTS.length + table.slot;
 }
 
+/** How the generated NatSpec names the `zone` parameter of a lake table. */
+const SLOT_DOC = `Zone: 0 Shore, 1 Mid, 2 Deep, or ${BEGINNER_TABLE} for the lake's beginner table.`;
+
 function buildLakeTablesSource(): string {
-  const tables = lakeZoneTables();
-  const branches = (render: (table: LakeZoneTable) => string): string =>
+  const tables = lakeTables();
+  const branches = (render: (table: RollTable) => string): string =>
     tables.map((table) => `        if (key == ${tableKey(table)}) ${render(table)}`).join('\n');
 
   return `${HEADER}
 /// @title Lake zone tables of Deep Pull
-/// @notice The published odds. For each lake zone: the sorted lower bounds of the roll ranges and
+/// @notice The published odds. For each lake zone, and for each lake's beginner table (slot ${BEGINNER_TABLE},
+/// read by a player's first casts, ADR 0017): the sorted lower bounds of the roll ranges and
 /// one packed outcome word per range (value in bits 32 to 55, weight in grams in bits 8 to 31,
 /// item code in bits 0 to 7). A 16 bit roll selects the range with the largest lower bound that is
 /// not above the roll.
 /// @dev Deployed once and linked. The data is packed bytes: 2 bytes per lower bound and 8 bytes per
 /// word, big endian.
 library LakeTables {
-    /// @notice The lake id is not 1 to ${LAKE_IDS.length} or the zone is not 0 to ${ZONE_IDS.length - 1}.
+    /// @notice The lake id is not 1 to ${LAKE_IDS.length} or the zone is not 0 to ${TABLE_SLOTS.length - 1}.
     error UnknownLakeZone(uint8 lakeId, uint8 zone);
 
     /// @notice Number of values of a 16 bit cell roll.
@@ -110,7 +119,7 @@ library LakeTables {
 
     /// @notice Number of entries of a lake zone table.
     /// @param lakeId Lake, 1 to ${LAKE_IDS.length}.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone ${SLOT_DOC}
     /// @return count Number of roll ranges.
     function entryCount(uint8 lakeId, uint8 zone) external pure returns (uint256 count) {
         return _lowerBounds(lakeId, zone).length / 2;
@@ -118,7 +127,7 @@ library LakeTables {
 
     /// @notice Lower bounds of the roll ranges of a lake zone, 2 bytes each, big endian.
     /// @param lakeId Lake, 1 to ${LAKE_IDS.length}.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone ${SLOT_DOC}
     /// @return packed The packed lower bounds, the first one being 0.
     function lowerBounds(uint8 lakeId, uint8 zone) external pure returns (bytes memory packed) {
         return _lowerBounds(lakeId, zone);
@@ -126,7 +135,7 @@ library LakeTables {
 
     /// @notice Outcome words of the roll ranges of a lake zone, 8 bytes each, big endian.
     /// @param lakeId Lake, 1 to ${LAKE_IDS.length}.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone ${SLOT_DOC}
     /// @return packed The packed outcome words. The word of an empty cell is 0.
     function words(uint8 lakeId, uint8 zone) external pure returns (bytes memory packed) {
         return _words(lakeId, zone);
@@ -134,7 +143,7 @@ library LakeTables {
 
     /// @notice Public thresholds of a lake zone.
     /// @param lakeId Lake, 1 to ${LAKE_IDS.length}.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone ${SLOT_DOC}
     /// @return tMetal First roll that is not Empty.
     /// @return tValuable First roll that is a Rare or better item or a container.
     /// @return tTreasure First roll that is an Epic or Legendary item.
@@ -149,7 +158,7 @@ ${branches((table) => `return (${table.tMetal}, ${table.tValuable}, ${table.tTre
 
     /// @notice Plaintext twin of the encrypted select tree: the outcome word a roll resolves to.
     /// @param lakeId Lake, 1 to ${LAKE_IDS.length}.
-    /// @param zone Zone: 0 Shore, 1 Mid, 2 Deep.
+    /// @param zone ${SLOT_DOC}
     /// @param roll The 16 bit cell roll.
     /// @return word The packed outcome word of the range that holds the roll.
     function lookupPlain(uint8 lakeId, uint8 zone, uint16 roll) external pure returns (uint64 word) {
@@ -169,10 +178,10 @@ ${branches((table) => `return (${table.tMetal}, ${table.tValuable}, ${table.tTre
     }
 
     function _key(uint8 lakeId, uint8 zone) private pure returns (uint256) {
-        if (lakeId == 0 || lakeId > ${LAKE_IDS.length} || zone >= ${ZONE_IDS.length}) {
+        if (lakeId == 0 || lakeId > ${LAKE_IDS.length} || zone >= ${TABLE_SLOTS.length}) {
             revert UnknownLakeZone(lakeId, zone);
         }
-        return uint256(lakeId) * ${ZONE_IDS.length} + zone;
+        return uint256(lakeId) * ${TABLE_SLOTS.length} + zone;
     }
 
     function _lowerBounds(uint8 lakeId, uint8 zone) private pure returns (bytes memory) {
@@ -325,6 +334,12 @@ library Catalog {
     uint8 internal constant RESIDENT_HOOK_WEIGHT = ${RESIDENT_HOOK_WEIGHT};
     /// @notice Added to the result code of a cast that hooked the object lying in the cell.
     uint8 internal constant HOOKED_RESULT_FLAG = ${HOOKED_RESULT_FLAG};
+    /// @notice A player's first casts read the lake's beginner table (ADR 0017).
+    uint32 internal constant BEGINNER_LUCK_CASTS = ${BEGINNER_LUCK_CASTS};
+    /// @notice Slot of a lake's beginner table next to its zone tables 0 to ${ZONE_IDS.length - 1}.
+    uint8 internal constant BEGINNER_TABLE = ${BEGINNER_TABLE};
+    /// @notice Tables per lake: the zones and the beginner table.
+    uint8 internal constant TABLE_SLOT_COUNT = ${TABLE_SLOTS.length};
 
     uint8 internal constant LAST_ITEM_CODE = ${CODE_RANGES.item.last};
     uint8 internal constant FIRST_CONTAINER_CODE = ${CODE_RANGES.container.first};
@@ -503,11 +518,19 @@ ${keyedLookup(
 )}
 
 ${keyedLookup(
-  'missionReward',
-  'Coins a claimed mission adds, by the highest vehicle class the player owns.',
+  'missionRewardUnits',
+  'Reward units of a mission, 1 to 3: the reward is this many units.',
+  'missionId',
+  'uint64',
+  MISSIONS.map((mission) => [mission.id, mission.rewardUnits]),
+)}
+
+${keyedLookup(
+  'missionRewardUnit',
+  'Coins of one mission reward unit, by the highest vehicle class the player owns.',
   'vehicleClass',
   'uint64',
-  TOOL_CLASSES.map((toolClass) => [toolClass, forClass(MISSION_REWARD_BY_CLASS, toolClass)]),
+  TOOL_CLASSES.map((toolClass) => [toolClass, forClass(MISSION_REWARD_UNIT_BY_CLASS, toolClass)]),
 )}
 
     /// @notice Museum points for registering a code once. 0 for a code outside the collection.

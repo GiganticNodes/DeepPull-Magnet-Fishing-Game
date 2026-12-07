@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { HOOKED_RESULT_FLAG } from '@deeppull/game-data';
+import { HOOKED_RESULT_FLAG, getBeginnerTable } from '@deeppull/game-data';
 import { network } from 'hardhat';
 import { encodeAbiParameters } from 'viem';
 
-import { DAY, deployGame, latestTime, namedWallets, publicProof } from '../helpers/game.ts';
-import { castUntil, entryOf, POND_SHORE_CODE as CODE, wordOfCode } from '../helpers/lakebed.ts';
+import {
+  DAY,
+  deployGame,
+  latestTime,
+  namedWallets,
+  publicProof,
+  skipBeginnerLuck,
+} from '../helpers/game.ts';
+import {
+  anchorOf,
+  castUntil,
+  entryOf,
+  POND_SHORE_CODE as CODE,
+  wordOfCode,
+} from '../helpers/lakebed.ts';
 
 const TIN_COIN_BOX = 49;
 /** The rope at level 1 lifts 2 kg. */
@@ -36,6 +49,9 @@ void describe('season reveal and verification', async function () {
   await game.write.register([aliceKey.account.address, expiry], { account: alice.account });
   await game.write.register([bobKey.account.address, expiry], { account: bob.account });
   await game.write.register([spareKey.account.address, expiry], { account: carol.account });
+  // Alice and Bob cast at planted cells; Carol keeps her beginner luck (ADR 0017).
+  await skipBeginnerLuck(game, player, rival);
+  const newcomer = carol.account.address;
 
   /** The handles the proof of a revealed record covers, in the order the contract uses. */
   const recordHandles = async (of: `0x${string}`, recordId: bigint) => {
@@ -85,6 +101,15 @@ void describe('season reveal and verification', async function () {
     await game.write.sellCargo([1], { account: aliceKey.account });
     await game.write.setCargo([rival, 1, 100, 400n]);
     await game.write.sellCargo([1], { account: bobKey.account });
+
+    // Two beginner casts of a new player, from the beginner table of the pond.
+    await game.write.travel([1, 1], { account: spareKey.account });
+    await networkHelpers.time.increase(60);
+    for (const cell of [0, 1]) {
+      await networkHelpers.time.increase(20);
+      await game.write.cast([cell, 1, anchorOf(cell)], { account: spareKey.account });
+    }
+    assert.equal((await game.read.getRecord([newcomer, 1n])).beginnerLuck, true);
   });
 
   void it('keeps every reveal closed while the season runs', async function () {
@@ -189,6 +214,17 @@ void describe('season reveal and verification', async function () {
     }
   });
 
+  void it('finds the beginner casts consistent with the beginner table', async function () {
+    await game.write.revealRecords([newcomer, 0n, 40], { account: stranger.account });
+    for (const recordId of [0n, 1n]) {
+      await viem.assertions.emitWithArgs(verify(newcomer, recordId), game, 'RecordVerified', [
+        carol.account.address,
+        recordId,
+        true,
+      ]);
+    }
+  });
+
   void it('rejects a proof with a forged cleartext', async function () {
     const { proof } = await publicProof(connection, await recordHandles(player, 0n));
     // Record 0 was an empty cell. The forged cleartexts claim caught Bottle Caps.
@@ -202,14 +238,40 @@ void describe('season reveal and verification', async function () {
   void it('tells a record that contradicts the table from one that does not', async function () {
     const caps = wordOfCode(CODE.bottleCaps);
     const box = wordOfCode(TIN_COIN_BOX);
+    // Roll 0 of the pond's beginner table is an item the rope lifts; of the Shore table, Empty.
+    const lucky = getBeginnerTable(1).entries[0]?.word ?? 0n;
     const cases: {
       name: string;
       roll: number;
       result: number;
       word: bigint;
       content?: number;
+      beginnerLuck?: boolean;
       consistent: boolean;
     }[] = [
+      {
+        name: 'a beginner catch from the beginner table',
+        roll: 0,
+        result: RESULT.caught,
+        word: lucky,
+        beginnerLuck: true,
+        consistent: true,
+      },
+      {
+        name: 'a beginner catch that claims the hooked flag',
+        roll: 0,
+        result: RESULT.caught + HOOKED_RESULT_FLAG,
+        word: lucky,
+        beginnerLuck: true,
+        consistent: false,
+      },
+      {
+        name: 'a beginner word claimed by an ordinary cast',
+        roll: 0,
+        result: RESULT.caught,
+        word: lucky,
+        consistent: false,
+      },
       {
         name: 'Cargo Full for an item that fits',
         roll: rollOf(CODE.bottleCaps),
@@ -330,6 +392,10 @@ void describe('season reveal and verification', async function () {
         record.word,
         record.content ?? 0,
       ]);
+      if (record.beginnerLuck === true) {
+        const recordId = (await game.read.recordCount([rival])) - 1n;
+        await game.write.setRecordBeginnerLuck([rival, recordId, true]);
+      }
     }
     await game.write.revealRecords([rival, 0n, 40]);
     for (const [recordId, record] of cases.entries()) {

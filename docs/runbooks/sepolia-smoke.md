@@ -17,7 +17,7 @@ Every command runs from the repository root in PowerShell. The `pnpm` commands w
 
 Store `SEPOLIA_RPC_URL` and `SEASON_OPS_PRIVATE_KEY` in the Hardhat keystore as described in `docs/runbooks/season-reveal.md`. The season operations wallet plays the smoke test; it is never the deployer key. The deployer key (`SEPOLIA_PRIVATE_KEY`) deploys the smoke season.
 
-Fund the operations wallet. The test registers with gas money for four transactions at the gas cap and tops the session key up by the same amount whenever it holds less than one; 30 casts at about 8.3 million gas each and the other moves come to about 0.26 ETH at a gas price of 1 gwei. Keep about 0.5 ETH per gwei of gas price on the wallet. What is left stays on the session key, which is derived from the wallet key, so the next run uses it again.
+Fund the operations wallet. The test registers with gas money for four transactions at the gas cap and tops the session key up by the same amount whenever it holds less than one; 15 beginner casts at about 4.5 million gas each, 30 casts at about 8.5 million gas each, and the other moves come to about 0.35 ETH at a gas price of 1 gwei. Keep about 0.5 ETH per gwei of gas price on the wallet. What is left stays on the session key, which is derived from the wallet key, so the next run uses it again.
 
 ## 1. Deploy a short smoke season
 
@@ -46,10 +46,10 @@ pnpm --filter @deeppull/contracts test:sepolia --game <address of the smoke seas
 
 | Option            | Effect                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------- |
-| `--casts <n>`     | Cast budget, 1 to 80. Default 30. Casting stops earlier once all seven results appeared. |
+| `--casts <n>`     | Cast budget, 1 to 80. Default 45. Casting stops earlier once all seven results appeared. |
 | `--until <stage>` | Stops after `register`, `cast`, `sell`, or `buy` (the default, the whole flow).          |
 
-The wrapper asks for the keystore password. The test prints the wallet and session key addresses, the HCU limits, and one line per move with its hash and gas, and per cast its result and the three phases of the cycle. It waits for the travel time and the minimum cast interval like a player, and casts the Shore cells in turn (a cell has no cooldown, ADR 0015). A result that met a drifter is marked "(drifter)".
+The wrapper asks for the keystore password. The test prints the wallet and session key addresses, the HCU limits, and one line per move with its hash and gas, and per cast its result and the three phases of the cycle. It waits for the travel time and the minimum cast interval like a player, and casts the Shore cells in turn (a cell has no cooldown, ADR 0015). A result that met a drifter is marked "(drifter)". The first 15 casts of the wallet are beginner luck (ADR 0017): they are marked "(beginner luck)", are never Empty, stuck, or a hazard, and their gas is reported in a row of their own.
 
 A run that fails prints what it measured so far and writes no file. Run the same command again: it finds the registration and the session key of the earlier run and finishes a purchase left pending, then plays the stages again from the start with a fresh cast budget and tally, so a rerun can spend up to the whole cast budget again.
 

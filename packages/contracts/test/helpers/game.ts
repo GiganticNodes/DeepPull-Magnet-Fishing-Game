@@ -1,4 +1,4 @@
-import { LAKE_IDS, ZONE_IDS } from '@deeppull/game-data';
+import { BEGINNER_LUCK_CASTS, LAKE_IDS, TABLE_SLOTS } from '@deeppull/game-data';
 import type { NetworkConnection } from 'hardhat/types/network';
 
 import { LAKE_TABLES_LIBRARY } from './tables.ts';
@@ -36,7 +36,7 @@ export interface GameOptions {
   readonly lengthSeconds?: bigint;
   /** Registered players the season accepts. Default 32. */
   readonly playerCap?: number;
-  /** Store the leaves of all 12 lake zones after deployment. Default true. */
+  /** Store the leaves of all 16 lake tables after deployment. Default true. */
   readonly initTables?: boolean;
 }
 
@@ -82,12 +82,22 @@ export async function deployGame(connection: NetworkConnection, options: GameOpt
 
   if (options.initTables ?? true) {
     for (const lakeId of LAKE_IDS) {
-      for (const zone of ZONE_IDS) {
-        await game.write.initLakeZone([lakeId, zone]);
+      for (const slot of TABLE_SLOTS) {
+        await game.write.initLakeZone([lakeId, slot]);
       }
     }
   }
   return { game, lakeTables, playerLogic, seasonStart, seasonEnd };
+}
+
+/**
+ * Moves players past beginner luck (ADR 0017), so their casts hook or miss the planted cell. Call
+ * it right after registration, before any cast.
+ */
+export async function skipBeginnerLuck(game: Game, ...players: `0x${string}`[]): Promise<void> {
+  for (const player of players) {
+    await game.write.setCastCount([player, BEGINNER_LUCK_CASTS]);
+  }
 }
 
 /** The test accounts by role. Account 0 deploys the contracts and owns the game. */

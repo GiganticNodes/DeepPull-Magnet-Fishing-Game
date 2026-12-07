@@ -81,7 +81,7 @@ describe('container tables', () => {
 describe('published container odds', () => {
   it('matches the expected coin values of PRD 10.3', () => {
     expect(CONTAINERS.map((container) => Math.round(containerExpectedCoins(container)))).toEqual([
-      66, 89, 143, 144, 223, 297, 371, 649, 881,
+      82, 107, 169, 169, 259, 343, 427, 736, 996,
     ]);
   });
 

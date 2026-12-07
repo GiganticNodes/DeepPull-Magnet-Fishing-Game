@@ -1,4 +1,4 @@
-import { ZONES, cellZone } from '@deeppull/game-data';
+import { BEGINNER_LUCK_CASTS, ZONES, cellZone } from '@deeppull/game-data';
 
 import { formatDuration } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
@@ -12,6 +12,16 @@ import type { ToolMotion } from '../../systems/player/player-clips.ts';
  * marker cannot go, what the player knows about the aimed cell, what a fishing spot offers, and
  * the key hints. English, short, no em dash.
  */
+
+/**
+ * The quiet note of beginner luck (ADR 0017) while the public cast counter is below its limit,
+ * or an empty string once it is used up.
+ */
+export function beginnerLuckLine(casts: number): string {
+  const left = BEGINNER_LUCK_CASTS - casts;
+  if (left <= 0) return '';
+  return `Beginner luck: ${left} ${left === 1 ? 'cast' : 'casts'} left`;
+}
 
 /** Why the throw at the marker cannot go, in one short line. Empty while a cast runs. */
 export function blockerLine(blocker: ThrowBlocker, now: number): string {

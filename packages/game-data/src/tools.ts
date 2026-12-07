@@ -18,22 +18,22 @@ export const MAGNET_CAPACITY_GRAMS: PerClass<PerLevel<number>> = [
 ];
 
 /**
- * Coin price of each magnet level (PRD 9.2). Level 1 is 0: it comes with the
+ * Coin price of each magnet level (PRD 9.2, ADR 0017). Level 1 is 0: it comes with the
  * starting kit (class 1) or with the vehicle (classes 2 to 4).
  */
 export const MAGNET_LEVEL_PRICES: PerClass<PerLevel<number>> = [
-  [0, 80, 160],
-  [0, 550, 850],
-  [0, 2_200, 2_600],
-  [0, 6_400, 9_000],
+  [0, 250, 600],
+  [0, 2_000, 3_200],
+  [0, 7_000, 8_000],
+  [0, 15_000, 22_000],
 ];
 
 /**
- * Coin price of each cable level (PRD 9.2). Level 1 is included at registration. Level 2 opens
- * the deep middle from the nearest bank since the reach is measured from where the player stands
- * (ADR 0016), so it costs as much as level 3.
+ * Coin price of each cable level (PRD 9.2, ADR 0017). Level 1 is included at registration. Level 2
+ * opens the deep middle from the nearest bank since the reach is measured from where the player
+ * stands (ADR 0016); level 3 reaches every cell from every bank.
  */
-export const CABLE_LEVEL_PRICES: PerLevel<number> = [0, 1_000, 1_000];
+export const CABLE_LEVEL_PRICES: PerLevel<number> = [0, 900, 3_500];
 
 /**
  * How far the cable reaches per level, in cells (PRD 5.2, ADR 0016): the distance between the
@@ -49,8 +49,11 @@ export const MIN_CAST_INTERVAL_SECONDS: PerClass<number> = [15, 20, 25, 35];
 /** Target seconds for a whole cast cycle: send, confirm, decrypt, animate (PRD 8.2). */
 export const CAST_CYCLE_TARGET_SECONDS: PerClass<number> = [20, 25, 30, 40];
 
-/** Sale price multiplier of a direct item by its class (PRD 9.1). */
-export const CLASS_VALUE_MULTIPLIER: PerClass<number> = [1, 3, 8, 20];
+/**
+ * Sale price multiplier of a direct item by its class (PRD 9.1, ADR 0017). The product with the
+ * tier base value is rounded half up to whole coins (`itemSellPrice`).
+ */
+export const CLASS_VALUE_MULTIPLIER: PerClass<number> = [1, 2.5, 6, 14];
 
 /** A stuck item weighing at most this many times the capacity reads as Almost (PRD 8.4). */
 export const STRAIN_ALMOST_FACTOR = 2;

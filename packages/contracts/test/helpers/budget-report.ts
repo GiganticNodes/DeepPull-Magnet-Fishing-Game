@@ -84,7 +84,7 @@ export interface BudgetReport {
   };
   readonly rows: readonly BudgetRow[];
   readonly contracts: readonly ContractSize[];
-  /** Gas of the 12 `initLakeZone` transactions together. */
+  /** Gas of the 16 `initLakeZone` transactions together. */
   readonly tableSetupGas: bigint;
   readonly progression: readonly ProgressionLine[];
 }
@@ -272,7 +272,7 @@ ${table(
   ]),
 )}
 
-Deploying one season costs ${group(deploymentGas + report.tableSetupGas)} gas: ${group(deploymentGas)} for the contracts above and ${group(report.tableSetupGas)} for the 12 \`initLakeZone\` transactions.
+Deploying one season costs ${group(deploymentGas + report.tableSetupGas)} gas: ${group(deploymentGas)} for the contracts above and ${group(report.tableSetupGas)} for the 16 \`initLakeZone\` transactions.
 
 ## Gas of a full progression
 

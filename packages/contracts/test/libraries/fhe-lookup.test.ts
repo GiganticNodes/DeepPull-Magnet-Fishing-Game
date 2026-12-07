@@ -4,12 +4,12 @@ import { describe, it } from 'node:test';
 
 import {
   LAKE_IDS,
-  ZONE_IDS,
+  TABLE_SLOTS,
   getLakeZoneTable,
-  lakeZoneTables,
+  lakeTables as rollTables,
   lookupPlain,
   unpackOutcomeWord,
-  type LakeZoneTable,
+  type RollTable,
 } from '@deeppull/game-data';
 import { network } from 'hardhat';
 
@@ -22,7 +22,7 @@ import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
 const FULL = process.env.DEEPPULL_FULL === '1';
 
 /** First and last roll of the entries to check for one table. */
-function boundaryRolls(table: LakeZoneTable): number[] {
+function boundaryRolls(table: RollTable): number[] {
   const rolls: number[] = [];
   table.entries.forEach((entry, index) => {
     const selected = FULL || index === 0 || index === table.entries.length - 1 || index % 6 === 0;
@@ -31,25 +31,25 @@ function boundaryRolls(table: LakeZoneTable): number[] {
   return rolls;
 }
 
-const label = (table: LakeZoneTable, roll: number): string =>
-  `lake ${table.lakeId} zone ${table.zone} roll ${roll}`;
+const label = (table: RollTable, roll: number): string =>
+  `lake ${table.lakeId} slot ${table.slot} roll ${roll}`;
 
 void describe('LakeTables', async function () {
   const { viem } = await network.create();
   const lakeTables = await viem.deployContract('LakeTables');
 
-  void it('holds as many entries per lake zone as the generated tables', async function () {
-    for (const table of lakeZoneTables()) {
+  void it('holds as many entries per lake table as the generated tables', async function () {
+    for (const table of rollTables()) {
       assert.equal(
-        await lakeTables.read.entryCount([table.lakeId, table.zone]),
+        await lakeTables.read.entryCount([table.lakeId, table.slot]),
         BigInt(table.entries.length),
       );
     }
   });
 
-  void it('publishes the thresholds of every lake zone', async function () {
-    for (const table of lakeZoneTables()) {
-      assert.deepEqual(await lakeTables.read.thresholds([table.lakeId, table.zone]), [
+  void it('publishes the thresholds of every lake table', async function () {
+    for (const table of rollTables()) {
+      assert.deepEqual(await lakeTables.read.thresholds([table.lakeId, table.slot]), [
         table.tMetal,
         table.tValuable,
         table.tTreasure,
@@ -58,11 +58,11 @@ void describe('LakeTables', async function () {
   });
 
   void it('resolves the first and last roll of every entry like the TypeScript lookup', async function () {
-    for (const table of lakeZoneTables()) {
+    for (const table of rollTables()) {
       for (const entry of table.entries) {
         for (const roll of [entry.lowerBound, entry.lowerBound + entry.slots - 1]) {
           assert.equal(
-            await lakeTables.read.lookupPlain([table.lakeId, table.zone, roll]),
+            await lakeTables.read.lookupPlain([table.lakeId, table.slot, roll]),
             entry.word,
             label(table, roll),
           );
@@ -71,10 +71,10 @@ void describe('LakeTables', async function () {
     }
   });
 
-  void it('rejects an unknown lake or zone', async function () {
+  void it('rejects an unknown lake or table slot', async function () {
     await assert.rejects(lakeTables.read.entryCount([0, 0]));
     await assert.rejects(lakeTables.read.entryCount([5, 0]));
-    await assert.rejects(lakeTables.read.lookupPlain([1, 3, 0]));
+    await assert.rejects(lakeTables.read.lookupPlain([1, 4, 0]));
   });
 });
 
@@ -85,8 +85,8 @@ void describe('FheLookup', async function () {
     libraries: { [LAKE_TABLES_LIBRARY]: lakeTables.address },
   });
   for (const lakeId of LAKE_IDS) {
-    for (const zone of ZONE_IDS) {
-      await harness.write.initLakeZone([lakeId, zone]);
+    for (const slot of TABLE_SLOTS) {
+      await harness.write.initLakeZone([lakeId, slot]);
     }
   }
 
@@ -101,12 +101,12 @@ void describe('FheLookup', async function () {
     'looks up the first and last roll of table entries like the plaintext table',
     { timeout: 3_600_000 },
     async function () {
-      for (const table of lakeZoneTables()) {
+      for (const table of rollTables()) {
         for (const roll of boundaryRolls(table)) {
-          await harness.write.lookupRoll([table.lakeId, table.zone, roll]);
+          await harness.write.lookupRoll([table.lakeId, table.slot, roll]);
           assert.equal(
             await readWord(),
-            lookupPlain(table.lakeId, table.zone, roll).word,
+            lookupPlain(table.lakeId, table.slot, roll).word,
             label(table, roll),
           );
         }
@@ -172,7 +172,7 @@ void describe('FheLookup', async function () {
 
   void it('keeps the largest lookup below 6,000,000 HCU and 500,000 HCU of depth', async function () {
     const largest = getLakeZoneTable(3, 2);
-    assert.equal(largest.entries.length, 48);
+    assert.equal(largest.entries.length, 47);
     const hash = await harness.write.lookupRoll([3, 2, 65_535]);
     const hcu = await fhevm.computeTransactionHCU(hash);
     assert.ok(hcu.globalHCU < 6_000_000, `total HCU ${hcu.globalHCU}`);

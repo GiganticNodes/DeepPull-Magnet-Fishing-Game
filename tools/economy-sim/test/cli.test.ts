@@ -56,8 +56,8 @@ describe('economy simulator CLI', () => {
     const output = runCli('--stages');
     expect(output).toContain('Village Pond');
     expect(output).toContain('Quarry Lake');
-    expect(output).toContain('9.6');
-    expect(output).toContain('402.4');
+    expect(output).toContain('63.5');
+    expect(output).toContain('1094.7');
   });
 
   it('prints the usage and exits with code 1 on an unknown flag', () => {

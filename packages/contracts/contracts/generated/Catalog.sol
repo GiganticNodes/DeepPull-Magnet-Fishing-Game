@@ -32,6 +32,12 @@ library Catalog {
     uint8 internal constant RESIDENT_HOOK_WEIGHT = 128;
     /// @notice Added to the result code of a cast that hooked the object lying in the cell.
     uint8 internal constant HOOKED_RESULT_FLAG = 8;
+    /// @notice A player's first casts read the lake's beginner table (ADR 0017).
+    uint32 internal constant BEGINNER_LUCK_CASTS = 15;
+    /// @notice Slot of a lake's beginner table next to its zone tables 0 to 2.
+    uint8 internal constant BEGINNER_TABLE = 3;
+    /// @notice Tables per lake: the zones and the beginner table.
+    uint8 internal constant TABLE_SLOT_COUNT = 4;
 
     uint8 internal constant LAST_ITEM_CODE = 48;
     uint8 internal constant FIRST_CONTAINER_CODE = 49;
@@ -185,9 +191,9 @@ library Catalog {
     /// @notice Coins a tow back to Town costs, by vehicle class.
     function towFee(uint8 vehicleClass) internal pure returns (uint64) {
         if (vehicleClass == 1) return 0;
-        if (vehicleClass == 2) return 150;
-        if (vehicleClass == 3) return 450;
-        if (vehicleClass == 4) return 1200;
+        if (vehicleClass == 2) return 450;
+        if (vehicleClass == 3) return 1350;
+        if (vehicleClass == 4) return 3600;
         revert UnknownCatalogEntry();
     }
 
@@ -222,64 +228,64 @@ library Catalog {
     /// @return price The price, 0 when the SKU is not sold.
     /// @return sold True when the SKU exists.
     function skuPrice(uint16 sku) internal pure returns (uint64 price, bool sold) {
-        if (sku == 258) return (80, true);
-        if (sku == 259) return (160, true);
-        if (sku == 262) return (550, true);
-        if (sku == 263) return (850, true);
-        if (sku == 266) return (2200, true);
-        if (sku == 267) return (2600, true);
-        if (sku == 270) return (6400, true);
-        if (sku == 271) return (9000, true);
-        if (sku == 514) return (1100, true);
-        if (sku == 515) return (2500, true);
-        if (sku == 516) return (7600, true);
-        if (sku == 770) return (1000, true);
-        if (sku == 771) return (1000, true);
-        if (sku == 1282) return (60, true);
-        if (sku == 1283) return (140, true);
-        if (sku == 1286) return (600, true);
-        if (sku == 1287) return (1200, true);
-        if (sku == 1290) return (2000, true);
-        if (sku == 1291) return (4000, true);
-        if (sku == 1294) return (5000, true);
-        if (sku == 1295) return (9000, true);
-        if (sku == 1537) return (400, true);
-        if (sku == 1538) return (1500, true);
-        if (sku == 1539) return (6000, true);
-        if (sku == 1792) return (2500, true);
-        if (sku == 2050) return (1, true);
-        if (sku == 2051) return (1, true);
-        if (sku == 2052) return (1, true);
-        if (sku == 2305) return (500, true);
-        if (sku == 2306) return (1500, true);
-        if (sku == 2307) return (5000, true);
-        if (sku == 2308) return (800, true);
-        if (sku == 2309) return (2000, true);
-        if (sku == 2310) return (600, true);
-        if (sku == 2311) return (1000, true);
-        if (sku == 2312) return (3000, true);
-        if (sku == 2313) return (8000, true);
-        if (sku == 2314) return (1000, true);
-        if (sku == 2315) return (3000, true);
-        if (sku == 2316) return (8000, true);
-        if (sku == 2317) return (1000, true);
-        if (sku == 2318) return (3000, true);
-        if (sku == 2319) return (8000, true);
-        if (sku == 2320) return (1000, true);
-        if (sku == 2321) return (3000, true);
-        if (sku == 2322) return (8000, true);
-        if (sku == 2323) return (500, true);
-        if (sku == 2324) return (500, true);
-        if (sku == 2325) return (500, true);
-        if (sku == 2326) return (500, true);
-        if (sku == 2327) return (500, true);
-        if (sku == 2328) return (500, true);
-        if (sku == 2329) return (500, true);
-        if (sku == 2330) return (500, true);
-        if (sku == 2331) return (4000, true);
-        if (sku == 2332) return (6000, true);
-        if (sku == 2333) return (10000, true);
-        if (sku == 2334) return (25000, true);
+        if (sku == 258) return (250, true);
+        if (sku == 259) return (600, true);
+        if (sku == 262) return (2000, true);
+        if (sku == 263) return (3200, true);
+        if (sku == 266) return (7000, true);
+        if (sku == 267) return (8000, true);
+        if (sku == 270) return (15000, true);
+        if (sku == 271) return (22000, true);
+        if (sku == 514) return (4500, true);
+        if (sku == 515) return (8000, true);
+        if (sku == 516) return (19000, true);
+        if (sku == 770) return (900, true);
+        if (sku == 771) return (3500, true);
+        if (sku == 1282) return (180, true);
+        if (sku == 1283) return (420, true);
+        if (sku == 1286) return (1800, true);
+        if (sku == 1287) return (3600, true);
+        if (sku == 1290) return (6000, true);
+        if (sku == 1291) return (12000, true);
+        if (sku == 1294) return (15000, true);
+        if (sku == 1295) return (27000, true);
+        if (sku == 1537) return (1200, true);
+        if (sku == 1538) return (4500, true);
+        if (sku == 1539) return (18000, true);
+        if (sku == 1792) return (7500, true);
+        if (sku == 2050) return (3, true);
+        if (sku == 2051) return (3, true);
+        if (sku == 2052) return (3, true);
+        if (sku == 2305) return (1500, true);
+        if (sku == 2306) return (4500, true);
+        if (sku == 2307) return (15000, true);
+        if (sku == 2308) return (2400, true);
+        if (sku == 2309) return (6000, true);
+        if (sku == 2310) return (1800, true);
+        if (sku == 2311) return (3000, true);
+        if (sku == 2312) return (9000, true);
+        if (sku == 2313) return (24000, true);
+        if (sku == 2314) return (3000, true);
+        if (sku == 2315) return (9000, true);
+        if (sku == 2316) return (24000, true);
+        if (sku == 2317) return (3000, true);
+        if (sku == 2318) return (9000, true);
+        if (sku == 2319) return (24000, true);
+        if (sku == 2320) return (3000, true);
+        if (sku == 2321) return (9000, true);
+        if (sku == 2322) return (24000, true);
+        if (sku == 2323) return (1500, true);
+        if (sku == 2324) return (1500, true);
+        if (sku == 2325) return (1500, true);
+        if (sku == 2326) return (1500, true);
+        if (sku == 2327) return (1500, true);
+        if (sku == 2328) return (1500, true);
+        if (sku == 2329) return (1500, true);
+        if (sku == 2330) return (1500, true);
+        if (sku == 2331) return (12000, true);
+        if (sku == 2332) return (18000, true);
+        if (sku == 2333) return (30000, true);
+        if (sku == 2334) return (75000, true);
         return (0, false);
     }
 
@@ -329,9 +335,20 @@ library Catalog {
         revert UnknownCatalogEntry();
     }
 
-    /// @notice Coins a claimed mission adds, by the highest vehicle class the player owns.
-    function missionReward(uint8 vehicleClass) internal pure returns (uint64) {
-        if (vehicleClass == 1) return 100;
+    /// @notice Reward units of a mission, 1 to 3: the reward is this many units.
+    function missionRewardUnits(uint8 missionId) internal pure returns (uint64) {
+        if (missionId == 0) return 3;
+        if (missionId == 1) return 2;
+        if (missionId == 2) return 2;
+        if (missionId == 3) return 3;
+        if (missionId == 4) return 1;
+        if (missionId == 5) return 1;
+        revert UnknownCatalogEntry();
+    }
+
+    /// @notice Coins of one mission reward unit, by the highest vehicle class the player owns.
+    function missionRewardUnit(uint8 vehicleClass) internal pure returns (uint64) {
+        if (vehicleClass == 1) return 50;
         if (vehicleClass == 2) return 300;
         if (vehicleClass == 3) return 900;
         if (vehicleClass == 4) return 2000;

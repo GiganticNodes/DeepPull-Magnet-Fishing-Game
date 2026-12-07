@@ -17,7 +17,7 @@ import {
   SHOP_ITEMS,
   containerTables,
   entryWordValue,
-  lakeZoneTables,
+  lakeTables,
   lakebedEntryByCode,
   unpackOutcomeWord,
 } from '../src/index.ts';
@@ -51,7 +51,7 @@ describe('generated JSON', () => {
     }
   });
 
-  it('emits 12 lake tables with the slots and thresholds of the in memory tables', () => {
+  it('emits 16 lake tables with the slots and thresholds of the in memory tables', () => {
     const document = JSON.parse(contentOf('lake-tables.json')) as LakeTablesDocument;
     expect(document.rollSlots).toBe(65_536);
     expect(
@@ -64,9 +64,9 @@ describe('generated JSON', () => {
         bounds: table.entries.map((entry) => [entry.code, entry.lowerBound, entry.slots]),
       })),
     ).toEqual(
-      lakeZoneTables().map((table) => ({
+      lakeTables().map((table) => ({
         lakeId: table.lakeId,
-        zone: table.zone,
+        zone: table.slot,
         tMetal: table.tMetal,
         tValuable: table.tValuable,
         tTreasure: table.tTreasure,
@@ -98,7 +98,7 @@ describe('generated JSON', () => {
     const document = JSON.parse(contentOf('container-tables.json')) as ContainerTablesDocument;
     expect(document.thresholdBits).toBe(9);
     expect(document.treasureMapCode).toBe(116);
-    expect(document.contentValues).toEqual([5, 25, 80, 300, 1_200, 5_000]);
+    expect(document.contentValues).toEqual([8, 35, 100, 350, 1_400, 5_500]);
     expect(
       document.containers.map((container) => [
         container.code,

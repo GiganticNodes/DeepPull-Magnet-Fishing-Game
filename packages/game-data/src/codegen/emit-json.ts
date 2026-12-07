@@ -14,7 +14,7 @@ import {
 } from '../catalog/index.ts';
 import { COSMETIC_SLOT_BITS, COSMETIC_SLOTS, COSMETICS } from '../cosmetics.ts';
 import { DETECTOR_LEVELS, DETECTOR_SIGNAL } from '../detector.ts';
-import { MISSION_DAY_SECONDS, MISSION_REWARD_BY_CLASS, MISSIONS } from '../missions.ts';
+import { MISSION_DAY_SECONDS, MISSION_REWARD_UNIT_BY_CLASS, MISSIONS } from '../missions.ts';
 import {
   COLLECTION_SIZE,
   MUSEUM_CONTAINER_POINTS,
@@ -23,11 +23,15 @@ import {
   museumEntryPoints,
 } from '../museum.ts';
 import {
-  LAKE_CLASS_WEIGHTS,
+  BEGINNER_CATEGORY_WEIGHTS,
+  BEGINNER_LUCK_CASTS,
+  BEGINNER_TIER_WEIGHTS,
+  LAKE_ZONE_CLASS_WEIGHTS,
   RESIDENT_HOOK_WEIGHT,
   ROLL_SLOTS,
   WEIGHT_DENOMINATOR,
   ZONE_CATEGORY_WEIGHTS,
+  ZONE_LIGHT_FAVOUR,
   ZONE_TIER_WEIGHTS,
 } from '../odds.ts';
 import {
@@ -46,7 +50,7 @@ import {
   SKU_FAMILY,
 } from '../shop.ts';
 import { CONTAINER_THRESHOLD_BITS, containerTables } from '../tables/container-tables.ts';
-import { lakeZoneTables } from '../tables/lake-tables.ts';
+import { lakeTables, type TableSlot } from '../tables/lake-tables.ts';
 import { OUTCOME_WORD_LAYOUT } from '../tables/outcome-word.ts';
 import { TIERS } from '../tiers.ts';
 import {
@@ -60,7 +64,7 @@ import {
   STRAIN_ALMOST_FACTOR,
   STRAIN_HEAVY_FACTOR,
 } from '../tools.ts';
-import type { LakeId, ZoneId } from '../types.ts';
+import type { LakeId } from '../types.ts';
 import { CARGO_CAPACITY_GRAMS, CARGO_LEVEL_PRICES, VEHICLES } from '../vehicles.ts';
 import {
   CELL_COUNT,
@@ -90,7 +94,8 @@ export interface LakeTableEntryJson {
 
 export interface LakeTableJson {
   readonly lakeId: LakeId;
-  readonly zone: ZoneId;
+  /** The zone (0 Shore, 1 Mid, 2 Deep), or 3 for the lake's beginner table. */
+  readonly zone: TableSlot;
   readonly tMetal: number;
   readonly tValuable: number;
   readonly tTreasure: number;
@@ -126,9 +131,9 @@ function buildLakeTablesDocument(): LakeTablesDocument {
   return {
     rollSlots: ROLL_SLOTS,
     wordLayout: OUTCOME_WORD_LAYOUT,
-    tables: lakeZoneTables().map((table) => ({
+    tables: lakeTables().map((table) => ({
       lakeId: table.lakeId,
-      zone: table.zone,
+      zone: table.slot,
       tMetal: table.tMetal,
       tValuable: table.tValuable,
       tTreasure: table.tTreasure,
@@ -202,7 +207,11 @@ function buildCatalogDocument() {
       residentHookWeight: RESIDENT_HOOK_WEIGHT,
       zoneCategoryWeights: ZONE_CATEGORY_WEIGHTS,
       zoneTierWeights: ZONE_TIER_WEIGHTS,
-      lakeClassWeights: LAKE_CLASS_WEIGHTS,
+      lakeZoneClassWeights: LAKE_ZONE_CLASS_WEIGHTS,
+      zoneLightFavour: ZONE_LIGHT_FAVOUR,
+      beginnerLuckCasts: BEGINNER_LUCK_CASTS,
+      beginnerCategoryWeights: BEGINNER_CATEGORY_WEIGHTS,
+      beginnerTierWeights: BEGINNER_TIER_WEIGHTS,
     },
     shop: {
       skuFamilies: SKU_FAMILY,
@@ -217,7 +226,7 @@ function buildCatalogDocument() {
     },
     missions: {
       daySeconds: MISSION_DAY_SECONDS,
-      rewardByClass: MISSION_REWARD_BY_CLASS,
+      rewardUnitByClass: MISSION_REWARD_UNIT_BY_CLASS,
       missions: MISSIONS,
     },
     museum: {

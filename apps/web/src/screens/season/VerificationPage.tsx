@@ -91,7 +91,7 @@ function RecordVerification({
 
   if (record.isError) return <Notice tone="error">This cast could not be read.</Notice>;
   if (record.data === undefined) return <Spinner label="Reading the cast" />;
-  const { lakeId, cellIndex, capacityGrams, opened, timestamp } = record.data;
+  const { lakeId, cellIndex, capacityGrams, opened, timestamp, beginnerLuck } = record.data;
   if (!isLakeId(lakeId)) return <Notice tone="error">This cast names no lake.</Notice>;
 
   const lake = lakeById(lakeId).name;
@@ -124,7 +124,10 @@ function RecordVerification({
   }
 
   const clear = values.data;
-  const verdict = checkRecord({ lakeId, cell: cellIndex, capacityGrams, opened }, clear);
+  const verdict = checkRecord(
+    { lakeId, cell: cellIndex, capacityGrams, opened, beginnerLuck },
+    clear,
+  );
   const { state } = onChain;
   const failure =
     onChain.checked?.key === recordKey(player, recordId) && state.phase === 'failed'

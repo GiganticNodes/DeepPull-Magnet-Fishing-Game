@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aimLine,
+  beginnerLuckLine,
   blockerLine,
   hintLine,
   hintParts,
@@ -15,6 +16,13 @@ import {
 const KEYS = { throwKey: 'Space', magnetKey: 'Q', leaveKey: 'T' };
 
 describe('the words of fishing in the world', () => {
+  it('counts down the beginner luck of the first 15 casts, then says nothing', () => {
+    expect(beginnerLuckLine(0)).toBe('Beginner luck: 15 casts left');
+    expect(beginnerLuckLine(14)).toBe('Beginner luck: 1 cast left');
+    expect(beginnerLuckLine(15)).toBe('');
+    expect(beginnerLuckLine(400)).toBe('');
+  });
+
   it('says why the throw at the marker cannot go, in one short line', () => {
     expect(blockerLine({ kind: 'noTool' }, 0)).toBe('None of your magnets works here');
     expect(blockerLine({ kind: 'offGrid' }, 0)).toBe('Aim at the open water');

@@ -55,15 +55,15 @@ void describe('selling and purchases', async function () {
   }
 
   void it('sells a cargo: coins and earnings rise, the cargo is cleared, the epoch moves on', async function () {
-    await game.write.setCargo([player, 1, 5_000, 250n]);
+    await game.write.setCargo([player, 1, 5_000, 850n]);
     await sell(1);
-    assert.equal(await coins(), 300n);
+    assert.equal(await coins(), 900n);
     assert.equal(
       await fhevm.helpers.decryptUint64({
         euint64: await game.read.lifetimeEarningsOf([player]),
         ...asPlayer,
       }),
-      250n,
+      850n,
     );
     assert.deepEqual(await game.read.cargoOf([player, 1]), [zeroHash, zeroHash]);
     const after = await profile();
@@ -73,7 +73,7 @@ void describe('selling and purchases', async function () {
 
   void it('sells an empty cargo for nothing', async function () {
     await sell(1);
-    assert.equal(await coins(), 300n);
+    assert.equal(await coins(), 900n);
     assert.equal((await profile()).cargoEpoch[0], 2);
   });
 
@@ -107,7 +107,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.magnetLevel[0], 2);
     assert.equal(after.purchases, 1);
-    assert.equal(await coins(), 220n);
+    assert.equal(await coins(), 650n);
   });
 
   void it('changes nothing when the coins do not cover the price', async function () {
@@ -115,7 +115,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.cableLevel, 1);
     assert.equal(after.purchases, 1);
-    assert.equal(await coins(), 220n);
+    assert.equal(await coins(), 650n);
   });
 
   void it('reveals the success flag to everyone and grants it to nobody', async function () {
@@ -132,7 +132,7 @@ void describe('selling and purchases', async function () {
         userAddress: aliceKey.account.address,
       }),
     );
-    assert.equal(await coins(), 220n);
+    assert.equal(await coins(), 650n);
     await game.write.finalizePurchase([
       player,
       id,
@@ -163,7 +163,7 @@ void describe('selling and purchases', async function () {
     await finalize();
     await viem.assertions.revertWithCustomError(finalize(), game, 'NoSuchPurchase');
     assert.equal((await profile()).magnetLevel[0], 3);
-    assert.equal(await coins(), 60n);
+    assert.equal(await coins(), 50n);
   });
 
   void it('allows one pending purchase per player', async function () {
@@ -212,7 +212,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.magnetLevel[1], 1);
     assert.equal(after.fuel[1], 200);
-    assert.equal(await coins(), 98_900n);
+    assert.equal(await coins(), 95_500n);
     await viem.assertions.revertWithCustomError(
       game.write.requestPurchase([vehicleSku(2), 1], { account: aliceKey.account }),
       game,
@@ -227,7 +227,7 @@ void describe('selling and purchases', async function () {
     const after = await profile();
     assert.equal(after.fuel[1], 200);
     assert.equal(after.purchases, purchasesBefore);
-    assert.equal(await coins(), 98_750n);
+    assert.equal(await coins(), 95_050n);
     for (const quantity of [0, 1]) {
       await viem.assertions.revertWithCustomError(
         game.write.requestPurchase([fuelSku(2), quantity], { account: aliceKey.account }),
@@ -240,7 +240,7 @@ void describe('selling and purchases', async function () {
   void it('sells the cargo of any owned vehicle, each with its own epoch', async function () {
     await game.write.setCargo([player, 2, 20_000, 1_000n]);
     await sell(2);
-    assert.equal(await coins(), 99_750n);
+    assert.equal(await coins(), 96_050n);
     const after = await profile();
     assert.equal(after.cargoEpoch[1], 1);
     assert.equal(after.cargoEpoch[0], 3);
@@ -254,8 +254,8 @@ void describe('selling and purchases', async function () {
     assert.equal(after.cableLevel, 2);
     assert.equal(after.cargoLevel[0], 2);
     assert.equal(after.bombKit, true);
-    // 99,750 less cable level 2 (1,000), starter cargo level 2 (60), and the kit (2,500).
-    assert.equal(await coins(), 96_190n);
+    // 96,050 less cable level 2 (900), starter cargo level 2 (180), and the kit (7,500).
+    assert.equal(await coins(), 87_470n);
     for (const sku of [cableSku(2), cargoSku(1, 2), BOMB_KIT_SKU]) {
       await viem.assertions.revertWithCustomError(
         game.write.requestPurchase([sku, 1], { account: aliceKey.account }),

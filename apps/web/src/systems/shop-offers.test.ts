@@ -104,7 +104,7 @@ describe('offerState', () => {
 describe('offers', () => {
   it('prices an upgrade as one unit', () => {
     const offer = offerFor(NEWCOMER, shopItemBySku(magnetSku(1, 2)));
-    expect(offer).toMatchObject({ quantity: 1, price: 80, state: 'available' });
+    expect(offer).toMatchObject({ quantity: 1, price: 250, state: 'available' });
   });
 
   it('prices fuel as the units that fill the tank', () => {
@@ -112,7 +112,7 @@ describe('offers', () => {
     expect(missingFuel(pickupOwner, 2)).toBe(50);
     expect(offerFor(pickupOwner, shopItemBySku(fuelSku(2)))).toMatchObject({
       quantity: 50,
-      price: 50,
+      price: 150,
       state: 'available',
     });
     expect(tankShare(pickupOwner, 2)).toBe(0.75);
@@ -126,7 +126,7 @@ describe('offers', () => {
       'Heavy truck',
       'Crane truck',
     ]);
-    expect(vehicles.map((offer) => offer.price)).toEqual([1_100, 2_500, 7_600]);
+    expect(vehicles.map((offer) => offer.price)).toEqual([4_500, 8_000, 19_000]);
     const ladders = offersOf(NEWCOMER, [SKU_FAMILY.vehicle, SKU_FAMILY.cable]);
     expect(ladders).toHaveLength(5);
   });
@@ -138,14 +138,14 @@ describe('shortOfCheapest', () => {
   );
 
   it('says how far the 50 starting coins are from the cheapest item of the stall', () => {
-    // The Bucket Hat is the cheapest at 500 coins (PRD 8.18).
-    expect(Math.min(...stall.map((offer) => offer.price))).toBe(500);
-    expect(shortOfCheapest(stall, 50n)).toBe(450n);
-    expect(shortOfCheapest(stall, 499n)).toBe(1n);
+    // The Bucket Hat is the cheapest at 1,500 coins (PRD 8.18).
+    expect(Math.min(...stall.map((offer) => offer.price))).toBe(1_500);
+    expect(shortOfCheapest(stall, 50n)).toBe(1_450n);
+    expect(shortOfCheapest(stall, 1_499n)).toBe(1n);
   });
 
   it('stays quiet once one item is affordable, or while the balance is unknown', () => {
-    expect(shortOfCheapest(stall, 500n)).toBeUndefined();
+    expect(shortOfCheapest(stall, 1_500n)).toBeUndefined();
     expect(shortOfCheapest(stall, 10_000n)).toBeUndefined();
     expect(shortOfCheapest(stall, undefined)).toBeUndefined();
     expect(shortOfCheapest([], 0n)).toBeUndefined();
@@ -156,8 +156,8 @@ describe('shortOfCheapest', () => {
     const offers = COSMETICS.filter((cosmetic) => cosmetic.seller === 'streetVendor').map(
       (cosmetic) => offerFor(hatOwner, shopItemBySku(cosmeticSku(cosmetic.id))),
     );
-    // The Bucket Hat (id 1) is owned: the Rubber Boots at 600 are the cheapest left.
-    expect(shortOfCheapest(offers, 50n)).toBe(550n);
+    // The Bucket Hat (id 1) is owned: the Rubber Boots at 1,800 are the cheapest left.
+    expect(shortOfCheapest(offers, 50n)).toBe(1_750n);
     const paints = offersOf(NEWCOMER, [SKU_FAMILY.cosmetic]).filter(
       (offer) => offer.state === 'locked',
     );

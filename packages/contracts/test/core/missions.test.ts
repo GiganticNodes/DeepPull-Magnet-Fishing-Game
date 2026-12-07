@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CABLE_LEVEL_PRICES, cableSku, missionsForDay } from '@deeppull/game-data';
+import {
+  BEGINNER_LUCK_CASTS,
+  CABLE_LEVEL_PRICES,
+  cableSku,
+  missionReward,
+  missionsForDay,
+} from '@deeppull/game-data';
 import { network } from 'hardhat';
 
-import { DAY, deployGame, latestTime, namedWallets, purchase } from '../helpers/game.ts';
+import {
+  DAY,
+  deployGame,
+  latestTime,
+  namedWallets,
+  purchase,
+  skipBeginnerLuck,
+} from '../helpers/game.ts';
 import { castUntil } from '../helpers/lakebed.ts';
 
 void describe('daily missions', async function () {
@@ -24,6 +37,11 @@ void describe('daily missions', async function () {
     account: alice.account,
   });
   await game.write.setCoins([player, 10_000n]);
+  // The casts below hook a planted empty cell: beginner luck would bypass it.
+  await skipBeginnerLuck(game, player);
+  /** Coins a mission pays the starter car (class 1) or the heavy truck (class 3). */
+  const reward = (missionId: number, vehicleClass: 1 | 3 = 1): bigint =>
+    BigInt(missionReward(missionId, vehicleClass));
   /** The coins left after the cable level 2 bought by the purchase mission. */
   const AFTER_CABLE = 10_000n - BigInt(CABLE_LEVEL_PRICES[1]);
 
@@ -48,6 +66,8 @@ void describe('daily missions', async function () {
       await castUntil({ connection, game, player, sender: aliceKey, cell, toolClass: 1 }, true);
     }
   };
+  /** The coins once the five missions below are claimed. */
+  const ALL_CLAIMED = AFTER_CABLE + reward(4) + reward(0) + reward(2) + reward(3) + reward(1, 3);
   const range = (from: number, count: number): number[] =>
     Array.from({ length: count }, (_, offset) => from + offset);
 
@@ -69,9 +89,9 @@ void describe('daily missions', async function () {
       alice.account.address,
       day,
       2,
-      100n,
+      reward(4),
     ]);
-    assert.equal(await coins(), AFTER_CABLE + 100n);
+    assert.equal(await coins(), AFTER_CABLE + reward(4));
     assert.equal(await game.read.missionClaimedOf([player, day]), 0b100);
     await viem.assertions.revertWithCustomError(claim(day, 2), game, 'MissionAlreadyClaimed');
   });
@@ -81,7 +101,7 @@ void describe('daily missions', async function () {
     await castEmpty(1, range(0, 19));
     const snapshot = await game.read.daySnapshotOf([player]);
     assert.equal(snapshot.day, day);
-    assert.equal(snapshot.casts, 0);
+    assert.equal(snapshot.casts, BEGINNER_LUCK_CASTS);
     await viem.assertions.revertWithCustomErrorWithArgs(
       claim(day, 0),
       game,
@@ -90,7 +110,7 @@ void describe('daily missions', async function () {
     );
     await castEmpty(1, [19]);
     await claim(day, 0);
-    assert.equal(await coins(), AFTER_CABLE + 200n);
+    assert.equal(await coins(), AFTER_CABLE + reward(4) + reward(0));
   });
 
   void it('counts casts in two different lakes', async function () {
@@ -103,7 +123,7 @@ void describe('daily missions', async function () {
     await travel(2);
     await castEmpty(2, [0]);
     await claim(day, 1);
-    assert.equal(await coins(), AFTER_CABLE + 300n);
+    assert.equal(await coins(), AFTER_CABLE + reward(4) + reward(0) + reward(2));
     assert.equal(await game.read.missionClaimedOf([player, day]), 0b111);
   });
 
@@ -136,7 +156,7 @@ void describe('daily missions', async function () {
     await travel(1);
     await travel(0);
     await claim(day + 1, 1);
-    assert.equal(await coins(), AFTER_CABLE + 400n);
+    assert.equal(await coins(), AFTER_CABLE + reward(4) + reward(0) + reward(2) + reward(3));
   });
 
   void it('counts casts beyond the Shore zone and pays by the highest vehicle owned', async function () {
@@ -151,15 +171,16 @@ void describe('daily missions', async function () {
       [9, 10],
     );
     await castEmpty(1, midCells.slice(9));
-    // The player now owns the heavy truck: a mission pays 900 instead of 100.
+    // The player now owns the heavy truck: a reward unit pays 900 instead of 50.
     await game.write.setMagnetLevel([player, 3, 1]);
+    assert.equal(reward(1, 3), 1_800n);
     await viem.assertions.emitWithArgs(claim(day + 1, 0), game, 'MissionClaimed', [
       alice.account.address,
       day + 1,
       0,
-      900n,
+      reward(1, 3),
     ]);
-    assert.equal(await coins(), AFTER_CABLE + 1_300n);
+    assert.equal(await coins(), ALL_CLAIMED);
   });
 
   void it('keeps the museum mission open until a find is registered', async function () {
@@ -181,6 +202,6 @@ void describe('daily missions', async function () {
       'MissionNotComplete',
       [0, 20],
     );
-    assert.equal(await coins(), AFTER_CABLE + 1_300n);
+    assert.equal(await coins(), ALL_CLAIMED);
   });
 });

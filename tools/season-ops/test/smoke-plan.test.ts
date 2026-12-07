@@ -92,9 +92,10 @@ describe('isContainerCode', () => {
 
 describe('purchaseCandidates', () => {
   it('puts what the balance covers first, in progression order', () => {
-    const candidates = purchaseCandidates(70n);
+    const candidates = purchaseCandidates(200n);
     expect(candidates[0]).toBe(cargoSku(1, 2));
-    expect(shopItemBySku(cargoSku(1, 2)).price).toBeLessThanOrEqual(70);
+    expect(shopItemBySku(cargoSku(1, 2)).price).toBeLessThanOrEqual(200);
+    expect(shopItemBySku(magnetSku(1, 2)).price).toBeGreaterThan(200);
     expect(candidates).toContain(magnetSku(1, 2));
     expect(new Set(candidates).size).toBe(candidates.length);
   });

@@ -3,6 +3,7 @@ import {
   CAST_RESULT,
   HOOKED_RESULT_FLAG,
   CODE_RANGES,
+  FUEL_PRICE_PER_UNIT,
   MIN_CAST_INTERVAL_SECONDS,
   cellZone,
   forClass,
@@ -17,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Knowledge } from '../src/knowledge.ts';
 import { BOT_ASSUMPTIONS, bestTool, chooseTrip, decide, pickCell } from '../src/policy.ts';
-import { TARGET_PLANS } from '../src/targets.ts';
+import { TARGET_PLANS, priceOf } from '../src/targets.ts';
 import { NOW, player, secret, situation } from './fixtures.ts';
 
 /**
@@ -133,13 +134,17 @@ describe('decide: in Town', () => {
   });
 
   it('buys the next purchase of the plan once the coins cover it', () => {
-    expect(decide(situation({ plan: TARGET_PLANS.rope, secret: secret({ coins: 80n }) }))).toEqual({
+    const ropePrice = BigInt(priceOf(magnetSku(1, 2)));
+    expect(
+      decide(situation({ plan: TARGET_PLANS.rope, secret: secret({ coins: ropePrice }) })),
+    ).toEqual({
       kind: 'buy',
       sku: magnetSku(1, 2),
       quantity: 1,
     });
     const pickup = player(PICKUP_STAGE);
-    expect(decide(situation({ player: pickup, secret: secret({ coins: 550n }) }))).toEqual({
+    const winchPrice = BigInt(priceOf(magnetSku(2, 2)));
+    expect(decide(situation({ player: pickup, secret: secret({ coins: winchPrice }) }))).toEqual({
       kind: 'buy',
       sku: magnetSku(2, 2),
       quantity: 1,
@@ -172,15 +177,18 @@ describe('decide: in Town', () => {
 
   it('fills the tank before a trip the fuel does not cover', () => {
     const pickup = player(PICKUP_STAGE);
-    expect(decide(situation({ player: pickup, secret: secret({ coins: 500n }) }))).toEqual({
+    // A full tank of the pickup costs 600 coins; the next purchase is dearer.
+    const coins = BigInt(200 * FUEL_PRICE_PER_UNIT);
+    expect(decide(situation({ player: pickup, secret: secret({ coins }) }))).toEqual({
       kind: 'buy',
       sku: fuelSku(2),
       quantity: 200,
     });
     const fueled = player({ ...PICKUP_STAGE, fuel: [0, 200, 0, 0] });
-    expect(decide(situation({ player: fueled, secret: secret({ coins: 500n }) }))).toEqual({
+    // The winch magnet at level 1 lifts little at Forest Lake: the pickup fishes Village Pond.
+    expect(decide(situation({ player: fueled, secret: secret({ coins }) }))).toEqual({
       kind: 'travel',
-      destination: 2,
+      destination: 1,
       vehicleClass: 2,
     });
   });
@@ -188,19 +196,23 @@ describe('decide: in Town', () => {
 
 describe('chooseTrip', () => {
   it('drives each vehicle to the lake where it earns most', () => {
+    // Heavy things lie deeper (ADR 0017): a new magnet at level 1 earns most near Town, and once
+    // it reaches level 3 every vehicle earns most at its own lake.
     expect(chooseTrip(player({ ...PICKUP_STAGE, fuel: [0, 200, 0, 0] }), 0n)).toEqual({
-      lakeId: 2,
+      lakeId: 1,
       vehicleClass: 2,
       fuelToBuy: 0,
     });
+    const pickup = player({ magnetLevel: [3, 3, 0, 0], cableLevel: 2, fuel: [0, 200, 0, 0] });
+    expect(chooseTrip(pickup, 0n)).toEqual({ lakeId: 2, vehicleClass: 2, fuelToBuy: 0 });
     const heavy = player({
-      magnetLevel: [3, 3, 1, 0],
+      magnetLevel: [3, 3, 3, 0],
       cableLevel: 3,
       fuel: [0, 200, 600, 0],
     });
     expect(chooseTrip(heavy, 0n)).toMatchObject({ lakeId: 3, vehicleClass: 3 });
     const crane = player({
-      magnetLevel: [3, 3, 3, 1],
+      magnetLevel: [3, 3, 3, 3],
       cableLevel: 3,
       fuel: [0, 200, 600, 1_600],
     });
@@ -208,10 +220,10 @@ describe('chooseTrip', () => {
   });
 
   it('tops up only the round trip when a full tank is too dear', () => {
-    const roundTrip = 2 * fuelUnits(0, 2, 2);
+    const roundTrip = 2 * fuelUnits(0, 1, 2);
     const low = player({ ...PICKUP_STAGE, fuel: [0, 10, 0, 0] });
-    expect(chooseTrip(low, BigInt(roundTrip))).toEqual({
-      lakeId: 2,
+    expect(chooseTrip(low, BigInt(roundTrip * FUEL_PRICE_PER_UNIT))).toEqual({
+      lakeId: 1,
       vehicleClass: 2,
       fuelToBuy: roundTrip - 10,
     });
@@ -277,11 +289,12 @@ describe('decide: at a lake', () => {
   });
 
   it('drives back once the hold pays for the next purchase', () => {
-    const rich = secret({ coins: 40n, cargoValue: [40n, 0n, 0n, 0n] });
+    const price = BigInt(priceOf(magnetSku(1, 2)));
+    const rich = secret({ coins: 40n, cargoValue: [price - 40n, 0n, 0n, 0n] });
     expect(decide(situation({ player: atLake(1), secret: rich, plan: TARGET_PLANS.rope }))).toEqual(
       { kind: 'travel', destination: 0, vehicleClass: 1 },
     );
-    const poor = secret({ coins: 40n, cargoValue: [39n, 0n, 0n, 0n] });
+    const poor = secret({ coins: 40n, cargoValue: [price - 41n, 0n, 0n, 0n] });
     expect(
       decide(situation({ player: atLake(1), secret: poor, plan: TARGET_PLANS.rope })),
     ).toMatchObject({ kind: 'cast' });
@@ -365,7 +378,10 @@ describe('decide: at a lake', () => {
       vehicleClass: 2,
       fuel: [0, 184, 0, 0],
     });
-    const hold = secret({ coins: 500n, cargoValue: [0n, 50n, 0n, 0n] });
+    const hold = secret({
+      coins: BigInt(priceOf(magnetSku(2, 2))) - 50n,
+      cargoValue: [0n, 50n, 0n, 0n],
+    });
     expect(decide(situation({ player: pickup, secret: hold }))).toMatchObject({
       kind: 'travel',
       destination: 0,

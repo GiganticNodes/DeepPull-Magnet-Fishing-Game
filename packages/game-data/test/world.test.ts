@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CELL_COUNT,
   GRID_SIZE,
-  LAKE_CLASS_WEIGHTS,
+  BEGINNER_CATEGORY_WEIGHTS,
+  BEGINNER_LUCK_CASTS,
+  BEGINNER_TIER_WEIGHTS,
+  LAKE_ZONE_CLASS_WEIGHTS,
+  ZONE_LIGHT_FAVOUR,
   LAKE_IDS,
   LAKES,
   LOCATIONS,
@@ -241,27 +245,69 @@ describe('authored odds', () => {
 
   it('matches the zone category weights of PRD 8.5', () => {
     expect(ZONE_CATEGORY_WEIGHTS).toEqual([
-      { empty: 52, item: 170, container: 22, hazard: 12 },
-      { empty: 46, item: 162, container: 34, hazard: 14 },
-      { empty: 40, item: 152, container: 48, hazard: 16 },
+      { empty: 32, item: 184, container: 28, hazard: 12 },
+      { empty: 30, item: 174, container: 38, hazard: 14 },
+      { empty: 26, item: 162, container: 52, hazard: 16 },
     ]);
   });
 
   it('matches the zone tier weights of PRD 8.5', () => {
     expect(ZONE_TIER_WEIGHTS).toEqual([
-      [100, 90, 44, 16, 5, 1],
-      [76, 90, 56, 24, 8, 2],
-      [56, 84, 66, 34, 12, 4],
+      [50, 75, 60, 45, 22, 4],
+      [36, 66, 62, 56, 28, 8],
+      [24, 56, 62, 64, 36, 14],
     ]);
   });
 
-  it('matches the lake class weights of PRD 8.5', () => {
-    expect(LAKE_CLASS_WEIGHTS).toEqual([
-      [200, 44, 12, 0],
-      [144, 112, 0, 0],
-      [48, 96, 72, 40],
-      [16, 48, 104, 88],
+  it('meets a Rare or better item about one cast in five and a Legendary one in ninety at Shore', () => {
+    const [shore] = ZONE_CATEGORY_WEIGHTS;
+    const [tiers] = ZONE_TIER_WEIGHTS;
+    const perCast = (tierWeight: number): number => (shore.item / 256) * (tierWeight / 256);
+    expect(perCast(tiers[3] + tiers[4] + tiers[5])).toBeCloseTo(0.199, 3);
+    expect(perCast(tiers[5])).toBeCloseTo(0.0112, 4);
+  });
+
+  it('matches the class weights by lake and zone of PRD 8.5', () => {
+    expect(LAKE_ZONE_CLASS_WEIGHTS).toEqual([
+      [
+        [224, 28, 4, 0],
+        [192, 48, 16, 0],
+        [152, 72, 32, 0],
+      ],
+      [
+        [208, 48, 0, 0],
+        [144, 112, 0, 0],
+        [96, 160, 0, 0],
+      ],
+      [
+        [160, 56, 28, 12],
+        [40, 104, 72, 40],
+        [16, 80, 96, 64],
+      ],
+      [
+        [144, 48, 40, 24],
+        [16, 48, 104, 88],
+        [8, 32, 104, 112],
+      ],
     ]);
+  });
+
+  it('leans every Shore on class 1 more than its Mid and Deep zones', () => {
+    for (const zones of LAKE_ZONE_CLASS_WEIGHTS) {
+      expect(zones[0][0]).toBeGreaterThan(zones[1][0]);
+      expect(zones[1][0]).toBeGreaterThanOrEqual(zones[2][0]);
+    }
+    expect(ZONE_LIGHT_FAVOUR).toEqual([4, 1, 1]);
+  });
+
+  it('gives the first 15 casts beginner luck: never Empty, never a hazard, Uncommon and up boosted', () => {
+    expect(BEGINNER_LUCK_CASTS).toBe(15);
+    expect(BEGINNER_CATEGORY_WEIGHTS).toEqual({ empty: 0, item: 224, container: 32, hazard: 0 });
+    expect(BEGINNER_TIER_WEIGHTS).toEqual([32, 64, 74, 58, 23, 5]);
+    const [shoreTiers] = ZONE_TIER_WEIGHTS;
+    for (const tier of [2, 3, 4, 5] as const) {
+      expect(BEGINNER_TIER_WEIGHTS[tier]).toBeGreaterThan(shoreTiers[tier]);
+    }
   });
 });
 

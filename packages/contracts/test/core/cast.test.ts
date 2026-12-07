@@ -4,9 +4,9 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
-import { HOOKED_RESULT_FLAG } from '@deeppull/game-data';
+import { BEGINNER_LUCK_CASTS, HOOKED_RESULT_FLAG } from '@deeppull/game-data';
 
-import { DAY, deployGame, latestTime, namedWallets } from '../helpers/game.ts';
+import { DAY, deployGame, latestTime, namedWallets, skipBeginnerLuck } from '../helpers/game.ts';
 import { anchorOf, castUntil, entryOf, POND_SHORE_CODE as CODE } from '../helpers/lakebed.ts';
 
 void describe('cast', async function () {
@@ -20,6 +20,8 @@ void describe('cast', async function () {
   const expiry = (await latestTime(connection)) + 7n * DAY;
   await game.write.register([aliceKey.account.address, expiry], { account: alice.account });
   await game.write.register([bobKey.account.address, expiry], { account: bob.account });
+  // The casts below hook or miss a planted cell: beginner luck would bypass the cell.
+  await skipBeginnerLuck(game, player, bob.account.address);
   await game.write.travel([1, 1], { account: alice.account });
   await networkHelpers.time.increase(60);
 
@@ -77,7 +79,7 @@ void describe('cast', async function () {
     const { record } = await castAt(3, CODE.bottleCaps);
     assert.equal(await resultOf(record.result), 1 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), entryOf(1, 0, CODE.bottleCaps).word);
-    assert.deepEqual(await cargo(), { grams: 50, value: 2n });
+    assert.deepEqual(await cargo(), { grams: 50, value: 5n });
     assert.equal(await coins(), 50n);
   });
 
@@ -85,8 +87,8 @@ void describe('cast', async function () {
     const { record } = await castAt(4, CODE.oldGrenade);
     assert.equal(await resultOf(record.result), 2 + HOOKED_RESULT_FLAG);
     assert.equal(await outcomeOf(record.outcome), entryOf(1, 0, CODE.oldGrenade).word);
-    assert.equal(await coins(), 35n);
-    assert.deepEqual(await cargo(), { grams: 50, value: 2n });
+    assert.equal(await coins(), 0n);
+    assert.deepEqual(await cargo(), { grams: 50, value: 5n });
   });
 
   void it('reports Stuck with the strain levels Almost, Heavy, and Immovable', async function () {
@@ -101,7 +103,7 @@ void describe('cast', async function () {
       // A stuck item stays where it is.
       assert.equal(await cellRoll(cell), entryOf(1, 0, code).lowerBound);
     }
-    assert.deepEqual(await cargo(), { grams: 50, value: 2n });
+    assert.deepEqual(await cargo(), { grams: 50, value: 5n });
   });
 
   void it('reports Cargo Full and leaves the item in the cell', async function () {
@@ -111,21 +113,21 @@ void describe('cast', async function () {
     assert.equal(await outcomeOf(record.outcome), 0n);
     assert.deepEqual(await cargo(), { grams: 14_990, value: 100n });
     assert.equal(await cellRoll(8), entryOf(1, 0, CODE.bottleCaps).lowerBound);
-    await game.write.setCargo([player, 1, 50, 2n]);
+    await game.write.setCargo([player, 1, 50, 5n]);
   });
 
   void it('pays the hazard as a bounty into the cargo value with the Bomb Disposal Kit', async function () {
     await game.write.setBombKit([player, true]);
     const { record } = await castAt(9, CODE.oldGrenade);
     assert.equal(await resultOf(record.result), 2 + HOOKED_RESULT_FLAG);
-    assert.equal(await coins(), 35n);
-    assert.deepEqual(await cargo(), { grams: 50, value: 17n });
+    assert.equal(await coins(), 0n);
+    assert.deepEqual(await cargo(), { grams: 50, value: 55n });
     await game.write.setBombKit([player, false]);
   });
 
   void it('counts the cast in the public counters', async function () {
     const profile = await game.read.getPlayer([player]);
-    assert.equal(profile.casts, 9);
+    assert.equal(profile.casts, BEGINNER_LUCK_CASTS + 9);
     assert.equal(profile.castsPerLake[0], 9);
     assert.equal(profile.castsPerZone[0], 9);
   });
@@ -217,8 +219,8 @@ void describe('cast', async function () {
     assert.deepEqual([...hooks].sort(), [false, true]);
     // Only the hooked casts touch the sewing machine, and none of them can lift it.
     assert.equal(await cellRoll(21), roll);
-    await game.write.setCargo([player, 1, 50, 2n]);
-    await game.write.setCoins([player, 35n]);
+    await game.write.setCargo([player, 1, 50, 5n]);
+    await game.write.setCoins([player, 0n]);
   });
 
   void it('rejects a cell the cable does not reach, an unknown cell, and a tool that is not usable', async function () {
@@ -311,7 +313,7 @@ void describe('cast', async function () {
     await measure('Immovable', 17, CODE.sewingMachine);
     await game.write.setCargo([player, 1, 14_990, 100n]);
     await measure('Cargo Full', 18, CODE.bottleCaps);
-    await game.write.setCargo([player, 1, 50, 2n]);
+    await game.write.setCargo([player, 1, 50, 5n]);
     // A cast whose magnet meets a drifter instead of the planted object.
     {
       await game.write.setCellRoll([player, 1, 22, entryOf(1, 0, CODE.bottleCaps).lowerBound]);

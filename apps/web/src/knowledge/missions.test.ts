@@ -1,4 +1,4 @@
-import { MISSION_DAY_SECONDS, MISSION_REWARD_BY_CLASS, missionsForDay } from '@deeppull/game-data';
+import { MISSION_DAY_SECONDS, missionReward, missionsForDay } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -147,11 +147,16 @@ describe('dailyMissions', () => {
   });
 
   it('pays the reward of the highest vehicle the player owns', () => {
+    const missions = dailyMissions(DAY, COUNTERS, SNAPSHOT, 0, STARTER_ONLY);
     const reward = (magnetLevel: readonly number[]) =>
       dailyMissions(DAY, COUNTERS, SNAPSHOT, 0, magnetLevel).map((entry) => entry.reward);
-    expect(reward(STARTER_ONLY)).toEqual(Array(3).fill(MISSION_REWARD_BY_CLASS[0]));
-    expect(reward([3, 2, 0, 0])).toEqual(Array(3).fill(MISSION_REWARD_BY_CLASS[1]));
-    expect(reward([3, 3, 1, 0])).toEqual(Array(3).fill(MISSION_REWARD_BY_CLASS[2]));
-    expect(reward([3, 3, 3, 1])).toEqual(Array(3).fill(MISSION_REWARD_BY_CLASS[3]));
+    const expected = (vehicleClass: 1 | 2 | 3 | 4) =>
+      missions.map((entry) => missionReward(entry.mission.id, vehicleClass));
+    expect(reward(STARTER_ONLY)).toEqual(expected(1));
+    expect(reward([3, 2, 0, 0])).toEqual(expected(2));
+    expect(reward([3, 3, 1, 0])).toEqual(expected(3));
+    expect(reward([3, 3, 3, 1])).toEqual(expected(4));
+    // The starter car earns 50 to 150 coins a mission, by how much work the mission is.
+    expect(reward(STARTER_ONLY).every((coins) => coins >= 50 && coins <= 150)).toBe(true);
   });
 });

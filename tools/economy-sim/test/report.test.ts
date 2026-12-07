@@ -80,12 +80,12 @@ describe('summarize', () => {
     expect(summary.steps[0]).toMatchObject({
       step: 1,
       label: 'Rope magnet level 2',
-      price: 80,
+      price: 250,
       medianSeconds: 120,
       p10Seconds: 60,
       p90Seconds: 180,
     });
-    expect(summary.steps[12]).toMatchObject({ label: 'Electromagnet level 3', price: 9_000 });
+    expect(summary.steps[12]).toMatchObject({ label: 'Electromagnet level 3', price: 22_000 });
   });
 
   it('summarizes only the players who finished and reports how many did', () => {

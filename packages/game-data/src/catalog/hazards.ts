@@ -11,8 +11,8 @@ export interface Hazard {
   readonly homeLakes: readonly LakeId[];
 }
 
-/** Coin penalty, or bounty with the Bomb Disposal Kit, by hazard class (PRD 9.5). */
-export const HAZARD_PENALTY_BY_CLASS: PerClass<number> = [15, 45, 120, 300];
+/** Coin penalty, or bounty with the Bomb Disposal Kit, by hazard class (PRD 9.5, ADR 0017). */
+export const HAZARD_PENALTY_BY_CLASS: PerClass<number> = [50, 150, 400, 1_000];
 
 const { forestLake: forest, cityRiver: river, quarryLake: quarry } = LAKE;
 

@@ -17,7 +17,7 @@ function wordOf(code: number): bigint {
 describe('resultText', () => {
   it('names a caught item with its weight, price, and tier', () => {
     const text = resultText(castView(CAST_RESULT.caught, wordOf(1), 2_000, false), true);
-    expect(text).toEqual({ title: 'Bottle Caps', detail: '50 g, worth 2 coins.', tier: 'junk' });
+    expect(text).toEqual({ title: 'Bottle Caps', detail: '50 g, worth 5 coins.', tier: 'junk' });
   });
 
   it('says that a container is worth nothing closed and gives it no tier', () => {
@@ -31,11 +31,11 @@ describe('resultText', () => {
     const word = wordOf(58);
     expect(resultText(castView(CAST_RESULT.hazard, word, 2_000, false), true)).toMatchObject({
       title: 'Old Grenade went off',
-      detail: 'It cost you 15 coins, or all you had.',
+      detail: 'It cost you 50 coins, or all you had.',
     });
     expect(resultText(castView(CAST_RESULT.hazard, word, 2_000, true), true)).toMatchObject({
       title: 'Old Grenade defused',
-      detail: 'Your kit made it safe. The bounty of 15 coins is in your cargo.',
+      detail: 'Your kit made it safe. The bounty of 50 coins is in your cargo.',
     });
   });
 

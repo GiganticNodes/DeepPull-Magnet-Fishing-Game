@@ -123,7 +123,7 @@ describe('castView', () => {
       kind: 'caught',
       entry: { name: 'Bottle Caps', kind: 'item' },
       grams: 50,
-      value: 2,
+      value: 5,
     });
   });
 
@@ -142,11 +142,11 @@ describe('castView', () => {
     expect(castView(CAST_RESULT.hazard, word, 2_000, false)).toMatchObject({
       kind: 'hazard',
       entry: { name: 'Old Grenade' },
-      coins: 15,
+      coins: 50,
       defused: false,
     });
     expect(castView(CAST_RESULT.hazard, word, 2_000, true)).toMatchObject({
-      coins: 15,
+      coins: 50,
       defused: true,
     });
   });

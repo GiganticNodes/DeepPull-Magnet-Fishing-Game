@@ -33,7 +33,7 @@ library ContainerTables {
     /// @notice One word per content tier from Junk to Legendary, 8 bytes each: the coin value above
     /// bit 8, the first content code of the tier in bits 0 to 7.
     function tierWords() internal pure returns (bytes memory) {
-        return hex"00000000000005650000000000001969000000000000506d0000000000012c71000000000004b0750000000000138879";
+        return hex"00000000000008650000000000002369000000000000646d0000000000015e7100000000000578750000000000157c79";
     }
 
     /// @notice The cumulative thresholds of a container in plaintext.

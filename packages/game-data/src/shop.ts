@@ -97,11 +97,11 @@ export function cosmeticSku(cosmeticId: number): number {
   return skuOf(SKU_FAMILY.cosmetic, cosmeticId);
 }
 
-/** Price of the Bomb Disposal Kit, bought once (PRD 8.11). */
-export const BOMB_KIT_PRICE = 2_500;
+/** Price of the Bomb Disposal Kit, bought once (PRD 8.11, ADR 0017). */
+export const BOMB_KIT_PRICE = 7_500;
 
-/** Coins per fuel unit (PRD 8.3). */
-export const FUEL_PRICE_PER_UNIT = 1;
+/** Coins per fuel unit (PRD 8.3, ADR 0017). */
+export const FUEL_PRICE_PER_UNIT = 3;
 
 export interface ShopItem {
   readonly sku: number;

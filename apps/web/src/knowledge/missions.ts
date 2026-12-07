@@ -1,13 +1,12 @@
 import {
   LAKE_IDS,
   MISSION_DAY_SECONDS,
-  MISSION_REWARD_BY_CLASS,
   MISSIONS,
   MISSIONS_PER_DAY,
   TOOL_CLASSES,
   ZONE_IDS,
-  forClass,
   missionIdFor,
+  missionReward,
   type Mission,
   type MissionCounter,
   type ToolClass,
@@ -139,9 +138,10 @@ export function dailyMissions(
   magnetLevel: readonly number[],
 ): DailyMission[] {
   const progress = missionProgress(counters, snapshot, day);
-  const reward = forClass(MISSION_REWARD_BY_CLASS, highestVehicle(magnetLevel));
+  const vehicleClass = highestVehicle(magnetLevel);
   return Array.from({ length: MISSIONS_PER_DAY }, (_, index) => {
     const mission = missionById(missionIdFor(day, index));
+    const reward = missionReward(mission.id, vehicleClass);
     const count = progress[mission.counter];
     return {
       index,

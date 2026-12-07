@@ -19,18 +19,18 @@ export interface Cosmetic {
 }
 
 const WEARABLES = [
-  ['hat', 'Bucket Hat', 500],
-  ['hat', 'Hard Hat', 1_500],
-  ['hat', 'Captain Hat', 5_000],
-  ['vest', 'Fishing Vest', 800],
-  ['vest', 'Hi-Vis Vest', 2_000],
-  ['boots', 'Rubber Boots', 600],
+  ['hat', 'Bucket Hat', 1_500],
+  ['hat', 'Hard Hat', 4_500],
+  ['hat', 'Captain Hat', 15_000],
+  ['vest', 'Fishing Vest', 2_400],
+  ['vest', 'Hi-Vis Vest', 6_000],
+  ['boots', 'Rubber Boots', 1_800],
 ] as const satisfies readonly (readonly [CosmeticCategory, string, number])[];
 
 const PAINT_FINISHES = [
-  ['Solid color', 1_000],
-  ['Metallic', 3_000],
-  ['Pattern', 8_000],
+  ['Solid color', 3_000],
+  ['Metallic', 9_000],
+  ['Pattern', 24_000],
 ] as const;
 
 /**
@@ -50,13 +50,13 @@ const STICKER_DESIGNS = [
   'Gold Star Magnet',
 ] as const;
 
-const STICKER_PRICE = 500;
+const STICKER_PRICE = 1_500;
 
 const MAGNET_SKINS = [
-  ['Rusty Gold', 4_000],
-  ['Neon', 6_000],
-  ['Diamond Plate', 10_000],
-  ['Golden Magnet', 25_000],
+  ['Rusty Gold', 12_000],
+  ['Neon', 18_000],
+  ['Diamond Plate', 30_000],
+  ['Golden Magnet', 75_000],
 ] as const;
 
 function buildCosmetics(): readonly Cosmetic[] {

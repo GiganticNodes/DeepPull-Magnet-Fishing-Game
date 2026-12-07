@@ -32,7 +32,7 @@ describe('validateGameData', () => {
     const [shore, mid, deep] = base.zoneCategoryWeights;
     const problems = validateGameData({
       ...base,
-      zoneCategoryWeights: [{ ...shore, empty: 51 }, mid, deep],
+      zoneCategoryWeights: [{ ...shore, empty: 31 }, mid, deep],
     });
     expect(mentions(problems, 'category weights', 'Shore', '255')).toBe(true);
   });
@@ -43,17 +43,37 @@ describe('validateGameData', () => {
       ...base,
       zoneTierWeights: [shore, mid, [56, 84, 66, 34, 12, 5]],
     });
-    expect(deep).toEqual([56, 84, 66, 34, 12, 4]);
+    expect(deep).toEqual([24, 56, 62, 64, 36, 14]);
     expect(mentions(problems, 'tier weights', 'Deep', '257')).toBe(true);
   });
 
-  it('rejects a lake class row that does not sum to 256', () => {
-    const [pond, , river, quarry] = base.lakeClassWeights;
+  it('rejects a lake zone class row that does not sum to 256', () => {
+    const [pond, [shore, , deep], river, quarry] = base.lakeZoneClassWeights;
     const problems = validateGameData({
       ...base,
-      lakeClassWeights: [pond, [144, 111, 0, 0], river, quarry],
+      lakeZoneClassWeights: [pond, [shore, [144, 111, 0, 0], deep], river, quarry],
     });
-    expect(mentions(problems, 'class weights', 'Forest Lake', '255')).toBe(true);
+    expect(mentions(problems, 'Class weights', 'Forest Lake Mid', '255')).toBe(true);
+  });
+
+  it('rejects beginner weights that allow Empty or a hazard', () => {
+    const problems = validateGameData({
+      ...base,
+      beginnerCategoryWeights: { empty: 8, item: 216, container: 32, hazard: 0 },
+    });
+    expect(mentions(problems, 'Beginner luck', 'never Empty')).toBe(true);
+  });
+
+  it('rejects a beginner tier row that does not sum to 256', () => {
+    const problems = validateGameData({ ...base, beginnerTierWeights: [32, 64, 74, 58, 23, 6] });
+    expect(mentions(problems, 'Beginner tier weights', '257')).toBe(true);
+  });
+
+  it('rejects a lake whose Shore holds no rope liftable item of a tier', () => {
+    // Without the light meteorite no lake holds a Legendary class 1 item of at most 2 kg.
+    const problems = validateGameData(withItem(45, { grams: 2_500 }));
+    expect(mentions(problems, 'Village Pond Shore', 'Legendary', '2000 g')).toBe(true);
+    expect(mentions(problems, 'beginner table', 'Legendary')).toBe(true);
   });
 
   it('rejects container tier weights that do not sum to 256', () => {
@@ -67,12 +87,12 @@ describe('validateGameData', () => {
   });
 
   it('rejects a class weight at a lake that does not allow the class', () => {
-    const [pond, , river, quarry] = base.lakeClassWeights;
+    const [pond, [shore, mid], river, quarry] = base.lakeZoneClassWeights;
     const problems = validateGameData({
       ...base,
-      lakeClassWeights: [pond, [144, 100, 12, 0], river, quarry],
+      lakeZoneClassWeights: [pond, [shore, mid, [96, 148, 12, 0]], river, quarry],
     });
-    expect(mentions(problems, 'Forest Lake', 'class 3', 'not allowed')).toBe(true);
+    expect(mentions(problems, 'Forest Lake Deep', 'class 3', 'not allowed')).toBe(true);
   });
 
   it('rejects an item that no allowed tool lifts at magnet level 3', () => {
@@ -140,10 +160,10 @@ describe('validateGameData', () => {
   });
 
   it('reports every problem at once', () => {
-    const [pond, , river, quarry] = base.lakeClassWeights;
+    const [pond, [shore, , deep], river, quarry] = base.lakeZoneClassWeights;
     const problems = validateGameData({
       ...withItem(48, { grams: 2 ** 24 }),
-      lakeClassWeights: [pond, [144, 111, 0, 0], river, quarry],
+      lakeZoneClassWeights: [pond, [shore, [144, 111, 0, 0], deep], river, quarry],
     });
     expect(mentions(problems, 'Steam Tractor')).toBe(true);
     expect(mentions(problems, 'Forest Lake')).toBe(true);

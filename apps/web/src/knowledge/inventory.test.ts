@@ -86,7 +86,7 @@ describe('heldItem', () => {
       kind: 'item',
       item: { name: 'Wrench' },
       grams: 800,
-      value: 8,
+      value: 15,
     });
   });
 
@@ -97,7 +97,7 @@ describe('heldItem', () => {
       value: 0,
     });
     const opened = heldItem(record(1n, 49, { opened: true, contentCode: 105 }));
-    expect(opened).toMatchObject({ kind: 'container', content: { code: 105, tier: 1 }, value: 25 });
+    expect(opened).toMatchObject({ kind: 'container', content: { code: 105, tier: 1 }, value: 35 });
   });
 
   it('gives a treasure map no coin value', () => {
