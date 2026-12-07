@@ -147,7 +147,9 @@ export interface CategoryRule {
 
 export const CATEGORY_RULES: Readonly<Record<SoundCategory, CategoryRule>> = {
   voice: { voices: 2, priority: 100, pitch: 0, level: 0 },
-  jingle: { voices: 1, priority: 90, pitch: 0, level: 0 },
+  // Two at once: a Legendary reveal's sparkle (`badge-unlocked`) or a mission claimed during a
+  // sting no longer cuts the tier's jingle off (bug 157).
+  jingle: { voices: 2, priority: 90, pitch: 0, level: 0 },
   impact: { voices: 4, priority: 80, pitch: 0.04, level: 0.1 },
   fishing: { voices: 5, priority: 75, pitch: 0.04, level: 0.1 },
   ui: { voices: 3, priority: 70, pitch: 0.02, level: 0.05 },

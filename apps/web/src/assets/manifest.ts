@@ -369,8 +369,7 @@ const NAMED_SOUNDS = {
   refuel: { channel: 'sfx', voices: 1, cooldown: 1 },
   'low-fuel-chime': { channel: 'sfx', voices: 1, cooldown: 5 },
   'tow-truck': { channel: 'sfx', loop: true },
-  // Fishing: winding up, the magnet changed.
-  'throw-charge': { channel: 'sfx', loop: true },
+  // Fishing: the magnet changed. (`throw-charge`, the held throw's wind-up, is retired: bug 158.)
   'magnet-switch': { channel: 'sfx', voices: 1, cooldown: 0.2 },
   // Class 1 fishing.
   'rope-swing': { channel: 'sfx', variations: 3 },

@@ -213,7 +213,6 @@
     "suspension-bump",
     "suspension-land",
     "swim-stroke",
-    "throw-charge",
     "thunder",
     "thunder-close",
     "thunder-distant",
@@ -682,13 +681,6 @@
       "loop": true,
       "variations": 1,
       "lufs": -24
-    },
-    "throw-charge": {
-      "category": "effect",
-      "channel": "sfx",
-      "loop": true,
-      "variations": 1,
-      "lufs": -26
     },
     "rope-swing": {
       "category": "effect",

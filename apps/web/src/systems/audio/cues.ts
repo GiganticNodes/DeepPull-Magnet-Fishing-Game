@@ -16,6 +16,7 @@ import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import type { GamePanel } from '../../state/player-store.ts';
 import type { OwnRecord, OwnScan } from '../../state/record-book.ts';
 import { CAST_ACTION, type CastView } from '../fishing-flow.ts';
+import { catchReaction } from './reward-mix.ts';
 import { jingleSlot, strainSlot } from './slots.ts';
 
 /**
@@ -29,6 +30,10 @@ import { jingleSlot, strainSlot } from './slots.ts';
 export interface SoundCue {
   readonly id: SoundSlotId;
   readonly delay: number;
+  /** Its loudness, 0 to 1 (default 1). */
+  readonly gain?: number;
+  /** Its pitch, 1 as recorded (default 1). */
+  readonly rate?: number;
 }
 
 /** What a phase plays: sounds once as it begins, and a loop while it lasts. */
@@ -101,16 +106,19 @@ export function outcomeCue(view: CastView, tool: ToolClass): readonly SoundCue[]
   switch (view.kind) {
     case 'caught': {
       // The magnet grabs, the find breaks the surface and drips, then goes into the hold. A
-      // direct item plays the jingle of its tier, which the result card shows at the same time,
-      // and the player cheers from Rare up; a container keeps its tier until it is opened.
+      // direct item plays the jingle of its tier, which the result card shows at the same time; a
+      // container keeps its tier until it is opened. The angler reacts to the find: silent at
+      // Junk and Common, a small "yes" at Uncommon or a container, a cheer from Rare up that
+      // grows to Legendary (`catchReaction`).
       const surface: SoundCue[] =
         tool === 4
           ? [cue('metal-clang'), cue('item-surface', 0.25)]
           : [cue('magnet-latch'), cue('item-surface', 0.2)];
       const cues = [...surface, cue('item-drip', 0.9)];
-      if (view.entry.kind === 'item') {
-        cues.push(cue(jingleSlot(view.entry.tier), 0.6));
-        if (view.entry.tier >= CHEER_TIER) cues.push(cue('player-cheer', 1.1));
+      if (view.entry.kind === 'item') cues.push(cue(jingleSlot(view.entry.tier), 0.6));
+      const reaction = catchReaction(view.entry.kind === 'item' ? view.entry.tier : 'container');
+      if (reaction !== undefined) {
+        cues.push({ id: reaction.id, delay: 1.1, gain: reaction.gain, rate: reaction.rate });
       }
       cues.push(cue('cargo-drop', 1.6));
       return cues;
@@ -130,7 +138,10 @@ export function outcomeCue(view: CastView, tool: ToolClass): readonly SoundCue[]
   }
 }
 
-/** The tier from which the player cheers at a catch: Rare (PRD 7.1 tier order). */
+/**
+ * The tier from which the player cheers out loud at a catch: Rare (PRD 7.1 tier order). Below
+ * it an Uncommon gets only a small pleased "yes" (`catchReaction` of `reward-mix.ts`).
+ */
 export const CHEER_TIER = 3;
 
 /** Codes of the safes: they open with a heavy door, the others with a hinge. */

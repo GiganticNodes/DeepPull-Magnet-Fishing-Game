@@ -27,6 +27,7 @@ import { vehicleOf } from '../../systems/travel.ts';
 import { Minimap } from './Minimap.tsx';
 import { GasWarning } from './SessionGas.tsx';
 import { TransactionChip } from './TransactionChip.tsx';
+import { useCoinTicks } from './use-coin-ticks.ts';
 import { useRevealHold, useRevealPending } from './use-reveal-hold.ts';
 import { WorldClock } from './WorldClock.tsx';
 
@@ -45,6 +46,7 @@ function CoinBalance() {
   const coins = useCoins();
   // A cast's coins show once its magnet is out of the water, not before.
   const shown = useRevealHold(coins.value, useRevealPending());
+  useCoinTicks(shown);
   if (coins.isError) return <Notice tone="error">Coins could not be decrypted. Retrying.</Notice>;
   return (
     <Stat

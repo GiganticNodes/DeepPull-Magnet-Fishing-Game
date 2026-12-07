@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SOUND_SLOTS, isSoundSlotId, type SoundSlotId } from '../../assets/manifest.ts';
 import type { GamePanel } from '../../state/player-store.ts';
 import { FALLBACKS } from './audio-mix.ts';
+import { catchReaction, splashOf, type Find } from './reward-mix.ts';
 import { engineSlot, jingleSlot, strainSlot } from './slots.ts';
 import { soundscapeOf, type SoundscapeInput } from './soundscape.ts';
 import {
@@ -31,8 +32,6 @@ import {
 const UNTRIGGERED: Readonly<Partial<Record<SoundSlotId, string>>> = {
   'traffic-door':
     'unused: the ambient drivers never stop to get in or out (no such event in car-brain.ts); kept for when they do',
-  'throw-charge':
-    'unused: the throw has no held wind-up any more (bug 158); the rope whoosh of the swing stays',
 };
 
 /** Animal calls are steered by the wildlife (`animal-sounds.ts`) and checked by `wiring.test.ts`. */
@@ -40,8 +39,12 @@ function isAnimal(id: string): boolean {
   return id.startsWith('animal-') || id === 'wing-flutter-distress';
 }
 
-/** Files that name ids without playing them: the manifest and the mix's category tables. */
-const NOT_TRIGGERS = new Set(['assets/manifest.ts', 'systems/audio/audio-mix.ts']);
+/** Files that name ids without playing them: the manifest and the mix's tables. */
+const NOT_TRIGGERS = new Set([
+  'assets/manifest.ts',
+  'systems/audio/audio-mix.ts',
+  'systems/audio/reward-mix.ts',
+]);
 
 const SRC = path.resolve(import.meta.dirname, '../..');
 
@@ -82,6 +85,12 @@ function built(): SoundSlotId[] {
   for (const tool of [1, 2, 3, 4] as const satisfies readonly ToolClass[])
     ids.push(engineSlot(tool));
   for (const strain of ['almost', 'heavy', 'immovable'] as const) ids.push(strainSlot(strain));
+  for (const tool of [1, 2, 3, 4] as const satisfies readonly ToolClass[])
+    ids.push(splashOf(tool).id);
+  for (const find of [...TIER_INDICES, 'container'] as const satisfies readonly Find[]) {
+    const reaction = catchReaction(find);
+    if (reaction !== undefined) ids.push(reaction.id);
+  }
   const panels: readonly (GamePanel | undefined)[] = [undefined, 'merchant', 'workshop', 'museum'];
   for (const area of ['road', 0, 1, 2, 3, 4] as const) {
     for (const panel of panels) {

@@ -166,6 +166,15 @@ export function levelOf(entry: Pick<SfxEntry, 'category' | 'lufs'>): LevelTarget
 export const HYPED_WORDS =
   /\b(close-miked|cinematic|epic|massive|huge|loud|grand|piercing|urgent|smash(?:es|ing)?|crash(?:es|ing)?|slam(?:s|ming)?|roar(?:s|ing)?|screech(?:es|ing)?|klaxon|explosive|dramatic|intense|powerful|big)\b/i;
 
+/**
+ * Ids of sounds the game no longer plays. They are never given to another row, so an old file
+ * can never play under a new trigger (the way `RETIRED_VOICE_IDS` of `@deeppull/game-data` keeps
+ * cut voice lines). `throw-charge` was the loop of a held throw winding up the power arc,
+ * retired when the throw became one press (bugs 157 and 158). Its raw file may stay on disk, but
+ * no row, manifest, or code refers to it.
+ */
+export const RETIRED_SFX_IDS: ReadonlySet<string> = new Set(['throw-charge']);
+
 export const SFX_INVENTORY: readonly SfxEntry[] = [
   {
     id: 'bark-merchant',
@@ -810,19 +819,6 @@ export const SFX_INVENTORY: readonly SfxEntry[] = [
     loop: true,
     variations: 1,
     legacySuffix: true,
-  },
-  {
-    id: 'throw-charge',
-    group: 'fishing',
-    channel: 'sfx',
-    style: 'effect',
-    category: 'effect',
-    trigger: 'Holding the throw to wind up the power arc',
-    prompt:
-      'A rope with a magnet on the end swung in steady circles beside a person, a soft rhythmic whir of rope through the air',
-    seconds: 2,
-    loop: true,
-    variations: 1,
   },
   {
     id: 'rope-swing',

@@ -2,24 +2,54 @@ import type { ToolClass } from '@deeppull/game-data';
 
 import type { SoundSlotId } from '../../assets/manifest.ts';
 import type { CastView } from '../fishing-flow.ts';
+import { STROKE_SECONDS } from '../fishing/line-path.ts';
+import { LIFT_AT_SECONDS } from '../fishing/rope-hold.ts';
 import { castStage, type CastProgress, type RigStage } from '../fishing/rig-stage.ts';
-import { releaseSeconds } from '../fishing/throw-motion.ts';
+import { flightSeconds, releaseSeconds } from '../fishing/throw-motion.ts';
+import { dbToGain } from './audio-mix.ts';
 import { outcomeCue } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
 import { LoopVoice } from './loop-voice.ts';
+import {
+  CAST_DUCK,
+  CAST_DUCK_AFTER_SPLASH,
+  FISHING_LOOP_GAIN_DB,
+  HEARTBEAT_AFTER_SECONDS,
+  MAGNET_HERO,
+  MISS_DUCK,
+  PULL_DUCK,
+  PULL_DUCK_EVERY,
+  SPLASH_HERO,
+  SURFACE_DUCK,
+  coinParts,
+  heartbeat,
+  pullTension,
+  splashOf,
+  stingParts,
+  strokeLevel,
+  type BedDuck,
+  type DistanceFloor,
+} from './reward-mix.ts';
+import type { SynthSound } from './reward-synth.ts';
 
 /**
- * The magnet's way out, down, and back up, heard as the rig shows it (audio v2): the rope swings
- * or the crane creaks as the throw goes, the line whizzes while the magnet flies, it splashes by
- * its size where it lands and bubbles as it sinks, thunks on the bed as the line tightens, the
- * cable creaks under strain while the reel, the winch, or the crane brings it in, and the find
- * drips and rattles in the hand. Each sound starts with the stage of the rig timeline
- * (`systems/fishing/rig-stage.ts`), so it matches what the screen shows instead of the
- * transaction's bookkeeping.
+ * The magnet's way out, down, and back up, heard as the rig shows it (audio v2, bug 157): the
+ * rope whooshes or the crane creaks as the throw goes, the line whizzes while the magnet flies,
+ * it splashes big by its class where it lands (a hero sound: distance never buries it) with a
+ * deep plunge under the splash, and bubbles as it sinks; it thunks on the bed as the line
+ * tightens; the cable creaks under a strain that climbs while the pull goes on, the rope rasps
+ * through the gloves on every pull of the hands, and a soft heartbeat comes in when the result
+ * keeps the angler waiting. The find breaks the surface, its tier's jingle rings with a sparkle
+ * and a deep hit from the higher tiers, the angler reacts by the tier, and coins tick as its
+ * value shows. The rain, the lake, and the music duck under the cast and the find and come back
+ * after (`reward-mix.ts`).
  *
- * The result's sounds (`outcomeCue`) play when the rig shows the result: the timeline reaches
- * its result stages only once the player's own result is decrypted, so nothing here can tell
- * more than the screen. Pure: the caller reads the cast each frame and plays what a step
+ * Each sound starts with the stage of the rig timeline (`systems/fishing/rig-stage.ts`), so it
+ * matches what the screen shows instead of the transaction's bookkeeping. Everything before the
+ * result (the throw, the splash, the pull, the tension, the heartbeat) is the same for every
+ * outcome. The result's sounds (`outcomeCue`) play when the rig shows the result: the timeline
+ * reaches its result stages only once the player's own result is decrypted, so nothing here can
+ * tell more than the screen. Pure: the caller reads the cast each frame and plays what a step
  * returns.
  */
 
@@ -37,6 +67,36 @@ export interface FishingShot {
   gain: number;
   delay: number;
   from: FishingSource;
+  /** Pitch, 1 as recorded. */
+  rate?: number;
+  /** A hero sound keeps this share of its level whatever its distance. */
+  hero?: DistanceFloor;
+}
+
+/** A synthesized layer (`reward-synth.ts`) to play with the recorded sounds. */
+export interface FishingLayer {
+  sound: SynthSound;
+  variant: number;
+  gain: number;
+  delay: number;
+  rate: number;
+  from: FishingSource;
+}
+
+/** A duck of the bed to ask for, `delay` seconds from now. */
+export interface FishingDuck {
+  duck: BedDuck;
+  delay: number;
+}
+
+/** What a step asks for besides the recorded one-shots: synthesized layers and bed ducks. */
+export interface FishingMoments {
+  layers: FishingLayer[];
+  ducks: FishingDuck[];
+}
+
+export function createFishingMoments(): FishingMoments {
+  return { layers: [], ducks: [] };
 }
 
 /** The continuous sounds of a cast and their levels now, 0 to 1. */
@@ -67,9 +127,7 @@ export function swingDelay(distance: number): number {
 
 /** The splash of a magnet by the tool that throws it. */
 export function splashSlot(tool: ToolClass): SoundSlotId {
-  if (tool === 1) return 'splash-small';
-  if (tool === 4) return 'splash-large';
-  return 'splash-medium';
+  return splashOf(tool).id;
 }
 
 /** The creak of the line under a stuck magnet, by how heavy it is. */
@@ -84,6 +142,15 @@ function strainShare(view: CastView | undefined): number {
       return 0.95;
   }
 }
+
+/** Seconds after the result begins that the tier's jingle rings (`outcomeCue`). */
+const STING_DELAY = 0.6;
+/** Seconds into `show` that the value's coins start to tick, as the result card comes up. */
+const COINS_DELAY = 0.35;
+/** The level of the rope's rasp on each pull of the hands. */
+const RASP_LEVEL = 0.4;
+/** The level of the waiting heartbeat at its fullest (`heartbeat` scales it). */
+const HEARTBEAT_LEVEL = 0.9;
 
 /** Every slot the fishing rig may play itself (the result's cues aside), for the wiring test. */
 export const FISHING_SLOTS: readonly SoundSlotId[] = [
@@ -111,21 +178,46 @@ export type HeardCast = Pick<
   'startedAt' | 'distance' | 'tool' | 'phase' | 'reached' | 'view'
 >;
 
+/** True while the line is worked hand over hand or by the crank (the strokes and the strain). */
+function working(stage: RigStage | 'rest', seconds: number): boolean {
+  return (
+    stage === 'tighten' ||
+    stage === 'pull' ||
+    stage === 'slack' ||
+    (stage === 'surface' && seconds < LIFT_AT_SECONDS)
+  );
+}
+
 export class FishingSounds {
   private castAt: number | undefined;
   private stage: RigStage | 'rest' | undefined;
+  /** When the line began to be worked (ms), for the strokes' clock; undefined while it rests. */
+  private lineAt: number | undefined;
+  /** The last pull of the hands that rasped. */
+  private stroke = -1;
+  /** When the waiting heartbeat beats next, ms. */
+  private beatAt: number | undefined;
+  /** When the pull's duck is asked again, ms. */
+  private duckAt: number | undefined;
+  private readonly scratch = createFishingMoments();
+  /** The line's tension of this frame (`pullTension` writes it). */
+  private readonly tension = { creak: 0, rate: 1 };
 
   /**
    * One frame: `cast` the cast under way (or none), `now` milliseconds on the cast's clock.
-   * Writes the loops' levels into `loops` and returns the sounds to start in `out`.
+   * Writes the loops' levels into `loops`, returns the recorded sounds to start in `out`, and
+   * writes the synthesized layers and the bed's ducks into `moments`.
    */
   step(
     cast: HeardCast | undefined,
     now: number,
     loops: FishingLoops,
     out: FishingShot[],
+    moments: FishingMoments = this.scratch,
   ): FishingShot[] {
     out.length = 0;
+    moments.layers.length = 0;
+    moments.ducks.length = 0;
     loops.bubbles = 0;
     loops.reel = 0;
     loops.winch = 0;
@@ -137,6 +229,9 @@ export class FishingSounds {
     if (cast === undefined) {
       this.castAt = undefined;
       this.stage = undefined;
+      this.lineAt = undefined;
+      this.beatAt = undefined;
+      this.duckAt = undefined;
       return out;
     }
     const { stage, seconds, sinceThrow } = castStage(cast, now);
@@ -144,74 +239,177 @@ export class FishingSounds {
     // A cast already under way when audio begins is not news: only its loops sound.
     const announce = !fresh || sinceThrow < FRESH_SECONDS;
     if (stage !== this.stage || fresh) {
-      if (announce) this.begin(stage, cast, out);
+      if (announce) this.begin(stage, cast, out, moments);
       this.stage = stage;
       this.castAt = cast.startedAt;
     }
-    this.hold(stage, seconds, cast, loops);
+    this.hold(stage, seconds, now, cast, loops, moments, announce);
     return out;
   }
 
   /** The sounds that start with a stage. */
-  private begin(stage: RigStage | 'rest', cast: HeardCast, out: FishingShot[]): void {
+  private begin(
+    stage: RigStage | 'rest',
+    cast: HeardCast,
+    out: FishingShot[],
+    moments: FishingMoments,
+  ): void {
     const tool = cast.tool;
     switch (stage) {
-      case 'throw':
+      case 'throw': {
         // The rope's whoosh rides the swing forward that ends with the release (`throw-motion.ts`).
         out.push(
           tool === 4
-            ? shot('crane-creak', 0.5, 0.45)
-            : shot('rope-swing', tool === 1 ? 0.7 : 0.5, swingDelay(cast.distance)),
+            ? shot('crane-creak', 0.8, 0.45)
+            : shot('rope-swing', tool === 1 ? 1 : 0.85, swingDelay(cast.distance)),
         );
+        // The bed steps back from the swing through the splash.
+        const hold =
+          releaseSeconds(cast.distance) +
+          flightSeconds(cast.distance) +
+          CAST_DUCK_AFTER_SPLASH -
+          CAST_DUCK.attack;
+        moments.ducks.push({ duck: { ...CAST_DUCK, hold: Math.max(0, hold) }, delay: 0 });
         return;
+      }
       case 'flight':
-        out.push(shot('line-whizz', 0.35 + 0.35 * Math.min(1, cast.distance / 20), 0));
+        out.push(shot('line-whizz', 0.5 + 0.5 * Math.min(1, cast.distance / 20), 0));
         return;
-      case 'sink':
-        out.push({ id: splashSlot(tool), gain: 0.8, delay: 0, from: 'magnet' });
+      case 'sink': {
+        const splash = splashOf(tool);
+        // The plunge first: the splash stays the last shot of the stage.
+        moments.layers.push(layer('plunge', 0, 0.9 * splash.plunge, 0, 1, 'magnet'));
+        out.push({
+          id: splash.id,
+          gain: 1,
+          delay: 0,
+          from: 'magnet',
+          rate: splash.rate,
+          hero: SPLASH_HERO,
+        });
         return;
+      }
       case 'tighten':
-        out.push({ id: 'underwater-thunk', gain: 0.5, delay: 0.1, from: 'magnet' });
+        out.push({
+          id: 'underwater-thunk',
+          gain: 0.7,
+          delay: 0.1,
+          from: 'magnet',
+          hero: MAGNET_HERO,
+        });
         return;
       case 'surface':
       case 'blast':
-      case 'stuck':
-        if (cast.view !== undefined) {
-          for (const cue of outcomeCue(cast.view, tool)) {
-            // The line snaps when the angler gives up, not while still fighting.
-            if (stage === 'stuck' && cue.id === 'cable-snap') continue;
-            out.push({ id: cue.id, gain: 1, delay: cue.delay, from: 'self' });
+      case 'stuck': {
+        const view = cast.view;
+        if (view === undefined) return;
+        for (const cue of outcomeCue(view, tool)) {
+          // The line snaps when the angler gives up, not while still fighting.
+          if (stage === 'stuck' && cue.id === 'cable-snap') continue;
+          out.push({
+            id: cue.id,
+            gain: cue.gain ?? 1,
+            delay: cue.delay,
+            from: 'self',
+            rate: cue.rate ?? 1,
+          });
+        }
+        if (stage === 'surface') {
+          const found = view.kind === 'caught' || (view.kind === 'hazard' && view.defused);
+          moments.ducks.push({ duck: found ? SURFACE_DUCK : MISS_DUCK, delay: 0 });
+          if (view.kind === 'caught' && view.entry.kind === 'item') {
+            for (const part of stingParts(view.entry.tier)) {
+              moments.layers.push(
+                layer(part.sound, part.variant, part.gain, STING_DELAY + part.delay, 1, 'self'),
+              );
+            }
+          }
+        } else if (stage === 'blast') {
+          moments.ducks.push({ duck: MISS_DUCK, delay: 0 });
+        }
+        return;
+      }
+      case 'giveUp':
+        out.push(shot('cable-snap', 0.8, 0));
+        moments.ducks.push({ duck: MISS_DUCK, delay: 0 });
+        return;
+      case 'show': {
+        const view = cast.view;
+        if (view?.kind === 'caught') out.push(shot('item-rattle-in-hand', 0.8, 0.2));
+        // The coins of a find's value tick as the result card shows it. (A defused hazard's
+        // bounty goes to the balance: the HUD's counter ticks it, `use-coin-ticks.ts`.)
+        if (view?.kind === 'caught') {
+          for (const part of coinParts(view.value)) {
+            moments.layers.push(
+              layer(
+                part.sound,
+                part.variant,
+                part.gain,
+                COINS_DELAY + part.delay,
+                part.rate,
+                'self',
+              ),
+            );
           }
         }
         return;
-      case 'giveUp':
-        out.push(shot('cable-snap', 0.8, 0));
-        return;
-      case 'show':
-        if (cast.view?.kind === 'caught') out.push(shot('item-rattle-in-hand', 0.6, 0.2));
-        return;
+      }
       default:
         return;
     }
   }
 
-  /** The loops that sound through a stage. */
+  /** The loops that sound through a stage, and the beats that keep time with it. */
   private hold(
     stage: RigStage | 'rest',
     seconds: number,
+    now: number,
     cast: HeardCast,
     loops: FishingLoops,
+    moments: FishingMoments,
+    announce: boolean,
   ): void {
     const tool = cast.tool;
+    // The line's clock: from the moment it is first worked, through the pull and the surfacing.
+    if (working(stage, seconds)) {
+      this.lineAt ??= now - seconds * 1_000;
+    } else if (stage !== 'stuck') {
+      this.lineAt = undefined;
+      this.stroke = -1;
+    }
+    const clock = this.lineAt === undefined ? 0 : (now - this.lineAt) / 1_000;
     const reeling = (level: number): void => {
-      if (tool === 1) loops.reel = level;
-      else loops.winch = level;
+      if (tool === 1) {
+        loops.reel = strokeLevel(clock, STROKE_SECONDS, level);
+        // Each pull of the hands draws the rope through the gloves.
+        const stroke = Math.floor(clock / STROKE_SECONDS);
+        if (stroke !== this.stroke) {
+          if (announce) {
+            const rate = 0.95 + 0.1 * (stroke % 2);
+            moments.layers.push(layer('rasp', stroke, RASP_LEVEL, 0.06, rate, 'angler'));
+          }
+          this.stroke = stroke;
+        }
+      } else {
+        loops.winch = level;
+      }
       if (tool === 4) {
         loops.hum = 0.5;
         // The boom holds the load up on its hydraulics.
         loops.pump = 0.2;
       }
     };
+    // The bed stays back while the line works, a little at a time, so it comes back on its own.
+    const pulling = stage === 'tighten' || stage === 'pull' || stage === 'stuck';
+    if (pulling && announce) {
+      if (this.duckAt === undefined || now >= this.duckAt) {
+        moments.ducks.push({ duck: PULL_DUCK, delay: 0 });
+        this.duckAt = now + PULL_DUCK_EVERY * 1_000;
+      }
+    } else {
+      this.duckAt = undefined;
+    }
+    if (stage !== 'pull') this.beatAt = undefined;
     switch (stage) {
       case 'throw':
         // The winch arm of the heavy truck and the crane's boom swing out on their hydraulics.
@@ -221,15 +419,36 @@ export class FishingSounds {
         // Bubbles rise as it goes down, fewer as it settles.
         loops.bubbles = 0.5 * Math.max(0.25, 1 - seconds / 3);
         return;
-      case 'tighten':
-        loops.creak = 0.25 * Math.min(1, seconds / 0.6);
+      case 'tighten': {
+        const share = Math.min(1, seconds / 0.6);
+        loops.creak = 0.3 * share;
+        loops.creakRate = 0.92;
         loops.bubbles = 0.15;
+        reeling(0.5 * share);
         return;
-      case 'pull':
-        reeling(0.6);
-        loops.creak = 0.35;
-        loops.creakRate = 0.95;
+      }
+      case 'pull': {
+        // The strain climbs while the pull goes on: the build-up to the result.
+        const tension = pullTension(seconds, this.tension);
+        reeling(0.65);
+        loops.creak = tension.creak;
+        loops.creakRate = tension.rate;
+        // The beat is looked up only when one is due, so a frame between beats allocates nothing.
+        if (seconds < HEARTBEAT_AFTER_SECONDS) {
+          this.beatAt = undefined;
+        } else if (this.beatAt === undefined || now >= this.beatAt) {
+          const beat = heartbeat(seconds);
+          if (beat !== undefined) {
+            if (announce) {
+              moments.layers.push(
+                layer('heartbeat', 0, HEARTBEAT_LEVEL * beat.level, 0, 1, 'self'),
+              );
+            }
+            this.beatAt = now + beat.period * 1_000;
+          }
+        }
         return;
+      }
       case 'stuck': {
         const strain = strainShare(cast.view);
         loops.creak = strain;
@@ -240,7 +459,8 @@ export class FishingSounds {
         return;
       }
       case 'surface':
-        reeling(0.45);
+        if (seconds < LIFT_AT_SECONDS) reeling(0.5);
+        else if (tool !== 1) reeling(0.45);
         loops.drip = 0.25 * Math.min(1, seconds / 0.8);
         return;
       case 'show':
@@ -257,6 +477,17 @@ export class FishingSounds {
 
 function shot(id: SoundSlotId, gain: number, delay: number): FishingShot {
   return { id, gain, delay, from: 'angler' };
+}
+
+function layer(
+  sound: SynthSound,
+  variant: number,
+  gain: number,
+  delay: number,
+  rate: number,
+  from: FishingSource,
+): FishingLayer {
+  return { sound, variant, gain, delay, rate, from };
 }
 
 /** The loops of the rig, by their field in `FishingLoops`. */
@@ -279,19 +510,36 @@ export interface FishingPlaces {
   readonly magnet: { readonly x: number; readonly y: number; readonly z: number } | undefined;
 }
 
-/** The runtime: the stepper and its loops as steered voices. */
+/** Meters up to which the angler's sounds play at full level: the camera rides 3.6 m behind. */
+const ANGLER_REF_DISTANCE = 4;
+
+/**
+ * The runtime: the stepper, its loops as steered voices on a bus lifted by
+ * `FISHING_LOOP_GAIN_DB`, the synthesized layers, and the bed's ducks. (The throw has no held
+ * wind-up any more, bug 158, so the loop of a winding throw is gone with it.)
+ */
 export class FishingAudio {
   private readonly engine: AudioEngine;
   private readonly sounds = new FishingSounds();
   private readonly loops = createFishingLoops();
   private readonly shots: FishingShot[] = [];
+  private readonly moments = createFishingMoments();
+  private readonly bus: GainNode;
   private readonly voices: Readonly<Record<LoopName, LoopVoice>>;
 
   constructor(engine: AudioEngine, context: BaseAudioContext, random: () => number = Math.random) {
     this.engine = engine;
+    const trim = dbToGain(FISHING_LOOP_GAIN_DB);
+    this.bus = context.createGain();
+    this.bus.gain.value = trim;
+    this.bus.connect(engine.output('sfx'));
     const voices = {} as Record<LoopName, LoopVoice>;
     for (const name of LOOP_NAMES) {
-      voices[name] = new LoopVoice(engine, context, LOOP_SLOTS[name], { random });
+      voices[name] = new LoopVoice(engine, context, LOOP_SLOTS[name], {
+        random,
+        output: this.bus,
+        trim,
+      });
     }
     this.voices = voices;
   }
@@ -301,26 +549,52 @@ export class FishingAudio {
    * and the magnet are, `dt` seconds since the last frame.
    */
   step(cast: HeardCast | undefined, now: number, places: FishingPlaces, dt: number): void {
-    this.sounds.step(cast, now, this.loops, this.shots);
+    this.sounds.step(cast, now, this.loops, this.shots, this.moments);
     for (const name of LOOP_NAMES) {
       this.voices[name].set(this.loops[name], name === 'creak' ? this.loops.creakRate : 1, dt);
     }
     for (const shot of this.shots) {
       if (shot.from === 'self') {
-        this.engine.play(shot.id, { gain: shot.gain, delay: shot.delay });
+        this.engine.play(shot.id, { gain: shot.gain, delay: shot.delay, rate: shot.rate });
         continue;
       }
-      const at = shot.from === 'magnet' ? (places.magnet ?? places.angler) : places.angler;
+      const at = this.placeOf(shot.from, places);
       this.engine.play(shot.id, {
         gain: shot.gain,
         delay: shot.delay,
-        at: { x: at.x, y: at.y, z: at.z },
-        refDistance: shot.from === 'magnet' ? 8 : 4,
+        rate: shot.rate,
+        at,
+        refDistance: shot.hero?.refDistance ?? (shot.from === 'magnet' ? 8 : ANGLER_REF_DISTANCE),
+        floor: shot.hero?.floor,
+        maxDistance: shot.hero?.maxDistance,
       });
     }
+    for (const part of this.moments.layers) {
+      const hero = part.from === 'magnet' ? SPLASH_HERO : undefined;
+      this.engine.playSynth(part.sound, {
+        variant: part.variant,
+        gain: part.gain,
+        delay: part.delay,
+        rate: part.rate,
+        at: part.from === 'self' ? undefined : this.placeOf(part.from, places),
+        refDistance: hero?.refDistance ?? ANGLER_REF_DISTANCE,
+        floor: hero?.floor,
+        maxDistance: hero?.maxDistance,
+      });
+    }
+    for (const { duck, delay } of this.moments.ducks) this.engine.duckBed(duck, delay);
+  }
+
+  private placeOf(
+    from: Exclude<FishingSource, 'self'>,
+    places: FishingPlaces,
+  ): { x: number; y: number; z: number } {
+    const at = from === 'magnet' ? (places.magnet ?? places.angler) : places.angler;
+    return { x: at.x, y: at.y, z: at.z };
   }
 
   dispose(): void {
     for (const name of LOOP_NAMES) this.voices[name].dispose();
+    this.bus.disconnect();
   }
 }

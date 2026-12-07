@@ -20,9 +20,11 @@ export interface SoundRequestOptions {
 }
 
 type SoundListener = (id: SoundSlotId, options: SoundRequestOptions) => void;
+type CoinListener = (value: number) => void;
 type ConditionsListener = (conditions: OutdoorConditions) => void;
 
 const soundListeners = new Set<SoundListener>();
+const coinListeners = new Set<CoinListener>();
 const conditionListeners = new Set<ConditionsListener>();
 let conditions: OutdoorConditions = CLEAR_DAY;
 
@@ -36,6 +38,24 @@ export function onSoundRequest(listener: SoundListener): () => void {
   soundListeners.add(listener);
   return () => {
     soundListeners.delete(listener);
+  };
+}
+
+/**
+ * Coins pour in: `value` coins were just added to the balance the HUD shows (a sale, a reward, a
+ * bounty). The audio ticks a cascade of coins sized by the value (`coinTicks` of
+ * `reward-mix.ts`).
+ */
+export function emitCoins(value: number): void {
+  if (!Number.isFinite(value) || value <= 0) return;
+  for (const listener of [...coinListeners]) listener(value);
+}
+
+/** Listens for coins asked for with `emitCoins`. Returns the function that stops listening. */
+export function onCoinRequest(listener: CoinListener): () => void {
+  coinListeners.add(listener);
+  return () => {
+    coinListeners.delete(listener);
   };
 }
 

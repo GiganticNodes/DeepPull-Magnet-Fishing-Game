@@ -11,7 +11,8 @@ import { useInteractionStore, type Interactable } from '../interaction/registry.
 import { useSubtitleStore } from '../interaction/subtitles.ts';
 import { startDirector } from './director.ts';
 import type { AudioEngine } from './engine.ts';
-import { emitSound, setOutdoorConditions } from './sound-bus.ts';
+import { coinTicks } from './reward-mix.ts';
+import { emitCoins, emitSound, setOutdoorConditions } from './sound-bus.ts';
 import { useSpokenLine } from './voice.ts';
 
 const SCOPE = '31337:0xgame:0xwallet';
@@ -21,6 +22,8 @@ function fakeEngine() {
     setVolumes: vi.fn<AudioEngine['setVolumes']>(),
     setMaster: vi.fn<AudioEngine['setMaster']>(),
     play: vi.fn<AudioEngine['play']>(),
+    playSynth: vi.fn<AudioEngine['playSynth']>(),
+    duckBed: vi.fn<AudioEngine['duckBed']>(),
     setLoops: vi.fn<AudioEngine['setLoops']>(),
     bufferOf: vi.fn<AudioEngine['bufferOf']>(),
     output: vi.fn<AudioEngine['output']>(),
@@ -222,6 +225,31 @@ describe('audio director', () => {
     document.body.append(disabled);
     disabled.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(played()).toHaveLength(2);
+  });
+
+  it('lays the sparkle and the deep hit under a high tier jingle asked for by other code', () => {
+    emitSound('jingle-legendary', { delay: 0.15 });
+    const layers = engine.playSynth.mock.calls.map(([sound, options]) => [sound, options?.delay]);
+    expect(layers).toEqual([
+      ['boom', 0.15],
+      ['shimmer', 0.2],
+    ]);
+    engine.playSynth.mockClear();
+    emitSound('jingle-junk');
+    expect(engine.playSynth).not.toHaveBeenCalled();
+  });
+
+  it('pours coins onto the counter, more for a bigger sum', () => {
+    emitCoins(12);
+    const few = engine.playSynth.mock.calls.length;
+    expect(few).toBe(coinTicks(12).length);
+    engine.playSynth.mockClear();
+    emitCoins(4_000);
+    expect(engine.playSynth.mock.calls.length).toBeGreaterThan(few);
+    expect(engine.playSynth.mock.calls.every(([sound]) => sound === 'coin')).toBe(true);
+    engine.playSynth.mockClear();
+    emitCoins(0);
+    expect(engine.playSynth).not.toHaveBeenCalled();
   });
 
   it('stops listening and silences its loops when stopped', () => {

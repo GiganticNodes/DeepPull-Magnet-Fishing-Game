@@ -6,6 +6,7 @@ import {
   DUCK_ATTACK_SECONDS,
   DUCK_RELEASE_SECONDS,
   MASTER_LIMITER,
+  MAX_ONE_SHOTS,
   OUTPUT_TRIM_DB,
   SFX_LIMITER,
   admit,
@@ -20,6 +21,16 @@ import {
 } from './audio-mix.ts';
 import { BufferCache } from './buffer-cache.ts';
 import { channelGain, isAudible, type Volumes } from './mixing.ts';
+import {
+  SLOT_DUCK,
+  duckGainAt,
+  duckSchedule,
+  liveDucks,
+  slotGain,
+  type BedDuck,
+  type TimedDuck,
+} from './reward-mix.ts';
+import { synthBuffer, type SynthSound } from './reward-synth.ts';
 import { playableFiles } from './slots.ts';
 import { RoundRobin, jitterOf } from './variation.ts';
 
@@ -29,11 +40,13 @@ export { MAX_ONE_SHOTS } from './audio-mix.ts';
  * The audio engine (PRD 16, audio v2). The graph of every channel (music, SFX, ambience, voice):
  *
  * `volume` (slider squared, times the bus trim) -> `duck` (down while a character speaks) ->
+ * `bed` (music and ambience down under a moment: the cast, a find, a sting; `reward-mix.ts`) ->
  * `filter` (the occlusion low-pass of `acoustics.ts`) -> `master` (the master slider) -> the
  * output trim -> a limiter -> the listener. The effects channel has its own limiter after its
  * filter, so loud crashes can come close to the ceiling without clipping. Each channel also sends
  * from its duck stage into the reverb input, which `acoustics.ts` fills with the room of the
- * place. One-shots play at their category's gain over the bus (`audio-mix.ts`).
+ * place. One-shots play at their category's gain over the bus (`audio-mix.ts`) times their
+ * slot's own gain (`SLOT_GAIN_DB` of `reward-mix.ts`), and a sting ducks the bed as it plays.
  *
  * One-shots keep within their slot's voices and cooldown and their category's voices and
  * priority (`audio-mix.ts`), take their files round-robin with a small random pitch and level
@@ -82,17 +95,25 @@ export interface WorldPoint {
 
 export interface PlayOptions {
   /** Seconds to wait before it plays. */
-  readonly delay?: number;
+  readonly delay?: number | undefined;
   /** Loudness of this one play, 0 to 1 (a light knock against a hard crash). Default 1. */
-  readonly gain?: number;
+  readonly gain?: number | undefined;
   /** Where in the world it sounds; without it, the sound is heard as the player's own. */
-  readonly at?: WorldPoint;
+  readonly at?: WorldPoint | undefined;
   /** Meters up to which a positional sound plays at full level. Default 6. */
-  readonly refDistance?: number;
+  readonly refDistance?: number | undefined;
+  /**
+   * A hero sound (the splash of the magnet): the share of its level it keeps however far away it
+   * is, 0 to 1. With it, the level falls in a straight line from `refDistance` to `maxDistance`
+   * down to this share and stays there, instead of falling on without end.
+   */
+  readonly floor?: number | undefined;
+  /** Meters at which a hero sound reaches its `floor`. Default 40. */
+  readonly maxDistance?: number | undefined;
   /** A low-pass in hertz for this play (a sound behind a wall). */
-  readonly lowpass?: number;
+  readonly lowpass?: number | undefined;
   /** A pitch on top of the random variation, 1 as recorded. */
-  readonly rate?: number;
+  readonly rate?: number | undefined;
 }
 
 /** One start of a one-shot, for the debug state. */
@@ -126,7 +147,20 @@ export interface AudioDebugState {
   /** The gain from the master to the speakers while the limiters rest (the output trim). */
   readonly outputTrim: number;
   readonly ducking: boolean;
+  /** The gain of the bed (music and ambience) under the ducks of moments now, 0 to 1. */
+  readonly bed: number;
 }
+
+/** How a synthesized one-shot plays (`playSynth`). */
+export interface SynthPlayOptions extends PlayOptions {
+  /** The variant of the sound (`SYNTH_VARIANTS`). Default 0. */
+  readonly variant?: number | undefined;
+  /** The channel it sounds on. Default the effects. */
+  readonly channel?: VolumeChannel | undefined;
+}
+
+/** The channels a moment ducks: the bed under the action. */
+export const BED_CHANNELS = ['music', 'ambience'] as const satisfies readonly VolumeChannel[];
 
 /** Entries the debug log keeps. */
 const DEBUG_LOG_SIZE = 40;
@@ -138,6 +172,17 @@ export interface AudioEngine {
   readonly setMaster: (volume: number) => void;
   /** Plays one take of a slot once. */
   readonly play: (id: SoundSlotId, options?: PlayOptions) => void;
+  /**
+   * Plays a sound made in the browser once (`reward-synth.ts`), named `synth-<sound>` in the
+   * debug log. It keeps to the global cap of one-shots but to no slot or category limits.
+   */
+  readonly playSynth: (sound: SynthSound, options?: SynthPlayOptions) => void;
+  /**
+   * Ducks the bed (music and ambience, the rain included) under a moment, `delay` seconds from
+   * now. Ducks that overlap keep the deepest level at each moment, then the bed comes back
+   * smoothly.
+   */
+  readonly duckBed: (duck: BedDuck, delay?: number) => void;
   /**
    * Sets the loops of a group. Loops that are new fade in, loops that are gone fade out, so a
    * new place crossfades with the old one.
@@ -214,6 +259,8 @@ interface Shot {
 interface Channel {
   readonly volume: GainNode;
   readonly duck: GainNode;
+  /** Down under the ducks of moments (music and ambience only). */
+  readonly bed: GainNode;
   readonly filter: BiquadFilterNode | undefined;
   readonly send: GainNode;
 }
@@ -304,21 +351,23 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
     if (volume === undefined) return;
     const duck = context.createGain();
     volume.connect(duck);
+    const bed = context.createGain();
+    duck.connect(bed);
     const filter = name === 'voice' ? undefined : factories.createBiquadFilter?.call(context);
-    const last: AudioNode = filter ?? duck;
+    const last: AudioNode = filter ?? bed;
     if (filter !== undefined) {
       filter.type = 'lowpass';
       filter.frequency.value = 20_000;
       filter.Q.value = 0.5;
-      duck.connect(filter);
+      bed.connect(filter);
     }
     if (name === 'sfx') limit(last, master, SFX_LIMITER);
     else last.connect(master);
     const send = context.createGain();
     send.gain.value = 0;
-    duck.connect(send);
+    bed.connect(send);
     send.connect(reverbIn);
-    channels[name] = { volume, duck, filter, send };
+    channels[name] = { volume, duck, bed, filter, send };
   });
 
   const buffers = new BufferCache(load);
@@ -374,6 +423,83 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
     }
   };
 
+  /** The ducks of moments shaping the bed now (`reward-mix.ts`). */
+  let ducks: TimedDuck[] = [];
+  const duckBed = (duck: BedDuck, delay = 0): void => {
+    if (disposed) return;
+    const now = context.currentTime;
+    ducks = liveDucks(ducks, now);
+    ducks.push({ ...duck, start: now + Math.max(0, delay) });
+    const current = duckGainAt(ducks, now);
+    const points = duckSchedule(ducks, now);
+    for (const name of BED_CHANNELS) {
+      const param = channels[name].bed.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(current, now);
+      for (const point of points) param.linearRampToValueAtTime(point.gain, point.time);
+    }
+  };
+
+  /**
+   * A panner for a sound at a place in the world after `tail`, or `tail` itself where the
+   * context has none or the sound has no place.
+   */
+  const placeAt = (
+    tail: AudioNode,
+    options: PlayOptions,
+  ): { tail: AudioNode; panner: PannerNode | undefined } => {
+    if (options.at === undefined) return { tail, panner: undefined };
+    const panner = factories.createPanner?.call(context);
+    if (panner === undefined) return { tail, panner: undefined };
+    panner.panningModel = 'equalpower';
+    panner.refDistance = options.refDistance ?? 6;
+    if (options.floor === undefined) {
+      panner.distanceModel = 'inverse';
+      panner.maxDistance = 500;
+      panner.rolloffFactor = 1;
+    } else {
+      // Web Audio's linear model: 1 - rolloff * (d - ref) / (max - ref), held at `max`.
+      panner.distanceModel = 'linear';
+      panner.maxDistance = Math.max(panner.refDistance + 1, options.maxDistance ?? 40);
+      panner.rolloffFactor = 1 - Math.min(1, Math.max(0, options.floor));
+    }
+    panner.positionX.value = options.at.x;
+    panner.positionY.value = options.at.y;
+    panner.positionZ.value = options.at.z;
+    tail.connect(panner);
+    return { tail: panner, panner };
+  };
+
+  /** Synthesized one-shots sounding now. */
+  const synths = new Set<AudioBufferSourceNode>();
+
+  const playSynth = (sound: SynthSound, options: SynthPlayOptions = {}): void => {
+    if (disposed) return;
+    const channel = options.channel ?? 'sfx';
+    const level = Math.max(0, options.gain ?? 1);
+    if (level <= 0 || !audible(channel)) return;
+    if (shots.size + synths.size >= MAX_ONE_SHOTS) return;
+    const buffer = synthBuffer(context, sound, options.variant ?? 0);
+    if (buffer === undefined) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = options.rate ?? 1;
+    const gain = context.createGain();
+    gain.gain.value = level;
+    source.connect(gain);
+    const placed = placeAt(gain, options);
+    placed.tail.connect(channels[channel].volume);
+    synths.add(source);
+    source.onended = () => {
+      synths.delete(source);
+      source.disconnect();
+      gain.disconnect();
+      placed.panner?.disconnect();
+    };
+    source.start(context.currentTime + Math.max(0, options.delay ?? 0));
+    note(`synth-${sound}`, level);
+  };
+
   const stopShot = (shot: Shot, fade: number): void => {
     shot.stolen = true;
     const { source, gain } = shot;
@@ -410,7 +536,7 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       shots.delete(decision.victim);
     }
     const jitter = jitterOf(rule, random);
-    const level = asked * jitter.level * categoryGain(category);
+    const level = asked * jitter.level * categoryGain(category) * slotGain(id);
     const shot: Shot = {
       id,
       category,
@@ -464,22 +590,9 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
           tail = filter;
         }
       }
-      let panner: PannerNode | undefined;
-      if (options.at !== undefined) {
-        panner = factories.createPanner?.call(context);
-        if (panner !== undefined) {
-          panner.panningModel = 'equalpower';
-          panner.distanceModel = 'inverse';
-          panner.refDistance = options.refDistance ?? 6;
-          panner.maxDistance = 500;
-          panner.rolloffFactor = 1;
-          panner.positionX.value = options.at.x;
-          panner.positionY.value = options.at.y;
-          panner.positionZ.value = options.at.z;
-          tail.connect(panner);
-          tail = panner;
-        }
-      }
+      const placed = placeAt(tail, options);
+      const panner = placed.panner;
+      tail = placed.tail;
       tail.connect(channels[slot.channel].volume);
       shot.source = source;
       shot.gain = gain;
@@ -495,8 +608,12 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
         filter?.disconnect();
         panner?.disconnect();
       };
-      source.start(context.currentTime + Math.max(0, (options.delay ?? 0) - late));
+      const startIn = Math.max(0, (options.delay ?? 0) - late);
+      source.start(context.currentTime + startIn);
       note(id, level);
+      // A sting holds the bed down while it rings (`SLOT_DUCK`).
+      const duck = SLOT_DUCK[id];
+      if (duck !== undefined) duckBed(duck, startIn);
     });
   };
 
@@ -638,6 +755,8 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       master.gain.setTargetAtTime(channelGain(next), context.currentTime, VOLUME_TIME_CONSTANT);
     },
     play,
+    playSynth,
+    duckBed,
     speak,
     hush,
     debugState: () => ({
@@ -654,6 +773,7 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       },
       outputTrim: dbToGain(OUTPUT_TRIM_DB),
       ducking: speaking,
+      bed: duckGainAt(ducks, context.currentTime),
     }),
     shotCount: () => shots.size,
     setLoops(group, ids) {
@@ -690,10 +810,20 @@ export function createAudioEngine(deps: EngineDeps): AudioEngine {
       }
       for (const shot of [...shots]) stopShot(shot, 0);
       shots.clear();
+      for (const source of [...synths]) {
+        try {
+          source.stop();
+        } catch {
+          // Already ended.
+        }
+        source.disconnect();
+      }
+      synths.clear();
       for (const name of VOLUME_CHANNELS) {
         const channel = channels[name];
         channel.volume.disconnect();
         channel.duck.disconnect();
+        channel.bed.disconnect();
         channel.filter?.disconnect();
         channel.send.disconnect();
       }

@@ -16,7 +16,13 @@ import { openingCue, outcomeCue, panelCue, phaseCue, scanCue, type SoundCue } fr
 import type { AudioEngine } from './engine.ts';
 import { heardArea } from './heard-place.ts';
 import { takeOpeningClaim } from './opening-claims.ts';
-import { onOutdoorConditions, onSoundRequest, outdoorConditions } from './sound-bus.ts';
+import { coinParts, jingleTier, stingParts } from './reward-mix.ts';
+import {
+  onCoinRequest,
+  onOutdoorConditions,
+  onSoundRequest,
+  outdoorConditions,
+} from './sound-bus.ts';
 import { soundscapeOf } from './soundscape.ts';
 import { barkOf, spokenFileOf, useSpokenLine } from './voice.ts';
 import { WeatherSounds } from './weather-sounds.ts';
@@ -36,6 +42,9 @@ const HEARD_PLACE_MS = 500;
 /** Quarry Lake: the wind blows over its open stone (PRD 16.3). */
 const QUARRY_LAKE = 4;
 
+/** The most coins one cascade ticks (a big sale pours longer than a find's value). */
+const SALE_COIN_TICKS = 16;
+
 /** The interface elements whose press clicks. */
 const CLICKABLE = 'button:not(:disabled), [role="button"]:not([aria-disabled="true"])';
 /** The interface elements whose hover ticks: the icon buttons of the dock and the sheets. */
@@ -53,8 +62,23 @@ function sameList(a: readonly SoundSlotId[], b: readonly SoundSlotId[]): boolean
  */
 export function startDirector(engine: AudioEngine, doc: Document = document): () => void {
   const stops: (() => void)[] = [];
+  /** A tier's jingle gets its sparkle and deep hit laid under it (`stingParts`). */
+  const layStingParts = (id: SoundSlotId, delay: number): void => {
+    const tier = jingleTier(id);
+    if (tier === undefined) return;
+    for (const part of stingParts(tier)) {
+      engine.playSynth(part.sound, {
+        variant: part.variant,
+        gain: part.gain,
+        delay: delay + part.delay,
+      });
+    }
+  };
   const playCues = (cues: readonly SoundCue[]): void => {
-    for (const cue of cues) engine.play(cue.id, { delay: cue.delay });
+    for (const cue of cues) {
+      engine.play(cue.id, { delay: cue.delay, gain: cue.gain, rate: cue.rate });
+      layStingParts(cue.id, cue.delay);
+    }
   };
 
   // Volumes.
@@ -188,6 +212,18 @@ export function startDirector(engine: AudioEngine, doc: Document = document): ()
   stops.push(
     onSoundRequest((id, options) => {
       engine.play(id, options);
+      layStingParts(id, options.delay ?? 0);
+    }),
+    // Coins added to the balance pour onto the counter, more for more.
+    onCoinRequest((value) => {
+      for (const part of coinParts(value, SALE_COIN_TICKS)) {
+        engine.playSynth('coin', {
+          variant: part.variant,
+          gain: part.gain,
+          delay: part.delay,
+          rate: part.rate,
+        });
+      }
     }),
   );
 

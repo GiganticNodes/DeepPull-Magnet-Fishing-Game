@@ -65,6 +65,7 @@ import {
   CATEGORY_LEVEL,
   HYPED_WORDS,
   LEGACY_STYLE_SUFFIX,
+  RETIRED_SFX_IDS,
   SFX_INVENTORY,
   STYLE_SUFFIX,
   fullPrompt,
@@ -91,10 +92,15 @@ function firstJob(id: string): AudioJob {
 }
 
 describe('the sound inventory', () => {
-  it('holds the 278 rows of the runbook with unique ids (506 files)', () => {
-    expect(SFX_INVENTORY).toHaveLength(278);
-    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(278);
-    expect(sfxJobs()).toHaveLength(506);
+  it('holds the 277 rows of the runbook with unique ids (505 files)', () => {
+    expect(SFX_INVENTORY).toHaveLength(277);
+    expect(new Set(SFX_INVENTORY.map((entry) => entry.id)).size).toBe(277);
+    expect(sfxJobs()).toHaveLength(505);
+  });
+
+  it('never gives a retired id to a row again', () => {
+    expect(RETIRED_SFX_IDS.has('throw-charge')).toBe(true);
+    for (const entry of SFX_INVENTORY) expect(RETIRED_SFX_IDS.has(entry.id), entry.id).toBe(false);
   });
 
   it('ends every prompt with the style suffix of its kind (the old one only on kept rows)', () => {
@@ -395,7 +401,7 @@ describe('the dry-run estimate', () => {
         sum + Math.ceil(requestSeconds(entry.seconds) * SFX_CREDITS_PER_SECOND) * entry.variations,
       0,
     );
-    expect(sfx).toMatchObject({ toGenerate: 506, skipped: 0, credits: expected });
+    expect(sfx).toMatchObject({ toGenerate: 505, skipped: 0, credits: expected });
     expect([...sfx.byGroup.values()].reduce((sum, group) => sum + group.credits, 0)).toBe(expected);
     expect(sfx.byGroup.get('engine')?.files).toBe(24);
     const voice = estimate(voiceJobs(), emptyReport(), () => 'missing', false);
