@@ -16,6 +16,6 @@ export function fishingFigureClip(nowMs: number): PlayerClip | undefined {
   if (cast?.lakeId !== state.lakeId) {
     return fishingClip(fishingLive.charging ? 'charging' : 'ready', state.tool ?? 1, undefined);
   }
-  const { stage } = castStage(cast, nowMs);
-  return fishingClip(stage, cast.tool, cast.view);
+  const { stage, seconds } = castStage(cast, nowMs);
+  return fishingClip(stage, cast.tool, cast.view, seconds);
 }

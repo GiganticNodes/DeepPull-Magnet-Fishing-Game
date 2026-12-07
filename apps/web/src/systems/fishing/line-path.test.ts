@@ -7,6 +7,8 @@ import {
   ease,
   mix,
   ropePoints,
+  STROKE_SECONDS,
+  strokeTime,
   type Point3,
 } from './line-path.ts';
 
@@ -65,5 +67,30 @@ describe('the rope', () => {
   it('writes no more points than fit', () => {
     expect(ropePoints(HAND, LANDING, 0, new Float32Array(3 * 3), 8)).toBe(3);
     expect(ropePoints(HAND, LANDING, 0, new Float32Array(3), 8)).toBe(0);
+  });
+});
+
+describe('the line comes in hand over hand', () => {
+  it('surges with each pull and nearly rests between, at the clock pace over whole strokes', () => {
+    expect(strokeTime(0)).toBe(0);
+    for (let strokes = 1; strokes <= 6; strokes += 1) {
+      expect(strokeTime(strokes * STROKE_SECONDS)).toBeCloseTo(strokes * STROKE_SECONDS, 6);
+    }
+    let last = 0;
+    let slowest = Number.POSITIVE_INFINITY;
+    let fastest = 0;
+    const dt = 1 / 120;
+    for (let t = dt; t < 3; t += dt) {
+      const now = strokeTime(t);
+      const rate = (now - last) / dt;
+      expect(rate).toBeGreaterThan(0);
+      slowest = Math.min(slowest, rate);
+      fastest = Math.max(fastest, rate);
+      last = now;
+    }
+    // Between pulls the line still creeps; mid pull it runs well over the average.
+    expect(slowest).toBeLessThan(0.4);
+    expect(fastest).toBeGreaterThan(1.5);
+    expect(strokeTime(Number.NaN)).toBe(0);
   });
 });

@@ -16,6 +16,7 @@ import { useWorldStore } from '../../state/world-store.ts';
 import { takeFigureHandoff } from '../../systems/driving/boarding.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
 import { fishingFigureClip } from '../../systems/fishing/figure-clip.ts';
+import { poseRopeHold } from '../../systems/fishing/hold-pose.ts';
 import { poseThrow } from '../../systems/fishing/throw-pose.ts';
 import {
   BOOT_TUCKS,
@@ -237,11 +238,15 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (holdsGear) {
       playerHands.right = boneNamed(bones, 'mixamorig:RightHand');
       playerHands.left = boneNamed(bones, 'mixamorig:LeftHand');
+      playerHands.rightKnuckle = boneNamed(bones, 'mixamorig:RightHandMiddle1');
+      playerHands.leftKnuckle = boneNamed(bones, 'mixamorig:LeftHandMiddle1');
     }
     return () => {
       if (holdsGear) {
         playerHands.right = undefined;
         playerHands.left = undefined;
+        playerHands.rightKnuckle = undefined;
+        playerHands.leftKnuckle = undefined;
       }
       setModel(undefined);
       state.disposed = true;
@@ -358,8 +363,11 @@ function LoadedPlayerModel({ direction }: Pick<PlayerModelProps, 'direction'>) {
     if (direction === undefined) {
       const gait = animator.current === 'walk' && playerWater.mode !== 'swim';
       poseRunLean(model.root, motion.speed, playerState.heading, delta, gait && !reducedMotion);
-      // The angler's wind-up, throw, and follow-through over the fishing clips (`throw-pose.ts`).
-      poseThrow(model.root, performance.now(), reducedMotion);
+      // The angler's hands on the rope (`hold-pose.ts`), then the wind-up, throw, and
+      // follow-through over them (`throw-pose.ts`).
+      const nowMs = performance.now();
+      poseRopeHold(model.root, nowMs, reducedMotion);
+      poseThrow(model.root, nowMs, reducedMotion);
     }
 
     // One level of detail at a time, by the distance from the camera (ADR 0008).

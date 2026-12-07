@@ -3,6 +3,7 @@ import type { ToolClass } from '@deeppull/game-data';
 import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import type { CastView } from '../fishing-flow.ts';
 import { toolMotion, type PlayerClip, type ToolMotion } from '../player/player-clips.ts';
+import { LIFT_AT_SECONDS } from './rope-hold.ts';
 import { flightSeconds, releaseSeconds } from './throw-motion.ts';
 
 export { flightSeconds, releaseSeconds };
@@ -66,7 +67,11 @@ export interface CastProgress {
 export const SINK_SECONDS = 1.4;
 export const TIGHTEN_SECONDS = 0.9;
 export const PULL_SECONDS = 1.6;
-export const SURFACE_SECONDS = 1.7;
+/**
+ * The magnet comes in under the water to the bank, breaks the surface there, is pulled up the
+ * bank or the quay wall hand over hand, and is lifted to the hand (`LIFT_AT_SECONDS` on).
+ */
+export const SURFACE_SECONDS = 2.6;
 export const SHOW_SECONDS = 2.6;
 export const GIVE_UP_SECONDS = 2;
 export const BLAST_SECONDS = 1;
@@ -195,7 +200,8 @@ export function gladResult(view: CastView | undefined): boolean {
  * - Flying and sinking: `fish_payout`, the rope running out through the left hand.
  * - Tightening and pulling: hand over hand (`reel`), or the crank of the winch magnets (`winch`),
  *   or the crane levers (`crane`).
- * - Coming up: `fish_lift`, the last pull that lifts the magnet out of the water.
+ * - Coming up: hand over hand (or the crank) while the magnet comes in to the bank and up it,
+ *   then `fish_lift` from `LIFT_AT_SECONDS`, the last pull that lifts it to the hand.
  * - The result: `celebrate` for a catch or a defused hazard, `disappointed` otherwise.
  * - Stuck: the strain clip of its level on the hand line (a winch or crane keeps its own work),
  *   then the angler gives up (`disappointed`).
@@ -205,6 +211,7 @@ export function fishingClip(
   stage: RigStage | 'rest',
   tool: ToolClass,
   view: CastView | undefined,
+  seconds = Number.POSITIVE_INFINITY,
 ): PlayerClip {
   const motion: ToolMotion = toolMotion(tool);
   switch (stage) {
@@ -222,7 +229,9 @@ export function fishingClip(
     case 'slack':
       return motion === 'hand' ? 'reel' : motion;
     case 'surface':
-      return motion === 'crane' ? 'crane' : 'fish_lift';
+      if (motion === 'crane') return 'crane';
+      if (seconds < LIFT_AT_SECONDS) return motion === 'hand' ? 'reel' : motion;
+      return 'fish_lift';
     case 'stuck':
       if (motion !== 'hand') return motion;
       return view?.kind === 'stuck' ? STRAIN_CLIPS[view.strain] : 'strain_heavy';

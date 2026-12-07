@@ -34,8 +34,11 @@ const SPINE_SHARES = [0.3, 0.35, 0.35] as const;
 /** The neck turns back this share of the chest's turn, and tips back this share of its lean. */
 const NECK_TWIST = 0.6;
 const NECK_LEAN = 0.5;
-/** The elbow keeps at least this bend (radians) however far the swing straightens it. */
-const ELBOW_SOFT = (8 * Math.PI) / 180;
+/**
+ * The elbow keeps at least this bend (radians) however far the swing straightens it: a thrower's
+ * arm stays soft, and a locked elbow reads as a broken one from behind.
+ */
+export const ELBOW_SOFT = (14 * Math.PI) / 180;
 
 /**
  * A bone the swing turns, with its pose before the swing and the pose the swing left: a clip

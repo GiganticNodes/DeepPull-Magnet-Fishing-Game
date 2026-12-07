@@ -1,6 +1,8 @@
 import { lakebedEntryByCode, type DirectItem, type Hazard } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
+import { LIFT_AT_SECONDS } from './rope-hold.ts';
+
 import type { CastView } from '../fishing-flow.ts';
 import {
   BLAST_SECONDS,
@@ -178,6 +180,15 @@ describe('the angler clip of each stage', () => {
     expect(fishingClip('stuck', 1, { ...STUCK, strain: 'almost' })).toBe('strain_almost');
     expect(fishingClip('giveUp', 1, STUCK)).toBe('disappointed');
     expect(fishingClip('slack', 1, undefined)).toBe('reel');
+  });
+
+  it('pulls hand over hand while the magnet comes up the bank, then lifts it to the hand', () => {
+    expect(fishingClip('surface', 1, CAUGHT, 0)).toBe('reel');
+    expect(fishingClip('surface', 1, CAUGHT, LIFT_AT_SECONDS - 0.01)).toBe('reel');
+    expect(fishingClip('surface', 1, CAUGHT, LIFT_AT_SECONDS)).toBe('fish_lift');
+    expect(fishingClip('surface', 2, CAUGHT, 0.5)).toBe('winch');
+    expect(fishingClip('surface', 4, CAUGHT, 0.5)).toBe('crane');
+    expect(LIFT_AT_SECONDS).toBeLessThan(SURFACE_SECONDS);
   });
 
   it('cranks the winch magnets and works the crane levers', () => {

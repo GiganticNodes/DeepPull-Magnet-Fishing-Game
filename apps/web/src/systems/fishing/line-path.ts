@@ -15,12 +15,31 @@ export interface Point3 {
 
 /** The lakebed under a cast lies this far below the water surface, in meters. */
 export const BED_DEPTH = 2.2;
-/** How far the magnet hangs below the hand on its short drop of rope, in meters. */
-export const HANG_METERS = 0.42;
+/** How far the magnet hangs below the fist on its short drop of rope, in meters. */
+export const HANG_METERS = 0.5;
 /** The drag along the bottom covers this share of the way back toward the shore. */
 export const DRAG_SHARE = 0.55;
 /** Seconds over which the drag eases toward its end: it never quite stops before the result. */
 export const DRAG_SECONDS = 7;
+
+/** The seconds between two pulls of the hands on the line (`reel` pulls twice a second). */
+export const STROKE_SECONDS = 0.5;
+/** The share of the line's speed that goes on between two pulls (the line rests, it never stops). */
+const STROKE_REST = 0.15;
+
+/**
+ * Seconds of pulling `seconds` into a hand over hand pull: the line comes in with each pull of a
+ * hand and nearly rests while the hands change, so a magnet dragged by it surges and pauses. On
+ * average it runs at the clock's pace (`strokeTime(t)` is about `t` over whole strokes).
+ */
+export function strokeTime(seconds: number): number {
+  const t = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  // The rate rises and falls as sin^2 of the stroke: its integral, scaled to an average of one.
+  const pulls =
+    t / 2 - (STROKE_SECONDS / (4 * Math.PI)) * Math.sin((2 * Math.PI * t) / STROKE_SECONDS);
+  const average = STROKE_REST + (1 - STROKE_REST) / 2;
+  return (STROKE_REST * t + (1 - STROKE_REST) * pulls) / average;
+}
 
 /** Writes `a + (b - a) * t` into `out`. */
 export function mix(out: Point3, a: Point3, b: Point3, t: number): Point3 {

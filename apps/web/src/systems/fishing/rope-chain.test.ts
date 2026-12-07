@@ -85,30 +85,31 @@ describe('the rope follows the magnet and lies where it falls', () => {
     for (let index = 1; index < chain.count - 1; index += 1) {
       const t = index / (chain.count - 1);
       const at = pointAt(chain, index);
-      expect(Math.abs(at.y - (1.6 + (-2.5 - 1.6) * t))).toBeLessThan(0.08);
-      expect(Math.abs(at.z - 9 * t)).toBeLessThan(0.08);
+      // The part under the water sags a little more (it is heavier than the water around it).
+      expect(Math.abs(at.y - (1.6 + (-2.5 - 1.6) * t))).toBeLessThan(0.1);
+      expect(Math.abs(at.z - 9 * t)).toBeLessThan(0.1);
     }
   });
 
-  it('lets a slack rope float on the water and rest on the bank, never under them', () => {
+  it('sinks a slack rope under the water and rests it on the bank, never under them', () => {
     const chain = new RopeChain(20);
     const hand = { x: 0, y: 1.6, z: 0 };
-    const magnet = { x: 0, y: -0.2, z: 9 };
+    const magnet = { x: 0, y: -2.8, z: 9 };
     chain.reset(hand, magnet);
-    run(chain, 3, () => {
+    run(chain, 4, () => {
       chain.step(1 / 60, hand, magnet, 13, LAKE);
     });
-    let onWater = 0;
+    let under = 0;
     for (let index = 1; index < chain.count - 1; index += 1) {
       const at = pointAt(chain, index);
       expect(at.y).toBeGreaterThanOrEqual(LAKE.floorAt(at.x, at.z) - 1e-4);
-      if (at.z > 2.5 && at.z < 8) {
-        // Floating: at the surface, not sunk to the bed.
-        expect(Math.abs(at.y - WATER)).toBeLessThan(0.1);
-        onWater += 1;
+      if (at.z > 2.5) {
+        // Out over the water it has gone under, never lying on or above the surface.
+        expect(at.y).toBeLessThan(WATER);
+        under += 1;
       }
     }
-    expect(onWater).toBeGreaterThan(5);
+    expect(under).toBeGreaterThan(5);
     // The rope is never longer than what was paid out.
     expect(chain.measure()).toBeLessThan(13 * 1.03);
   });
@@ -176,5 +177,158 @@ describe('the rope paid out in each stage', () => {
     for (let frame = 0; frame < 120; frame += 1) slack = paidOutLength('giveUp', 10, slack, 1 / 60);
     expect(slack).toBeGreaterThan(10.5);
     expect(paidOutLength('rest', 0.4, 9, 1 / 60)).toBe(0.4);
+  });
+});
+
+/** City River's quay: a deck 4.47 m up, its coping at 4.23 m, a wall at 1.05 m, a sloping bed. */
+const QUAY_WATER = -0.5;
+function quay(wallFootAtWater = false): CastGround {
+  const ground = new CastGround(64);
+  ground.begin(0, 0, 0, 1, 4.47, QUAY_WATER, 0.25);
+  for (let index = 0; index < 64; index += 1) {
+    const bed = Math.max(-3, -0.55 - (index - 5) * 0.04);
+    // The shelf at the foot of the wall can read a little above the surface.
+    const foot = wallFootAtWater && index >= 5 && index < 7 ? -0.43 : bed;
+    ground.setSample(index, index < 3 ? 4.47 : index < 5 ? 4.23 : foot);
+  }
+  ground.findEdge();
+  ground.setEdge(1.05, 4.23);
+  return ground;
+}
+
+/** The deepest any segment of `chain` cuts into `ground`, meters. */
+function deepestCut(chain: RopeChain, ground: CastGround): number {
+  const p = chain.points;
+  let worst = 0;
+  for (let index = 0; index + 1 < chain.count; index += 1) {
+    const a = index * 3;
+    worst = Math.max(
+      worst,
+      ground.segmentLift(
+        p[a] ?? 0,
+        p[a + 1] ?? 0,
+        p[a + 2] ?? 0,
+        p[a + 3] ?? 0,
+        p[a + 4] ?? 0,
+        p[a + 5] ?? 0,
+      ),
+    );
+  }
+  return worst;
+}
+
+describe('the rope over a quay wall', () => {
+  it('finds the wall where its foot reads at the water, and the floor on both sides of it', () => {
+    for (const foot of [false, true]) {
+      const ground = quay(foot);
+      expect(ground.edgeAlong).toBeCloseTo(1.05, 6);
+      expect(ground.edgeTop).toBeCloseTo(4.23, 6);
+      expect(ground.floorAlong(0.5)).toBeCloseTo(4.47, 6);
+      expect(ground.floorAlong(1.04)).toBeCloseTo(4.23, 6);
+      expect(ground.floorAlong(1.06)).toBeLessThan(QUAY_WATER + 0.1);
+    }
+  });
+
+  it('measures a taut line over the coping and a line let down the wall', () => {
+    const ground = quay();
+    const hand = { x: 0, y: 5.43, z: 0.24 };
+    const magnet = { x: 0, y: -0.95, z: 4.7 };
+    const chord = Math.hypot(magnet.z - hand.z, magnet.y - hand.y);
+    const taut = ground.tautLength(hand, magnet);
+    // Over the coping's corner: hand to corner, corner to magnet.
+    const corner = Math.hypot(1.05 - 0.24, 4.23 - 5.43) + Math.hypot(4.7 - 1.05, -0.95 - 4.23);
+    expect(taut).toBeCloseTo(Math.max(chord, corner), 3);
+    const draped = ground.drapedLength(hand, magnet);
+    expect(draped).toBeGreaterThan(taut + 1);
+  });
+
+  it('steps a point inside the wall out through its face, but lifts one just under the deck', () => {
+    const ground = quay();
+    const out = { x: 0, y: 0, z: 0 };
+    expect(ground.wallOut(0, 2, 1.0, out)).toBe(true);
+    expect(out.z).toBeCloseTo(0.06, 6);
+    expect(ground.wallOut(0, 4.2, 0.5, out)).toBe(false);
+    expect(ground.wallOut(0, 2, 1.2, out)).toBe(false);
+  });
+
+  it('lets the rope down over the edge and the wall into the water while the magnet sinks', () => {
+    const ground = quay();
+    const chain = new RopeChain(20);
+    const hand = { x: 0, y: 5.43, z: 0.24 };
+    const magnet = { x: 0, y: 5, z: 0.6 };
+    chain.reset(hand, magnet);
+    let length = 0;
+    const dt = 1 / 60;
+    // The flight: out over the water and down into it.
+    for (let t = 0; t < 1; t += dt) {
+      magnet.z = 0.6 + 4.1 * t;
+      magnet.y = Math.max(-0.95, 5 + 2 * t - 6.4 * t * t);
+      length = paidOutLength('flight', ground.tautLength(hand, magnet), length, dt);
+      chain.step(dt, hand, magnet, length, ground);
+    }
+    // The sink: down to the bed.
+    for (let t = 0; t < 2.5; t += dt) {
+      magnet.y = Math.max(-0.95, magnet.y - 1.5 * dt);
+      const taut = ground.tautLength(hand, magnet);
+      length = paidOutLength('sink', taut, length, dt, ground.drapedLength(hand, magnet));
+      chain.step(dt, hand, magnet, length, ground);
+      for (let index = 1; index < chain.count - 1; index += 1) {
+        const at = pointAt(chain, index);
+        expect(at.y).toBeGreaterThanOrEqual(ground.floorAlong(at.z) - 1e-3);
+      }
+      expect(deepestCut(chain, ground)).toBeLessThan(0.02);
+    }
+    // From the coping the rope hangs down in a sag to where it enters the water (never a rod
+    // across the air above that line), and under the water it lies toward the magnet.
+    let entry = -1;
+    for (let index = 1; index < chain.count; index += 1) {
+      if (pointAt(chain, index).y < QUAY_WATER) {
+        entry = index;
+        break;
+      }
+    }
+    expect(entry).toBeGreaterThan(0);
+    const wet = pointAt(chain, entry);
+    let sag = 0;
+    for (let index = 1; index < entry; index += 1) {
+      const at = pointAt(chain, index);
+      if (at.z <= ground.edgeAlong) continue;
+      const t = (at.z - ground.edgeAlong) / Math.max(1e-6, wet.z - ground.edgeAlong);
+      const line = ground.edgeTop + (wet.y - ground.edgeTop) * Math.min(1, Math.max(0, t));
+      expect(at.y).toBeLessThan(line + 0.05);
+      sag = Math.max(sag, line - at.y);
+    }
+    expect(sag).toBeGreaterThan(0.15);
+    for (let index = entry; index < chain.count; index += 1) {
+      expect(pointAt(chain, index).y).toBeLessThan(QUAY_WATER + 0.05);
+    }
+    expect(chain.measure()).toBeGreaterThan(ground.tautLength(hand, magnet) + 0.5);
+  });
+
+  it('takes the line in over the coping as the angler pulls, shorter with each pull', () => {
+    const ground = quay();
+    const chain = new RopeChain(20);
+    const hand = { x: 0, y: 5.43, z: 0.24 };
+    const magnet = { x: 0, y: -0.95, z: 4.7 };
+    chain.reset(hand, magnet);
+    let length = ground.drapedLength(hand, magnet) * 1.05;
+    const dt = 1 / 60;
+    for (let t = 0; t < 0.8; t += dt) {
+      length = paidOutLength('tighten', ground.tautLength(hand, magnet), length, dt);
+      chain.step(dt, hand, magnet, length, ground);
+    }
+    const tightened = length;
+    let last = length;
+    for (let t = 0; t < 1.5; t += dt) {
+      magnet.z = 4.7 - 0.6 * t;
+      length = paidOutLength('pull', ground.tautLength(hand, magnet), length, dt);
+      expect(length).toBeLessThanOrEqual(last + 1e-9);
+      last = length;
+      chain.step(dt, hand, magnet, length, ground);
+      expect(deepestCut(chain, ground)).toBeLessThan(0.02);
+    }
+    expect(length).toBeLessThan(tightened - 0.4);
+    // Taut: the rope runs about the length of the way over the coping.
+    expect(chain.measure()).toBeLessThan(ground.tautLength(hand, magnet) * 1.03);
   });
 });

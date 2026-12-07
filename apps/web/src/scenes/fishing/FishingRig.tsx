@@ -18,7 +18,7 @@ import { LAKE_CELL_METERS, type LakeId } from '@deeppull/game-data';
 import { ModelSlot } from '../../assets/ModelSlot.tsx';
 import { catalogModelId, lakeLocation, type ModelSlotId } from '../../assets/manifest.ts';
 import { useMagnetSkin } from '../../entities/cosmetics/use-cosmetics.ts';
-import { playerHands } from '../../entities/player/hand-anchor.ts';
+import { gripPoint } from '../../entities/player/hand-anchor.ts';
 import { playerState } from '../../entities/player/player-state.ts';
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
 import { RAD_TO_DEG } from '../../engine/math/scalar.ts';
@@ -56,15 +56,24 @@ import {
   dragPoint,
   ease,
   mix,
-  ropePoints,
+  strokeTime,
   type Point3,
 } from '../../systems/fishing/line-path.ts';
+import { APPROACH_OUT, RetrievePath } from '../../systems/fishing/retrieve-path.ts';
 import {
   CastGround,
+  EDGE_STEP,
   HandPendulum,
   RopeChain,
   paidOutLength,
+  type RopeGround,
 } from '../../systems/fishing/rope-chain.ts';
+import {
+  LIFT_AT_SECONDS,
+  coilAtFeet,
+  handsPull,
+  tailLength,
+} from '../../systems/fishing/rope-hold.ts';
 import {
   ballisticPoint,
   entrySpeed,
@@ -99,7 +108,7 @@ import { isHeld, readMove } from '../../systems/input/input.ts';
 import { frameToWorld } from '../../systems/locations/location-data.ts';
 import { waterSurfaceAt } from '../../systems/locations/water-surface.ts';
 import { groundUnder } from '../../systems/player/walk-ground.ts';
-import { forwardOf, lakeSite } from '../../systems/world-layout.ts';
+import { lakeSite } from '../../systems/world-layout.ts';
 import { useReducedMotion } from '../../systems/use-reduced-motion.ts';
 import { flatRingMesh, icosahedronMesh, meshEntity, unlitMaterial } from '../lake/lake-meshes.ts';
 import { SKY } from '../sky/sky-state.ts';
@@ -133,8 +142,12 @@ export function FishingRig() {
   return <RigAt lakeId={lakeId} mounted={mounted} />;
 }
 
-/** Segments of the drawn rope (and of its physics once thrown). */
+/** Segments of the rope from the leading hand to the magnet (its physics and its drawing). */
 const ROPE_SEGMENTS = 20;
+/** Segments of the rope's other end: from the coil hand or the coil at the feet to the hands. */
+const TAIL_SEGMENTS = 8;
+/** Points of the whole drawn rope: the tail, then the line to the magnet. */
+const ROPE_POINTS = TAIL_SEGMENTS + 1 + ROPE_SEGMENTS + 1;
 /** The rope's radius in meters: a 6 mm braided rope, a little thicker so it reads at range. */
 const ROPE_RADIUS = 0.006;
 /** The magnet's eye sits this far above the model's origin. */
@@ -163,7 +176,18 @@ const MARK_COLORS: Readonly<Record<CellMark, readonly [number, number, number, n
 const REACH_EDGE_COLOR: readonly [number, number, number, number] = [0.92, 0.97, 1, 0.34];
 
 // Scratch of the frame loop: one rig exists at a time, and nothing here allocates per frame.
+/** The rope through the right fist, and through the left. */
 const HAND: Point3 = { x: 0, y: 0, z: 0 };
+const LEFT: Point3 = { x: 0, y: 0, z: 0 };
+/** Where the line from the magnet reaches the hands, and the other hand on it. */
+const LEAD: Point3 = { x: 0, y: 0, z: 0 };
+const REAR: Point3 = { x: 0, y: 0, z: 0 };
+/** The ends of the tail: the coil (in the left hand or on the ground) and the hand it runs to. */
+const TAIL_FROM: Point3 = { x: 0, y: 0, z: 0 };
+const TAIL_TO: Point3 = { x: 0, y: 0, z: 0 };
+const COIL: Point3 = { x: 0, y: 0, z: 0 };
+const PATH_END: Point3 = { x: 0, y: 0, z: 0 };
+const SCRATCH: Point3 = { x: 0, y: 0, z: 0 };
 const HANG: Point3 = { x: 0, y: 0, z: 0 };
 const MAGNET: Point3 = { x: 0, y: 0, z: 0 };
 const BED: Point3 = { x: 0, y: 0, z: 0 };
@@ -171,8 +195,7 @@ const LANDING: Point3 = { x: 0, y: 0, z: 0 };
 const SHORE: Point3 = { x: 0, y: 0, z: 0 };
 const RELEASE: Point3 = { x: 0, y: 0, z: 0 };
 const EYE: Point3 = { x: 0, y: 0, z: 0 };
-const ROPE_LINE = new Float32Array((ROPE_SEGMENTS + 1) * 3);
-const HAND_VEC = new Vec3();
+const ROPE_LINE = new Float32Array(ROPE_POINTS * 3);
 const SAMPLE: Point3 = { x: 0, y: 0, z: 0 };
 const UP = new Vec3(0, 1, 0);
 const TOWARD = new Vec3();
@@ -182,7 +205,20 @@ const YAW = new Quat();
 /** The magnet on its short drop of rope in the hand, the thrown rope, and the ground under it. */
 const PENDULUM = new HandPendulum();
 const CHAIN = new RopeChain(ROPE_SEGMENTS);
+const TAIL = new RopeChain(TAIL_SEGMENTS);
 const GROUND = new CastGround(64);
+/** The way the magnet comes in at the end (`retrieve-path.ts`). */
+const RETRIEVE = new RetrievePath();
+
+/** The deck or bank under the angler's feet, for the rope near the body (no water). */
+class FeetGround implements RopeGround {
+  feet = 0;
+  readonly water = Number.NEGATIVE_INFINITY;
+  floorAt(): number {
+    return this.feet;
+  }
+}
+const FEET = new FeetGround();
 /** The magnet's up axis (from its body to its eye, toward the rope), smoothed. */
 const MAGNET_AXIS = new Vec3(0, 1, 0);
 
@@ -198,6 +234,13 @@ const IN_HAND: ReadonlySet<RigStage | 'rest'> = new Set([
 const ROPE_BREEZE = 0.35;
 /** A magnet farther than this from the hand (a teleport, a stand-up) hangs afresh, meters. */
 const PENDULUM_RESET_METERS = 2.5;
+/** Stages that bring the magnet up through the surface: it rings the water where it comes out. */
+const COMES_OUT: ReadonlySet<RigStage | 'rest'> = new Set(['surface', 'slack', 'giveUp', 'blast']);
+/** Seconds the rope takes to go from the coil hand to the coil at the feet and back. */
+const ROUTE_SECONDS = 0.3;
+/** Where the slack falls at the feet while the angler pulls: ahead and to the left, meters. */
+const COIL_AHEAD = 0.3;
+const COIL_LEFT = 0.2;
 /** The shallowest and deepest bed the magnet sinks to, meters under the surface. */
 const BED_RANGE = [0.5, 5] as const;
 
@@ -247,6 +290,12 @@ interface RigMemory {
   inHand: boolean;
   /** The cast whose release point `RELEASE` holds (its `startedAt`). */
   releaseFor: number;
+  /** 0 while the rope runs from the coil hand to the right fist, 1 while both hands pull. */
+  pullMix: number;
+  /** 0 while the coil is in the left hand, 1 while it lies at the feet. */
+  coilMix: number;
+  /** True while the magnet was under the water last frame. */
+  eyeUnder: boolean;
 }
 
 function RigAt({
@@ -302,6 +351,9 @@ function RigAt({
     ropeLength: 0,
     inHand: false,
     releaseFor: Number.NaN,
+    pullMix: 0,
+    coilMix: 0,
+    eyeUnder: false,
   });
   const [parts, setParts] = useState<RigParts | undefined>(undefined);
   const magnetRef = useRef<Entity>(null);
@@ -335,7 +387,7 @@ function RigAt({
     const blast = meshEntity(app, 'fishing-blast', icosahedronMesh(device, 0.5, 1), blastMaterial);
     blast.enabled = false;
 
-    const points = ROPE_SEGMENTS + 1;
+    const points = ROPE_POINTS;
     const ropePositions = new Float32Array(points * ROPE_SIDES * 3);
     const ropeNormals = new Float32Array(points * ROPE_SIDES * 3);
     const ropeMesh = new Mesh(device);
@@ -558,13 +610,14 @@ function RigAt({
       state.castAt = cast.startedAt;
       state.stage = undefined;
     }
-    handPoint(HAND);
-    HANG.x = HAND.x;
-    HANG.y = HAND.y - HANG_METERS;
-    HANG.z = HAND.z;
     const seconds = timeline?.seconds ?? 0;
     const hidden = !playerState.onFoot;
     const dt = Math.min(0.1, Math.max(0, delta));
+    handPoints(HAND, LEFT);
+    HANG.x = HAND.x;
+    HANG.y = HAND.y - HANG_METERS;
+    HANG.z = HAND.z;
+    FEET.feet = playerState.y;
     // The ground under the rope, sampled once per cast along the line of the throw.
     if (cast !== undefined && state.groundFor !== cast.startedAt) {
       state.groundFor = cast.startedAt;
@@ -609,30 +662,73 @@ function RigAt({
       }
     }
 
-    // The rope: straight under the magnet's weight in the hand; once thrown, the chain pays out
-    // behind the magnet, lies on the water, and pulls taut (`paidOutLength`).
-    let count: number;
-    if (inHand || hidden) {
-      state.chainLive = false;
-      const reach = Math.hypot(EYE.x - HAND.x, EYE.y - HAND.y, EYE.z - HAND.z);
-      count = ropePoints(HAND, EYE, 1 - reach / HANG_METERS, ROPE_LINE, ROPE_SEGMENTS);
+    // The rope runs from the coil through the hands to the magnet. Holding, the coil is in the
+    // left hand and the line leaves the right fist; pulling hand over hand, the line from the
+    // water comes to the hand in front, runs to the other, and the slack falls at the feet. The
+    // coil stays at the feet until the angler rests again (`coilAtFeet`): the celebration's raised
+    // hands never hold the tail between them.
+    const pulling = cast !== undefined && handsPull(stage, seconds);
+    const coiled = cast !== undefined && coilAtFeet(stage);
+    const route = Math.min(1, dt / ROUTE_SECONDS);
+    state.pullMix = Math.min(1, Math.max(0, state.pullMix + (pulling ? route : -route)));
+    state.coilMix = Math.min(1, Math.max(0, state.coilMix + (coiled ? route : -route)));
+    const routed = ease(state.pullMix);
+    const grounded = Math.max(routed, ease(state.coilMix));
+    const fx = Math.sin(playerState.heading);
+    const fz = Math.cos(playerState.heading);
+    // The hand further toward the water leads; they change over smoothly as one passes the other.
+    const ahead = (LEFT.x - HAND.x) * fx + (LEFT.z - HAND.z) * fz;
+    const leftLeads = ease(ahead / 0.08 + 0.5);
+    mix(LEAD, HAND, LEFT, leftLeads * routed);
+    mix(REAR, LEFT, HAND, leftLeads);
+    COIL.x = playerState.x + fx * COIL_AHEAD + fz * COIL_LEFT;
+    COIL.y = playerState.y + 0.01;
+    COIL.z = playerState.z + fz * COIL_AHEAD - fx * COIL_LEFT;
+    mix(TAIL_FROM, LEFT, COIL, grounded);
+    mix(TAIL_TO, HAND, REAR, routed);
+    const tailSpan = Math.hypot(
+      TAIL_TO.x - TAIL_FROM.x,
+      TAIL_TO.y - TAIL_FROM.y,
+      TAIL_TO.z - TAIL_FROM.z,
+    );
+    const tailRope = tailLength(tailSpan, grounded);
+
+    // The line: straight under the magnet's weight in the hand; once thrown, it pays out behind
+    // the magnet, is let down the bank while the magnet sinks, and pulls taut over the edge.
+    const jumped =
+      Math.hypot(
+        (CHAIN.points[0] ?? 0) - LEAD.x,
+        (CHAIN.points[1] ?? 0) - LEAD.y,
+        (CHAIN.points[2] ?? 0) - LEAD.z,
+      ) > PENDULUM_RESET_METERS;
+    if (hidden || !state.chainLive || jumped) {
+      state.chainLive = !hidden;
+      state.ropeLength = Math.hypot(EYE.x - LEAD.x, EYE.y - LEAD.y, EYE.z - LEAD.z);
+      CHAIN.reset(LEAD, EYE);
+      TAIL.reset(TAIL_FROM, TAIL_TO);
+    }
+    if (inHand) {
+      CHAIN.windX = 0;
+      CHAIN.windZ = 0;
+      state.ropeLength = HANG_METERS;
+      CHAIN.step(dt, LEAD, EYE, HANG_METERS, FEET);
     } else {
-      const chord = Math.hypot(EYE.x - HAND.x, EYE.y - HAND.y, EYE.z - HAND.z);
-      if (!state.chainLive) {
-        state.chainLive = true;
-        state.ropeLength = chord;
-        CHAIN.reset(HAND, EYE);
+      if (stage === 'flight' && state.stage !== 'flight') {
         // A light breeze across the throw, from one side or the other by the cast.
         const side = Math.floor(cast.startedAt) % 2 === 0 ? 1 : -1;
         const along = Math.hypot(LANDING.x - HAND.x, LANDING.z - HAND.z) || 1;
         CHAIN.windX = (-(LANDING.z - HAND.z) / along) * ROPE_BREEZE * side;
         CHAIN.windZ = ((LANDING.x - HAND.x) / along) * ROPE_BREEZE * side;
       }
-      state.ropeLength = paidOutLength(stage, chord, state.ropeLength, dt);
-      CHAIN.step(dt, HAND, EYE, state.ropeLength, GROUND);
-      ROPE_LINE.set(CHAIN.points);
-      count = CHAIN.count;
+      const taut = GROUND.tautLength(LEAD, EYE);
+      const draped = stage === 'sink' ? GROUND.drapedLength(LEAD, EYE) : taut;
+      state.ropeLength = paidOutLength(stage, taut, state.ropeLength, dt, draped);
+      CHAIN.step(dt, LEAD, EYE, state.ropeLength, GROUND);
     }
+    TAIL.step(dt, TAIL_FROM, TAIL_TO, tailRope, FEET);
+    ROPE_LINE.set(TAIL.points, 0);
+    ROPE_LINE.set(CHAIN.points, TAIL.count * 3);
+    const count = TAIL.count + CHAIN.count;
 
     // The magnet hangs from its eye along the rope: its up axis turns toward the rope's next
     // point, and its body sits under the eye.
@@ -650,10 +746,13 @@ function RigAt({
     MAGNET.y = EYE.y - MAGNET_AXIS.y * MAGNET_EYE;
     MAGNET.z = EYE.z - MAGNET_AXIS.z * MAGNET_EYE;
 
-    // Stirs of the water as stages begin, and the small rings while the magnet is under it.
+    // Stirs of the water: the landing splashes as the sink begins, the magnet rings the water
+    // where it comes out of it, and small rings rise while it is under.
     const stir = magnetStir(stage, state.stage);
     if (stir === 'splash') stirSplash(LANDING.x, LANDING.z);
-    if (stir === 'ring') stirRing(MAGNET.x, MAGNET.z);
+    const under = !inHand && EYE.y < waterY;
+    if (state.eyeUnder && !under && COMES_OUT.has(stage)) stirRing(EYE.x, EYE.z);
+    state.eyeUnder = under;
     if (state.stage !== stage) state.beatAt = now;
     state.stage = stage;
     const beat = magnetBeat(stage);
@@ -753,20 +852,23 @@ function copyPoint(out: Point3, from: Point3): void {
   out.z = from.z;
 }
 
-/** The angler's right hand in the world, or a point in front of the chest before it loads. */
-function handPoint(out: Point3): void {
-  const hand = playerHands.right;
-  if (hand !== undefined) {
-    HAND_VEC.copy(hand.getPosition());
-    out.x = HAND_VEC.x;
-    out.y = HAND_VEC.y;
-    out.z = HAND_VEC.z;
-    return;
+/**
+ * Where the rope runs through the angler's right and left fists in the world (`gripPoint`), or
+ * points in front of the chest before the model loads.
+ */
+function handPoints(right: Point3, left: Point3): void {
+  const fx = Math.sin(playerState.heading);
+  const fz = Math.cos(playerState.heading);
+  if (!gripPoint('right', right)) {
+    right.x = playerState.x + fx * 0.35 - fz * 0.15;
+    right.y = playerState.y + 1.0;
+    right.z = playerState.z + fz * 0.35 + fx * 0.15;
   }
-  const forward = forwardOf(playerState.heading);
-  out.x = playerState.x + forward.x * 0.35;
-  out.y = playerState.y + 1.15;
-  out.z = playerState.z + forward.z * 0.35;
+  if (!gripPoint('left', left)) {
+    left.x = playerState.x + fx * 0.2 + fz * 0.2;
+    left.y = playerState.y + 0.95;
+    left.z = playerState.z + fz * 0.2 - fx * 0.2;
+  }
 }
 
 /** Samples the line of the throw at most this far past the landing point, meters. */
@@ -775,12 +877,19 @@ const GROUND_PAST_METERS = 3;
 const GROUND_RAY_RISE = 2.5;
 /** And reach this far down: past the deepest bed. */
 const GROUND_RAY_REACH = 40;
+/** Halvings that find a quay's wall between two samples (about 4 mm at a 0.25 m spacing). */
+const EDGE_HALVINGS = 6;
+/** Over open water the floor under the rope is at least this far under the surface, meters. */
+const SHALLOW_METERS = 0.05;
+/** Ground over the water's outline counts as a bank only this far over the surface, meters. */
+const BANK_RISE_METERS = 0.15;
 
 /**
  * Samples the ground under the line of a cast once, from the stance out past the landing point
  * (`GROUND`): the bank or a jetty deck where a ray from above meets it, the bed where it meets
- * that under the water. Returns the depth of the bed under the landing point, held to
- * `BED_RANGE` (`BED_DEPTH` where no ray finds it).
+ * that under the water, and the bank's edge (a quay wall found closely by halving). Returns the
+ * depth of the bed under the landing point, held to `BED_RANGE` (`BED_DEPTH` where no ray finds
+ * it).
  */
 function sampleCastGround(
   cast: FishingCast,
@@ -797,21 +906,45 @@ function sampleCastGround(
   GROUND.begin(site.stance.x, site.stance.z, dx, dz, feet, waterY, spacing);
   const top = Math.max(feet, waterY) + GROUND_RAY_RISE;
   const alive = physics.alive();
+  // Over water the rope lies on a deck above it or sinks to the bed; on land it rests on the bank.
+  const floorUnder = (x: number, z: number): number => {
+    const hit = alive
+      ? groundUnder(physics.rapier, physics.world, x, z, top, GROUND_RAY_REACH)
+      : undefined;
+    const water = waterSurfaceAt(loaded, x, z);
+    if (water === undefined) return hit ?? feet;
+    if (hit !== undefined && hit > waterY + BANK_RISE_METERS) return hit;
+    const bed = water.bed ?? hit;
+    // Over open water the floor is under the surface, even where the bed's shelf reads higher
+    // at the foot of a quay wall.
+    return Math.min(
+      waterY - SHALLOW_METERS,
+      Math.max(bed ?? waterY - BED_DEPTH, waterY - BED_RANGE[1]),
+    );
+  };
   for (let index = 0; index < GROUND.capacity; index += 1) {
     GROUND.samplePoint(index, SAMPLE);
-    const hit = alive
-      ? groundUnder(physics.rapier, physics.world, SAMPLE.x, SAMPLE.z, top, GROUND_RAY_REACH)
-      : undefined;
-    const water = waterSurfaceAt(loaded, SAMPLE.x, SAMPLE.z);
-    const bed = water?.bed ?? hit;
-    // Over water the rope lies on a deck above it or sinks to the bed; on land it rests on the bank.
-    const floor =
-      water === undefined
-        ? (hit ?? feet)
-        : hit !== undefined && hit > waterY
-          ? hit
-          : Math.max(bed ?? waterY - BED_DEPTH, waterY - BED_RANGE[1]);
-    GROUND.setSample(index, floor);
+    GROUND.setSample(index, floorUnder(SAMPLE.x, SAMPLE.z));
+  }
+  // A wall between two samples: halve the gap until the edge is known to a few millimeters.
+  const edge = GROUND.findEdge();
+  if (edge > 0) {
+    let bank = (edge - 1) * spacing;
+    let water = edge * spacing;
+    const height = GROUND.edgeTop;
+    if (height - GROUND.floorAlong(water) > EDGE_STEP) {
+      for (let halving = 0; halving < EDGE_HALVINGS; halving += 1) {
+        const middle = (bank + water) / 2;
+        GROUND.pointAlong(middle, waterY, SAMPLE);
+        // The wall's top or the water's floor, whichever the point is nearer to.
+        if (floorUnder(SAMPLE.x, SAMPLE.z) > (height + waterY) / 2) {
+          bank = middle;
+        } else {
+          water = middle;
+        }
+      }
+      GROUND.setEdge((bank + water) / 2, height);
+    }
   }
   const landing = waterSurfaceAt(loaded, cast.landing.x, cast.landing.z);
   const under = alive
@@ -830,11 +963,40 @@ function sampleCastGround(
 }
 
 /**
+ * The magnet dragged along the bed toward the bank, `seconds` into the drag, into `out` (its
+ * eye): the line comes in with each pull of the hands (`strokeTime`), and the magnet stays on the
+ * bed under the water.
+ */
+function dragAt(out: Point3, seconds: number, waterY: number, bedDepth: number): void {
+  dragPoint(out, LANDING, SHORE, waterY, strokeTime(Math.max(0, seconds)), bedDepth);
+  const floor = GROUND.floorAt(out.x, out.z);
+  out.y = Math.min(waterY - 0.12, Math.max(floor, waterY - BED_RANGE[1])) + MAGNET_EYE;
+}
+
+/**
+ * The magnet coming back along `RETRIEVE` from `from` over `total` seconds, `seconds` in: hand
+ * over hand under the water to the bank and up it until `reelSeconds`, then lifted to the hand.
+ */
+function retrieve(from: Point3, seconds: number, reelSeconds: number, total: number): void {
+  RETRIEVE.plan(from, GROUND, MAGNET_EYE, SCRATCH);
+  if (seconds < reelSeconds) {
+    // Scaled by the strokes up to `reelSeconds`, so the way ends right where the lift begins.
+    RETRIEVE.at(EYE, ease(Math.min(1, strokeTime(seconds) / strokeTime(reelSeconds))));
+    return;
+  }
+  RETRIEVE.end(PATH_END);
+  const k = ease((seconds - reelSeconds) / Math.max(0.05, total - reelSeconds));
+  mix(EYE, PATH_END, HANG, k);
+  EYE.y += Math.sin(k * Math.PI) * 0.12;
+}
+
+/**
  * Where the rope meets the thrown magnet in a stage of the cast, written into `EYE` (the bed
  * point under it into `BED`, the landing into `LANDING`): flying on its ballistic arc from the
  * release point `RELEASE`, sinking against the water's drag to the bed, dragged along the
- * bottom, stuck, coming up, or coming back to the hand. The stages in the hand are the
- * pendulum's (`IN_HAND`).
+ * bottom toward the bank, stuck, or coming back: under the water to the bank, up through the
+ * surface at its edge, up the wall or the bank, and lifted to the hand (`RETRIEVE`). The stages
+ * in the hand are the pendulum's (`IN_HAND`).
  */
 function placeCast(
   cast: FishingCast,
@@ -848,19 +1010,21 @@ function placeCast(
   LANDING.x = cast.landing.x;
   LANDING.y = waterY;
   LANDING.z = cast.landing.z;
-  // Where the rope leaves the water on the way in: a step out from the stance toward the landing.
-  const toward = Math.hypot(LANDING.x - site.stance.x, LANDING.z - site.stance.z) || 1;
-  SHORE.x = site.stance.x + ((LANDING.x - site.stance.x) / toward) * 1.2;
-  SHORE.y = waterY;
-  SHORE.z = site.stance.z + ((LANDING.z - site.stance.z) / toward) * 1.2;
+  // Where the drag heads: under the water just off the bank's edge on the line of the cast.
+  if (Number.isFinite(GROUND.edgeAlong)) {
+    GROUND.pointAlong(GROUND.edgeAlong + APPROACH_OUT, waterY, SHORE);
+  } else {
+    const toward = Math.hypot(LANDING.x - site.stance.x, LANDING.z - site.stance.z) || 1;
+    SHORE.x = site.stance.x + ((LANDING.x - site.stance.x) / toward) * 1.2;
+    SHORE.y = waterY;
+    SHORE.z = site.stance.z + ((LANDING.z - site.stance.z) / toward) * 1.2;
+  }
   const flight = flightSeconds(cast.distance);
   // Seconds since the magnet hit the water, and how far it sinks from its entry speed.
   const landed = Math.max(0, sinceThrow - releaseSeconds(cast.distance) - flight);
   const entry = entrySpeed(RELEASE.y - waterY, flight);
   const eyeBed = Math.max(0, bedDepth - MAGNET_EYE);
-  dragPoint(BED, LANDING, SHORE, waterY, Math.max(0, landed - SINK_SECONDS), bedDepth);
-  // The eye sits over the magnet's body on the bed.
-  BED.y += MAGNET_EYE;
+  dragAt(BED, landed - SINK_SECONDS, waterY, bedDepth);
   switch (stage) {
     case 'rest':
     case 'ready':
@@ -879,28 +1043,15 @@ function placeCast(
     case 'tighten':
     case 'pull':
     case 'stuck':
-      // Dragged toward the shore once it is down, still sinking if the bed is deep.
+      // Dragged toward the bank once it is down, still sinking if the bed is deep.
       copyPoint(EYE, BED);
       EYE.y = Math.max(BED.y, waterY - sinkDepth(landed, entry, eyeBed));
       return;
-    case 'surface': {
-      // Up through the water at the bed, then swung in to the hand.
-      const t = Math.min(1, seconds / SURFACE_SECONDS);
-      if (t < 0.45) {
-        const up = ease(t / 0.45);
-        EYE.x = BED.x + (SHORE.x - BED.x) * up * 0.5;
-        EYE.z = BED.z + (SHORE.z - BED.z) * up * 0.5;
-        EYE.y = BED.y + (waterY + 0.25 - BED.y) * up;
-      } else {
-        const swing = ease((t - 0.45) / 0.55);
-        const fromX = BED.x + (SHORE.x - BED.x) * 0.5;
-        const fromZ = BED.z + (SHORE.z - BED.z) * 0.5;
-        EYE.x = fromX + (HANG.x - fromX) * swing;
-        EYE.z = fromZ + (HANG.z - fromZ) * swing;
-        EYE.y = waterY + 0.25 + (HANG.y - waterY - 0.25) * swing + Math.sin(swing * Math.PI) * 0.4;
-      }
+    case 'surface':
+      // From where the drag had it when the result came.
+      dragAt(SAMPLE, landed - seconds - SINK_SECONDS, waterY, bedDepth);
+      retrieve(SAMPLE, seconds, LIFT_AT_SECONDS, SURFACE_SECONDS);
       return;
-    }
     case 'giveUp':
     case 'slack': {
       const length = stage === 'giveUp' ? GIVE_UP_SECONDS : SLACK_SECONDS;
@@ -909,19 +1060,15 @@ function placeCast(
         copyPoint(SAMPLE, LANDING);
         SAMPLE.y = waterY - sinkDepth(Math.max(0, landed - seconds), entry, eyeBed);
       } else {
-        copyPoint(SAMPLE, BED);
+        dragAt(SAMPLE, landed - seconds - SINK_SECONDS, waterY, bedDepth);
       }
-      const t = ease(seconds / length);
-      mix(EYE, SAMPLE, HANG, t);
-      // Under the water until it reaches the bank.
-      EYE.y = Math.min(EYE.y, waterY + (HANG.y - waterY) * Math.max(0, (t - 0.7) / 0.3));
+      retrieve(SAMPLE, seconds, length * 0.75, length);
       return;
     }
-    case 'blast': {
-      const t = ease(Math.min(1, seconds / BLAST_SECONDS));
-      mix(EYE, BED, HANG, t);
+    case 'blast':
+      dragAt(SAMPLE, landed - seconds - SINK_SECONDS, waterY, bedDepth);
+      retrieve(SAMPLE, seconds, BLAST_SECONDS * 0.7, BLAST_SECONDS);
       return;
-    }
   }
 }
 
