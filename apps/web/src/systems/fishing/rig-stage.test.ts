@@ -238,12 +238,12 @@ describe('a find is held up, never cheered (bug 164)', () => {
 
 describe('the cast outlasts the wait between casts', () => {
   /**
-   * The chain's least wait between two hand line casts (`MIN_CAST_INTERVAL_SECONDS` of
-   * `@deeppull/game-data`, class 1) is being cut to 8 s (ADR 0020). A cast whose chain answers at
+   * The chain's least wait between two casts (`MIN_CAST_INTERVAL_SECONDS` of
+   * `@deeppull/game-data`) is 8 s for every tool class (ADR 0020). A cast whose chain answers at
    * once must still take longer than 10 s, with half a second for the cast's block to be stamped
    * after the throw, so the next throw is allowed as soon as the angler rests and "Line settling"
-   * never shows in normal play. Kept as a number here: the game data value changes in a separate
-   * commit, and a lower interval only widens the margin.
+   * never shows in normal play. Kept as a number here: the bound is the animation's, and a lower
+   * interval only widens the margin.
    */
   const SETTLED_BY_SECONDS = 10.5;
 

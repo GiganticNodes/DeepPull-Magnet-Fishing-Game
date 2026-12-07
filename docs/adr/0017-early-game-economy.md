@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-07
+- Note: the 4.5 hour aim for the full run is superseded by ADR 0020, which accepts a median of 3 h 39 with the prices of this ADR.
 
 ## Context
 

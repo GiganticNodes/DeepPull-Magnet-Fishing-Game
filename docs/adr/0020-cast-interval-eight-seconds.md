@@ -55,17 +55,21 @@ Re-simulated with 500 players, seed 20261111, the baseline policy, and no price 
 
 The rope's cycle did not change, so the run to the pickup is the same. From then on the winch, the large winch, and the electromagnet cast 1.25, 1.5, and 2 times as often, and the rest of the run is about a quarter shorter. Fishing income at the end (Quarry Lake, crane level 3) doubles from about 1,640 to about 3,280 coins a minute; net of travel and selling the last stage earns about 770 coins a minute instead of 520. A median run makes 361 casts (was 363), 58 container openings (59), and 24 round trips (25). The TypeScript simulator stays within 5% of the reference.
 
-The final median, 3 h 39, is below the 4.5 hours that ADR 0017 aimed for. Rebalancing is the developer's decision; nothing was changed to compensate. Options, each checked with the reference simulation:
+The final median, 3 h 39, is below the 4.5 hours that ADR 0017 aimed for. The developer decided on 2026-12-08 to keep the 8 s interval and the prices as they are, with no rebalance. The accepted full run is the simulated result above: 2 h 58 / 3 h 39 / 4 h 18 in the reference (3 h 02 / 3 h 40 / 4 h 23 in TypeScript), and it replaces the 4.5 hour aim of ADR 0017.
 
-1. Keep it: a shorter main path, and the optional upgrades and cosmetics come sooner.
+**Why no rebalance.** A person's pace is set by the cast animation, not by the interval: about 10.6 s at 2 m (the phases listed under Context), plus the chain latency on Sepolia (inclusion in a 12 s slot, then the user decryption through the relayer). With an interval of 4 s a person would cast just as often. The interval binds only a client that skips the animation and calls the contract directly, and the 8 s on chain check is what stops that client from casting faster (see "Pace of a script"). Slowing every person down to bring the run back to 4.5 hours would punish fair play to offset a pace that only the animation sets.
+
+Options considered, each checked with the reference simulation:
+
+1. Keep it (taken): a shorter main path, and the optional upgrades and cosmetics come sooner.
 2. Raise the prices of steps 5 to 13 by a third (Class 2 magnet levels 2,700 and 4,300, cable level 3 4,700, heavy truck 10,700, Class 3 magnet levels 9,300 and 10,700, crane truck 25,300, Class 4 magnet levels 20,000 and 29,300; path 123,250): the final median comes back to 4 h 29, with 458 casts and 641 transactions.
 3. Lower the class multipliers of direct items from 2.5, 6, and 14 to 2, 4, and 7: the final median comes back to 4 h 28, with 449 casts and 637 transactions.
 
-Options 2 and 3 both cost about a quarter more casts and gas per run than option 1, because the same play time at the faster pace is more casts. Option 2 touches only nine prices and keeps the sale values of PRD 9.1, the per cast table of 9.3, and the museum as they are; option 3 changes the price of every class 2 to 4 item.
+Options 2 and 3 both cost about a quarter more casts and gas per run than option 1, because the same play time at the faster pace is more casts. Option 2 touches only nine prices and keeps the sale values of PRD 9.1, the per cast table of 9.3, and the museum as they are; option 3 changes the price of every class 2 to 4 item. Options 2 and 3 were considered and not taken.
 
 ## Consequences
 
-- PRD 8.2, 8.9 (detector savings), 9.2, 12.8, the risk table, and section 21 item 5 carry the new numbers. PRD 8.2 no longer says the rope out-earns a crane per minute: with one pace for every tool, a stronger tool is never slower.
+- PRD 8.2, 8.9 (detector savings), 9.2, 12.8, the risk table, and section 21 item 5 carry the new numbers. PRD 9.2 takes the accepted full run of this ADR as its target in place of the 4.5 hours of ADR 0017. PRD 8.2 no longer says the rope out-earns a crane per minute: with one pace for every tool, a stronger tool is never slower.
 - The Python reference (`tools/economy-sim/reference/economy_sim_reference.py`) uses the 20 s cycle for every class, so the TypeScript baseline parity test still compares like with like.
 - The demo bot and the Sepolia smoke test read the interval from `@deeppull/game-data` and need no change. The client reads it for the "Line settling" countdown (`apps/web/src/systems/fishing-flow.ts`).
 - A season is immutable: the running Sepolia seasons, if any, keep their intervals. Every new deployment, local or Sepolia, gets 8 s.
