@@ -27,6 +27,8 @@ import { townBlockedLine, townOffer, townTripLabel, type TownOffer } from './tow
 export function useTownTrip(): {
   readonly offer: TownOffer;
   readonly start: (id: CharacterId) => void;
+  /** Opens the counter of `id` once the trip to Town under way arrives. */
+  readonly awaitArrival: (id: CharacterId) => void;
 } {
   const { client, instance } = useGame();
   const { account, profile } = usePlay();
@@ -92,6 +94,10 @@ export function useTownTrip(): {
     [offer, client, account, refresh, travelTx.machine],
   );
 
+  const awaitArrival = useCallback((id: CharacterId) => {
+    pending.current = id;
+  }, []);
+
   // The trip arrived: the counter the player asked for opens.
   useEffect(() => {
     const id = pending.current;
@@ -101,5 +107,5 @@ export function useTownTrip(): {
     if (panel !== undefined) usePlayerStore.getState().openPanel(panel);
   }, [area, hereTrip, offer]);
 
-  return { offer, start };
+  return { offer, start, awaitArrival };
 }

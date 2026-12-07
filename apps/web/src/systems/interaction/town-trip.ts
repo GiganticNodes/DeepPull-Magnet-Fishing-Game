@@ -70,6 +70,16 @@ export function townTripStartedLine(seconds: number): string {
   return `Trip to Town started: the counters open in ${formatDuration(seconds)}.`;
 }
 
+/**
+ * What the HUD says when a press at a counter comes while the trip to Town still runs (a map
+ * trip, or the departure on entering Town): the counter asked for opens by itself on arrival.
+ */
+export function townArrivingLine(secondsLeft: number): string {
+  return secondsLeft > 0
+    ? `Arriving in Town in ${formatDuration(secondsLeft)}: the counter opens then.`
+    : 'Arriving in Town: the counter opens then.';
+}
+
 /** What the HUD says when a press at a counter cannot start the trip. */
 export function townBlockedLine(reason: TravelBlocker): string {
   return reason === 'fuel'

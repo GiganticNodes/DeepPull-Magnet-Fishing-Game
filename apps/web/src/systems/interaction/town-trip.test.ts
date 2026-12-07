@@ -5,6 +5,7 @@ import type { SpotFacts } from '../fishing/trip-here.ts';
 import type { Traveler } from '../travel.ts';
 import {
   keepsCounter,
+  townArrivingLine,
   townBlockedLine,
   townOffer,
   townSetupLine,
@@ -45,6 +46,13 @@ describe('what Town counters offer', () => {
     expect(townTripLabel('merchant', offer)).toBe(CHARACTERS.merchant.name);
     expect(townSetupLine(30)).toBe('Arriving in Town: 30 s');
     expect(townSetupLine(0)).toBe('Arriving in Town');
+  });
+
+  it('promises the counter asked for during the trip to Town on arrival', () => {
+    // A press at the merchant while the departure trip runs: the sheet opens by itself then.
+    expect(townArrivingLine(9)).toBe('Arriving in Town in 9 s: the counter opens then.');
+    expect(townArrivingLine(0.4)).toBe('Arriving in Town in 1 s: the counter opens then.');
+    expect(townArrivingLine(0)).toBe('Arriving in Town: the counter opens then.');
   });
 
   it('never starts a trip while another one runs or after the season', () => {

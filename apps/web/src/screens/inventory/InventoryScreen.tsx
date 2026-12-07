@@ -1,27 +1,15 @@
-import { seasonPhase, useGameDecryption } from '@deeppull/fhe-client';
-import {
-  contentByCode,
-  vehicleByClass,
-  type Container,
-  type ContainerContent,
-  type TierIndex,
-} from '@deeppull/game-data';
+import { seasonPhase } from '@deeppull/fhe-client';
+import { vehicleByClass, type Container, type TierIndex } from '@deeppull/game-data';
 import { Badge, Button, Row, RowList, Sheet, TIER_TONES, tierLabel } from '@deeppull/ui';
 import { useState } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { usePlay } from '../../app/PlayContext.tsx';
-import { describeFailure } from '../../chain/errors.ts';
-import { openAndReveal } from '../../chain/open-container.ts';
 import { isBusy } from '../../chain/transaction-machine.ts';
 import { useChainNow } from '../../chain/use-chain-now.ts';
-import { usePlayerRefresh } from '../../chain/use-player.ts';
-import { useRecordBook, useRecordRefresh } from '../../chain/use-record-book.ts';
-import { useTransactionMachine } from '../../chain/use-transaction.ts';
+import { useRecordBook } from '../../chain/use-record-book.ts';
 import { inventoryOf, type HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins, formatWeight } from '../../lib/format.ts';
-import { noteSwimBlocked } from '../../state/swim-hint-store.ts';
-import { isSwimming } from '../../systems/player/water-state.ts';
 import { ExhibitStatus } from '../museum/ExhibitStatus.tsx';
 import { MuseumAction } from '../museum/MuseumAction.tsx';
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
@@ -29,6 +17,7 @@ import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
 import { CatalogThumb } from '../thumbs.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
+import { useContainerOpener } from './use-container-opener.ts';
 
 /** The tier of a catch and its weight, under its name. */
 function TierMeta({ tier, detail }: { readonly tier: TierIndex; readonly detail: string }) {
@@ -106,57 +95,44 @@ function HeldRow({
   );
 }
 
-/** The opening on screen: a new key per opening makes its tag swing. */
-interface Opening {
-  readonly key: number;
-  readonly container: Container;
-  readonly content: ContainerContent | undefined;
+/**
+ * The foot of the inventory while a hold carries something: the way to the merchant's counter
+ * in Town, or where the haul is sold when the chain puts the player elsewhere.
+ */
+function SaleFoot({ onSell }: { readonly onSell: (() => void) | undefined }) {
+  if (onSell === undefined) {
+    return <p className="dp-quiet">Sell your haul to the merchant in Town.</p>;
+  }
+  return <Button onClick={onSell}>Sell at the merchant</Button>;
+}
+
+/** What the inventory takes from the game board. */
+export interface InventoryScreenProps extends SheetPanelProps {
+  /**
+   * Opens the merchant's counter, while the chain puts the player in Town: the catches are
+   * sold there, never from this sheet. Undefined anywhere else.
+   */
+  readonly onSell?: (() => void) | undefined;
 }
 
 /**
  * The inventory (PRD 14): the catches in every hold, with the containers to open. Opening
  * works anywhere while the catch is still in its cargo; a closed container sells for nothing.
+ * The catches are sold at the merchant's counter, which the foot of the sheet opens in Town.
  */
-export function InventoryScreen({ open, onClose }: SheetPanelProps) {
-  const { client, instance } = useGame();
-  const { wallet, account, profile } = usePlay();
-  const decryption = useGameDecryption(instance.game);
+export function InventoryScreen({ open, onClose, onSell }: InventoryScreenProps) {
+  const { instance } = useGame();
+  const { profile } = usePlay();
   const book = useRecordBook();
-  const refreshRecords = useRecordRefresh();
-  const refresh = usePlayerRefresh();
-  const { state, machine } = useTransactionMachine();
   // Opening is a gameplay action: the contract refuses it after the season end.
   const ended = seasonPhase(instance, useChainNow()) === 'ended';
-  const [opening, setOpening] = useState<Opening>();
+  const opener = useContainerOpener();
+  const { opening, state } = opener;
   const [pending, setPending] = useState<PendingRegistration>();
-
-  const openContainer = async (recordId: bigint, container: Container): Promise<void> => {
-    // A swimmer has no hands free for a container: the hint says to get out first.
-    if (isSwimming()) {
-      noteSwimBlocked('inventory');
-      return;
-    }
-    const key = (opening?.key ?? 0) + 1;
-    setOpening({ key, container, content: undefined });
-    const outcome = await openAndReveal(machine, {
-      send: () => client.write(account, 'openContainer', [recordId]),
-      confirm: (hash) => client.confirm(hash),
-      readRecord: () => client.read('getRecord', [wallet, recordId]),
-      decryptOwn: (handles) => decryption.decryptOwn(handles),
-      describeFailure,
-    });
-    if (outcome.ok && outcome.value !== undefined) {
-      setOpening({ key, container, content: contentByCode(outcome.value) });
-    }
-    // A failed read leaves the record as it was; the loader and the next refresh catch up.
-    await Promise.all([
-      refreshRecords([recordId], outcome.ok ? (raw) => raw.opened : undefined),
-      refresh(),
-    ]).catch(() => undefined);
-  };
 
   const holds = book.ready ? inventoryOf(book.records, profile) : [];
   const empty = holds.every((hold) => hold.items.length === 0);
+  const sale = ended || empty ? undefined : <SaleFoot onSell={onSell} />;
   return (
     <Sheet
       open={open}
@@ -168,7 +144,9 @@ export function InventoryScreen({ open, onClose }: SheetPanelProps) {
           : 'Open containers anywhere; a closed one sells for nothing.'
       }
       footer={
-        pending === undefined ? undefined : (
+        pending === undefined ? (
+          sale
+        ) : (
           <RegisterConfirm
             pending={pending}
             onDone={() => {
@@ -209,7 +187,7 @@ export function InventoryScreen({ open, onClose }: SheetPanelProps) {
                         ended
                           ? undefined
                           : (recordId, container) => {
-                              void openContainer(recordId, container);
+                              void opener.open(recordId, container);
                             }
                       }
                       onAsk={setPending}

@@ -19,7 +19,7 @@ import { useTutorialStore } from '../tutorial/tutorial-store.ts';
 import { useConversationStore } from './conversation.ts';
 import { counterAccess } from './counter-access.ts';
 import { useSubtitleStore } from './subtitles.ts';
-import { townTripStartedLine } from './town-trip.ts';
+import { townArrivingLine, townTripStartedLine } from './town-trip.ts';
 import { useTownTrip } from './use-town-trip.ts';
 import {
   EMPTY_TALK_MEMORY,
@@ -52,6 +52,7 @@ export function useTalkRequests(where: Whereabouts): void {
   const answered = useRef(0);
   const townTrip = useTownTrip();
   const startTownTrip = townTrip.start;
+  const awaitTownArrival = townTrip.awaitArrival;
   const tripRef = useRef(townTrip.offer);
   tripRef.current = townTrip.offer;
 
@@ -67,6 +68,10 @@ export function useTalkRequests(where: Whereabouts): void {
       showPlaceHint(0, townTripStartedLine(trip.seconds), performance.now());
     } else if (access.kind === 'closed' && access.reason === 'away' && trip.kind === 'blocked') {
       startTownTrip(request.id);
+    } else if (access.kind === 'closed' && access.reason === 'traveling' && trip.kind === 'setup') {
+      // The trip to Town runs already: the counter asked for opens by itself on arrival.
+      awaitTownArrival(request.id);
+      showPlaceHint(0, townArrivingLine(trip.arrivalTime - now), performance.now());
     } else if (access.kind === 'closed') showPlaceHint(0, access.hint, performance.now());
     if (request.id === 'angler' && useTutorialStore.getState().replay() !== undefined) return;
     const line = openingLine(
@@ -80,7 +85,17 @@ export function useTalkRequests(where: Whereabouts): void {
     );
     memory.current = line.memory;
     useSubtitleStore.getState().say([{ speaker: request.id, text: line.text, hold: false }], 'now');
-  }, [request, profile, now, openPanel, location, onTheRoad, ended, startTownTrip]);
+  }, [
+    request,
+    profile,
+    now,
+    openPanel,
+    location,
+    onTheRoad,
+    ended,
+    startTownTrip,
+    awaitTownArrival,
+  ]);
 }
 
 function say(speaker: CharacterId, text: string): void {

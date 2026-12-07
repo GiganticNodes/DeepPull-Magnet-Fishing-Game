@@ -147,7 +147,18 @@ export function GameBoard() {
       {shown === 'stall' ? <MarketStall {...sheet('stall')} /> : null}
       {shown === 'board' ? <NoticeBoard {...sheet('board')} /> : null}
       {shown === 'museum' ? <MuseumScreen {...sheet('museum')} /> : null}
-      {shown === 'inventory' ? <InventoryScreen {...sheet('inventory')} /> : null}
+      {shown === 'inventory' ? (
+        <InventoryScreen
+          {...sheet('inventory')}
+          onSell={
+            panels.includes('merchant')
+              ? () => {
+                  openPanel('merchant');
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {shown === 'journal' ? <JournalScreen {...sheet('journal')} /> : null}
       {shown === 'map' ? <MapScreen {...sheet('map')} /> : null}
       {shown === 'settings' ? <SettingsScreen {...sheet('settings')} /> : null}
