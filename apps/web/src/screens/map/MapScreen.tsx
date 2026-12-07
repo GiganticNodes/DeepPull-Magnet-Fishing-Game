@@ -21,7 +21,7 @@ import {
   type TravelOption,
 } from '../../systems/travel.ts';
 import { TravelPostRows } from '../fast-travel/TravelPostRows.tsx';
-import type { SheetPanelProps } from '../panels.ts';
+import { closePanel, type SheetPanelProps } from '../panels.ts';
 import { WorldMap } from './WorldMap.tsx';
 
 /** Why a trip cannot start, in a few words that follow the facts of the destination. */
@@ -48,6 +48,11 @@ function destinationMeta(option: TravelOption, vehicleName: string, tankUnits: n
   return parts.join(', ');
 }
 
+/** Closes the map once its trip is on its way, unless the player opened something else. */
+function closeMap(): void {
+  if (usePlayerStore.getState().panel === 'map') closePanel();
+}
+
 /**
  * The map: the region with the waypoint and its route (`WorldMap`), and every place the player
  * can set off for, with the distance, the minimum travel time, and the fuel of the chosen
@@ -57,7 +62,6 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
   const { client } = useGame();
   const { account, profile } = usePlay();
   const refresh = usePlayerRefresh();
-  const openPanel = usePlayerStore((store) => store.openPanel);
   const { state, machine } = useTransactionMachine();
   const [chosen, setChosen] = useState<ToolClass>();
 
@@ -70,7 +74,9 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
   const stranded = needsTow(profile);
 
   // The vehicle waits at the start of the route until the world shows the mined trip, and
-  // goes back where it stood if the transaction fails (open world plan ruling 2).
+  // goes back where it stood if the transaction fails (open world plan ruling 2). Then "Drive
+  // for me" takes it to the destination's landing unless the player takes the wheel, and the
+  // destination's counter opens on arrival (`map-trip.ts`). The map closes as the trip starts.
   const drive = async (destination: LocationId): Promise<void> => {
     const outcome = await setOff({ from, to: destination, vehicleClass, tow: false }, () =>
       runTransaction(machine, {
@@ -80,8 +86,8 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
         describeFailure,
       }),
     );
+    if (outcome.ok) closeMap();
     await refresh();
-    if (outcome.ok) openPanel(destination === 0 ? 'merchant' : 'fishing');
   };
 
   const callTow = async (): Promise<void> => {
@@ -93,8 +99,8 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
         describeFailure,
       }),
     );
+    if (outcome.ok) closeMap();
     await refresh();
-    if (outcome.ok) openPanel('merchant');
   };
 
   return (
