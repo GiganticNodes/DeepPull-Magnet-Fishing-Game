@@ -10,10 +10,11 @@ import type { DiscreteAction, HeldAction, MoveAxes } from './input.ts';
  * | Left stick pressed in, held | Runs on foot |
  * | Right trigger, left trigger | Throttle, brake and reverse |
  * | D-pad | Steers and walks, like the stick |
- * | A (bottom) | Interact: talk, open, cast |
+ * | A (bottom) | Interact: talk, open, use a travel post |
+ * | Y (top) | Get in or out of the vehicle (GTA V's button) |
  * | B (right) | Close |
  * | X (left) | Inventory |
- * | Y (top) | Map |
+ * | Menu (Start) | Map |
  * | View (Back) | Journal |
  * | Right bumper, held | Fishing: a press throws (on foot: jumps; at the wheel: brakes) |
  * | Left bumper | At a lake's shore: fishes, as T does. While fishing: changes the magnet |
@@ -51,6 +52,7 @@ const BUTTON = {
   leftTrigger: 6,
   rightTrigger: 7,
   view: 8,
+  menu: 9,
   leftStick: 10,
   up: 12,
   down: 13,
@@ -69,7 +71,8 @@ export const PAD_ACTIONS: ReadonlyMap<number, DiscreteAction> = new Map<number, 
   [BUTTON.a, 'interact'],
   [BUTTON.b, 'close'],
   [BUTTON.x, 'inventory'],
-  [BUTTON.y, 'map'],
+  [BUTTON.y, 'vehicle'],
+  [BUTTON.menu, 'map'],
   [BUTTON.view, 'journal'],
   [BUTTON.leftBumper, 'ready'],
 ]);
@@ -105,6 +108,7 @@ const BUTTON_LABELS: ReadonlyMap<number, string> = new Map([
   [BUTTON.leftBumper, 'LB'],
   [BUTTON.rightBumper, 'RB'],
   [BUTTON.view, 'View'],
+  [BUTTON.menu, 'Menu'],
   [BUTTON.leftStick, 'LS'],
 ]);
 

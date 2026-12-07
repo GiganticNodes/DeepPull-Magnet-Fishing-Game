@@ -83,19 +83,20 @@ pnpm --filter @deeppull/web exec vite --port 5173 --strictPort
 
 **Controls** (keyboard and mouse; every key can be changed in the settings):
 
-| Key            | Action                                                               |
-| -------------- | -------------------------------------------------------------------- |
-| WASD or arrows | Walk, or drive                                                       |
-| Shift          | Run                                                                  |
-| Space          | Jump; handbrake while driving; throw while fishing (one press)       |
-| H              | Horn while driving                                                   |
-| E              | Interact: doors, counters, people, getting in and out of the vehicle |
-| T              | Take out the magnet at a lake shore to fish, and put it away         |
-| Q              | Change the magnet while fishing                                      |
-| M              | Map                                                                  |
-| Tab, J         | Inventory, journal                                                   |
-| Esc            | Close                                                                |
-| F3             | Debug overlay                                                        |
+| Key            | Action                                                         |
+| -------------- | -------------------------------------------------------------- |
+| WASD or arrows | Walk, or drive                                                 |
+| Shift          | Run                                                            |
+| Space          | Jump; handbrake while driving; throw while fishing (one press) |
+| H              | Horn while driving                                             |
+| E              | Interact: people, counters, doors, travel posts                |
+| F              | Get in and out of the vehicle                                  |
+| T              | Take out the magnet at a lake shore to fish, and put it away   |
+| Q              | Change the magnet while fishing                                |
+| M              | Map                                                            |
+| Tab, J         | Inventory, journal                                             |
+| Esc            | Close                                                          |
+| F3             | Debug overlay                                                  |
 
 **Notes**
 

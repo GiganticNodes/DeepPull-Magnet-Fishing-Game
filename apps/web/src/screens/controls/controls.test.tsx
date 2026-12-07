@@ -89,6 +89,22 @@ describe('TouchControls', () => {
     for (const stop of stops) stop();
   });
 
+  it('gets out at the wheel from the hand button, as the vehicle key does', () => {
+    pointer(true);
+    useWorldStore.setState({ mode: 'driving' });
+    const fired: string[] = [];
+    const stops = (['interact', 'vehicle'] as const).map((action) =>
+      onAction(action, () => {
+        fired.push(action);
+      }),
+    );
+    render(<TouchControls />);
+    fireEvent.click(screen.getByRole('button', { name: 'Get out' }));
+    expect(fired).toEqual(['vehicle']);
+    for (const stop of stops) stop();
+    useWorldStore.setState({ mode: 'onFoot' });
+  });
+
   it('shows a fish button exactly where the fish prompt shows, and it does what T does', () => {
     pointer(true);
     useWorldStore.setState({ mode: 'onFoot', area: 2, focus: 'free' });

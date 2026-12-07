@@ -13,6 +13,7 @@ export const ACTION_LABELS: Readonly<Record<InputAction, string>> = {
   right: 'Right',
   run: 'Run',
   interact: 'Interact',
+  vehicle: 'Enter or exit vehicle',
   inventory: 'Inventory',
   map: 'Map',
   journal: 'Journal',

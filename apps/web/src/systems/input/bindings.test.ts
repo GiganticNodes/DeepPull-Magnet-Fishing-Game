@@ -52,6 +52,14 @@ describe('key capture', () => {
     expect(displacedAction(DEFAULT_BINDINGS, 'interact', 'KeyE')).toBeUndefined();
     expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyZ')).toBeUndefined();
     expect(displacedAction(DEFAULT_BINDINGS, 'map', 'KeyQ')).toBe('magnet');
+    // The vehicle key (F) is checked like every other: taking F from it, or E for it, says so.
+    expect(displacedAction(DEFAULT_BINDINGS, 'journal', 'KeyF')).toBe('vehicle');
+    expect(displacedAction(DEFAULT_BINDINGS, 'vehicle', 'KeyE')).toBe('interact');
+    expect(displacedAction(DEFAULT_BINDINGS, 'vehicle', 'KeyF')).toBeUndefined();
+  });
+
+  it('labels the vehicle action for the controls settings', () => {
+    expect(ACTION_LABELS.vehicle).toBe('Enter or exit vehicle');
   });
 });
 

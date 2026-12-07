@@ -73,12 +73,13 @@ describe('gamepad sticks', () => {
 });
 
 describe('gamepad buttons', () => {
-  it('map A, B, X, Y, View, and the left bumper to interact, close, inventory, map, journal, and fish', () => {
+  it('map A, B, X, Y, Menu, View, and the left bumper to interact, close, inventory, vehicle, map, journal, and fish', () => {
     expect([...PAD_ACTIONS.entries()]).toEqual([
       [0, 'interact'],
       [1, 'close'],
       [2, 'inventory'],
-      [3, 'map'],
+      [3, 'vehicle'],
+      [9, 'map'],
       [8, 'journal'],
       [4, 'ready'],
     ]);
@@ -89,7 +90,8 @@ describe('gamepad buttons', () => {
       [0, 'interact'],
       [1, 'close'],
       [2, 'inventory'],
-      [3, 'map'],
+      [3, 'vehicle'],
+      [9, 'map'],
       [8, 'journal'],
       [4, 'magnet'],
     ]);
@@ -109,6 +111,9 @@ describe('gamepad buttons', () => {
   it('name the buttons of the prompts as printed on the pad', () => {
     expect(padButtonLabel('ready')).toBe('LB');
     expect(padButtonLabel('interact')).toBe('A');
+    // GTA V's split: A talks and uses, Y gets in and out of the vehicle.
+    expect(padButtonLabel('vehicle')).toBe('Y');
+    expect(padButtonLabel('map')).toBe('Menu');
     expect(padButtonLabel('close')).toBe('B');
     expect(padButtonLabel('magnet', 'fishing')).toBe('LB');
     expect(padButtonLabel('magnet')).toBeUndefined();
@@ -125,7 +130,7 @@ describe('gamepad buttons', () => {
   it('fire an action once per press, not while the button stays down', () => {
     const down = padPresses(pad([0, 0], { 0: 1, 3: 1, 5: 1 }));
     expect([...down].sort()).toEqual([0, 3]);
-    expect(pressedActions(new Set(), down)).toEqual(['interact', 'map']);
+    expect(pressedActions(new Set(), down)).toEqual(['interact', 'vehicle']);
     expect(pressedActions(down, down)).toEqual([]);
     expect(pressedActions(new Set([0]), new Set([0, 1]))).toEqual(['close']);
   });

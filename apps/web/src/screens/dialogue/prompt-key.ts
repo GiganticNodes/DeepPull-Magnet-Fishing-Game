@@ -8,12 +8,12 @@ import { keyLabel } from '../../systems/interaction/registry.ts';
 
 /**
  * The key cap of a prompt (bug 90): the key of the action for a player at the keyboard, the pad
- * button for a player with a gamepad (`LB` to fish, `A` to interact), and none on a touch
- * screen, where the prompt itself is the button.
+ * button for a player with a gamepad (`LB` to fish, `A` to interact, `Y` for the vehicle), and
+ * none on a touch screen, where the prompt itself is the button.
  */
 
 /** The prompts that show a key cap. */
-export type PromptAction = 'interact' | 'ready' | 'recover';
+export type PromptAction = 'interact' | 'vehicle' | 'ready' | 'recover';
 
 /** What a prompt's key cap shows. */
 export interface PromptKey {

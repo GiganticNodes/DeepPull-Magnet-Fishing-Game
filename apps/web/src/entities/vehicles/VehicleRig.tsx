@@ -38,6 +38,7 @@ import { cameraFollows, drivePhase } from '../../systems/driving/trip-machine.ts
 import { VEHICLE_SPECS } from '../../systems/driving/vehicle-specs.ts';
 import { WadeEffects } from './WadeEffects.tsx';
 import { GET_IN_LABEL } from '../../systems/driving/vehicle-door.ts';
+import { canLeave, useLeaveOfferStore } from '../../systems/driving/leave-offer.ts';
 import { createVehicleMachine } from '../../systems/driving/vehicle-step.ts';
 import { readMove, useAction } from '../../systems/input/input.ts';
 import { registerInteractable } from '../../systems/interaction/registry.ts';
@@ -45,10 +46,6 @@ import { ChaseCamera } from './ChaseCamera.tsx';
 import { DrivenVehicle } from './DrivenVehicle.tsx';
 import { TowTruck } from './TowTruck.tsx';
 
-/** A press of E this soon after getting in is the same press: it does not get out again. */
-const LEAVE_GUARD_MS = 400;
-/** The player gets out only of a vehicle that has (nearly) stopped, m/s. */
-const LEAVE_SPEED = 1;
 /** A vehicle tipped further than this (its up axis this low) is left unseen, not by a door. */
 const DOOR_UPRIGHT = 0.5;
 /** Movement axes below this length count as let go. */
@@ -108,7 +105,8 @@ function exitRoute(spot: ExitSpot, upright: number): ExitRoute {
  * While mounted it holds the arrival of a trip until the vehicle reaches the destination area
  * (`setArrivalGate('vehicle')`); unmounted (no WebGL, the world failed), the chain alone
  * decides again. Out of a trip, the player on foot gets in by walking up to the parked vehicle
- * and using it (E), and gets out with E once stopped, beside the driver's door.
+ * and pressing the vehicle key (F, as in GTA V), and gets out with F once stopped, beside the
+ * driver's door. E stays for characters, counters, and travel posts.
  */
 export function VehicleRig() {
   const area = useWorldStore((state) => state.area);
@@ -143,6 +141,7 @@ export function VehicleRig() {
       useWorldStore.getState().setArrivalGate('chain');
       vehicleTelemetry.present = false;
       boarding.plan = undefined;
+      useLeaveOfferStore.getState().setOffered(false);
     };
   }, []);
 
@@ -152,9 +151,14 @@ export function VehicleRig() {
   // (`systems/driving/exit-placement.ts`). Never a walk around the vehicle.
   const leave = useCallback(() => {
     const world = useWorldStore.getState();
-    if (world.mode !== 'driving' || world.trip !== undefined || isBoarding()) return;
-    if (performance.now() - drivingSince.current < LEAVE_GUARD_MS) return;
-    if (Math.abs(vehicleTelemetry.speed) > LEAVE_SPEED) return;
+    const leaving = canLeave({
+      driving: world.mode === 'driving',
+      onTrip: world.trip !== undefined,
+      boarding: isBoarding(),
+      speed: vehicleTelemetry.speed,
+      sinceDrivingMs: performance.now() - drivingSince.current,
+    });
+    if (!leaving) return;
     const layout = CAB_LAYOUTS[vehicleClass];
     const { x, y, z, heading, upright } = vehicleTelemetry;
     const vehicle: ExitVehicle = { x, y, z, heading, upright };
@@ -168,7 +172,7 @@ export function VehicleRig() {
     boarding.startedAt = performance.now() / 1_000;
     moveReleased.current = !moving();
   }, [vehicleClass, groundProbe]);
-  useAction('interact', leave);
+  useAction('vehicle', leave);
 
   // Getting in: a prompt beside the parked vehicle while the player is on foot. Its position
   // follows the point of the body nearest to the player each frame (`board-reach.ts`); without
@@ -182,6 +186,7 @@ export function VehicleRig() {
       position: door.current,
       radius: BOARD_REACH_METERS,
       anyFacing: true,
+      key: 'vehicle',
       label: GET_IN_LABEL,
       onInteract: () => {
         const world = useWorldStore.getState();
@@ -213,6 +218,16 @@ export function VehicleRig() {
     door.current.z = reach?.z ?? Infinity;
     const now = performance.now() / 1_000;
     const world = useWorldStore.getState();
+    // The "Get out" prompt at the wheel shows exactly while the vehicle key would get out.
+    useLeaveOfferStore.getState().setOffered(
+      canLeave({
+        driving: world.mode === 'driving',
+        onTrip: world.trip !== undefined,
+        boarding: isBoarding(),
+        speed: vehicleTelemetry.speed,
+        sinceDrivingMs: now * 1_000 - drivingSince.current,
+      }),
+    );
     if (world.mode === 'onFoot') {
       // The on foot view, for the chase camera to start from when the player gets in.
       const at = camera.getPosition();

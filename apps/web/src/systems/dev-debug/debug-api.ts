@@ -16,6 +16,7 @@ import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldLoadStore } from '../../state/world-load-store.ts';
 import { useWorldStore, type WorldState } from '../../state/world-store.ts';
 import { isBoarding } from '../driving/boarding.ts';
+import { triggerAction } from '../input/input.ts';
 import { requestVehiclePlacement } from '../driving/placement-request.ts';
 import { restingHeight } from '../driving/fall-recovery.ts';
 import { onGround } from '../driving/route.ts';
@@ -99,13 +100,14 @@ const STAND_REACH_METERS = 1.5;
  * How far beside the player `spawnVehicle` parks the vehicle, center to center: its near side
  * (half the widest vehicle, the trucks' 1.22 m) stays clear of the player, and within the
  * Drive prompt's reach of the body (`BOARD_REACH_METERS`, 2.5 m) for every class. At 3.6 m the
- * car's side stood 2.75 m away, so E at the spot never offered the car (final audit 77).
+ * car's side stood 2.75 m away, so the Drive prompt never offered the car at the spot (final
+ * audit 77).
  */
 const VEHICLE_BESIDE_METERS = 3;
 
 /**
- * `exitVehicle` presses the interact key only below this speed, m/s: under the game's own
- * limit for getting out (`LEAVE_SPEED` in `entities/vehicles/VehicleRig.tsx`, 1 m/s).
+ * `exitVehicle` presses the vehicle key only below this speed, m/s: under the game's own
+ * limit for getting out (`LEAVE_SPEED` in `systems/driving/leave-offer.ts`, 1 m/s).
  */
 const EXIT_STILL_SPEED = 0.9;
 /** How long `exitVehicle` waits for a rolling vehicle to stand still. */
@@ -426,7 +428,7 @@ export function createDebugApi(
 
   const exitVehicle = async () => {
     if (useWorldStore.getState().mode !== 'driving') return { ok: true, note: 'Already on foot.' };
-    // The game's own way out: the interact key once the vehicle stands still. The game ignores
+    // The game's own way out: the vehicle key once the vehicle stands still. The game ignores
     // the key while the vehicle still rolls (a coast after braking or reversing), so wait for it.
     const stopped = await until(
       () => Math.abs(vehicleTelemetry.speed) <= EXIT_STILL_SPEED,
@@ -440,12 +442,19 @@ export function createDebugApi(
         note: 'The vehicle still rolls: brake to a stop, then get out.',
       };
     }
-    const key = (type: 'keydown' | 'keyup') => {
-      window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', key: 'e', bubbles: true }));
-    };
-    key('keydown');
-    await nextFrame();
-    key('keyup');
+    // The key bound to the vehicle action (F by default), or the action itself when the player
+    // left it without a key.
+    const code = useSettingsStore.getState().bindings.vehicle[0];
+    if (code === undefined) {
+      triggerAction('vehicle');
+    } else {
+      const key = (type: 'keydown' | 'keyup') => {
+        window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+      };
+      key('keydown');
+      await nextFrame();
+      key('keyup');
+    }
     const out = await until(() => playerState.onFoot, 4_000);
     return { ok: out, mode: useWorldStore.getState().mode };
   };

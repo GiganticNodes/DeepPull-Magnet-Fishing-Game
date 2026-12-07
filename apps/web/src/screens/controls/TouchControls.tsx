@@ -128,8 +128,9 @@ function Joystick() {
 }
 
 /**
- * The controls of a touch screen (PRD 13.7): the joystick at the bottom left, and interact,
- * inventory, and map at the bottom right, each at least 44px. At a lake's shore a fish button
+ * The controls of a touch screen (PRD 13.7): the joystick at the bottom left, and interact (get
+ * out at the wheel; the "Drive" prompt itself is the button to get in), inventory, and map at
+ * the bottom right, each at least 44px. At a lake's shore a fish button
  * joins them, shown exactly while the fish prompt is (bug 90), and does what T does. They show
  * on touch devices only and sit under the sheets, which cover them while a panel is open.
  */
@@ -182,11 +183,12 @@ export function TouchControls() {
         </span>
         <span className="dp-touch-actions__interact">
           <IconButton
-            label={fishing ? 'Stop fishing' : 'Interact'}
+            label={fishing ? 'Stop fishing' : driving ? 'Get out' : 'Interact'}
             icon={<HandIcon />}
             onClick={() => {
-              // While fishing the hand puts the magnet away, as the fish key does.
-              triggerAction(fishing ? 'ready' : 'interact');
+              // While fishing the hand puts the magnet away, as the fish key does; at the wheel
+              // it gets out, as the vehicle key does (the interact key never does).
+              triggerAction(fishing ? 'ready' : driving ? 'vehicle' : 'interact');
             }}
           />
         </span>

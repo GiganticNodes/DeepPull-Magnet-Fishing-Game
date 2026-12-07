@@ -1140,9 +1140,9 @@ No positions are synced and no confidential value is ever shown for another play
 
 ### 13.7 Input and devices
 
-- Desktop: WASD or arrows to drive and to walk on foot, Shift held while walking to run, mouse to aim casts, E to interact, T to fish (at any shore of a lake: take out the magnet, or put it away), Tab for inventory, M for the map. Every key can be remapped in Settings.
+- Desktop: WASD or arrows to drive and to walk on foot, Shift held while walking to run, mouse to aim casts, E to interact (people, counters, doors, travel posts), F to get in and out of a vehicle, T to fish (at any shore of a lake: take out the magnet, or put it away), Tab for inventory, M for the map. Every key can be remapped in Settings.
 - Mobile: virtual joystick, tap to aim, large touch targets.
-- Gamepad (standard mapping): supported for driving, walking, and fishing. The left stick or the d-pad walks and steers, pressing the stick in while walking runs, the triggers drive and brake. A interacts, B closes (and puts the magnet away), X opens the inventory, Y the map, View the journal. The left bumper fishes wherever the T prompt shows (the prompt then shows LB); while fishing it changes the magnet, and a press of the right bumper throws (on foot it jumps). The action prompt and the fish prompt show the pad's buttons (A, LB) after the player last used a pad.
+- Gamepad (standard mapping): supported for driving, walking, and fishing. The left stick or the d-pad walks and steers, pressing the stick in while walking runs, the triggers drive and brake. A interacts, Y gets in and out of the vehicle, B closes (and puts the magnet away), X opens the inventory, Menu the map, View the journal. The left bumper fishes wherever the T prompt shows (the prompt then shows LB); while fishing it changes the magnet, and a press of the right bumper throws (on foot it jumps). The action, vehicle, and fish prompts show the pad's buttons (A, Y, LB) after the player last used a pad.
 
 ---
 

@@ -405,6 +405,7 @@ export function PlayerRig() {
     swim.reset();
     if (!onFoot) {
       useInteractionStore.getState().setFocused(undefined);
+      useInteractionStore.getState().setBoardable(undefined);
       playerState.speed = 0;
       if (body.current !== null) setBodyEnabled(world, body.current, false);
     }
@@ -417,16 +418,21 @@ export function PlayerRig() {
     state.spawnPending = true;
   };
 
-  // Using what the player faces needs dry land: a swimmer who tries gets a short hint.
-  useEffect(
-    () =>
-      onAction('interact', () => {
-        if (playerState.onFoot && isSwimming() && !swim.canClimb && canWalkUp()) {
-          noteSwimBlocked('interact');
-        }
-      }),
-    [swim],
-  );
+  // Using what the player faces, or getting in the vehicle, needs dry land: a swimmer who tries
+  // gets a short hint.
+  useEffect(() => {
+    const blocked = () => {
+      if (playerState.onFoot && isSwimming() && !swim.canClimb && canWalkUp()) {
+        noteSwimBlocked('interact');
+      }
+    };
+    const stopInteract = onAction('interact', blocked);
+    const stopVehicle = onAction('vehicle', blocked);
+    return () => {
+      stopInteract();
+      stopVehicle();
+    };
+  }, [swim]);
 
   // Dragging on the world turns the view around the player. The drag ends on any lost release
   // (`trackDrag`), so the camera never keeps turning by itself.
@@ -690,6 +696,11 @@ export function PlayerRig() {
         : undefined
       : pickInteractable(registeredInteractables(), playerState);
     interaction.setFocused(canWalkUp() ? offered : undefined);
+    // The vehicle key's own target (F), picked apart from E's, so both prompts can show.
+    const boardable = swimming
+      ? undefined
+      : pickInteractable(registeredInteractables(), playerState, 'vehicle');
+    interaction.setBoardable(canWalkUp() ? boardable : undefined);
     const conversation = useConversationStore.getState();
     const partner = conversation.partner;
     if (

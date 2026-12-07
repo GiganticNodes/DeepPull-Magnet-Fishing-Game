@@ -30,6 +30,7 @@ export type InputAction =
   | 'right'
   | 'run'
   | 'interact'
+  | 'vehicle'
   | 'inventory'
   | 'map'
   | 'journal'
@@ -48,6 +49,7 @@ export const INPUT_ACTIONS = [
   'right',
   'run',
   'interact',
+  'vehicle',
   'inventory',
   'map',
   'journal',
@@ -64,8 +66,9 @@ export const INPUT_ACTIONS = [
 export type Bindings = Readonly<Record<InputAction, readonly string[]>>;
 
 /**
- * PRD 13.7: WASD or arrows to drive and walk, Shift held to run on foot, E to interact, Tab for
- * the inventory, M for the map. F3 shows the debug overlay of ADR 0003.
+ * PRD 13.7: WASD or arrows to drive and walk, Shift held to run on foot, E to interact, F to get
+ * in and out of a vehicle, Tab for the inventory, M for the map. F3 shows the debug overlay of
+ * ADR 0003.
  */
 export const DEFAULT_BINDINGS: Bindings = {
   forward: ['KeyW', 'ArrowUp'],
@@ -73,7 +76,10 @@ export const DEFAULT_BINDINGS: Bindings = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'],
+  // E talks to characters and uses counters, doors, and travel posts; F gets in and out of the
+  // vehicle, as in GTA V, so a car parked beside a character never takes the E press.
   interact: ['KeyE'],
+  vehicle: ['KeyF'],
   inventory: ['Tab'],
   map: ['KeyM'],
   journal: ['KeyJ'],
@@ -81,7 +87,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   debug: ['F3'],
   // Fishing in the world: T takes out the magnet at a lake's shore (and puts it away), a press
   // of Space (or the left mouse button over the world) throws, Q changes the magnet. E stays for
-  // doors, counters, characters, vehicles, and travel posts.
+  // doors, counters, characters, and travel posts.
   ready: ['KeyT'],
   throw: ['Space'],
   magnet: ['KeyQ'],
@@ -228,6 +234,31 @@ function storedKeys(
 }
 
 /**
+ * Keys the vehicle action may take, after its default, when stored settings from before it
+ * existed (when E also got in and out) already use its default key for something else.
+ */
+export const VEHICLE_FALLBACK_KEYS: readonly string[] = ['KeyG', 'KeyV', 'KeyC', 'KeyX'];
+
+/**
+ * The vehicle keys for stored bindings from before the vehicle action: its default (F), or else
+ * the first fallback key no other action holds, so the player's own keys stay as they are and
+ * one key never means two things. Empty when all are taken; the controls settings then show
+ * "None" for it.
+ *
+ * @param others The keys of every other action, as read from the stored settings.
+ * @param preferred The vehicle action's default keys.
+ */
+export function migratedVehicleKeys(
+  others: Iterable<readonly string[]>,
+  preferred: readonly string[] = DEFAULT_BINDINGS.vehicle,
+): readonly string[] {
+  const taken = new Set<string>();
+  for (const keys of others) for (const key of keys) taken.add(key);
+  const free = [...preferred, ...VEHICLE_FALLBACK_KEYS].find((key) => !taken.has(key));
+  return free === undefined ? [] : [free];
+}
+
+/**
  * Settings from stored JSON, checked field by field. A field that is missing or malformed
  * keeps its value from `fallback`, so a stored value from an older build never breaks a load.
  */
@@ -248,17 +279,33 @@ export function parseSettings(raw: unknown, fallback: Settings): Settings {
       voice: storedVolume('voice', volume.voice, oldMix, fallback.volume),
     },
     quality: isQuality(raw.quality) ? raw.quality : fallback.quality,
-    bindings: Object.fromEntries(
-      INPUT_ACTIONS.map((action) => [
-        action,
-        storedKeys(action, keyList(bindings[action])) ?? fallback.bindings[action],
-      ]),
-    ) as Record<InputAction, readonly string[]>,
+    bindings: parseBindings(bindings, fallback.bindings),
     reducedMotion: reducedMotion ?? fallback.reducedMotion,
     rainDetail: rainDetail ?? fallback.rainDetail,
     maxFps: maxFps ?? fallback.maxFps,
     subtitles: typeof raw.subtitles === 'boolean' ? raw.subtitles : fallback.subtitles,
   };
+}
+
+/**
+ * Stored bindings as this build reads them. An action missing from them takes its default,
+ * except the vehicle action of bindings stored before it existed: it takes its default only
+ * where the player's own keys leave it free (`migratedVehicleKeys`).
+ */
+function parseBindings(stored: Readonly<Record<string, unknown>>, fallback: Bindings): Bindings {
+  const keysOf = (action: InputAction): readonly string[] =>
+    storedKeys(action, keyList(stored[action])) ?? fallback[action];
+  const bindings = Object.fromEntries(
+    INPUT_ACTIONS.map((action) => [action, keysOf(action)]),
+  ) as Record<InputAction, readonly string[]>;
+  const fromOlderBuild = Object.keys(stored).length > 0 && keyList(stored.vehicle) === undefined;
+  if (fromOlderBuild) {
+    bindings.vehicle = migratedVehicleKeys(
+      INPUT_ACTIONS.filter((action) => action !== 'vehicle').map((action) => bindings[action]),
+      fallback.vehicle,
+    );
+  }
+  return bindings;
 }
 
 /** The part of `Storage` the settings use. */

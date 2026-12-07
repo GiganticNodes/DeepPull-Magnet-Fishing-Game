@@ -10,10 +10,12 @@ import {
   MIX_VERSION,
   OLD_DEFAULT_VOLUME,
   SETTINGS_STORAGE_KEY,
+  VEHICLE_FALLBACK_KEYS,
   createSettingsStore,
   defaultSettings,
   loadSettings,
   maxFpsOf,
+  migratedVehicleKeys,
   parseSettings,
   saveSettings,
   type SettingsStorage,
@@ -48,8 +50,11 @@ describe('settings defaults', () => {
     expect(DEFAULT_BINDINGS.map).toEqual(['KeyM']);
     expect(DEFAULT_BINDINGS.journal).toEqual(['KeyJ']);
     expect(DEFAULT_BINDINGS.close).toEqual(['Escape']);
-    // Fishing has its own key (bug 87): E stays for everything else.
+    // Fishing has its own key (bug 87), and so do vehicles (F, as in GTA V): E stays for
+    // characters, counters, doors, and travel posts.
     expect(DEFAULT_BINDINGS.ready).toEqual(['KeyT']);
+    expect(DEFAULT_BINDINGS.vehicle).toEqual(['KeyF']);
+    expect(INPUT_ACTIONS).toContain('vehicle');
     // No key means two things.
     const keys = INPUT_ACTIONS.flatMap((action) => DEFAULT_BINDINGS[action]);
     expect(new Set(keys).size).toBe(keys.length);
@@ -128,6 +133,56 @@ describe('parseSettings', () => {
     ).toEqual(['KeyF', 'KeyH']);
   });
 
+  it('gives F to the vehicle action of bindings stored before it existed', () => {
+    const parsed = parseSettings({ bindings: { interact: ['KeyE'], horn: ['KeyH'] } }, FIRST_VISIT);
+    expect(parsed.bindings.vehicle).toEqual(['KeyF']);
+    expect(parsed.bindings.interact).toEqual(['KeyE']);
+    // The whole stored default set of the build before (E got in and out then).
+    const older = Object.fromEntries(
+      INPUT_ACTIONS.filter((action) => action !== 'vehicle').map((action) => [
+        action,
+        DEFAULT_BINDINGS[action],
+      ]),
+    );
+    expect(parseSettings({ bindings: older }, FIRST_VISIT).bindings).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('keeps an older binding of F and gives the vehicle the first free fallback key', () => {
+    const journal = parseSettings({ bindings: { journal: ['KeyF'] } }, FIRST_VISIT).bindings;
+    expect(journal.journal).toEqual(['KeyF']);
+    expect(journal.vehicle).toEqual(['KeyG']);
+    // A fish key on F and K (chosen, not the old default) keeps F; G goes too.
+    const both = parseSettings(
+      { bindings: { ready: ['KeyF', 'KeyK'], map: ['KeyG'] } },
+      FIRST_VISIT,
+    ).bindings;
+    expect(both.ready).toEqual(['KeyF', 'KeyK']);
+    expect(both.vehicle).toEqual(['KeyV']);
+    // The old default fish key F moves to T, which frees F for the vehicle.
+    expect(parseSettings({ bindings: { ready: ['KeyF'] } }, FIRST_VISIT).bindings.vehicle).toEqual([
+      'KeyF',
+    ]);
+    // No key means two things after the migration.
+    for (const bindings of [journal, both]) {
+      const keys = INPUT_ACTIONS.flatMap((action) => bindings[action]);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it('leaves the vehicle without a key when F and every fallback key are taken', () => {
+    const taken = ['KeyF', ...VEHICLE_FALLBACK_KEYS];
+    expect(migratedVehicleKeys([taken])).toEqual([]);
+    expect(migratedVehicleKeys([['KeyE'], ['KeyF']])).toEqual(['KeyG']);
+    expect(migratedVehicleKeys([])).toEqual(['KeyF']);
+  });
+
+  it('keeps a stored vehicle binding, also one the player left empty', () => {
+    expect(
+      parseSettings({ bindings: { vehicle: ['KeyB'] } }, FIRST_VISIT).bindings.vehicle,
+    ).toEqual(['KeyB']);
+    expect(parseSettings({ bindings: { vehicle: [] } }, FIRST_VISIT).bindings.vehicle).toEqual([]);
+  });
+
   it('gives the fallback for anything that is not an object', () => {
     for (const raw of [null, 3, 'settings', [1, 2], undefined]) {
       expect(parseSettings(raw, FIRST_VISIT)).toBe(FIRST_VISIT);
@@ -201,6 +256,8 @@ describe('settings actions', () => {
     store.getState().bind('interact', ['KeyM', 'KeyF']);
     expect(store.getState().bindings.interact).toEqual(['KeyM', 'KeyF']);
     expect(store.getState().bindings.map).toEqual([]);
+    // F leaves the vehicle action too: the settings then show "None" for it.
+    expect(store.getState().bindings.vehicle).toEqual([]);
     store.getState().resetBindings();
     expect(store.getState().bindings).toEqual(DEFAULT_BINDINGS);
   });
