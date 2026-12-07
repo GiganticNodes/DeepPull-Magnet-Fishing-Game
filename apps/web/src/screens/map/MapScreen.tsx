@@ -21,7 +21,7 @@ import {
   type TravelOption,
 } from '../../systems/travel.ts';
 import { TravelPostRows } from '../fast-travel/TravelPostRows.tsx';
-import { closePanel, type SheetPanelProps } from '../panels.ts';
+import { closePanel, type MapTripsClosed, type SheetPanelProps } from '../panels.ts';
 import { WorldMap } from './WorldMap.tsx';
 
 /** Why a trip cannot start, in a few words that follow the facts of the destination. */
@@ -48,17 +48,30 @@ function destinationMeta(option: TravelOption, vehicleName: string, tankUnits: n
   return parts.join(', ');
 }
 
+/** Why the map's trips wait, in one short line. */
+export const TRIPS_CLOSED_TEXT: Readonly<Record<MapTripsClosed, string>> = {
+  road: 'Your trip is under way. New trips start once you arrive.',
+  ended: 'The season is over. No more trips.',
+};
+
 /** Closes the map once its trip is on its way, unless the player opened something else. */
 function closeMap(): void {
   if (usePlayerStore.getState().panel === 'map') closePanel();
 }
 
+export interface MapScreenProps extends SheetPanelProps {
+  /** Why trips cannot start now (on the road, after the season end), if they cannot. */
+  readonly tripsClosed?: MapTripsClosed | undefined;
+}
+
 /**
  * The map: the region with the waypoint and its route (`WorldMap`), and every place the player
  * can set off for, with the distance, the minimum travel time, and the fuel of the chosen
- * vehicle. Setting off is one transaction of the session key; the waypoint never is.
+ * vehicle. Setting off is one transaction of the session key; the waypoint never is. The map
+ * opens everywhere (bug 162): on the road and after the season end it shows the region, the
+ * waypoint, and the destinations, and its trips wait.
  */
-export function MapScreen({ open, onClose }: SheetPanelProps) {
+export function MapScreen({ open, onClose, tripsClosed }: MapScreenProps) {
   const { client } = useGame();
   const { account, profile } = usePlay();
   const refresh = usePlayerRefresh();
@@ -71,7 +84,7 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
     chosen !== undefined && vehicles.includes(chosen) ? chosen : vehicleOf(profile);
   const vehicle = vehicleByClass(vehicleClass);
   const busy = isBusy(state);
-  const stranded = needsTow(profile);
+  const stranded = tripsClosed === undefined && needsTow(profile);
 
   // The vehicle waits at the start of the route until the world shows the mined trip, and
   // goes back where it stood if the transaction fails (open world plan ruling 2). Then "Drive
@@ -119,6 +132,7 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
       }
     >
       <WorldMap />
+      {tripsClosed === undefined ? null : <Notice>{TRIPS_CLOSED_TEXT[tripsClosed]}</Notice>}
       {state.failure === undefined ? null : (
         <Notice tone="error">
           {state.failure.message} {state.failure.hint}
@@ -131,7 +145,7 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
               key={candidate}
               tone="quiet"
               aria-pressed={candidate === vehicleClass}
-              disabled={busy}
+              disabled={busy || tripsClosed !== undefined}
               onClick={() => {
                 setChosen(candidate);
               }}
@@ -168,7 +182,7 @@ export function MapScreen({ open, onClose }: SheetPanelProps) {
             meta={destinationMeta(option, vehicle.name, vehicle.tankUnits)}
             value={formatDuration(option.seconds)}
             action={
-              option.blocker === undefined ? (
+              option.blocker === undefined && tripsClosed === undefined ? (
                 <Button
                   tone="quiet"
                   busy={busy}

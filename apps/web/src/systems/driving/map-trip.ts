@@ -42,8 +42,9 @@ export function autoDriveAtStart(trip: Trip): boolean {
 /**
  * The panel to open as a trip ends in `area`, or undefined.
  *
- * @param open The panel in the player store. On the road only the inventory, the journal, and
- *   the settings show; the map that set off stays closed (`MapScreen` closes it) or hidden.
+ * @param open The panel in the player store. The map that set off closed as the trip started
+ *   (`MapScreen`), so a panel open now, the map included, is one the player opened on the way
+ *   (bug 162: the map opens on the road): it stays.
  */
 export function arrivalPanel(
   promise: ArrivalPromise | undefined,
@@ -51,5 +52,5 @@ export function arrivalPanel(
   open: GamePanel | undefined,
 ): GamePanel | undefined {
   if (promise?.to !== area) return undefined;
-  return open === undefined || open === 'map' ? promise.panel : undefined;
+  return open === undefined ? promise.panel : undefined;
 }

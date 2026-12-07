@@ -1,6 +1,6 @@
 import type { LocationId } from '@deeppull/game-data';
 import { SHEET_EXIT_MS } from '@deeppull/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useAction } from '../systems/input/input.ts';
@@ -60,13 +60,24 @@ export function placePanels(where: Whereabouts): readonly GamePanel[] {
 }
 
 /**
- * Every panel that can open where the player is. The map sets off on a trip, so it is closed on
- * the road and after the season end; containers can be opened on the road.
+ * Every panel that can open where the player is. What the player carries opens everywhere: the
+ * map too, on the road and after the season end, where it shows the region and the waypoint
+ * while its trips wait (`mapTripsClosed`). Containers can be opened on the road.
  */
 export function availablePanels(where: Whereabouts): readonly GamePanel[] {
-  const carried: readonly GamePanel[] =
-    where.ended || where.onTheRoad ? ['inventory', 'journal', 'settings'] : CARRIED_PANELS;
-  return [...placePanels(where), ...carried];
+  return [...placePanels(where), ...CARRIED_PANELS];
+}
+
+/** Why the map cannot set off on a trip now, if it cannot. */
+export type MapTripsClosed = 'road' | 'ended';
+
+/**
+ * Why the map's trips wait: a trip is under way (the chain refuses another until it arrives), or
+ * the season is over. Undefined when the map can set off.
+ */
+export function mapTripsClosed(where: Whereabouts): MapTripsClosed | undefined {
+  if (where.ended) return 'ended';
+  return where.onTheRoad ? 'road' : undefined;
 }
 
 /** Closes the open panel: the world takes the screen again. */
@@ -74,11 +85,52 @@ export function closePanel(): void {
   usePlayerStore.setState({ panel: undefined });
 }
 
-/** Opens a panel, or closes it when it is the open one: the dock and its keys. */
+/**
+ * The panels that can open now, as the game board last worked them out (`useOpenablePanels`).
+ * Undefined while no board is mounted: then every panel can open.
+ */
+let openableNow: readonly GamePanel[] | undefined;
+
+/**
+ * Tells `togglePanel` which panels can open now. The game board calls it with the panels it
+ * offers, so the dock, the keys, the minimap, and the pads all toggle what the board shows.
+ */
+export function useOpenablePanels(panels: readonly GamePanel[]): void {
+  useLayoutEffect(() => {
+    openableNow = panels;
+    return () => {
+      openableNow = undefined;
+    };
+  }, [panels]);
+}
+
+/**
+ * The panel in the player store after the player asks for `panel` (a dock button, its key, the
+ * minimap): the panel on screen closes, an available one opens, and one that cannot open where
+ * the player is changes nothing. It reads what the board shows (the stored panel only when it is
+ * available), never a request the board hides, so a key pressed while a panel cannot open never
+ * flips a hidden panel that later opens by itself or swallows the next press (bug 162). Pure.
+ *
+ * @param stored The panel in the player store, which the board shows only when available.
+ * @param available The panels that can open where the player is.
+ */
+export function toggledPanel(
+  stored: GamePanel | undefined,
+  panel: GamePanel,
+  available: readonly GamePanel[],
+): GamePanel | undefined {
+  const shown = stored !== undefined && available.includes(stored) ? stored : undefined;
+  if (shown === panel) return undefined;
+  return available.includes(panel) ? panel : stored;
+}
+
+/** Opens a panel, or closes it when it is the open one: the dock, its keys, the minimap. */
 export function togglePanel(panel: GamePanel): void {
   const store = usePlayerStore.getState();
-  if (store.panel === panel) closePanel();
-  else store.openPanel(panel);
+  const next = toggledPanel(store.panel, panel, openableNow ?? [panel]);
+  if (next === store.panel) return;
+  if (next === undefined) closePanel();
+  else store.openPanel(next);
 }
 
 const toggleMap = (): void => {

@@ -91,10 +91,11 @@ describe('map trip rules (bug 146)', () => {
     expect(sameTrip(undefined, undefined)).toBe(true);
   });
 
-  it('opens the promised counter at the destination only, over nothing but the map', () => {
+  it('opens the promised counter at the destination only, over no open panel', () => {
     const promise = { to: 0, panel: 'merchant' } as const;
     expect(arrivalPanel(promise, 0, undefined)).toBe('merchant');
-    expect(arrivalPanel(promise, 0, 'map')).toBe('merchant');
+    // A map the player opened on the road stays open (bug 162).
+    expect(arrivalPanel(promise, 0, 'map')).toBeUndefined();
     expect(arrivalPanel(promise, 0, 'inventory')).toBeUndefined();
     expect(arrivalPanel(promise, 3, undefined)).toBeUndefined();
     expect(arrivalPanel(undefined, 0, undefined)).toBeUndefined();

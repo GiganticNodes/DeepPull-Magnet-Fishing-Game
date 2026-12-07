@@ -35,8 +35,10 @@ import { MuseumScreen } from './museum/MuseumScreen.tsx';
 import {
   availablePanels,
   closePanel,
+  mapTripsClosed,
   placePanels,
   togglePanel,
+  useOpenablePanels,
   usePanelShortcuts,
   useShownPanel,
   type SheetPanelProps,
@@ -84,6 +86,8 @@ export function GameBoard() {
   const standing = useStandingArea();
   const where = { location, onTheRoad, ended, standing };
   const panels = availablePanels(where);
+  // The dock, the keys, and the minimap toggle what this board shows (bug 162).
+  useOpenablePanels(panels);
   const open = panel !== undefined && panels.includes(panel) ? panel : undefined;
   const shown = useShownPanel(open);
   // Fishing happens in the world (`FishingDirector`, `FishingRig`): its dock button and key
@@ -167,7 +171,7 @@ export function GameBoard() {
         />
       ) : null}
       {shown === 'journal' ? <JournalScreen {...sheet('journal')} /> : null}
-      {shown === 'map' ? <MapScreen {...sheet('map')} /> : null}
+      {shown === 'map' ? <MapScreen {...sheet('map')} tripsClosed={mapTripsClosed(where)} /> : null}
       {shown === 'settings' ? <SettingsScreen {...sheet('settings')} /> : null}
       {shown === 'season' ? <SeasonScreen {...sheet('season')} /> : null}
     </div>
