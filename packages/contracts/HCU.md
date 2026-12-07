@@ -26,6 +26,10 @@ Homomorphic Complexity Units (HCU) are the FHE cost that the Zama Protocol charg
 | `openContainer` | A caught container, another catch, and a record without an outcome | 2,631,352 | 13.2% | 996,128 | 19.9% | Below 30% of both limits |
 | `sellCargo` | Loaded hold, two cargo values | 324,000 | 1.6% | 162,000 | 3.2% | Constant, below 5% of both limits |
 | `sellCargo` | Hold not loaded since the last sale | 324,064 | 1.6% | 162,032 | 3.2% | Constant, below 5% of both limits |
+| `sellItems` | One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container | 1,232,096 | 6.2% | 358,032 | 7.2% | Below 50% of both limits |
+| `sellItems` | One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container | 2,141,096 | 10.7% | 610,000 | 12.2% | Below 50% of both limits |
+| `sellItems` | A full batch of 8 records, none opened, two mixes of catches and containers | 2,358,320 | 11.8% | 497,032 | 9.9% | Below 50% of both limits |
+| `sellItems` | A full batch of 8 opened records, the largest sale: two mixes of contents | 8,595,320 | 43.0% | 687,000 | 13.7% | Below 50% of both limits |
 | `requestPurchase` | Magnet upgrade, with and without enough coins | 304,000 | 1.5% | 188,000 | 3.8% | Constant, below 5% of both limits |
 | `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 2,187,000 | 10.9% | 188,000 | 3.8% | Below 20% of both limits |
 | `scan` | 3 x 3 window over cells touched before | 1,980,000 | 9.9% | 165,000 | 3.3% | Below 20% of both limits |
@@ -46,5 +50,9 @@ For a given public state, a function does the same FHE work whatever the encrypt
 - `cast`: Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter (8 transactions).
 - `openContainer`: A caught container, another catch, and a record without an outcome (3 transactions).
 - `sellCargo`: Loaded hold, two cargo values (2 transactions).
+- `sellItems`: One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container (4 transactions).
+- `sellItems`: One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container (3 transactions).
+- `sellItems`: A full batch of 8 records, none opened, two mixes of catches and containers (2 transactions).
+- `sellItems`: A full batch of 8 opened records, the largest sale: two mixes of contents (2 transactions).
 - `requestPurchase`: Magnet upgrade, with and without enough coins (2 transactions).
 - `useTreasureMap`: Cell touched before, with and without a map (2 transactions).

@@ -24,9 +24,14 @@ import {
   MISSION_COUNTERS,
   BEGINNER_LUCK_CASTS,
   MISSION_REWARD_UNIT_BY_CLASS,
+  SELL_ITEMS_BATCH_MAX,
   SHOP_ITEMS,
+  TREASURE_MAP_CODE,
   TIERS,
   containerTables,
+  contentValue,
+  contentValueOfCode,
+  contentValueTable,
   getLakeZoneTable,
   lakeTables,
   missionsForDay,
@@ -296,6 +301,38 @@ describe('ContainerTables.sol', () => {
   it('packs the five thresholds of every container into one word', () => {
     expect(decode(hexOf('thresholdWords'), 8)).toEqual(
       containerTables().map((table) => table.packedThresholds),
+    );
+  });
+
+  it('keys the content value lookup by the content code: 0, every tier, the map apart', () => {
+    expect(decode(hexOf('contentValueLowerBounds'), 2)).toEqual(
+      [0, 101, 105, 109, 113, TREASURE_MAP_CODE, 117, 121].map(BigInt),
+    );
+    // Each word carries the value in the value field of the outcome word (bit 32 on).
+    expect(decode(hexOf('contentValueWords'), 8)).toEqual(
+      contentValueTable().map((entry) => BigInt(entry.value) << 32n),
+    );
+    expect(contentValueTable().map((entry) => entry.value)).toEqual([
+      0,
+      TIERS[0].contentValue,
+      TIERS[1].contentValue,
+      TIERS[2].contentValue,
+      TIERS[3].contentValue,
+      0,
+      TIERS[4].contentValue,
+      TIERS[5].contentValue,
+    ]);
+    for (const content of CONTAINER_CONTENTS) {
+      expect(contentValueOfCode(content.code), `content ${content.code}`).toBe(
+        contentValue(content.code),
+      );
+    }
+    expect(contentValueOfCode(0)).toBe(0);
+  });
+
+  it('caps one sale of single records', () => {
+    expect(sourceOf('Catalog.sol')).toContain(
+      `uint16 internal constant SELL_ITEMS_BATCH_MAX = ${SELL_ITEMS_BATCH_MAX};`,
     );
   });
 

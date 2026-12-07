@@ -30,6 +30,11 @@ export interface OwnRecord {
   /** Block time of the cast, in seconds. */
   readonly timestamp: number;
   readonly opened: boolean;
+  /**
+   * True once the record was sold on its own at the merchant (`sellItems`, ADR 0019). A record
+   * of an older cargo epoch was sold with its hold, whatever this says.
+   */
+  readonly sold: boolean;
   /** 0 none, 1 requested, 2 requested with the content, 3 registered. */
   readonly exhibitState: number;
   readonly result: CastResult;
@@ -68,6 +73,9 @@ export interface RawRecord {
   readonly timestamp: bigint;
   readonly opened: boolean;
   readonly exhibitState: number;
+  readonly sold: boolean;
+  /** Whether the player owned the Bomb Disposal Kit at the cast. */
+  readonly bombKit: boolean;
   readonly result: Hex;
   readonly outcome: Hex;
   readonly contentCode: Hex;
@@ -99,6 +107,7 @@ export function toOwnRecord(id: bigint, raw: RawRecord, clear: ClearRecord): Own
     cargoEpoch: raw.cargoEpoch,
     timestamp: Number(raw.timestamp),
     opened: raw.opened,
+    sold: raw.sold,
     exhibitState: raw.exhibitState,
     result,
     hooked,

@@ -183,6 +183,8 @@ class SmokeRun {
   readonly stages: SmokeStage[] = [];
   results: ResultTally = new Map();
   contentDecryptMs: number | undefined;
+  /** The record opened by the cast stage: the sell stage sells it on its own (ADR 0019). */
+  openedRecord: bigint | undefined;
   purchase: PurchaseMeasurement | undefined;
   readonly season: SeasonContext;
   readonly options: SmokeOptions;
@@ -399,16 +401,24 @@ class SmokeRun {
     const record = await this.season.read('getRecord', [this.wallet.address, target]);
     await this.decryption.decryptOwn([record.contentCode]);
     this.contentDecryptMs = performance.now() - started;
+    this.openedRecord = target;
     this.log(
       `Opened record ${target}${container === undefined ? ' (no container was caught)' : ' (a container)'}: ${hash}. Content decrypted in ${seconds(this.contentDecryptMs)}.`,
     );
   }
 
-  /** Drives back to Town and sells the cargo of the starter car. */
+  /**
+   * Drives back to Town, sells the opened record on its own (ADR 0019), then the rest of the
+   * cargo of the starter car.
+   */
   async sell(): Promise<void> {
     await this.goTo(TOWN_ID);
+    if (this.openedRecord !== undefined) {
+      const single = await this.move('sellItems', [SMOKE_VEHICLE, [this.openedRecord]]);
+      this.log(`Sold record ${this.openedRecord} on its own: ${single.hash}.`);
+    }
     const { hash } = await this.move('sellCargo', [SMOKE_VEHICLE]);
-    this.log(`Sold the cargo of the starter car: ${hash}.`);
+    this.log(`Sold the rest of the cargo of the starter car: ${hash}.`);
   }
 
   /** Finalizes a pending purchase with the KMS proof of its success flag. */

@@ -106,7 +106,8 @@ contract DeepPullGameHarness is DeepPullGame {
     }
 
     /// @notice Appends a cast record that carries a chosen outcome word, as if the item had been
-    /// caught with the given vehicle. The roll and the result stay empty.
+    /// caught with the given vehicle. The roll and the result stay empty. Like a cast, the record
+    /// keeps whether the player owns the Bomb Disposal Kit. The cargo is not touched.
     /// @param player The wallet address.
     /// @param vehicleClass Vehicle whose cargo holds the catch, 1 to 4.
     /// @param outcomeWord The packed outcome word, 0 for a record without an outcome.
@@ -117,6 +118,7 @@ contract DeepPullGameHarness is DeepPullGame {
         record.vehicleClass = vehicleClass;
         record.cargoEpoch = _s.players[player].cargoEpoch[vehicleClass - 1];
         record.timestamp = uint64(block.timestamp);
+        record.bombKit = _s.players[player].bombKit;
         euint64 outcome = FHE.asEuint64(outcomeWord);
         record.outcome = outcome;
         FHE.allowThis(outcome);

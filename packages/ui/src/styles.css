@@ -746,6 +746,111 @@ button.dp-line__main:focus-visible {
   font-size: var(--dp-text-sm);
 }
 
+/* A selectable row: the whole row is the label of its check box. */
+.dp-line__main--select {
+  cursor: pointer;
+}
+
+.dp-line__main--select[data-disabled] {
+  cursor: default;
+}
+
+/* A chosen row is outlined whole, its action included. */
+.dp-line:has(> .dp-line__main--select .dp-check__input:checked) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dp-brass) 55%, transparent);
+}
+
+@media (hover: hover) {
+  .dp-line__main--select:not([data-disabled]):hover {
+    box-shadow: inset 0 0 0 1px var(--dp-haze);
+  }
+}
+
+/* A muted row: greyed until something else is done first. Its action stays bright. */
+.dp-line--muted .dp-line__main {
+  color: var(--dp-haze);
+}
+
+.dp-line--muted .dp-line__media {
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+/* Check box: a native input under a drawn square, which fills with brass when checked. */
+.dp-check {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.dp-check__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.dp-check__box {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--dp-haze);
+  border-radius: var(--dp-radius);
+  background: var(--dp-silt);
+  color: var(--dp-silt);
+  pointer-events: none;
+  transition:
+    background-color var(--dp-motion-quick) ease,
+    border-color var(--dp-motion-quick) ease;
+}
+
+.dp-check__mark,
+.dp-check__dash {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.dp-check__mark {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+
+.dp-check__dash {
+  width: 10px;
+  height: 2.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.dp-check__input:checked + .dp-check__box,
+.dp-check__input:indeterminate + .dp-check__box {
+  border-color: var(--dp-brass);
+  background: var(--dp-brass);
+}
+
+.dp-check__input:checked:not(:indeterminate) + .dp-check__box .dp-check__mark,
+.dp-check__input:indeterminate + .dp-check__box .dp-check__dash {
+  visibility: visible;
+}
+
+.dp-check__input:focus-visible + .dp-check__box {
+  outline: var(--dp-focus-ring);
+  outline-offset: 2px;
+}
+
+.dp-check__input:disabled + .dp-check__box {
+  border-color: color-mix(in srgb, var(--dp-haze) 45%, transparent);
+  background: transparent;
+}
+
 /* Badge: a short label with a square mark for a state, a diamond for a tier. */
 .dp-badge {
   display: inline-flex;

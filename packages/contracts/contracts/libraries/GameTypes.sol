@@ -72,6 +72,8 @@ library GameTypes {
         bool opened;
         uint8 exhibitState; // one of the EXHIBIT constants
         bool beginnerLuck; // public: the roll came from the lake's beginner table (ADR 0017)
+        bool sold; // public: sold on its own by `sellItems` (ADR 0019); a later epoch also means sold
+        bool bombKit; // public: the player owned the Bomb Disposal Kit when casting (ADR 0019)
         euint16 roll; // the roll this cast used; contract only until the season reveal
         euint8 result; // 0 to 6, plus 8 when the cast hooked the object of the cell
         euint64 outcome; // zero unless Caught or Hazard
@@ -145,6 +147,7 @@ library GameTypes {
         euint16 zero16; // trivial encryption of 0, stored once
         euint64[] containerLeaves; // packed thresholds of the nine containers, stored once
         euint64[] tierLeaves; // one word per content tier, stored once
+        euint64[] contentValueLeaves; // the sale value of each content value entry, stored once
         mapping(address player => ScanRecord[]) scans;
         mapping(address player => Museum) museum;
         mapping(uint8 code => address player) firstFinder;

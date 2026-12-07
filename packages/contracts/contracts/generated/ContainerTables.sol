@@ -37,6 +37,20 @@ library ContainerTables {
         return hex"00000000000008650000000000002369000000000000646d0000000000015e7100000000000578750000000000157c79";
     }
 
+    /// @notice Lower bounds of the content value lookup, keyed by the content code of a record, 2
+    /// bytes each. The first bound is 0, the code of a record that holds no content (ADR 0019).
+    function contentValueLowerBounds() internal pure returns (bytes memory) {
+        return hex"000000650069006d0071007400750079";
+    }
+
+    /// @notice The coins a content adds to a sale, one word per entry of the content value lookup,
+    /// 8 bytes each, in the value field of the outcome word (bit 32 on): nothing for code 0 and
+    /// for the Torn Treasure Map.
+    function contentValueWords() internal pure returns (bytes memory) {
+        return
+            hex"00000000000000000000000800000000000000230000000000000064000000000000015e00000000000000000000000000000578000000000000157c00000000";
+    }
+
     /// @notice The cumulative thresholds of a container in plaintext.
     /// @param code Container code, 49 to 57.
     /// @return thresholds Threshold i is the weight of the tiers 0 to i.

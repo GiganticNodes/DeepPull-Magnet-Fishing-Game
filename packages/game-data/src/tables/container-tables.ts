@@ -1,5 +1,6 @@
 import {
   CONTAINERS,
+  CONTAINER_CONTENTS,
   CONTENT_VARIANTS,
   TREASURE_MAP_CODE,
   contentCode,
@@ -124,4 +125,40 @@ export function containerMapChance(container: Pick<Container, 'tierWeights'>): n
   return averageOverContents(container.tierWeights, (tier, variant) =>
     contentCode(tier, variant) === TREASURE_MAP_CODE ? 1 : 0,
   );
+}
+
+/** One entry of the content value lookup: every content code from `lowerBound` on sells for `value`. */
+export interface ContentValueEntry {
+  readonly lowerBound: number;
+  readonly value: number;
+}
+
+let cachedContentValues: readonly ContentValueEntry[] | undefined;
+
+/**
+ * The coins an opened record adds to its sale, keyed by its content code (PRD 8.7, ADR 0019).
+ * Entry 0 starts at code 0, which every record that holds no content carries, and is worth
+ * nothing; a new entry starts wherever the value changes, so the Torn Treasure Map gets an entry
+ * of its own worth nothing. `sellItems` looks the value up with the select tree of PRD 12.4.
+ */
+export function contentValueTable(): readonly ContentValueEntry[] {
+  if (cachedContentValues === undefined) {
+    const entries: ContentValueEntry[] = [{ lowerBound: 0, value: 0 }];
+    const sorted = [...CONTAINER_CONTENTS].sort((a, b) => a.code - b.code);
+    for (const content of sorted) {
+      const value = contentValue(content.code);
+      if (value !== entries.at(-1)?.value) entries.push({ lowerBound: content.code, value });
+    }
+    cachedContentValues = entries;
+  }
+  return cachedContentValues;
+}
+
+/** Plaintext twin of the encrypted content value lookup: 0 for code 0 and for the map. */
+export function contentValueOfCode(code: number): number {
+  let value = 0;
+  for (const entry of contentValueTable()) {
+    if (code >= entry.lowerBound) value = entry.value;
+  }
+  return value;
 }

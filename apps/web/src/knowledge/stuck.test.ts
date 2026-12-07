@@ -25,6 +25,7 @@ function ownRecord(
     timestamp: 1_000 + Number(id) * 30,
     opened: false,
     exhibitState: 0,
+    sold: false,
     result,
     hooked: true,
     outcome: 0n,

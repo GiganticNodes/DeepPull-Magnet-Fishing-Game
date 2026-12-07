@@ -88,11 +88,7 @@ describe('retriesOnArrival', () => {
 describe('closedContainersLine', () => {
   it('points at the containers listed below the warning', () => {
     expect(closedContainersLine(0)).toBeUndefined();
-    expect(closedContainersLine(1)).toBe(
-      'A closed container sells for nothing. Open it below first.',
-    );
-    expect(closedContainersLine(2)).toBe(
-      '2 closed containers sell for nothing. Open them below first.',
-    );
+    expect(closedContainersLine(1)).toBe('A closed container sells for nothing. Open it first.');
+    expect(closedContainersLine(2)).toBe('2 closed containers sell for nothing. Open them first.');
   });
 });

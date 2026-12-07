@@ -72,6 +72,7 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
         // The container tables are small: their leaves are stored here, not by a later call.
         FheLookup.storeLeaves(ContainerTables.thresholdWords(), _s.containerLeaves);
         FheLookup.storeLeaves(ContainerTables.tierWords(), _s.tierLeaves);
+        FheLookup.storeLeaves(ContainerTables.contentValueWords(), _s.contentValueLeaves);
     }
 
     /// @inheritdoc IDeepPullGame
@@ -197,6 +198,11 @@ contract DeepPullGame is ZamaEthereumConfig, Ownable2Step, IDeepPullGame {
     /// @inheritdoc IDeepPullGame
     function sellCargo(uint8 vehicleClass) external duringSeason {
         ShopLogic.sellCargo(_s, _player(), vehicleClass);
+    }
+
+    /// @inheritdoc IDeepPullGame
+    function sellItems(uint8 vehicleClass, uint256[] calldata recordIds) external duringSeason {
+        ShopLogic.sellItems(_s, _player(), vehicleClass, recordIds);
     }
 
     /// @inheritdoc IDeepPullGame

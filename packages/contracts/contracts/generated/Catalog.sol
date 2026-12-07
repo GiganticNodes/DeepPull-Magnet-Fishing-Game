@@ -24,6 +24,8 @@ library Catalog {
     uint64 internal constant SESSION_MAX_SECONDS = 2592000;
     uint64 internal constant LIVE_SEASON_SECONDS = 2592000;
     uint16 internal constant RECORD_REVEAL_BATCH_MAX = 40;
+    /// @notice Cast records one `sellItems` call may sell (ADR 0019).
+    uint16 internal constant SELL_ITEMS_BATCH_MAX = 8;
 
     uint32 internal constant STRAIN_ALMOST_FACTOR = 2;
     uint32 internal constant STRAIN_HEAVY_FACTOR = 8;

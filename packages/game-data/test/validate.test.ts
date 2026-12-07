@@ -28,6 +28,15 @@ describe('validateGameData', () => {
     expect(validateGameData()).toEqual([]);
   });
 
+  it('rejects a cargo capacity that does not fit the weight field of a sale (ADR 0019)', () => {
+    const [car, pickup, heavy, crane] = base.cargoCapacityGrams;
+    const problems = validateGameData({
+      ...base,
+      cargoCapacityGrams: [car, pickup, heavy, [crane[0], crane[1], 2 ** 24]],
+    });
+    expect(mentions(problems, 'vehicle class 4', String(2 ** 24), 'ADR 0019')).toBe(true);
+  });
+
   it('rejects a zone category row that does not sum to 256', () => {
     const [shore, mid, deep] = base.zoneCategoryWeights;
     const problems = validateGameData({

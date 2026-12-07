@@ -67,8 +67,9 @@ library ContainerLogic {
         GameTypes.CastRecord[] storage records = s.records[wallet];
         if (recordId >= records.length) revert IDeepPullGame.UnknownRecord(recordId);
         record = records[recordId];
-        // A sale moves the cargo epoch on: the record is no longer in the hold.
-        if (record.cargoEpoch != s.players[wallet].cargoEpoch[record.vehicleClass - 1]) {
+        // A sale of the whole hold moves the cargo epoch on, a sale of the record alone marks it:
+        // either way the record is no longer in the hold.
+        if (record.sold || record.cargoEpoch != s.players[wallet].cargoEpoch[record.vehicleClass - 1]) {
             revert IDeepPullGame.RecordSold(recordId);
         }
         if (record.opened) revert IDeepPullGame.AlreadyOpened(recordId);

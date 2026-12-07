@@ -5,6 +5,8 @@ import { describe, it } from 'node:test';
 
 import {
   BEGINNER_LUCK_CASTS,
+  containerTableByCode,
+  containerTierForRoll,
   cosmeticSku,
   detectorSku,
   fuelUnits,
@@ -12,7 +14,9 @@ import {
   LAKE_IDS,
   magnetSku,
   MAIN_PROGRESSION,
+  SELL_ITEMS_BATCH_MAX,
   TABLE_SLOTS,
+  type TierIndex,
 } from '@deeppull/game-data';
 import { network } from 'hardhat';
 import { parseEther } from 'viem';
@@ -56,6 +60,15 @@ import { LAKE_TABLES_LIBRARY } from '../helpers/tables.ts';
 
 const VAULT_SAFE = 57;
 
+/** A tier roll that opens the Vault Safe to `tier`. */
+function tierRollFor(tier: TierIndex): number {
+  const table = containerTableByCode(VAULT_SAFE);
+  for (let roll = 0; roll < 256; roll += 1) {
+    if (containerTierForRoll(table, roll) === tier) return roll;
+  }
+  throw new Error(`The Vault Safe never opens to tier ${tier}.`);
+}
+
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const HCU_FILE = path.join(PACKAGE_ROOT, 'HCU.md');
 const GAS_FILE = path.join(PACKAGE_ROOT, 'GAS.md');
@@ -85,6 +98,10 @@ const ROWS = [
   { id: 'openContainer', fn: 'openContainer', rule: RULES.container },
   { id: 'sellLoaded', fn: 'sellCargo', rule: RULES.constant },
   { id: 'sellEmpty', fn: 'sellCargo', rule: RULES.constant },
+  { id: 'sellItemClosed', fn: 'sellItems', rule: RULES.half },
+  { id: 'sellItemOpened', fn: 'sellItems', rule: RULES.half },
+  { id: 'sellItemsClosed', fn: 'sellItems', rule: RULES.half },
+  { id: 'sellItemsOpened', fn: 'sellItems', rule: RULES.half },
   { id: 'requestPurchase', fn: 'requestPurchase', rule: RULES.constant },
   { id: 'finalizeApplied', fn: 'finalizePurchase', rule: RULES.none },
   { id: 'finalizeRefused', fn: 'finalizePurchase', rule: RULES.none },
@@ -364,6 +381,57 @@ void describe('HCU and gas budgets', async function () {
       'sellEmpty',
       'Hold not loaded since the last sale',
       await sample(await game.write.sellCargo([1], asKey)),
+    );
+
+    // Selling chosen records (ADR 0019). The work depends on the number of records and on which
+    // of them were opened, both public; the cargo is loaded so that every sale finds its records
+    // in it.
+    const pushed = async (word: bigint): Promise<bigint> => {
+      await game.write.pushRecord([player, 1, word]);
+      return (await game.read.recordCount([player])) - 1n;
+    };
+    const opened = async (word: bigint, tier: TierIndex, variant: 0 | 1 | 2 | 3) => {
+      await game.write.pushAndOpen([player, 1, word, tierRollFor(tier), variant]);
+      return (await game.read.recordCount([player])) - 1n;
+    };
+    const sellItems = async (ids: readonly bigint[]): Promise<Sample> => {
+      await game.write.setCargo([player, 1, 4_000_000, 1_000_000n]);
+      return sample(await game.write.sellItems([1, [...ids]], asKey));
+    };
+    record(
+      'sellItemClosed',
+      'One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container',
+      await sellItems([await pushed(wordOfCode(CODE.bottleCaps))]),
+      await sellItems([await pushed(wordOfCode(CODE.oldGrenade))]),
+      await sellItems([await pushed(0n)]),
+      await sellItems([await pushed(wordOfCode(VAULT_SAFE))]),
+    );
+    record(
+      'sellItemOpened',
+      'One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container',
+      await sellItems([await opened(wordOfCode(VAULT_SAFE), 5, 0)]),
+      await sellItems([await opened(wordOfCode(VAULT_SAFE), 3, 3)]),
+      await sellItems([await opened(wordOfCode(CODE.bottleCaps), 1, 0)]),
+    );
+    const fullBatch = async (open: boolean, tier: TierIndex, mix: 0 | 1): Promise<Sample> => {
+      const ids: bigint[] = [];
+      for (let index = 0; index < SELL_ITEMS_BATCH_MAX; index += 1) {
+        const word = wordOfCode(index % 2 === mix ? VAULT_SAFE : CODE.bottleCaps);
+        ids.push(open ? await opened(word, tier, 1) : await pushed(word));
+      }
+      return sellItems(ids);
+    };
+    record(
+      'sellItemsClosed',
+      `A full batch of ${SELL_ITEMS_BATCH_MAX} records, none opened, two mixes of catches and containers`,
+      await fullBatch(false, 1, 0),
+      await fullBatch(false, 1, 1),
+    );
+    record(
+      'sellItemsOpened',
+      `A full batch of ${SELL_ITEMS_BATCH_MAX} opened records, the largest sale: two mixes of contents`,
+      await fullBatch(true, 1, 0),
+      await fullBatch(true, 4, 1),
     );
 
     const purchase = async (coins: bigint, sku: number) => {

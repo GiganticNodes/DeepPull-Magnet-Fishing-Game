@@ -44,6 +44,9 @@ interface IDeepPullGame {
     );
     /// @notice A player sold the cargo of a vehicle. The amount stays encrypted.
     event CargoSold(address indexed player, uint8 vehicleClass, uint32 cargoEpoch);
+    /// @notice A player sold chosen cast records of a vehicle's hold. What they held and the
+    /// amount stay encrypted.
+    event ItemsSold(address indexed player, uint8 vehicleClass, uint256[] recordIds);
     /// @notice A player asked for a purchase. Its success flag is now publicly decryptable.
     event PurchaseRequested(address indexed player, uint256 purchaseId, uint16 sku, uint16 quantity);
     /// @notice A purchase was finalized with a KMS proof of its success flag.
@@ -123,6 +126,10 @@ interface IDeepPullGame {
     error RecordSold(uint256 recordId);
     /// @notice The record was opened before.
     error AlreadyOpened(uint256 recordId);
+    /// @notice A sale names no record or more records than one call may sell.
+    error InvalidSaleBatch(uint256 count);
+    /// @notice The record is in the hold of another vehicle.
+    error WrongHold(uint256 recordId, uint8 vehicleClass);
     /// @notice The player owns no metal detector.
     error DetectorNotOwned();
     /// @notice The detector holds no charge.
@@ -329,6 +336,15 @@ interface IDeepPullGame {
     /// the season ends: lifetime earnings are final from then on.
     /// @param vehicleClass Vehicle whose cargo is sold, 1 to 4.
     function sellCargo(uint8 vehicleClass) external;
+
+    /// @notice Sells chosen cast records of one owned vehicle's hold in Town (ADR 0019). Each
+    /// record adds what it brought into the hold to the coins and lifetime earnings and leaves the
+    /// hold; the rest of the cargo stays. Works while paused and closes when the season ends, like
+    /// `sellCargo`. Which records were sold becomes public, what they held does not.
+    /// @param vehicleClass Vehicle whose hold the records are in, 1 to 4.
+    /// @param recordIds The records to sell, 1 to `SELL_ITEMS_BATCH_MAX` of them, each unsold
+    /// and in the current cargo of that hold.
+    function sellItems(uint8 vehicleClass, uint256[] calldata recordIds) external;
 
     /// @notice First step of a purchase in Town. The success flag becomes publicly decryptable.
     /// @param sku What to buy.

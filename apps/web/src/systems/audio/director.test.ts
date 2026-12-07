@@ -52,6 +52,7 @@ function record(id: bigint, opened: boolean): OwnRecord {
     timestamp: 100,
     opened,
     exhibitState: 0,
+    sold: false,
     result: 1,
     hooked: true,
     outcome: packOutcomeWord({ code: 55, grams: 80_000, value: 0 }),

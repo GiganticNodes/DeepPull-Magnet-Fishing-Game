@@ -7,7 +7,7 @@ import {
   lightLimitGrams,
   type TableInputs,
 } from './tables/lake-tables.ts';
-import { packOutcomeWord } from './tables/outcome-word.ts';
+import { OUTCOME_WORD_LAYOUT, packOutcomeWord } from './tables/outcome-word.ts';
 import { TIER, TIERS } from './tiers.ts';
 import { CABLE_REACH_CELLS, MAGNET_CAPACITY_GRAMS } from './tools.ts';
 import {
@@ -22,7 +22,7 @@ import {
   type PerLake,
   type PerLevel,
 } from './types.ts';
-import { VEHICLES, type Vehicle } from './vehicles.ts';
+import { CARGO_CAPACITY_GRAMS, VEHICLES, type Vehicle } from './vehicles.ts';
 import {
   CELL_COUNT,
   LAKES,
@@ -40,6 +40,8 @@ export interface ValidationInputs extends TableInputs {
   readonly vehicles: PerClass<Vehicle>;
   /** Cable reach per level in cells (ADR 0016). */
   readonly cableReachCells: PerLevel<number>;
+  /** Cargo capacity per vehicle class and cargo level. */
+  readonly cargoCapacityGrams: PerClass<PerLevel<number>>;
 }
 
 export const DEFAULT_VALIDATION_INPUTS: ValidationInputs = {
@@ -48,6 +50,7 @@ export const DEFAULT_VALIDATION_INPUTS: ValidationInputs = {
   magnetCapacityGrams: MAGNET_CAPACITY_GRAMS,
   vehicles: VEHICLES,
   cableReachCells: CABLE_REACH_CELLS,
+  cargoCapacityGrams: CARGO_CAPACITY_GRAMS,
 };
 
 function messageOf(error: unknown): string {
@@ -165,6 +168,25 @@ function checkOutcomeWords(problems: string[], inputs: ValidationInputs): void {
       packOutcomeWord({ code: entry.code, grams: entry.grams, value: entryWordValue(entry) });
     } catch (error) {
       problems.push(`${entry.name} (code ${entry.code}): ${messageOf(error)}`);
+    }
+  }
+}
+
+/**
+ * `sellItems` adds the outcome words of the records it sells and reads the total weight from the
+ * weight field (ADR 0019). The records of one hold weigh together at most the hold's capacity, so
+ * every capacity must fit that field, or the weights would carry into the value.
+ */
+function checkCargoCapacities(problems: string[], inputs: ValidationInputs): void {
+  const limit = 2 ** OUTCOME_WORD_LAYOUT.gramsBits;
+  for (const [index, levels] of inputs.cargoCapacityGrams.entries()) {
+    for (const grams of levels) {
+      if (grams >= limit) {
+        problems.push(
+          `A cargo of vehicle class ${index + 1} holds ${grams} g, which does not fit the ` +
+            `${OUTCOME_WORD_LAYOUT.gramsBits} bit weight field of a sale (ADR 0019).`,
+        );
+      }
     }
   }
 }
@@ -345,6 +367,7 @@ export function validateGameData(inputs: ValidationInputs = DEFAULT_VALIDATION_I
   checkOutcomeWords(problems, inputs);
   checkFuel(problems, inputs);
   checkCableReach(problems, inputs);
+  checkCargoCapacities(problems, inputs);
   // The tables can only be judged once the data they are built from is sound.
   if (problems.length === 0) checkTables(problems, inputs);
   return problems;

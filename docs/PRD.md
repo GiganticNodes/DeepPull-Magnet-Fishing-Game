@@ -23,7 +23,7 @@ Version 1.0 had design defects that leaked confidential state, broke the fairnes
 | Cell refill | `REFILL` sentinel, instant refill, no cooldown | Eager refill with a second random roll; every cast meets the cell's object or a drifter, and a cell takes the next cast at once (ADR 0015) |
 | Lookup | Three select chains, about 30 entries assumed | One packed `euint64` output, balanced select tree, 27 to 48 entries measured from the catalog |
 | Cast result | Stuck gave no information | Stuck returns a strain level (Almost, Heavy, Immovable) |
-| Selling | Record batches, cargo reset per call | Encrypted running cargo value per vehicle, one constant cost sale, cargo epochs |
+| Selling | Record batches, cargo reset per call | Encrypted running cargo value per vehicle, one constant cost sale of the whole hold, cargo epochs; chosen records can be sold on their own, and the hold always equals its unsold records (ADR 0019) |
 | Verification | Revealed cells (overwritten on refill) | Every cast record stores the roll it used; records are revealed and can be checked on chain |
 | Trust | Travel, fuel, crane pads, town selling enforced by the client | Public on chain location, travel time lock, fuel, and per lake tool masks |
 | Lakes | Four private instances, unliftable items could spawn | Three private lakes and one shared lake (Quarry); no lake spawns an item its allowed tools cannot lift |
@@ -259,10 +259,11 @@ All dialogue lives in `packages/game-data` and is shown with subtitles. Characte
 | Returning to a cell after a Stuck result | The player likely found something heavy there | In private lakes nobody else can use it; in the shared lake it is a readable tell, which is intended |
 | Museum registration | Item code, weight, and value of that one catch | Voluntary disclosure by the owner; the item has already left the lakebed |
 | Mission claims | A public coin amount was added | The amount is public by rule and independent of catches |
+| Selling records on their own (`sellItems`, ADR 0019) | Which records the player sold, and when: in practice, that those casts brought something home | Voluntary; type, weight, value, and amount stay hidden; the hooked coin stays hidden, so a sale says nothing about a cell; "Sell all" (`sellCargo`) reveals only that a hold was sold |
 
 ### 7.5 Constant work rule
 
-For a given public state (lake, zone, tool class, whether the cell was generated, whether the player owns the Bomb Disposal Kit), every cast performs exactly the same FHE operations regardless of the encrypted outcome, and of whether the magnet met the cell's object or a drifter. Gas and HCU usage therefore never leak the result. The same rule applies to container opening, scanning, and map use.
+For a given public state (lake, zone, tool class, whether the cell was generated, whether the player owns the Bomb Disposal Kit), every cast performs exactly the same FHE operations regardless of the encrypted outcome, and of whether the magnet met the cell's object or a drifter. Gas and HCU usage therefore never leak the result. The same rule applies to container opening, scanning, map use, and selling: `sellItems` does the same work for a given list of records whatever they hold, depending only on how many there are and on their public `opened` and `bombKit` flags (ADR 0019).
 
 ### 7.6 Trust boundaries
 
@@ -418,7 +419,7 @@ Resulting chance that a cell is valuable: 30.9% in Shore, 39.3% in Mid, 48.5% in
 ### 8.6 Containers
 
 - Nine container types (section 10.3). A container is caught like any item. Its outcome word carries value 0, so it adds weight but no value until it is opened.
-- `openContainer(recordId)` can be called anywhere while the record is still in the cargo (same cargo epoch, section 8.7) and has not been opened:
+- `openContainer(recordId)` can be called anywhere while the record is still in the cargo (same cargo epoch and not sold on its own, section 8.7) and has not been opened:
   1. `isContainer` is computed from the encrypted item code, so opening any other record produces nothing.
   2. The container's tier thresholds (section 11.1) are selected homomorphically from the encrypted container code.
   3. `tierRoll = FHE.randEuint8()` picks the tier; `variant = FHE.randEuint8(4)` picks one of four contents.
@@ -430,10 +431,12 @@ Resulting chance that a cell is valuable: 30.9% in Shore, 39.3% in Mid, 48.5% in
 ### 8.7 Cargo and selling
 
 - Each vehicle has an encrypted cargo weight, an encrypted cargo value, and a public cargo epoch. Catches go into the cargo of the current vehicle.
-- `sellCargo(vehicleClass)` works in Town for any owned vehicle (they all park at the garage). It adds the vehicle's cargo value to the coin balance and to lifetime earnings, sets cargo weight and value to zero, and increases the cargo epoch. The cost is constant: two encrypted additions, whatever the cargo holds.
+- What a cast record brought into its hold follows from the record: a catch brought its weight and value, a hazard that went off with the Bomb Disposal Kit brought its bounty and no weight (the record keeps a public `bombKit` flag), opening added the content's value (none for the Torn Treasure Map), and anything else brought nothing. The cargo of a hold is always the sum of what its unsold records of the current epoch brought (ADR 0019).
+- `sellCargo(vehicleClass)` ("Sell all") works in Town for any owned vehicle (they all park at the garage). It adds the vehicle's cargo value to the coin balance and to lifetime earnings, sets cargo weight and value to zero, and increases the cargo epoch. The cost is constant: two encrypted additions, whatever the cargo holds.
+- `sellItems(vehicleClass, recordIds)` sells chosen records of one hold in Town (ADR 0019): 1 to 8 records (`SELL_ITEMS_BATCH_MAX`), each the player's, in that hold, in its current epoch, and not sold before. What the records brought goes to the coins and lifetime earnings and leaves the hold's weight and value (saturating, rule 12); each record is marked `sold` (public). The weight and value come from the outcome word, the content value from a generated select tree keyed by the content code; one `FHE.sum` adds the batch. The client splits a larger selection into batches and shows them as one action with one progress indicator. After single sales, `sellCargo` sells only what is left.
 - Selling is never blocked by a pause, and it closes when the season ends. Lifetime earnings are therefore final at the season end, before `revealScores` runs, and a cargo that is still unsold at that moment does not count. The UI warns about unsold cargo during the last day of a season.
-- A cast record remembers the cargo epoch it was caught in. Once the epoch has moved on, that record is sold and can no longer be opened.
-- Unopened containers sell for nothing. The UI lists them and asks the player to open them before selling.
+- A cast record remembers the cargo epoch it was caught in. Once the epoch has moved on, or once it was sold on its own, that record is sold and can no longer be opened or sold again.
+- Unopened containers sell for nothing, sold whole or on their own. The UI lists them greyed with "Open first" and an open button, and never sells them on their own.
 
 ### 8.8 Purchases (two step reveal)
 
@@ -517,7 +520,7 @@ The museum is the public face of a private game and the season's long goal.
 ### 8.14 Season, reveal, and verification
 
 - **One contract instance per season.** Start and end timestamps and the player cap are constructor arguments and cannot change. The live season runs 30 days.
-- The owner can only pause and unpause new gameplay actions. The owner cannot mint coins, read encrypted data, change odds, or change the season. Pausing never blocks `finalizePurchase`, `sellCargo`, `finalizeExhibit`, or the reveal functions.
+- The owner can only pause and unpause new gameplay actions. The owner cannot mint coins, read encrypted data, change odds, or change the season. Pausing never blocks `finalizePurchase`, `sellCargo`, `sellItems`, `finalizeExhibit`, or the reveal functions.
 - After the season ends, gameplay functions revert and the reveal opens:
   1. `revealScores()`: marks every player's lifetime earnings as publicly decryptable (at most 32 handles). Selling closes with the season, so the earnings are final. A player who never sold has no earnings handle: their final earnings are 0 and need no proof.
   2. `publishScores(abiEncodedCleartexts, decryptionProof)`: anyone submits the decrypted earnings of the players who sold, in registration order; the contract verifies with `FHE.checkSignatures` and stores the final earnings, once.
@@ -929,6 +932,8 @@ struct CastRecord {
     bool opened;
     uint8 exhibitState;          // 0 none, 1 requested (outcome), 2 requested (outcome and content code), 3 finalized
     bool beginnerLuck;           // public: the roll came from the lake's beginner table (section 8.4)
+    bool sold;                   // public: sold on its own by sellItems (ADR 0019); a later cargo epoch also means sold
+    bool bombKit;                // public: the Bomb Disposal Kit was owned at the cast (ADR 0019)
     euint16 roll;                // the roll this cast used; contract only until the season reveal
     euint8 result;               // 0..6, plus 8 when the cast met the cell's object (section 8.4)
     euint64 outcome;             // [value:24][grams:24][code:8]; zero unless Caught or Hazard
@@ -951,7 +956,7 @@ struct Museum {
 }
 ```
 
-Mappings: `players[address]`, `secrets[address]`, `playerList[]`, `sessionOwner[sessionKey]`, `cells[owner][lakeId][cellIndex]` (owner is the player for private lakes and `address(0)` for Quarry Lake), `records[address][]`, `scans[address][]`, `pendingPurchase[address]`, `museum[address]`, `firstFinder[code]`, `daySnapshot[address]` (the day and the public counters at the player's first action of that day), `missionClaimed[address][day]`, `finalEarnings[address]`, `recordsRevealed[address]`. The contract also stores, once, the leaf handles of the 16 lake tables (three zones and the beginner table per lake) and of the container tables, and trivial encryptions of the constants it selects between.
+Mappings: `players[address]`, `secrets[address]`, `playerList[]`, `sessionOwner[sessionKey]`, `cells[owner][lakeId][cellIndex]` (owner is the player for private lakes and `address(0)` for Quarry Lake), `records[address][]`, `scans[address][]`, `pendingPurchase[address]`, `museum[address]`, `firstFinder[code]`, `daySnapshot[address]` (the day and the public counters at the player's first action of that day), `missionClaimed[address][day]`, `finalEarnings[address]`, `recordsRevealed[address]`. The contract also stores, once, the leaf handles of the 16 lake tables (three zones and the beginner table per lake), of the container tables, and of the content value table (ADR 0019), and trivial encryptions of the constants it selects between.
 
 ### 12.3 ACL matrix
 
@@ -995,6 +1000,8 @@ This uses `n - 1` scalar comparisons and `n - 1` selects, and its sequential dep
 
 **Containers.** Each container's five cumulative tier thresholds (9 bits each) are packed into one constant. The constant is chosen with a select tree over the nine container codes, unpacked with scalar shifts and masks, and compared with the tier roll (cast to 16 bits). The tier index is the number of thresholds reached; the tier's value is chosen from six constants. The container type never becomes public.
 
+**Content value.** `sellItems` reads the value an opened record's content added to the hold with the same tree, keyed by the content code: 8 entries, code 0 and the Torn Treasure Map worth nothing, every word in the value field of the outcome layout so that the shares of a batch add up in one `FHE.sum` (ADR 0019).
+
 **Plaintext twin.** `LakeTables.lookupPlain(lakeId, zone, roll)` performs the same search on cleartext. `verifyRecord` and the Verification page use it, and a test asserts that both lookups agree for every table entry.
 
 ### 12.5 External functions
@@ -1010,6 +1017,7 @@ Caller: W = the player's wallet only, P = the player's wallet or active session 
 | `cast(uint16 cellIndex, uint8 toolClass, uint16 anchorCell)` | P | Resolve one cast at the current lake (section 8.4) |
 | `openContainer(uint256 recordId)` | P | Roll container contents (section 8.6) |
 | `sellCargo(uint8 vehicleClass)` | P | Sell a vehicle's whole cargo in Town (section 8.7) |
+| `sellItems(uint8 vehicleClass, uint256[] recordIds)` | P | Sell 1 to 8 chosen records of a vehicle's hold in Town (section 8.7, ADR 0019) |
 | `requestPurchase(uint16 sku, uint16 quantity)` | P | Start a purchase in Town (section 8.8) |
 | `finalizePurchase(address player, uint256 purchaseId, bytes cleartexts, bytes proof)` | A | Apply a purchase after KMS proof verification |
 | `scan(uint16 centerCell)` | P | Detector scan at the current lake (section 8.9) |
@@ -1028,7 +1036,7 @@ View functions return public structs and encrypted handles (`bytes32`) for clien
 
 ### 12.6 Events
 
-Events carry only public data: `PlayerRegistered(player, sessionKey)`, `SessionChanged(player, sessionKey, expiry)`, `Traveled(player, from, to, vehicleClass, arrivalTime)`, `Towed(player, vehicleClass)`, `Cast(player, lakeId, cellIndex, toolClass, recordId)`, `ContainerOpened(player, recordId)`, `CargoSold(player, vehicleClass, cargoEpoch)`, `PurchaseRequested(player, purchaseId, sku, quantity)`, `PurchaseFinalized(player, purchaseId, success)`, `Scanned(player, lakeId, centerCell, radius, scanId)`, `MapUsed(player, lakeId, cellIndex)`, `MissionClaimed(player, day, index, reward)`, `CosmeticEquipped(player, slot, cosmeticId)`, `ExhibitRequested(player, recordId)`, `Exhibited(player, recordId, code, contentCode, points, firstDiscovery)`, `ScoresRevealed()`, `ScoresPublished()`, `RecordsRevealed(player, fromRecord, count)`, `RecordVerified(player, recordId, consistent)`, `Paused()`, `Unpaused()`.
+Events carry only public data: `PlayerRegistered(player, sessionKey)`, `SessionChanged(player, sessionKey, expiry)`, `Traveled(player, from, to, vehicleClass, arrivalTime)`, `Towed(player, vehicleClass)`, `Cast(player, lakeId, cellIndex, toolClass, recordId)`, `ContainerOpened(player, recordId)`, `CargoSold(player, vehicleClass, cargoEpoch)`, `ItemsSold(player, vehicleClass, recordIds)`, `PurchaseRequested(player, purchaseId, sku, quantity)`, `PurchaseFinalized(player, purchaseId, success)`, `Scanned(player, lakeId, centerCell, radius, scanId)`, `MapUsed(player, lakeId, cellIndex)`, `MissionClaimed(player, day, index, reward)`, `CosmeticEquipped(player, slot, cosmeticId)`, `ExhibitRequested(player, recordId)`, `Exhibited(player, recordId, code, contentCode, points, firstDiscovery)`, `ScoresRevealed()`, `ScoresPublished()`, `RecordsRevealed(player, fromRecord, count)`, `RecordVerified(player, recordId, consistent)`, `Paused()`, `Unpaused()`.
 
 ### 12.7 HCU budget
 
@@ -1043,10 +1051,11 @@ The Zama Protocol limits FHE work per transaction: the documentation publishes 2
 | `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | Measured: 2.19 million (10.9%) over untouched cells, 1.98 million over touched cells | Measured: 0.19 million (3.8%) | Below 20% |
 | `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | Measured: 0.95 million (4.7%) | Measured: 0.75 million (15.0%); the 16 bit remainder alone is 0.58 million | Below 10% of the total limit and 20% of the depth limit |
 | `sellCargo` | 2 additions | Measured: 0.32 million (1.6%) | Measured: 0.16 million (3.2%) | Constant |
+| `sellItems` | Per record: a cast, a comparison, a mask, a select (and a mask with the kit); per opened record a lookup over 8 entries (7 comparisons, 7 selects); one `FHE.sum`, unpacking, 2 additions, 2 saturating subtractions | Measured: 1.23 million (6.2%) for one record, 2.14 million (10.7%) for one opened record, 8.60 million (43.0%) for 8 opened records, the largest sale (ADR 0019) | Measured: 0.36 to 0.69 million (at most 13.7%) | Below 50% of both limits; sets the batch cap of 8 |
 | `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | Measured: 0.30 million (1.5%) | Measured: 0.19 million (3.8%) | Constant |
 | `claimMission` | 1 scalar addition | Measured: 0.13 million (0.7%) | Measured: 0.13 million (2.7%) | Constant |
 
-Every row was measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and is kept current in `packages/contracts/HCU.md`. For a fixed public state each of these produced one total and one depth: `cast` for all seven results and for a drifter (ADR 0015; before it, `cast` measured 6.63 million and 0.93 million of depth), a beginner `cast` for a catch and a full cargo (ADR 0017), `openContainer` for a container, another catch, and a record without an outcome, `useTreasureMap` with and without a map, `requestPurchase` with and without enough coins, and `sellCargo` with different cargo values. The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. `exhibit`, the finalize functions, and the reveal functions perform no FHE operation. Every function has an HCU measurement test, which fails when a function leaves its budget. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
+Every row was measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and is kept current in `packages/contracts/HCU.md`. For a fixed public state each of these produced one total and one depth: `cast` for all seven results and for a drifter (ADR 0015; before it, `cast` measured 6.63 million and 0.93 million of depth), a beginner `cast` for a catch and a full cargo (ADR 0017), `openContainer` for a container, another catch, and a record without an outcome, `useTreasureMap` with and without a map, `requestPurchase` with and without enough coins, `sellCargo` with different cargo values, and `sellItems` for a catch, a hazard, an empty cast, and a closed container, for opened records with different contents, and for full batches with different mixes (ADR 0019). The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. `exhibit`, the finalize functions, and the reveal functions perform no FHE operation. Every function has an HCU measurement test, which fails when a function leaves its budget. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
 
 ### 12.8 Gas budget
 
@@ -1058,8 +1067,9 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.9 to 8.5 million gas on a cell that was touched before (50% of the cap) and up to about 8.7 million on the first cast at a cell (52%); before ADR 0015 it was 7.6 to 8.2 million and about 8.8 million. A beginner cast (ADR 0017) uses 4.2 to 4.5 million gas (27%). Gas, not HCU, is the tight budget of a cast.
 - `scan` uses 3.3 million gas for a 3 x 3 window over touched cells and 4.4 million over untouched cells; a 5 x 5 window uses 8.6 million over touched cells and 11.7 million over untouched cells, which is 70% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
 - `openContainer` uses 4.0 to 4.3 million gas, and a full `revealRecords` batch of 40 records 4.2 million.
+- `sellItems` (ADR 0019) uses 1.3 to 1.5 million gas for one record, 2.4 to 2.5 million for one opened record, 3.4 million for 8 records none opened, and 10.0 to 10.2 million (61%) for 8 opened records, its largest sale, still below the 5 x 5 `scan`.
 - `register`, `towToTown`, `sellCargo`, `requestPurchase`, `finalizePurchase`, `useTreasureMap`, `claimMission`, `exhibit`, `finalizeExhibit`, `revealScores`, `publishScores`, and `verifyRecord` stay below 0.7 million gas each; `travel`, `setSession`, and `equipCosmetic` below 0.1 million.
-- `initLakeZone` needs 1.1 million gas for the smallest table (9 entries) to 5.2 million for the largest (47 entries), and 57.6 million for all 16 (ADR 0017 added the four beginner tables). Deploying a season costs about 77.1 million gas: 19.5 million for the nine libraries and the game, the rest for the tables.
+- `initLakeZone` needs 1.1 million gas for the smallest table (9 entries) to 5.2 million for the largest (47 entries), and 57.6 million for all 16 (ADR 0017 added the four beginner tables). Deploying a season costs about 78.9 million gas: 21.3 million for the nine libraries and the game (ADR 0019 added the content value table and `sellItems`), the rest for the tables.
 - A full progression is 581 transactions and about 3.36 billion gas (369 casts of which 15 with beginner luck, 60 container openings, 25 round trips, 38 purchases; re-measured on December 7, 2026 after ADR 0017), 91% of it in casts. That is 3.36 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
 - The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
@@ -1070,8 +1080,8 @@ Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
 - Constant work tests: for a fixed public state, HCU and gas of `cast` are identical across all seven results and whether the magnet met the cell's object or a drifter. A beginner cast has the same HCU for a catch and a full cargo (ADR 0017).
 - Statistical tests: 10,000 rolls drawn on the mock with `FHE.randEuint16`, as a cast draws them, and mapped through the table of every lake zone; the observed distribution of Empty, hazards, containers, and each tier matches the generated table within five standard deviations, and the rolls are spread evenly over the 16 bit range. Together with the lookup tests this covers what 10,000 casts per lake zone would show, at a cost the test suite can afford (a cast takes about half a second on the mock).
 - Lookup tests: the encrypted and plaintext lookups agree for the first and last roll of every entry of every table.
-- Exploit regression tests: opening twice, opening after sale, selling from a lake, casting during travel, casting again before the tool interval has passed, catching a known object twice by casting at its cell back to back (it is caught once, then the cell holds a new object), drifters moving the cell's object (they never do), using a tool class the lake forbids, buying the retired permit SKUs, reaching and casting at every lake without any purchase while the tool class masks and the cable reach still hold (ADR 0014), casting or using a map past the cable's reach (the far bank from the near bank, a diagonal past the reach) or from an anchor that is not a shore cell (ADR 0016), using a map in Quarry Lake, finalizing a purchase twice, registering after the cap, and for beginner luck (ADR 0017): a new session key, the wallet itself, or registering again never resets the cast counter, a session key cannot register as a player of its own, the luck of one wallet never counts for another, and a beginner record that claims the hooked flag fails verification.
-- Sepolia smoke tests for register, travel, cast, open, sell, purchase, scan, exhibit, and the full reveal on a short season.
+- Exploit regression tests: opening twice, opening after sale, selling from a lake, selling a record on its own twice (alone or named twice in one batch), selling records then the whole cargo then the same records again (every catch pays once), opening a container sold on its own, selling a record through another vehicle's hold, selling another player's records (ADR 0019), casting during travel, casting again before the tool interval has passed, catching a known object twice by casting at its cell back to back (it is caught once, then the cell holds a new object), drifters moving the cell's object (they never do), using a tool class the lake forbids, buying the retired permit SKUs, reaching and casting at every lake without any purchase while the tool class masks and the cable reach still hold (ADR 0014), casting or using a map past the cable's reach (the far bank from the near bank, a diagonal past the reach) or from an anchor that is not a shore cell (ADR 0016), using a map in Quarry Lake, finalizing a purchase twice, registering after the cap, and for beginner luck (ADR 0017): a new session key, the wallet itself, or registering again never resets the cast counter, a session key cannot register as a player of its own, the luck of one wallet never counts for another, and a beginner record that claims the hooked flag fails verification.
+- Sepolia smoke tests for register, travel, cast, open, sell (whole hold and single records, ADR 0019), purchase, scan, exhibit, and the full reveal on a short season.
 - `tools/economy-sim` reads the same generated tables as the contract.
 
 ---
@@ -1148,7 +1158,7 @@ No positions are synced and no confidential value is ever shown for another play
 | Result card | Item model, name, tier color, weight, value; or Empty, Cargo Full, Hazard, Defused; or Stuck with the strain level and the weight bound in kg |
 | Container opening | Shake, light in tier color, lid opens, item reveal, tier jingle |
 | Inventory and cargo | Records per vehicle and cargo epoch, open actions, cargo value, unopened container warning |
-| Merchant | Sell cargo per vehicle |
+| Merchant | Per vehicle hold: the hold's items with a checkbox and a quick "Sell" on each row, closed containers greyed with "Open first" and an open button, and a footer with "Sell selected (N): X coins" and "Sell all: Y coins" (ADR 0019) |
 | Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, detector, Bomb Disposal Kit, paint, stickers, magnet skins, vehicle selection |
 | Fuel station | Gauge per vehicle, fill up, tow information |
 | Market stall | Hats, vests, boots |

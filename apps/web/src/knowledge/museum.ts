@@ -180,7 +180,9 @@ export function findOf(record: OwnRecord, holder: Holder): Find | undefined {
     const content = record.contentCode === 0 ? undefined : contentByCode(record.contentCode);
     return { record, entry, content, status: 'ready' };
   }
-  const inCargo = record.cargoEpoch === (holder.cargoEpoch[record.vehicleClass - 1] ?? 0);
+  // A container sold on its own left the hold closed, like one sold with its hold.
+  const inCargo =
+    !record.sold && record.cargoEpoch === (holder.cargoEpoch[record.vehicleClass - 1] ?? 0);
   return { record, entry, content: undefined, status: inCargo ? 'openFirst' : 'soldClosed' };
 }
 

@@ -113,6 +113,8 @@ void describe('cast', async function () {
     assert.equal(await outcomeOf(record.outcome), 0n);
     assert.deepEqual(await cargo(), { grams: 14_990, value: 100n });
     assert.equal(await cellRoll(8), entryOf(1, 0, CODE.bottleCaps).lowerBound);
+    assert.equal(record.bombKit, false);
+    assert.equal(record.sold, false);
     await game.write.setCargo([player, 1, 50, 5n]);
   });
 
@@ -122,6 +124,8 @@ void describe('cast', async function () {
     assert.equal(await resultOf(record.result), 2 + HOOKED_RESULT_FLAG);
     assert.equal(await coins(), 0n);
     assert.deepEqual(await cargo(), { grams: 50, value: 55n });
+    // The record keeps that the kit was owned: a sale of the record pays the bounty (ADR 0019).
+    assert.equal(record.bombKit, true);
     await game.write.setBombKit([player, false]);
   });
 

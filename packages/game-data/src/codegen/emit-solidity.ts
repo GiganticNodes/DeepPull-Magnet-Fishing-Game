@@ -28,12 +28,18 @@ import { HOOKED_RESULT_FLAG } from '../results.ts';
 import {
   LIVE_SEASON_SECONDS,
   RECORD_REVEAL_BATCH_MAX,
+  SELL_ITEMS_BATCH_MAX,
   SESSION_MAX_SECONDS,
   STARTING_COINS,
 } from '../rules.ts';
 import { BOMB_KIT_SKU, SHOP_ITEMS, SKU_FAMILY } from '../shop.ts';
-import { CONTAINER_THRESHOLD_BITS, containerTables } from '../tables/container-tables.ts';
+import {
+  CONTAINER_THRESHOLD_BITS,
+  containerTables,
+  contentValueTable,
+} from '../tables/container-tables.ts';
 import { BEGINNER_TABLE, TABLE_SLOTS, lakeTables, type RollTable } from '../tables/lake-tables.ts';
+import { OUTCOME_WORD_LAYOUT, packOutcomeWord } from '../tables/outcome-word.ts';
 import { TIERS } from '../tiers.ts';
 import {
   CABLE_REACH_CELLS,
@@ -363,6 +369,8 @@ library Catalog {
     uint64 internal constant SESSION_MAX_SECONDS = ${SESSION_MAX_SECONDS};
     uint64 internal constant LIVE_SEASON_SECONDS = ${LIVE_SEASON_SECONDS};
     uint16 internal constant RECORD_REVEAL_BATCH_MAX = ${RECORD_REVEAL_BATCH_MAX};
+    /// @notice Cast records one \`sellItems\` call may sell (ADR 0019).
+    uint16 internal constant SELL_ITEMS_BATCH_MAX = ${SELL_ITEMS_BATCH_MAX};
 
     uint32 internal constant STRAIN_ALMOST_FACTOR = ${STRAIN_ALMOST_FACTOR};
     uint32 internal constant STRAIN_HEAVY_FACTOR = ${STRAIN_HEAVY_FACTOR};
@@ -625,6 +633,11 @@ function buildContainerTablesSource(): string {
     ),
   ).join('');
   const thresholdCount = TIERS.length - 1;
+  const contentValues = contentValueTable();
+  const contentValueBounds = contentValues.map((entry) => hexOf(entry.lowerBound, 2)).join('');
+  const contentValueWords = contentValues
+    .map((entry) => hexOf(packOutcomeWord({ code: 0, grams: 0, value: entry.value }), 8))
+    .join('');
 
   return `${HEADER}
 /// @title Container tables of Deep Pull
@@ -659,6 +672,19 @@ ${returnStatement(2, `hex"${thresholdWords}"`)}
     /// bit 8, the first content code of the tier in bits 0 to 7.
     function tierWords() internal pure returns (bytes memory) {
 ${returnStatement(2, `hex"${tierWords}"`)}
+    }
+
+    /// @notice Lower bounds of the content value lookup, keyed by the content code of a record, 2
+    /// bytes each. The first bound is 0, the code of a record that holds no content (ADR 0019).
+    function contentValueLowerBounds() internal pure returns (bytes memory) {
+${returnStatement(2, `hex"${contentValueBounds}"`)}
+    }
+
+    /// @notice The coins a content adds to a sale, one word per entry of the content value lookup,
+    /// 8 bytes each, in the value field of the outcome word (bit ${OUTCOME_WORD_LAYOUT.valueShift} on): nothing for code 0 and
+    /// for the Torn Treasure Map.
+    function contentValueWords() internal pure returns (bytes memory) {
+${returnStatement(2, `hex"${contentValueWords}"`)}
     }
 
     /// @notice The cumulative thresholds of a container in plaintext.

@@ -11,6 +11,7 @@ import type { Whereabouts } from '../../screens/panels.ts';
 import { useActivityStore } from '../../state/activity-store.ts';
 import { showPlaceHint } from '../../state/edge-hint-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
+import { useSaleStore } from '../../state/sale-store.ts';
 import { useWorldStore, type Trip } from '../../state/world-store.ts';
 import { emitSound } from '../audio/sound-bus.ts';
 import { tankShare } from '../shop-offers.ts';
@@ -119,7 +120,8 @@ export function useTownReactions(): void {
     records.current = book.records;
   }, [book.records]);
 
-  // A sale raises the sales counter and the cargo epoch of the vehicle that was sold.
+  // A sale raises the sales counter, and the cargo epoch of a hold sold whole; the merchant
+  // screen notes the records it sold on their own (`state/sale-store.ts`).
   const lastHolds = useRef<{ readonly sales: number; readonly holds: Holds } | undefined>(
     undefined,
   );
@@ -127,7 +129,8 @@ export function useTownReactions(): void {
     const previous = lastHolds.current;
     lastHolds.current = { sales: profile.sales, holds: { cargoEpoch: profile.cargoEpoch } };
     if (previous === undefined || profile.sales <= previous.sales) return;
-    const tier = bestTierSold(records.current, previous.holds, profile);
+    const itemsSold = new Set(useSaleStore.getState().takeItemsSold());
+    const tier = bestTierSold(records.current, previous.holds, profile, itemsSold);
     if (tier !== undefined) say('merchant', DIALOGUE.merchant.tierSold[tier]);
   }, [profile]);
 

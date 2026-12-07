@@ -1,6 +1,6 @@
 import { useSecretValues } from '@deeppull/fhe-client';
 import type { ToolClass } from '@deeppull/game-data';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { PLAYER_REFRESH_MS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
@@ -52,5 +52,36 @@ export function useCargo(vehicleClass: ToolClass): Secret<Cargo> {
   return {
     value: grams === undefined || value === undefined ? undefined : { grams, value },
     isError: secret.isError || handles.isError,
+  };
+}
+
+/**
+ * The cargo of several vehicles at once, in the order given: one decryption for all of them.
+ * It shares its reads with `useCargo`.
+ */
+export function useCargoes(vehicleClasses: readonly ToolClass[]): Secret<readonly Cargo[]> {
+  const { client, instance } = useGame();
+  const { wallet } = usePlay();
+  const handles = useQueries({
+    queries: vehicleClasses.map((vehicleClass) => ({
+      queryKey: ['cargo-handles', instance.game, wallet, vehicleClass],
+      queryFn: () => client.read('cargoOf', [wallet, vehicleClass]),
+      refetchInterval: PLAYER_REFRESH_MS,
+    })),
+  });
+  const secret = useSecretValues(
+    instance.game,
+    handles.flatMap((query) => [query.data?.[0], query.data?.[1]]),
+  );
+  const values = secret.values;
+  return {
+    value:
+      values === undefined
+        ? undefined
+        : vehicleClasses.map((_, index) => ({
+            grams: values[index * 2] ?? 0n,
+            value: values[index * 2 + 1] ?? 0n,
+          })),
+    isError: secret.isError || handles.some((query) => query.isError),
   };
 }

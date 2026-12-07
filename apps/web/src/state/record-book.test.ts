@@ -24,6 +24,8 @@ const RAW: RawRecord = {
   timestamp: 1_794_378_514n,
   opened: false,
   exhibitState: 0,
+  sold: false,
+  bombKit: false,
   result: HANDLE,
   outcome: HANDLE,
   contentCode: `0x${'00'.repeat(32)}`,

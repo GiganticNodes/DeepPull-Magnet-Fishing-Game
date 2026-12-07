@@ -37,6 +37,7 @@ function record(
     timestamp: 1_000,
     opened: false,
     exhibitState: 0,
+    sold: false,
     result,
     hooked: true,
     outcome: lifted ? wordOf(code) : 0n,

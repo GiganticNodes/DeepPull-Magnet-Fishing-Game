@@ -68,6 +68,7 @@ function record(
     timestamp: 1_000,
     opened: false,
     exhibitState: 0,
+    sold: false,
     result,
     hooked: true,
     outcome: lifted ? wordOf(code) : 0n,
@@ -207,6 +208,12 @@ describe('exhibitable', () => {
 
   it('offers a closed container that was sold: it can never be opened again', () => {
     const [find] = exhibitable([record(0n, TIN_COIN_BOX, { cargoEpoch: 0 })], HOLDER);
+    expect(find).toMatchObject({ status: 'soldClosed', content: undefined });
+  });
+
+  it('offers a closed container sold on its own as sold, though its hold was not', () => {
+    const sold = record(0n, TIN_COIN_BOX, { cargoEpoch: 1, sold: true });
+    const [find] = exhibitable([sold], HOLDER);
     expect(find).toMatchObject({ status: 'soldClosed', content: undefined });
   });
 

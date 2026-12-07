@@ -272,6 +272,8 @@ library CastLogic {
         record.result = o.result;
         record.outcome = outcome;
         record.beginnerLuck = beginnerLuck;
+        // Public: whether a hazard that went off added its bounty to the cargo (ADR 0019).
+        record.bombKit = c.bombKit;
 
         // ACL matrix: the roll stays with the contract; result and outcome go to the wallet. The
         // coin is not stored: the hooked flag in the result is all the player learns of it.

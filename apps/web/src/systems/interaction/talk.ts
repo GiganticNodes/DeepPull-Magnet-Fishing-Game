@@ -127,24 +127,29 @@ export interface Holds {
 
 /**
  * The best tier of the cargo sold between two looks at the profile, for the merchant's
- * reaction: the holds whose epoch rose were sold, with the records of their old epoch. Junk when
- * a hold held nothing with a tier (only closed containers), undefined when nothing was sold.
+ * reaction. A hold whose epoch rose was sold whole, with the records of its old epoch still in
+ * it; `itemsSold` are the records sold on their own (ADR 0019), which leave the epoch as it was.
+ * Junk when what was sold had no tier (only closed containers), undefined when nothing was sold.
  */
 export function bestTierSold(
   records: readonly OwnRecord[],
   before: Holds,
   after: Holds,
+  itemsSold: ReadonlySet<bigint> = new Set(),
 ): TierIndex | undefined {
-  let sold = false;
+  const holdSold = (slot: number): boolean => {
+    const epoch = before.cargoEpoch[slot];
+    return epoch !== undefined && (after.cargoEpoch[slot] ?? epoch) > epoch;
+  };
+  const sold = itemsSold.size > 0 || before.cargoEpoch.some((_, slot) => holdSold(slot));
   let best: TierIndex | undefined;
-  for (const [slot, epoch] of before.cargoEpoch.entries()) {
-    if ((after.cargoEpoch[slot] ?? epoch) <= epoch) continue;
-    sold = true;
-    for (const record of records) {
-      if (record.vehicleClass !== slot + 1 || record.cargoEpoch !== epoch) continue;
-      const tier = recordTier(record);
-      if (tier !== undefined && (best === undefined || tier > best)) best = tier;
-    }
+  for (const record of records) {
+    const slot = record.vehicleClass - 1;
+    const inSoldHold =
+      holdSold(slot) && record.cargoEpoch === before.cargoEpoch[slot] && !record.sold;
+    if (!inSoldHold && !itemsSold.has(record.id)) continue;
+    const tier = recordTier(record);
+    if (tier !== undefined && (best === undefined || tier > best)) best = tier;
   }
   return sold ? (best ?? 0) : undefined;
 }

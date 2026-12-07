@@ -35,6 +35,7 @@ function record(
     timestamp: 1_000,
     opened: false,
     exhibitState: 0,
+    sold: false,
     result,
     hooked: true,
     outcome: result === CAST_RESULT.caught ? wordOf(code) : 0n,
@@ -57,6 +58,15 @@ describe('inventoryOf', () => {
     ];
     const [starter] = inventoryOf(records, STARTER);
     expect(starter?.items.map((held) => held.record.id)).toEqual([1n, 2n]);
+  });
+
+  it('leaves out a record sold on its own', () => {
+    const records = [
+      record(0n, 1, { cargoEpoch: 2, sold: true }),
+      record(1n, 16, { cargoEpoch: 2 }),
+    ];
+    const [starter] = inventoryOf(records, STARTER);
+    expect(starter?.items.map((held) => held.record.id)).toEqual([1n]);
   });
 
   it('gives a hold to every owned vehicle and keeps their catches apart', () => {

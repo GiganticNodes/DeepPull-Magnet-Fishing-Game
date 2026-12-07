@@ -12,6 +12,13 @@ export const SESSION_MAX_SECONDS = 30 * SECONDS_PER_DAY;
 /** Cast records that one `revealRecords` call may reveal (PRD 8.14). */
 export const RECORD_REVEAL_BATCH_MAX = 40;
 
+/**
+ * Cast records that one `sellItems` call may sell (PRD 8.7, ADR 0019). The cap keeps the worst
+ * case, every record opened, within the HCU and gas budgets of PRD 12.7 and 12.8; the client
+ * splits a larger selection into several calls.
+ */
+export const SELL_ITEMS_BATCH_MAX = 8;
+
 /** Length of the live season (PRD 8.14). */
 export const LIVE_SEASON_SECONDS = 30 * SECONDS_PER_DAY;
 

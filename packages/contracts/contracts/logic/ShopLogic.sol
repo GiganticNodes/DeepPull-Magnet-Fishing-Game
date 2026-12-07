@@ -3,17 +3,32 @@ pragma solidity ^0.8.24;
 
 import {FHE, ebool, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {Catalog} from "../generated/Catalog.sol";
+import {ContainerTables} from "../generated/ContainerTables.sol";
 import {IDeepPullGame} from "../interfaces/IDeepPullGame.sol";
 import {DayCounters} from "../libraries/DayCounters.sol";
+import {FheLookup} from "../libraries/FheLookup.sol";
 import {GameTypes} from "../libraries/GameTypes.sol";
 
 /// @title Selling and purchases
-/// @notice Sells a cargo for encrypted coins and runs the two step purchase (PRD 8.7 and 8.8).
-/// Runs through delegatecall from `DeepPullGame`, so storage and ACL ownership stay there.
-/// @dev A purchase has a public effect that depends on an encrypted balance, so it reveals one
+/// @notice Sells a cargo, whole or record by record, for encrypted coins and runs the two step
+/// purchase (PRD 8.7 and 8.8). Runs through delegatecall from `DeepPullGame`, so storage and ACL
+/// ownership stay there.
+/// @dev The cargo of a hold is the sum of what its unsold records of the current cargo epoch
+/// brought in: the cast adds the catch (or, with the Bomb Disposal Kit, the bounty of a hazard
+/// that went off), and opening adds the content. `sellItems` takes exactly that share of each
+/// record out again, so the aggregate and the records always agree, and `sellCargo` sells what is
+/// left (ADR 0019).
+///
+/// A purchase has a public effect that depends on an encrypted balance, so it reveals one
 /// success flag: the flag is marked publicly decryptable at request time, and the finalization
 /// checks the KMS proof against the handle it reads from storage.
 library ShopLogic {
+    /// @dev The weight and value fields of an outcome word: what a catch brings into the hold.
+    uint64 private constant CATCH_MASK = type(uint64).max << FheLookup.GRAMS_SHIFT;
+
+    /// @dev The value field of an outcome word: what a hazard defused with the kit brings in.
+    uint64 private constant BOUNTY_MASK = type(uint64).max << FheLookup.VALUE_SHIFT;
+
     /// @notice Sells the whole cargo of one owned vehicle. The work is two additions, whatever the
     /// cargo holds. The game calls it during the season only, paused or not.
     /// @param s The game storage.
@@ -22,10 +37,7 @@ library ShopLogic {
     function sellCargo(GameTypes.State storage s, address wallet, uint8 vehicleClass) external {
         GameTypes.PlayerPublic storage player = s.players[wallet];
         _requireInTown(player);
-        if (vehicleClass == 0 || vehicleClass > Catalog.CLASS_COUNT || player.magnetLevel[vehicleClass - 1] == 0) {
-            revert IDeepPullGame.VehicleNotOwned(vehicleClass);
-        }
-        uint8 slot = vehicleClass - 1;
+        uint8 slot = _ownedSlot(player, vehicleClass);
 
         GameTypes.PlayerSecret storage secret = s.secrets[wallet];
         euint64 value = secret.cargoValue[slot];
@@ -46,6 +58,38 @@ library ShopLogic {
         player.cargoEpoch[slot] += 1;
         player.sales += 1;
         emit IDeepPullGame.CargoSold(wallet, vehicleClass, player.cargoEpoch[slot]);
+    }
+
+    /// @notice Sells chosen records of one owned vehicle's hold (ADR 0019). Each record must be the
+    /// player's, in that hold, in its current cargo epoch, and not sold before. Its share of the
+    /// cargo goes to the coins and the lifetime earnings and leaves the hold's weight and value.
+    /// @dev Constant work: for a given list of records the FHE operations depend only on public
+    /// flags of each record (opened, kit owned at the cast), never on what it holds. A record that
+    /// brought nothing into the hold (an empty cast, a stuck or a refused catch, a hazard without
+    /// the kit) has a share of zero by construction; a closed container sells for nothing, as it
+    /// does in `sellCargo`, and can no longer be opened.
+    /// @param s The game storage.
+    /// @param wallet The player.
+    /// @param vehicleClass Vehicle whose hold the records are in, 1 to 4.
+    /// @param recordIds The records to sell, at most `Catalog.SELL_ITEMS_BATCH_MAX`.
+    function sellItems(
+        GameTypes.State storage s,
+        address wallet,
+        uint8 vehicleClass,
+        uint256[] calldata recordIds
+    ) external {
+        GameTypes.PlayerPublic storage player = s.players[wallet];
+        _requireInTown(player);
+        uint8 slot = _ownedSlot(player, vehicleClass);
+        uint256 count = recordIds.length;
+        if (count == 0 || count > Catalog.SELL_ITEMS_BATCH_MAX) revert IDeepPullGame.InvalidSaleBatch(count);
+
+        euint64 sold = _sum(_takeRecords(s, wallet, vehicleClass, player.cargoEpoch[slot], recordIds));
+        (, euint32 weight, euint64 value) = FheLookup.unpack(sold);
+        _settleSale(s, wallet, slot, value, weight);
+
+        player.sales += 1;
+        emit IDeepPullGame.ItemsSold(wallet, vehicleClass, recordIds);
     }
 
     /// @notice First step of a purchase: checks the public prerequisites, takes the price when the
@@ -117,6 +161,98 @@ library ShopLogic {
             _apply(s.players[wallet], sku, quantity);
         }
         emit IDeepPullGame.PurchaseFinalized(wallet, purchaseId, ok);
+    }
+
+    /// @dev Checks every record, marks it sold, and collects what it brought into the hold as
+    /// words in the layout of the outcome word with the code cleared: one per record, and one more
+    /// per opened record for its content.
+    function _takeRecords(
+        GameTypes.State storage s,
+        address wallet,
+        uint8 vehicleClass,
+        uint32 epoch,
+        uint256[] calldata recordIds
+    ) private returns (euint64[] memory shares) {
+        uint256 count = recordIds.length;
+        shares = new euint64[](2 * count);
+        uint256 used = 0;
+        GameTypes.CastRecord[] storage records = s.records[wallet];
+        for (uint256 index = 0; index < count; ++index) {
+            uint256 recordId = recordIds[index];
+            if (recordId >= records.length) revert IDeepPullGame.UnknownRecord(recordId);
+            GameTypes.CastRecord storage record = records[recordId];
+            if (record.vehicleClass != vehicleClass) revert IDeepPullGame.WrongHold(recordId, vehicleClass);
+            // Marked before the next record is read, so a record named twice is refused.
+            if (record.sold || record.cargoEpoch != epoch) revert IDeepPullGame.RecordSold(recordId);
+            record.sold = true;
+            shares[used] = _catchShare(s, record);
+            ++used;
+            if (record.opened) {
+                // The value of the content, already in the value field of a word. Zero for a
+                // record that held no container and for the Torn Treasure Map.
+                shares[used] = FheLookup.lookup(
+                    record.contentCode,
+                    ContainerTables.contentValueLowerBounds(),
+                    s.contentValueLeaves
+                );
+                ++used;
+            }
+        }
+        // Shrink the list to the entries written.
+        assembly ("memory-safe") {
+            mstore(shares, used)
+        }
+    }
+
+    /// @dev What the cast of a record brought into its hold. The outcome word is zero unless the
+    /// cast caught the item or a hazard went off. A catch brought its weight and value; a hazard
+    /// that went off brought no weight, and its bounty only when the kit was owned (public, kept
+    /// on the record).
+    function _catchShare(GameTypes.State storage s, GameTypes.CastRecord storage record) private returns (euint64) {
+        euint64 word = record.outcome;
+        ebool isHazard = FHE.ge(FHE.asEuint8(word), Catalog.FIRST_HAZARD_CODE);
+        euint64 hazardShare = record.bombKit ? FHE.and(word, BOUNTY_MASK) : s.zero64;
+        return FHE.select(isHazard, hazardShare, FHE.and(word, CATCH_MASK));
+    }
+
+    /// @dev The sum of the shares in one encrypted operation; a single share is its own sum. The
+    /// weights cannot carry into the value field: the records of one hold weigh together at most
+    /// the hold's capacity, which codegen keeps below 2^24 grams.
+    function _sum(euint64[] memory shares) private returns (euint64) {
+        return shares.length == 1 ? shares[0] : FHE.sum(shares);
+    }
+
+    /// @dev Pays the sale and takes it out of the hold. The hold holds at least the sum of its
+    /// records' shares, so the saturating subtraction never clips; it is there so that the cargo
+    /// can never underflow (rule 12).
+    function _settleSale(GameTypes.State storage s, address wallet, uint8 slot, euint64 value, euint32 weight) private {
+        GameTypes.PlayerSecret storage secret = s.secrets[wallet];
+        euint64 coins = FHE.add(secret.coins, value);
+        euint64 earnings = FHE.add(secret.lifetimeEarnings, value);
+        secret.coins = coins;
+        secret.lifetimeEarnings = earnings;
+        FHE.allowThis(coins);
+        FHE.allow(coins, wallet);
+        FHE.allowThis(earnings);
+        FHE.allow(earnings, wallet);
+
+        euint64 cargoValue = FheLookup.saturatingSub(secret.cargoValue[slot], value, s.zero64);
+        euint32 held = secret.cargoGrams[slot];
+        euint32 cargoGrams = FHE.select(FHE.ge(held, weight), FHE.sub(held, weight), s.zero32);
+        secret.cargoValue[slot] = cargoValue;
+        secret.cargoGrams[slot] = cargoGrams;
+        FHE.allowThis(cargoValue);
+        FHE.allow(cargoValue, wallet);
+        FHE.allowThis(cargoGrams);
+        FHE.allow(cargoGrams, wallet);
+    }
+
+    /// @dev The cargo slot of an owned vehicle.
+    function _ownedSlot(GameTypes.PlayerPublic storage player, uint8 vehicleClass) private view returns (uint8) {
+        if (vehicleClass == 0 || vehicleClass > Catalog.CLASS_COUNT || player.magnetLevel[vehicleClass - 1] == 0) {
+            revert IDeepPullGame.VehicleNotOwned(vehicleClass);
+        }
+        return vehicleClass - 1;
     }
 
     function _requireInTown(GameTypes.PlayerPublic storage player) private view {

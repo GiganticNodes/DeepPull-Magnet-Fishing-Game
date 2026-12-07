@@ -15,7 +15,8 @@ import type { OwnRecord } from '../state/record-book.ts';
 
 /**
  * What the player carries (PRD 8.6 and 8.7): the catches of each vehicle's current cargo
- * epoch, read from the decrypted record book. A record of an older epoch was sold.
+ * epoch, read from the decrypted record book. A record of an older epoch was sold with its hold,
+ * and a record marked sold was sold on its own (ADR 0019).
  */
 
 /** One catch in a hold. */
@@ -81,6 +82,7 @@ export function inventoryOf(records: readonly OwnRecord[], holder: Holder): Carg
           (record) =>
             record.vehicleClass === vehicleClass &&
             record.cargoEpoch === epoch &&
+            !record.sold &&
             record.result === CAST_RESULT.caught,
         )
         .map(heldItem);

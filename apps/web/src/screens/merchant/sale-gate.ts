@@ -87,10 +87,10 @@ export function retriesOnArrival(failureCode: string | undefined, retriesSoFar: 
   return failureCode === NOT_ARRIVED && retriesSoFar < ARRIVAL_RETRIES;
 }
 
-/** The warning about closed containers, which the counter lists right below it to open. */
+/** The warning about closed containers, which the counter greys in its list with an Open button. */
 export function closedContainersLine(closed: number): string | undefined {
   if (closed <= 0) return undefined;
   return closed === 1
-    ? 'A closed container sells for nothing. Open it below first.'
-    : `${closed} closed containers sell for nothing. Open them below first.`;
+    ? 'A closed container sells for nothing. Open it first.'
+    : `${closed} closed containers sell for nothing. Open them first.`;
 }

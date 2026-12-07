@@ -12,35 +12,39 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 
 | Function | Public state | Gas | Of the cap |
 | --- | --- | --- | --- |
-| `initLakeZone` | Smallest table, 9 entries | 1,078,878 | 6.4% |
-| `initLakeZone` | Largest table, 47 entries | 5,160,090 | 30.8% |
-| `register` | With a session key and gas money for it | 390,325 | 2.3% |
-| `setSession` | Replaces the session key, with gas money for the new one | 69,731 | 0.4% |
-| `travel` | Starter car, which burns no fuel, to a lake and back | 48,875 to 73,422 | 0.4% |
-| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,246 | 0.3% |
+| `initLakeZone` | Smallest table, 9 entries | 1,078,900 | 6.4% |
+| `initLakeZone` | Largest table, 47 entries | 5,160,112 | 30.8% |
+| `register` | With a session key and gas money for it | 390,258 | 2.3% |
+| `setSession` | Replaces the session key, with gas money for the new one | 69,666 | 0.4% |
+| `travel` | Starter car, which burns no fuel, to a lake and back | 48,897 to 73,444 | 0.4% |
+| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,268 | 0.3% |
 | `towToTown` | Pickup at Quarry Lake with an empty tank | 366,084 | 2.2% |
-| `cast` | Beginner luck (ADR 0017): one roll in the beginner table of the lake, the cell untouched; a catch or a full cargo | 4,257,090 to 4,414,272 | 26.3% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 7,998,714 | 47.7% |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 7,887,894 to 8,562,260 | 51.0% |
-| `openContainer` | A caught container, another catch, and a record without an outcome | 3,957,682 to 4,273,974 | 25.5% |
-| `sellCargo` | Loaded hold, two cargo values | 374,442 | 2.2% |
-| `sellCargo` | Hold not loaded since the last sale | 425,176 | 2.5% |
-| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,185 to 485,147 | 2.9% |
-| `finalizePurchase` | Proof of a paid magnet upgrade | 270,869 | 1.6% |
-| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,357 | 1.5% |
-| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,438,492 | 26.5% |
-| `scan` | 3 x 3 window over cells touched before | 3,319,614 | 19.8% |
-| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,617,302 | 69.2% |
-| `scan` | 5 x 5 window over cells touched before | 8,564,377 | 51.0% |
+| `cast` | Beginner luck (ADR 0017): one roll in the beginner table of the lake, the cell untouched; a catch or a full cargo | 4,237,267 to 4,374,576 | 26.1% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,591,692 | 51.2% |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 7,808,371 to 8,460,900 | 50.4% |
+| `openContainer` | A caught container, another catch, and a record without an outcome | 3,937,900 to 4,293,992 | 25.6% |
+| `sellCargo` | Loaded hold, two cargo values | 374,774 | 2.2% |
+| `sellCargo` | Hold not loaded since the last sale | 425,566 | 2.5% |
+| `sellItems` | One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container | 1,343,629 to 1,482,929 | 8.8% |
+| `sellItems` | One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container | 2,357,680 to 2,536,717 | 15.1% |
+| `sellItems` | A full batch of 8 records, none opened, two mixes of catches and containers | 3,385,701 | 20.2% |
+| `sellItems` | A full batch of 8 opened records, the largest sale: two mixes of contents | 9,995,626 to 10,236,282 | 61.0% |
+| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,446 to 485,408 | 2.9% |
+| `finalizePurchase` | Proof of a paid magnet upgrade | 270,920 | 1.6% |
+| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,420 | 1.5% |
+| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,360,932 | 26.0% |
+| `scan` | 3 x 3 window over cells touched before | 3,242,054 | 19.3% |
+| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,657,124 | 69.5% |
+| `scan` | 5 x 5 window over cells touched before | 8,604,199 | 51.3% |
 | `useTreasureMap` | Cell touched before, with and without a map | 605,604 to 623,495 | 3.7% |
-| `claimMission` | A completed mission of the day | 251,119 | 1.5% |
+| `claimMission` | A completed mission of the day | 251,141 | 1.5% |
 | `equipCosmetic` | An owned hat into its slot | 42,207 | 0.3% |
-| `exhibit` | A record that was not opened | 98,429 | 0.6% |
-| `finalizeExhibit` | First discovery of a direct item | 321,499 | 1.9% |
-| `revealScores` | Two players who sold | 145,417 | 0.9% |
-| `publishScores` | The proven scores of two players | 319,700 | 1.9% |
-| `revealRecords` | A full batch of 40 records | 4,172,832 | 24.9% |
-| `verifyRecord` | A caught item, not opened | 283,643 | 1.7% |
+| `exhibit` | A record that was not opened | 98,451 | 0.6% |
+| `finalizeExhibit` | First discovery of a direct item | 321,569 | 1.9% |
+| `revealScores` | Two players who sold | 145,439 | 0.9% |
+| `publishScores` | The proven scores of two players | 319,722 | 1.9% |
+| `revealRecords` | A full batch of 40 records | 4,172,865 | 24.9% |
+| `verifyRecord` | A caught item, not opened | 283,677 | 1.7% |
 
 ## Contracts
 
@@ -50,16 +54,16 @@ A deployed contract may hold at most 24,576 bytes of code (EIP-170).
 | --- | --- | --- | --- |
 | `LakeTables` | 5,627 | 22.9% | 1,259,318 |
 | `PlayerLogic` | 6,210 | 25.3% | 1,393,026 |
-| `CastLogic` | 11,034 | 44.9% | 2,436,854 |
-| `ShopLogic` | 10,047 | 40.9% | 2,224,010 |
-| `ContainerLogic` | 5,464 | 22.2% | 1,234,290 |
-| `LakebedLogic` | 6,436 | 26.2% | 1,444,783 |
-| `TownLogic` | 4,939 | 20.1% | 1,119,474 |
+| `CastLogic` | 11,114 | 45.2% | 2,453,856 |
+| `ShopLogic` | 14,207 | 57.8% | 3,122,639 |
+| `ContainerLogic` | 5,507 | 22.4% | 1,243,290 |
+| `LakebedLogic` | 6,436 | 26.2% | 1,444,795 |
+| `TownLogic` | 4,939 | 20.1% | 1,119,486 |
 | `MuseumLogic` | 5,066 | 20.6% | 1,145,933 |
-| `RevealLogic` | 6,459 | 26.3% | 1,449,721 |
-| `DeepPullGame` | 13,203 | 53.7% | 5,763,256 |
+| `RevealLogic` | 6,459 | 26.3% | 1,449,733 |
+| `DeepPullGame` | 13,664 | 55.6% | 6,618,312 |
 
-Deploying one season costs 77,071,625 gas: 19,470,665 for the contracts above and 57,600,960 for the 16 `initLakeZone` transactions.
+Deploying one season costs 78,851,700 gas: 21,250,388 for the contracts above and 57,601,312 for the 16 `initLakeZone` transactions.
 
 ## Gas of a full progression
 
@@ -67,14 +71,14 @@ An estimate for funding session keys and judge wallets. The counts are the media
 
 | Transaction | Count | Gas each | Gas |
 | --- | --- | --- | --- |
-| `register` | 1 | 390,325 | 390,325 |
-| `cast`, beginner luck | 15 | 4,414,272 | 66,214,080 |
-| `cast`, after beginner luck | 354 | 8,562,260 | 3,031,040,040 |
-| `openContainer` | 60 | 4,273,974 | 256,438,440 |
-| `travel`, 25 round trips | 50 | 73,422 | 3,671,100 |
-| `sellCargo` | 25 | 374,442 | 9,361,050 |
-| `requestPurchase`, 13 upgrades and 25 fuel purchases | 38 | 485,147 | 18,435,586 |
-| `finalizePurchase` | 38 | 270,869 | 10,293,022 |
-| Total | 581 |  | 3,395,843,643 |
+| `register` | 1 | 390,258 | 390,258 |
+| `cast`, beginner luck | 15 | 4,374,576 | 65,618,640 |
+| `cast`, after beginner luck | 354 | 8,460,900 | 2,995,158,600 |
+| `openContainer` | 60 | 4,293,992 | 257,639,520 |
+| `travel`, 25 round trips | 50 | 73,444 | 3,672,200 |
+| `sellCargo` | 25 | 374,774 | 9,369,350 |
+| `requestPurchase`, 13 upgrades and 25 fuel purchases | 38 | 485,408 | 18,445,504 |
+| `finalizePurchase` | 38 | 270,920 | 10,294,960 |
+| Total | 581 |  | 3,360,589,032 |
 
-At a gas price of 1 gwei this is 3.40 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.
+At a gas price of 1 gwei this is 3.36 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.
