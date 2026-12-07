@@ -23,6 +23,17 @@ export function beginnerLuckLine(casts: number): string {
   return `Beginner luck: ${left} ${left === 1 ? 'cast' : 'casts'} left`;
 }
 
+/**
+ * The wait left before the next throw, rounded up to whole seconds (`formatDuration`), or
+ * undefined once the chain time `now` has reached `readyAt`: then the throw is allowed and no line
+ * may say "0 s". A blocker or a refusal read at an earlier tick can outlive its wait by up to a
+ * tick, so the lines check the wait against the time they are shown at.
+ */
+export function settleWait(readyAt: number, now: number): string | undefined {
+  const left = secondsUntil(readyAt, now);
+  return left > 0 ? formatDuration(left) : undefined;
+}
+
 /** Why the throw at the marker cannot go, in one short line. Empty while a cast runs. */
 export function blockerLine(blocker: ThrowBlocker, now: number): string {
   switch (blocker.kind) {
@@ -32,8 +43,10 @@ export function blockerLine(blocker: ThrowBlocker, now: number): string {
       return 'Aim at the open water';
     case 'reach':
       return reachLine(blocker.needed);
-    case 'interval':
-      return `Line settling: ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
+    case 'interval': {
+      const wait = settleWait(blocker.readyAt, now);
+      return wait === undefined ? '' : `Line settling: ${wait}`;
+    }
     case 'busy':
       return '';
   }
@@ -51,8 +64,10 @@ export function refusalLine(blocker: ThrowBlocker, now: number): string {
       return 'Aim at the open water';
     case 'reach':
       return reachLine(blocker.needed);
-    case 'interval':
-      return `Line settling: throw again in ${formatDuration(secondsUntil(blocker.readyAt, now))}`;
+    case 'interval': {
+      const wait = settleWait(blocker.readyAt, now);
+      return wait === undefined ? '' : `Line settling: throw again in ${wait}`;
+    }
     case 'busy':
       return waitLine();
   }

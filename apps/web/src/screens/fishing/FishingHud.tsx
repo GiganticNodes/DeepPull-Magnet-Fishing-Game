@@ -3,7 +3,7 @@ import './fishing-hud.css';
 import { useEffect, useState } from 'react';
 
 import { usePlay } from '../../app/PlayContext.tsx';
-import { useChainNow } from '../../chain/use-chain-now.ts';
+import { useChainNow, useChainNowReader } from '../../chain/use-chain-now.ts';
 import { secondsUntil } from '../../lib/time.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
@@ -129,6 +129,7 @@ function FishingLines() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const nowMs = useTick();
   const now = useChainNow();
+  const readChainNow = useChainNowReader();
   const overlay = useFishingStore((state) => state.overlay);
   if (lakeId === undefined) return null;
 
@@ -149,8 +150,12 @@ function FishingLines() {
     // The fish key that took the magnet out puts it away (Escape too).
     leaveKey: keyLabel(bindings.ready[0] ?? 'KeyT'),
   };
+  // The wait lines read the chain time of this tick (the throw check reads it as the throw goes),
+  // so "Line settling" goes the moment a throw would be sent, and never counts down to "0 s".
+  const settleNow = readChainNow();
   const refusedNow = refused !== undefined && nowMs - refused.at < NOTICE_MS ? refused : undefined;
-  const refusal = refusedNow === undefined || busy ? '' : refusalLine(refusedNow.blocker, now);
+  const refusal =
+    refusedNow === undefined || busy ? '' : refusalLine(refusedNow.blocker, settleNow);
   // The aim held at the edge of the cable's reach says why (ADR 0016), before any other reason.
   const pushed =
     reachPush !== undefined && nowMs - reachPush.at < REACH_MS && !busy && refusal === '';
@@ -158,7 +163,7 @@ function FishingLines() {
     ? reachLine(reachPush.needed)
     : blocker === undefined || busy || refusal !== ''
       ? ''
-      : blockerLine(blocker, now);
+      : blockerLine(blocker, settleNow);
   const line = busy ? '' : aimLine(aimedCell, known);
   const castLine =
     stage === undefined || cast === undefined ? '' : stageLine(stage.stage, toolMotion(cast.tool));

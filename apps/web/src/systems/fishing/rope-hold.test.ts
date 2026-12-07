@@ -220,38 +220,49 @@ describe('the tail of the rope', () => {
     }
     for (const stage of ['rest', 'ready', 'throw', 'flight', 'sink'] as const) {
       expect(coilAtFeet(stage)).toBe(false);
+      expect(coilAtFeet(stage, true)).toBe(false);
     }
+    // A find held up from the fist: the left hand takes the coil back as the result shows. Up to
+    // the show, and for a result that disappoints, the coil stays at the feet.
+    expect(coilAtFeet('show', true)).toBe(false);
+    expect(coilAtFeet('show', false)).toBe(true);
+    expect(coilAtFeet('surface', true)).toBe(true);
     expect(tailLength(0.6, 0)).toBeGreaterThan(0.6 + 0.3);
     expect(tailLength(1.8, 1)).toBeGreaterThan(1.8 + 0.4);
     expect(Number.isFinite(tailLength(Number.NaN, Number.NaN))).toBe(true);
   });
 
-  it('never stretches straight while the angler celebrates with both fists up', () => {
-    // The right fist of `celebrate` bobs at head height once a second (sampled from the clip);
-    // the tail runs from the coil at the feet up to it. Frames as slow as a loaded machine's.
+  it('never stretches straight while the coil goes back to the hand under a find held up', () => {
+    // The show of a catch: the fist holds the magnet up in front of the chest (the last frame of
+    // `fish_lift`) while the tail's far end rises from the coil at the feet to the left hand at the
+    // hip over `ROUTE_SECONDS` (0.3 s, `FishingRig.tsx`), as the rig mixes it. Frames as slow as a
+    // loaded machine's.
     const floor: RopeGround = { water: Number.NEGATIVE_INFINITY, floorAt: () => 0 };
-    const tail = new RopeChain(8);
-    const coil = { x: 0.2, y: 0.01, z: 0.3 };
-    const fist = { x: -0.33, y: 1.0, z: 0.3 };
-    tail.reset(coil, fist);
+    const route = 0.3;
+    const feet = { x: 0.2, y: 0.01, z: 0.3 };
+    const hip = { x: 0.24, y: 0.92, z: 0.02 };
+    const fist = { x: -0.22, y: 1.12, z: 0.32 };
+    const from = { ...feet };
     for (const frame of [1 / 60, 1 / 10]) {
-      for (let t = 0; t < 4; t += frame) {
-        // From the lift's height up to the cheer in a quarter second, then the bob.
-        const up = Math.min(1, t / 0.25);
-        fist.y = 1.29 + (1.655 + 0.085 * Math.cos(2 * Math.PI * t) - 1.29) * up;
-        fist.z = 0.26 - 0.29 * up;
-        const span = Math.hypot(fist.x - coil.x, fist.y - coil.y, fist.z - coil.z);
-        tail.step(frame, coil, fist, tailLength(span, 1), floor);
-        if (t < 0.5) continue;
-        // The rope bows well off the straight line from the coil to the fist.
-        const dx = (fist.x - coil.x) / span;
-        const dy = (fist.y - coil.y) / span;
-        const dz = (fist.z - coil.z) / span;
+      const tail = new RopeChain(8);
+      tail.reset(feet, fist);
+      for (let t = 0; t < 3; t += frame) {
+        const grounded = 1 - Math.min(1, t / route);
+        from.x = hip.x + (feet.x - hip.x) * grounded;
+        from.y = hip.y + (feet.y - hip.y) * grounded;
+        from.z = hip.z + (feet.z - hip.z) * grounded;
+        const span = Math.hypot(fist.x - from.x, fist.y - from.y, fist.z - from.z);
+        tail.step(frame, from, fist, tailLength(span, grounded), floor);
+        if (t < route + 0.3) continue;
+        // Between the hands the rope hangs in a loop well below the line from hand to hand.
+        const dx = (fist.x - from.x) / span;
+        const dy = (fist.y - from.y) / span;
+        const dz = (fist.z - from.z) / span;
         let bow = 0;
         for (let index = 1; index < tail.count - 1; index += 1) {
-          const x = (tail.points[index * 3] ?? 0) - coil.x;
-          const y = (tail.points[index * 3 + 1] ?? 0) - coil.y;
-          const z = (tail.points[index * 3 + 2] ?? 0) - coil.z;
+          const x = (tail.points[index * 3] ?? 0) - from.x;
+          const y = (tail.points[index * 3 + 1] ?? 0) - from.y;
+          const z = (tail.points[index * 3 + 2] ?? 0) - from.z;
           const along = x * dx + y * dy + z * dz;
           bow = Math.max(bow, Math.hypot(x - dx * along, y - dy * along, z - dz * along));
         }

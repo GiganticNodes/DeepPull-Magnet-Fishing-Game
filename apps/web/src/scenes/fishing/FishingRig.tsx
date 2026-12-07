@@ -98,6 +98,7 @@ import {
   SLACK_SECONDS,
   SURFACE_SECONDS,
   castStage,
+  gladResult,
   type RigStage,
 } from '../../systems/fishing/rig-stage.ts';
 import { cellOpen, openAimNear } from '../../systems/fishing/fresh-aim.ts';
@@ -657,10 +658,10 @@ function RigAt({
     // The rope runs from the coil through the hands to the magnet. Holding, the coil is in the
     // left hand and the line leaves the right fist; pulling hand over hand, the line from the
     // water comes to the hand in front, runs to the other, and the slack falls at the feet. The
-    // coil stays at the feet until the angler rests again (`coilAtFeet`): the celebration's raised
-    // hands never hold the tail between them.
+    // coil stays at the feet until the angler rests again, or until the left hand takes it back
+    // while the fist holds a find up (`coilAtFeet`).
     const pulling = cast !== undefined && handsPull(stage, seconds);
-    const coiled = cast !== undefined && coilAtFeet(stage);
+    const coiled = cast !== undefined && coilAtFeet(stage, gladResult(cast.view));
     const route = Math.min(1, dt / ROUTE_SECONDS);
     state.pullMix = Math.min(1, Math.max(0, state.pullMix + (pulling ? route : -route)));
     state.coilMix = Math.min(1, Math.max(0, state.coilMix + (coiled ? route : -route)));

@@ -31,8 +31,8 @@ export const OUTWARD_X: Readonly<Record<ArmSide, 1 | -1>> = { left: 1, right: -1
  * vests' armholes were refitted to the swept, turned upper arm with a side opening under the
  * armpit (`_pipeline/wearables_vest.py`), on every second frame of every clip with the turn
  * applied the way `poseArmsClear` applies it, the smallest turn with no contact (fishing and
- * hi-vis): idle 14 and 8, jog 16 and 12, cast 16 and 18, disappointed 14 and 10, celebrate 8
- * and 8, the strains 25 and 28, crane 25 and 25, winch 28 and 25, reel 32 and 36, detector sweep
+ * hi-vis): idle 14 and 8, jog 16 and 12, cast 16 and 18, disappointed 14 and 10, the
+ * strains 25 and 28, crane 25 and 25, winch 28 and 25, reel 32 and 36, detector sweep
  * 28 and 28. The walk clears neither vest up to 36 degrees (18 and 12 contacts there): its arm
  * swing meets the front panel beside the armhole, which stays closed for the vest's front, so
  * the walk keeps a light turn.
@@ -49,7 +49,6 @@ export const VEST_ARM_DEGREES: Readonly<Record<PlayerClip, number>> = {
   winch: 28,
   crane: 25,
   detector_sweep: 28,
-  celebrate: 8,
   disappointed: 14,
   // The driver's hands on the wheel and the door handle: the reel's forward reach, not measured.
   drive: 25,

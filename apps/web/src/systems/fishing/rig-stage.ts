@@ -200,7 +200,8 @@ export function gladResult(view: CastView | undefined): boolean {
  *   or the crane levers (`crane`).
  * - Coming up: hand over hand (or the crank) while the magnet comes in to the bank and up it,
  *   then `fish_lift` from `LIFT_AT_SECONDS`, the last pull that lifts it to the hand.
- * - The result: `celebrate` for a catch or a defused hazard, `disappointed` otherwise.
+ * - The result: for a catch or a defused hazard `fish_lift` goes on holding its last frame, the
+ *   find held up in front from the fist (no cheer, no jump); `disappointed` otherwise.
  * - Stuck: the strain clip of its level on the hand line (a winch or crane keeps its own work),
  *   then the angler gives up (`disappointed`).
  * - A failed cast: the empty line comes back in like a pull.
@@ -236,6 +237,8 @@ export function fishingClip(
     case 'blast':
       return 'disappointed';
     case 'show':
-      return gladResult(view) ? 'celebrate' : 'disappointed';
+      // The lift of the surface stage plays on (once clips hold their last frame): the find stays
+      // up in the fist while the result shows, then the angler takes the ready stance again.
+      return gladResult(view) ? 'fish_lift' : 'disappointed';
   }
 }

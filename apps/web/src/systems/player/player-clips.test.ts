@@ -77,9 +77,9 @@ const RUNNING_PHASES: readonly Exclude<TransactionPhase, 'idle' | 'done' | 'fail
 ];
 
 describe('player clips', () => {
-  it('names the thirty-two clips of the player model', () => {
-    expect(PLAYER_CLIPS).toHaveLength(32);
-    expect(new Set(PLAYER_CLIPS).size).toBe(32);
+  it('names the thirty-one clips of the player model the game plays', () => {
+    expect(PLAYER_CLIPS).toHaveLength(31);
+    expect(new Set(PLAYER_CLIPS).size).toBe(31);
     expect(isPlayerClip('fish_ready')).toBe(true);
     expect(isPlayerClip('swim_fast')).toBe(true);
     expect(isPlayerClip('drive')).toBe(true);
@@ -262,15 +262,17 @@ describe('clip selection', () => {
     ).toBe('detector_sweep');
   });
 
-  it('celebrates a catch and a defused hazard', () => {
+  it('never cheers or jumps at a catch or a defused hazard: the figure just stands (bug 164)', () => {
     for (const castTool of [1, 2, 4] as const) {
       expect(
         selectPlayerClip(facts({ cast: action('done'), castTool, castView: VIEWS.caught })),
-      ).toBe('celebrate');
+      ).toBe('idle');
       expect(
         selectPlayerClip(facts({ cast: action('done'), castTool, castView: VIEWS.defused })),
-      ).toBe('celebrate');
+      ).toBe('idle');
     }
+    // The model's cheer is not one of the clips the game loads.
+    expect(isPlayerClip('celebrate')).toBe(false);
   });
 
   it('is disappointed by nothing, a full hold, and a hazard that went off', () => {
@@ -306,10 +308,10 @@ describe('clip selection', () => {
   it('reacts only while the finished cast is fresh', () => {
     const fresh = action('done', NOW - REACTION_MS + 1);
     const stale = action('done', NOW - REACTION_MS);
-    expect(selectPlayerClip(facts({ cast: fresh, castTool: 1, castView: VIEWS.caught }))).toBe(
-      'celebrate',
+    expect(selectPlayerClip(facts({ cast: fresh, castTool: 1, castView: VIEWS.empty }))).toBe(
+      'disappointed',
     );
-    expect(selectPlayerClip(facts({ cast: stale, castTool: 1, castView: VIEWS.caught }))).toBe(
+    expect(selectPlayerClip(facts({ cast: stale, castTool: 1, castView: VIEWS.empty }))).toBe(
       'idle',
     );
   });

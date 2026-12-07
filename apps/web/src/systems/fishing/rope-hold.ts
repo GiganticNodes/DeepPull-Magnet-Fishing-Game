@@ -136,11 +136,13 @@ export function handsPull(stage: RigStage | 'rest', seconds: number): boolean {
 
 /**
  * True while the rope's spare end lies coiled at the angler's feet instead of in the left hand:
- * from the moment the line tightens until the angler rests again. The coil stays down through the
- * lift, the result, and the celebration (whose raised hands would otherwise stretch the tail
- * between them); the left hand takes it back once the magnet hangs from the fist at rest.
+ * from the moment the line tightens. It stays down through the lift and a disappointing result,
+ * whose turned-out hands hold no rope, until the angler rests again. When the find comes up
+ * (`holdsFind`, a catch or a defused hazard), the left hand takes the coil back as the result
+ * shows: the held lift (`fish_lift`) brings that hand back to the coil at the hip while the fist
+ * holds the magnet up in front.
  */
-export function coilAtFeet(stage: RigStage | 'rest'): boolean {
+export function coilAtFeet(stage: RigStage | 'rest', holdsFind = false): boolean {
   switch (stage) {
     case 'tighten':
     case 'pull':
@@ -149,8 +151,9 @@ export function coilAtFeet(stage: RigStage | 'rest'): boolean {
     case 'surface':
     case 'giveUp':
     case 'blast':
-    case 'show':
       return true;
+    case 'show':
+      return !holdsFind;
     default:
       return false;
   }

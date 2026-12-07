@@ -9,6 +9,7 @@ import {
   offerLine,
   reachLine,
   refusalLine,
+  settleWait,
   stageLine,
   waitLine,
 } from './fishing-text.ts';
@@ -65,6 +66,27 @@ describe('the words of fishing in the world', () => {
     expect(refusalLine({ kind: 'offGrid' }, 0)).toBe('Aim at the open water');
     expect(refusalLine({ kind: 'noTool' }, 0)).toBe('None of your magnets works here');
     expect(refusalLine({ kind: 'busy' }, 0)).toBe('Wait for the line to come in');
+  });
+
+  it('counts the settling line down in whole seconds, rounded up, and never says "0 s"', () => {
+    const settling = { kind: 'interval', readyAt: 100 } as const;
+    expect(refusalLine(settling, 90)).toBe('Line settling: throw again in 10 s');
+    expect(blockerLine(settling, 90)).toBe('Line settling: 10 s');
+    // A chain time between whole seconds still has the rest of that second to wait.
+    expect(refusalLine(settling, 99.2)).toBe('Line settling: throw again in 1 s');
+    expect(blockerLine(settling, 99.999)).toBe('Line settling: 1 s');
+    expect(settleWait(100, 98.5)).toBe('2 s');
+    // The moment the chain allows the throw the line is gone, also for a refusal or a blocker
+    // read a tick earlier that is still on screen.
+    for (const now of [100, 100.4, 101, 130]) {
+      expect(refusalLine(settling, now)).toBe('');
+      expect(blockerLine(settling, now)).toBe('');
+      expect(settleWait(100, now)).toBeUndefined();
+    }
+    for (let now = 80; now < 100; now += 0.1) {
+      expect(refusalLine(settling, now)).not.toMatch(/ 0 s$/);
+      expect(refusalLine(settling, now)).not.toBe('');
+    }
   });
 
   it('names the zone and what the player knows of the aimed cell', () => {

@@ -33,7 +33,8 @@ export const PLAYER_CLIPS = [
   'winch',
   'crane',
   'detector_sweep',
-  'celebrate',
+  // The model also carries `celebrate` (both fists up with a bounce). The game no longer plays it
+  // (bug 164): a find is held up from the fist instead (`fish_lift`), so it is not loaded.
   'disappointed',
   // The driver (`systems/driving/boarding.ts`): seated at the wheel, getting in and out of the
   // starter car (`enter_vehicle`, `exit_vehicle`), the pickup, and the heavy truck (one pair per
@@ -233,7 +234,9 @@ const STRAIN_CLIPS: Readonly<Record<Strain, PlayerClip>> = {
  * - A stuck object: by hand, the strain clip of its strain level, which is what the hand line
  *   shows. A winch or crane keeps working its crank or levers, because the strain clips hold a
  *   hand line that a machine cast does not have (the line in the lake view still shakes).
- * - Something came up (an item, or a hazard defused for its bounty): `celebrate`.
+ * - Something came up (an item, or a hazard defused for its bounty): no clip of its own, so the
+ *   figure stands (`idle`). Away from the fishing rig there is no magnet in the hand to hold up,
+ *   and the angler never cheers or jumps at a find.
  * - Nothing, a full cargo hold, or a hazard that went off: `disappointed`.
  */
 export function clipForStage(
@@ -243,6 +246,8 @@ export function clipForStage(
 ): PlayerClip | undefined {
   switch (stage) {
     case 'rest':
+    case 'lifted':
+    case 'defused':
       return undefined;
     case 'windup':
     case 'sinking':
@@ -253,9 +258,6 @@ export function clipForStage(
     case 'snapback':
       if (tool !== 'hand') return tool;
       return strain?.kind === 'stuck' ? STRAIN_CLIPS[strain.strain] : 'strain_heavy';
-    case 'lifted':
-    case 'defused':
-      return 'celebrate';
     case 'bare':
     case 'dropped':
     case 'blast':

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { PLAYER_REFRESH_MS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
@@ -14,15 +14,29 @@ function wallClockSeconds(): number {
   return Math.floor(Date.now() / 1_000);
 }
 
-/** The clock of the browser in seconds, refreshed every second. */
+/**
+ * Milliseconds from `nowMs` (wall clock) to the start of its next whole second, 1 to 1000. Every
+ * user of `useLocalSeconds` ticks there, so two parts of the screen never read different seconds:
+ * the fishing HUD and the throw check once ticked on timers of their own, up to a second apart,
+ * and the HUD formatted a wait that the check still held as "0 s".
+ */
+export function msToNextSecond(nowMs: number): number {
+  const into = ((nowMs % CLOCK_TICK_MS) + CLOCK_TICK_MS) % CLOCK_TICK_MS;
+  return CLOCK_TICK_MS - into;
+}
+
+/** The clock of the browser in seconds, refreshed as each wall clock second begins. */
 export function useLocalSeconds(): number {
   const [now, setNow] = useState(wallClockSeconds);
   useEffect(() => {
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = (): void => {
       setNow(wallClockSeconds());
-    }, CLOCK_TICK_MS);
+      timer = setTimeout(tick, msToNextSecond(Date.now()));
+    };
+    timer = setTimeout(tick, msToNextSecond(Date.now()));
     return () => {
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, []);
   return now;
@@ -46,4 +60,25 @@ export function useChainNow(): number {
     refetchInterval: PLAYER_REFRESH_MS,
   });
   return chainNow(clock.data, local);
+}
+
+/**
+ * Reads the chain time at the moment it is called: the estimate of `useChainNow`, from the same
+ * clock reading, without waiting for its next tick. For a check that must agree with the chain at
+ * the instant the player acts (a throw let go just as the line settles) and for a line that must
+ * go the moment that check passes. Needs a component that uses `useChainNow` to keep the reading
+ * fresh; before the first reading it is the browser clock, as `useChainNow` is.
+ */
+export function useChainNowReader(): () => number {
+  const { instance } = useGame();
+  const queryClient = useQueryClient();
+  const chainId = instance.chainId;
+  return useCallback(
+    () =>
+      chainNow(
+        queryClient.getQueryData<ChainClock>([CHAIN_CLOCK_QUERY_KEY, chainId]),
+        wallClockSeconds(),
+      ),
+    [queryClient, chainId],
+  );
 }

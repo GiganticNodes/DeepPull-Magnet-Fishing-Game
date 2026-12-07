@@ -1,6 +1,12 @@
-import { lakebedEntryByCode, type DirectItem, type Hazard } from '@deeppull/game-data';
+import {
+  lakebedEntryByCode,
+  type Container,
+  type DirectItem,
+  type Hazard,
+} from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
+import { MIN_THROW_METERS } from './aim.ts';
 import { LIFT_AT_SECONDS } from './rope-hold.ts';
 
 import type { CastView } from '../fishing-flow.ts';
@@ -173,7 +179,7 @@ describe('the angler clip of each stage', () => {
     expect(fishingClip('tighten', 1, undefined)).toBe('reel');
     expect(fishingClip('pull', 1, undefined)).toBe('reel');
     expect(fishingClip('surface', 1, CAUGHT)).toBe('fish_lift');
-    expect(fishingClip('show', 1, CAUGHT)).toBe('celebrate');
+    expect(fishingClip('show', 1, CAUGHT)).toBe('fish_lift');
     expect(fishingClip('show', 1, BLAST)).toBe('disappointed');
     expect(fishingClip('stuck', 1, STUCK)).toBe('strain_heavy');
     expect(fishingClip('stuck', 1, { ...STUCK, strain: 'almost' })).toBe('strain_almost');
@@ -197,5 +203,83 @@ describe('the angler clip of each stage', () => {
     expect(fishingClip('sink', 4, undefined)).toBe('crane');
     expect(fishingClip('surface', 4, CAUGHT)).toBe('crane');
     expect(fishingClip('pull', 4, undefined)).toBe('crane');
+  });
+});
+
+describe('a find is held up, never cheered (bug 164)', () => {
+  const box = lakebedEntryByCode(49) as Container;
+  const BOX: CastView = { kind: 'caught', entry: box, grams: box.grams, value: 0 };
+  const EMPTY: CastView = { kind: 'empty' };
+
+  it('keeps the lifted pose through the show of a catch, a container, and a defused hazard', () => {
+    for (const tool of [1, 2, 3, 4] as const) {
+      for (const view of [CAUGHT, BOX, DEFUSED]) {
+        for (const seconds of [0, SHOW_SECONDS / 2, SHOW_SECONDS - 0.01]) {
+          expect(fishingClip('show', tool, view, seconds)).toBe('fish_lift');
+        }
+      }
+    }
+    // The lift that began at the surface goes on into the show: the same clip, never restarted.
+    expect(fishingClip('surface', 1, CAUGHT, SURFACE_SECONDS - 0.01)).toBe(
+      fishingClip('show', 1, CAUGHT, 0),
+    );
+    // And the ready stance once it rests.
+    expect(fishingClip('rest', 1, CAUGHT)).toBe('fish_ready');
+  });
+
+  it('stays disappointed by an empty magnet, a full hold, a blast, and a stuck line', () => {
+    expect(fishingClip('show', 1, EMPTY)).toBe('disappointed');
+    expect(fishingClip('show', 1, { kind: 'cargoFull' })).toBe('disappointed');
+    expect(fishingClip('show', 1, BLAST)).toBe('disappointed');
+    expect(fishingClip('blast', 1, BLAST)).toBe('disappointed');
+    expect(fishingClip('giveUp', 1, STUCK)).toBe('disappointed');
+  });
+});
+
+describe('the cast outlasts the wait between casts', () => {
+  /**
+   * The chain's least wait between two hand line casts (`MIN_CAST_INTERVAL_SECONDS` of
+   * `@deeppull/game-data`, class 1) is being cut to 8 s (ADR 0020). A cast whose chain answers at
+   * once must still take longer than 10 s, with half a second for the cast's block to be stamped
+   * after the throw, so the next throw is allowed as soon as the angler rests and "Line settling"
+   * never shows in normal play. Kept as a number here: the game data value changes in a separate
+   * commit, and a lower interval only widens the margin.
+   */
+  const SETTLED_BY_SECONDS = 10.5;
+
+  /** Seconds from the throw to the rest of a cast whose every phase arrived at the throw. */
+  function leastCast(distance: number, view: CastView): number {
+    const cast = progress({
+      distance,
+      phase: 'done',
+      reached: { preparing: 0, pending: 0, confirmed: 0, decrypting: 0, done: 0 },
+      view,
+    });
+    const late = 120 * MS;
+    const { stage, seconds } = castStage(cast, late);
+    expect(stage).toBe('rest');
+    return (late - seconds * MS) / MS;
+  }
+
+  it('takes at least 10.5 s from the throw to the rest for a catch, a container, and nothing', () => {
+    const box = lakebedEntryByCode(49) as Container;
+    const views: CastView[] = [
+      CAUGHT,
+      { kind: 'caught', entry: box, grams: box.grams, value: 0 },
+      { kind: 'empty' },
+    ];
+    let least = Number.POSITIVE_INFINITY;
+    for (const view of views) {
+      for (let distance = MIN_THROW_METERS; distance <= 40; distance += 0.25) {
+        least = Math.min(least, leastCast(distance, view));
+      }
+    }
+    expect(least).toBeGreaterThanOrEqual(SETTLED_BY_SECONDS);
+    // The shortest throw is the shortest cast: the lob, its flight, and the fixed stages.
+    const fixed = SINK_SECONDS + TIGHTEN_SECONDS + PULL_SECONDS + SURFACE_SECONDS + SHOW_SECONDS;
+    expect(least).toBeCloseTo(
+      releaseSeconds(MIN_THROW_METERS) + flightSeconds(MIN_THROW_METERS) + fixed,
+      6,
+    );
   });
 });

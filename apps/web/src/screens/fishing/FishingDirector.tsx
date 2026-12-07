@@ -14,7 +14,7 @@ import { usePlay } from '../../app/PlayContext.tsx';
 import { castAndReveal } from '../../chain/cast.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import { isBusy, runTransaction } from '../../chain/transaction-machine.ts';
-import { useChainNow } from '../../chain/use-chain-now.ts';
+import { useChainNow, useChainNowReader } from '../../chain/use-chain-now.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useCargo } from '../../chain/use-secrets.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
@@ -297,6 +297,7 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
   const decryption = useGameDecryption(instance.game);
   const refresh = usePlayerRefresh();
   const now = useChainNow();
+  const readChainNow = useChainNowReader();
   const knowledge = useCellKnowledge(lakeId, now);
   const chosen = useFishingStore((state) => state.tool);
   const aimedCell = useFishingStore((state) => state.aimedCell);
@@ -372,7 +373,9 @@ function FishingSession({ lakeId }: { readonly lakeId: LakeId }) {
       cell: request.cell,
       anchor,
       tool,
-      now,
+      // The chain time as the throw goes, not as of the last tick: a throw let go the moment the
+      // line settles is sent, as the HUD's wait line says (`useChainNowReader`).
+      now: readChainNow(),
       busy: isBusy(castTx.machine.getState()) || store.toolBusy || fishingBusy(store, request.at),
     });
     if (blocker !== undefined) {
