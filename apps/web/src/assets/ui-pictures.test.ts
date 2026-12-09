@@ -24,6 +24,7 @@ import {
   speciesThumbnail,
   type Thumbnail,
 } from './icons.ts';
+import { AWAITING_ART_CODES } from './awaiting-art.ts';
 import { MODEL_SLOTS, locationAvailable, type LocationSlug } from './manifest.ts';
 
 /**
@@ -99,6 +100,8 @@ describe('every listed thing has its asset and its picture', () => {
 
   it('every catch, container, hazard, and content of the inventory and the museum', () => {
     for (const entry of [...DIRECT_ITEMS, ...CONTAINERS, ...HAZARDS, ...CONTAINER_CONTENTS]) {
+      // Items whose art is still to be made (ADR 0022) show the set icon until it ships.
+      if (AWAITING_ART_CODES.has(entry.code)) continue;
       expectAsset(catalogThumbnail(entry.code), `${entry.code} ${entry.name}`);
     }
   });

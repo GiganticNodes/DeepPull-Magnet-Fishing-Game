@@ -12,39 +12,39 @@ A transaction may use at most 16,777,216 gas (EIP-7825). Hardhat applies the sam
 
 | Function | Public state | Gas | Of the cap |
 | --- | --- | --- | --- |
-| `initLakeZone` | Smallest table, 9 entries | 1,078,900 | 6.4% |
-| `initLakeZone` | Largest table, 47 entries | 5,160,112 | 30.8% |
+| `initLakeZone` | Smallest table, 17 entries | 1,942,133 | 11.6% |
+| `initLakeZone` | Largest table, 57 entries | 6,239,492 | 37.2% |
 | `register` | With a session key and gas money for it | 390,258 | 2.3% |
 | `setSession` | Replaces the session key, with gas money for the new one | 69,666 | 0.4% |
-| `travel` | Starter car, which burns no fuel, to a lake and back | 48,897 to 73,444 | 0.4% |
-| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,268 | 0.3% |
-| `towToTown` | Pickup at Quarry Lake with an empty tank | 366,084 | 2.2% |
-| `cast` | Beginner luck (ADR 0017): one roll in the beginner table of the lake, the cell untouched; a catch or a full cargo | 4,197,485 to 4,434,249 | 26.4% |
-| `cast` | First cast at a cell: the roll of the cell is drawn as well | 8,890,039 | 53.0% |
-| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 7,927,762 to 8,460,972 | 50.4% |
-| `openContainer` | A caught container, another catch, and a record without an outcome | 3,977,691 to 4,293,992 | 25.6% |
-| `sellCargo` | Loaded hold, two cargo values | 374,774 | 2.2% |
-| `sellCargo` | Hold not loaded since the last sale | 425,566 | 2.5% |
-| `sellItems` | One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container | 1,343,629 to 1,482,929 | 8.8% |
-| `sellItems` | One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container | 2,357,680 to 2,536,717 | 15.1% |
-| `sellItems` | A full batch of 8 records, none opened, two mixes of catches and containers | 3,385,701 | 20.2% |
-| `sellItems` | A full batch of 8 opened records, the largest sale: two mixes of contents | 9,995,626 to 10,236,282 | 61.0% |
-| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,446 to 485,408 | 2.9% |
-| `finalizePurchase` | Proof of a paid magnet upgrade | 270,896 | 1.6% |
-| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,396 | 1.5% |
-| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,142,077 | 24.7% |
-| `scan` | 3 x 3 window over cells touched before | 3,023,199 | 18.0% |
-| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,637,215 | 69.4% |
-| `scan` | 5 x 5 window over cells touched before | 8,584,290 | 51.2% |
-| `useTreasureMap` | Cell touched before, with and without a map | 605,604 to 623,495 | 3.7% |
-| `claimMission` | A completed mission of the day | 251,141 | 1.5% |
-| `equipCosmetic` | An owned hat into its slot | 42,207 | 0.3% |
+| `travel` | Starter car, which burns no fuel, to a lake and back | 48,891 to 73,438 | 0.4% |
+| `travel` | Pickup, which burns fuel, to Quarry Lake | 47,262 | 0.3% |
+| `towToTown` | Pickup at Quarry Lake with an empty tank | 366,078 | 2.2% |
+| `cast` | Beginner luck (ADR 0017): one roll in the beginner table of the lake, the cell untouched; a catch or a full cargo | 5,041,074 to 5,297,729 | 31.6% |
+| `cast` | First cast at a cell: the roll of the cell is drawn as well | 10,383,961 | 61.9% |
+| `cast` | Cell touched before, all seven results (Empty, Caught, Hazard, Almost, Heavy, Immovable, Cargo Full) of the object lying there, and a drifter | 9,640,475 to 10,392,477 | 61.9% |
+| `openContainer` | A caught container, another catch, and a record without an outcome | 3,957,794 to 4,293,977 | 25.6% |
+| `sellCargo` | Loaded hold, two cargo values | 374,768 | 2.2% |
+| `sellCargo` | Hold not loaded since the last sale | 425,560 | 2.5% |
+| `sellItems` | One record, not opened: a catch, a hazard without the kit, an empty cast, and a closed container | 1,457,338 to 1,596,638 | 9.5% |
+| `sellItems` | One opened record: a container with a Legendary content, one with the Torn Treasure Map, and a catch that held no container | 2,471,390 to 2,650,427 | 15.8% |
+| `sellItems` | A full batch of 8 records, none opened, two mixes of catches and containers | 4,295,421 | 25.6% |
+| `sellItems` | A full batch of 8 opened records, the largest sale: two mixes of contents | 10,905,368 to 11,146,024 | 66.4% |
+| `requestPurchase` | Magnet upgrade, with and without enough coins | 448,440 to 485,402 | 2.9% |
+| `finalizePurchase` | Proof of a paid magnet upgrade | 270,908 | 1.6% |
+| `finalizePurchase` | Proof of a purchase the coins did not cover | 257,384 | 1.5% |
+| `scan` | 3 x 3 window over cells nobody touched: their rolls are drawn as well | 4,360,926 | 26.0% |
+| `scan` | 3 x 3 window over cells touched before | 3,242,048 | 19.3% |
+| `scan` | 5 x 5 window over cells nobody touched: their rolls are drawn as well | 11,893,846 | 70.9% |
+| `scan` | 5 x 5 window over cells touched before | 8,840,921 | 52.7% |
+| `useTreasureMap` | Cell touched before, with and without a map | 605,598 to 623,489 | 3.7% |
+| `claimMission` | A completed mission of the day | 251,135 | 1.5% |
+| `equipCosmetic` | An owned hat into its slot | 42,201 | 0.3% |
 | `exhibit` | A record that was not opened | 98,451 | 0.6% |
-| `finalizeExhibit` | First discovery of a direct item | 321,569 | 1.9% |
+| `finalizeExhibit` | First discovery of a direct item | 321,548 | 1.9% |
 | `revealScores` | Two players who sold | 145,439 | 0.9% |
-| `publishScores` | The proven scores of two players | 319,734 | 1.9% |
+| `publishScores` | The proven scores of two players | 319,722 | 1.9% |
 | `revealRecords` | A full batch of 40 records | 4,172,865 | 24.9% |
-| `verifyRecord` | A caught item, not opened | 283,665 | 1.7% |
+| `verifyRecord` | A caught item, not opened | 283,778 | 1.7% |
 
 ## Contracts
 
@@ -52,18 +52,18 @@ A deployed contract may hold at most 24,576 bytes of code (EIP-170).
 
 | Contract | Code size in bytes | Of the limit | Deployment gas |
 | --- | --- | --- | --- |
-| `LakeTables` | 5,627 | 22.9% | 1,259,318 |
+| `LakeTables` | 6,527 | 26.6% | 1,451,239 |
 | `PlayerLogic` | 6,210 | 25.3% | 1,393,026 |
-| `CastLogic` | 11,114 | 45.2% | 2,453,856 |
-| `ShopLogic` | 14,207 | 57.8% | 3,122,639 |
+| `CastLogic` | 11,167 | 45.4% | 2,465,320 |
+| `ShopLogic` | 14,424 | 58.7% | 3,169,604 |
 | `ContainerLogic` | 5,507 | 22.4% | 1,243,290 |
 | `LakebedLogic` | 6,436 | 26.2% | 1,444,795 |
 | `TownLogic` | 4,939 | 20.1% | 1,119,486 |
-| `MuseumLogic` | 5,066 | 20.6% | 1,145,933 |
-| `RevealLogic` | 6,459 | 26.3% | 1,449,733 |
-| `DeepPullGame` | 13,664 | 55.6% | 6,618,312 |
+| `MuseumLogic` | 5,166 | 21.0% | 1,167,633 |
+| `RevealLogic` | 6,477 | 26.4% | 1,453,626 |
+| `DeepPullGame` | 13,726 | 55.9% | 6,631,051 |
 
-Deploying one season costs 78,851,700 gas: 21,250,388 for the contracts above and 57,601,312 for the 16 `initLakeZone` transactions.
+Deploying one season costs 96,948,460 gas: 21,539,070 for the contracts above and 75,409,390 for the 16 `initLakeZone` transactions.
 
 ## Gas of a full progression
 
@@ -72,13 +72,13 @@ An estimate for funding session keys and judge wallets. The counts are the media
 | Transaction | Count | Gas each | Gas |
 | --- | --- | --- | --- |
 | `register` | 1 | 390,258 | 390,258 |
-| `cast`, beginner luck | 15 | 4,434,249 | 66,513,735 |
-| `cast`, after beginner luck | 344 | 8,460,972 | 2,910,574,368 |
-| `openContainer` | 59 | 4,293,992 | 253,345,528 |
-| `travel`, 24 round trips | 48 | 73,444 | 3,525,312 |
-| `sellCargo` | 24 | 374,774 | 8,994,576 |
-| `requestPurchase`, 13 upgrades and 24 fuel purchases | 37 | 485,408 | 17,960,096 |
-| `finalizePurchase` | 37 | 270,896 | 10,023,152 |
-| Total | 565 |  | 3,271,327,025 |
+| `cast`, beginner luck | 15 | 5,297,729 | 79,465,935 |
+| `cast`, after beginner luck | 344 | 10,392,477 | 3,575,012,088 |
+| `openContainer` | 59 | 4,293,977 | 253,344,643 |
+| `travel`, 24 round trips | 48 | 73,438 | 3,525,024 |
+| `sellCargo` | 24 | 374,768 | 8,994,432 |
+| `requestPurchase`, 13 upgrades and 24 fuel purchases | 37 | 485,402 | 17,959,874 |
+| `finalizePurchase` | 37 | 270,908 | 10,023,596 |
+| Total | 565 |  | 3,948,715,850 |
 
-At a gas price of 1 gwei this is 3.27 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.
+At a gas price of 1 gwei this is 3.95 ETH, and the cost scales with the gas price. Detector scans, treasure maps, missions, cosmetics, and museum exhibits are optional and not part of this estimate.

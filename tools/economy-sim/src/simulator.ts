@@ -3,7 +3,6 @@ import {
   BEGINNER_TABLE,
   CAST_CYCLE_TARGET_SECONDS,
   CELL_COUNT,
-  CODE_RANGES,
   CONTENT_VARIANTS,
   DETECTOR_LEVELS,
   DRIVE_SECONDS_PER_KM,
@@ -16,6 +15,7 @@ import {
   STARTING_COINS,
   STRAIN_ALMOST_FACTOR,
   STRAIN_HEAVY_FACTOR,
+  TIER,
   TOOL_CLASSES,
   WEIGHT_DENOMINATOR,
   cableSku,
@@ -29,6 +29,8 @@ import {
   forClass,
   forLevel,
   fuelUnits,
+  isContainerCode,
+  isItemCode,
   itemSellPrice,
   lakeById,
   lakebedEntryByCode,
@@ -193,8 +195,12 @@ function cellAt(cells: readonly CellState[], index: number): CellState {
   return cell;
 }
 
+/** A Rare or better item or any container: what a valuable detector signal means (PRD 8.5). */
 function isValuableCode(code: number): boolean {
-  return code >= CODE_RANGES.rareOrBetterItem.first && code <= CODE_RANGES.container.last;
+  if (isContainerCode(code)) return true;
+  if (!isItemCode(code)) return false;
+  const entry = lakebedEntryByCode(code);
+  return entry.kind === 'item' && entry.tier >= TIER.rare;
 }
 
 /** Cells of the scan window around a center, clipped at the grid edge, row by row. */

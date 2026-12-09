@@ -15,6 +15,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { WILDLIFE_SPECIES } from '../knowledge/wildlife.ts';
+import { AWAITING_ART_CODES } from './awaiting-art.ts';
 import generated from './icons.generated.json' with { type: 'json' };
 import {
   ICON_IDS,
@@ -36,7 +37,10 @@ const CATALOG = [...DIRECT_ITEMS, ...CONTAINERS, ...HAZARDS, ...CONTAINER_CONTEN
 describe('UI thumbnails', () => {
   it('has a picture for every catch item, container, hazard, and content', () => {
     for (const entry of CATALOG) {
-      expect(catalogThumbnail(entry.code), entry.name).toBeDefined();
+      // Items whose art is still to be made (ADR 0022) have none yet: the list shrinks as the
+      // pipeline draws them, and a drawn item must leave the list.
+      const awaiting = AWAITING_ART_CODES.has(entry.code);
+      expect(catalogThumbnail(entry.code) === undefined, entry.name).toBe(awaiting);
     }
   });
 

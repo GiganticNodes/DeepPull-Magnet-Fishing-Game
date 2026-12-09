@@ -29,7 +29,10 @@ export interface JournalEntry {
   readonly registered: boolean;
 }
 
-/** The 85 journal subjects in code order: 61 lakebed entries, then 24 contents. */
+/**
+ * The 124 journal subjects: the 100 lakebed entries by kind (87 direct items, 9 containers, 4
+ * hazards), then the 24 contents.
+ */
 export const JOURNAL_SUBJECTS: readonly JournalSubject[] = [
   ...LAKEBED_ENTRIES,
   ...CONTAINER_CONTENTS,
@@ -65,7 +68,7 @@ export function findCounts(records: readonly OwnRecord[]): Map<number, number> {
 }
 
 /**
- * The 85 journal entries in code order.
+ * The 124 journal entries in catalog order.
  *
  * @param museum The public museum masks of the player. Undefined while they load: nothing
  * reads as registered then.

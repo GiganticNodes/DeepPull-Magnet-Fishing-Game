@@ -7,7 +7,7 @@ describe('entryName', () => {
   it('names a table entry, an empty cell, and a code the catalog does not know', () => {
     expect(entryName(1)).toBe('Bottle Caps');
     expect(entryName(0)).toBe('Nothing');
-    expect(entryName(99)).toBe('Unknown code 99');
+    expect(entryName(125)).toBe('Unknown code 125');
   });
 });
 
@@ -29,7 +29,9 @@ describe('outcomeWords', () => {
   });
 
   it('admits a word it cannot read', () => {
-    expect(outcomeWords(packOutcomeWord({ code: 99, grams: 1, value: 1 }))).toBe('Unknown code 99');
+    expect(outcomeWords(packOutcomeWord({ code: 125, grams: 1, value: 1 }))).toBe(
+      'Unknown code 125',
+    );
     expect(outcomeWords(1n << 60n)).toBe('Not a valid outcome word');
   });
 });

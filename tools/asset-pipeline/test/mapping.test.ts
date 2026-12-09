@@ -34,8 +34,12 @@ describe('the mapping tables against the game manifest', () => {
   });
 
   it('name only slots that exist and never list an asset twice', () => {
-    for (const slot of [...Object.values(NAMED_SLOT_ASSETS), ...Object.keys(NOT_YET_PRODUCED)]) {
+    for (const slot of Object.values(NAMED_SLOT_ASSETS)) {
       expect(namedSlotIds, `slot ${slot}`).toContain(slot);
+    }
+    // Not yet produced may also hold catalog slots: the ADR 0022 items wait for their art.
+    for (const slot of Object.keys(NOT_YET_PRODUCED)) {
+      expect(slotsById.has(slot), `slot ${slot}`).toBe(true);
     }
     for (const asset of Object.keys(NO_SLOT_ASSETS))
       expect(NAMED_SLOT_ASSETS[asset]).toBeUndefined();

@@ -39,7 +39,7 @@ ITEMS = [
     (9, "Steel Drum", 3, 26, "Junk", [Q]), (10, "Old Fridge", 3, 40, "Junk", [R]),
     (11, "Scrap Metal Pile", 4, 150, "Junk", [Q]), (12, "Pocket Knife", 1, 0.15, "Common", [F]),
     (13, "Door Hinge", 1, 0.4, "Common", [R]), (14, "Bike Chain", 1, 0.5, "Common", [R]),
-    (15, "Padlock", 1, 0.6, "Common", [R]), (16, "Wrench", 1, 0.8, "Common", ALL),
+    (15, "Padlock", 1, 0.6, "Common", [R]), (16, "Wrench", 1, 0.8, "Common", [R, Q]),
     (17, "Steel Jerry Can", 2, 5.5, "Common", [P]), (18, "Kick Scooter", 2, 6, "Common", [R]),
     (19, "Toolbox", 2, 7, "Common", ALL), (20, "Rusty Bicycle", 2, 15, "Common", [R]),
     (21, "Outboard Motor", 3, 30, "Common", [R]), (22, "Rail Segment", 3, 60, "Common", [Q]),
@@ -48,7 +48,7 @@ ITEMS = [
     (27, "Charcoal Iron", 1, 3.5, "Uncommon", [P]), (28, "Cast Iron Camp Stove", 2, 8, "Uncommon", [F]),
     (29, "Bear Trap", 2, 9, "Uncommon", [F]), (30, "Antique Street Lamp", 2, 12, "Uncommon", [R]),
     (31, "Antique Sewing Machine", 3, 30, "Uncommon", [P]), (32, "Heavy Chain", 3, 40, "Uncommon", [Q, R]),
-    (33, "Mine Engine", 4, 400, "Uncommon", [Q]), (34, "Old Dagger", 1, 0.8, "Rare", ALL),
+    (33, "Mine Engine", 4, 400, "Uncommon", [Q]), (34, "Old Dagger", 1, 0.8, "Rare", [F, R]),
     (35, "Small Cannonball", 1, 3, "Rare", [R]), (36, "Vintage Road Sign", 2, 6, "Rare", [R]),
     (37, "Cast Iron Cauldron", 2, 10, "Rare", [P]), (38, "Mine Cart", 3, 80, "Rare", [Q]),
     (39, "Sunken Motorbike", 3, 90, "Rare", [R]), (40, "Ship Anchor", 4, 300, "Rare", [R]),
@@ -56,6 +56,27 @@ ITEMS = [
     (43, "Vintage Cash Register", 3, 35, "Epic", [R]), (44, "Sunken Car", 4, 900, "Epic", [R]),
     (45, "Meteorite Fragment", 1, 1.8, "Legendary", ALL), (46, "Armor Chestplate", 2, 14, "Legendary", [F]),
     (47, "Fort Cannon", 3, 95, "Legendary", [R]), (48, "Steam Tractor", 4, 1200, "Legendary", [Q]),
+    # Second block, codes 62 to 100 (ADR 0022)
+    (62, "Rusty Wheelbarrow", 2, 12, "Junk", [P]), (63, "Garden Trowel", 1, 0.3, "Common", [P]),
+    (64, "Enamel Kettle", 1, 0.9, "Common", [P]), (65, "Garden Shears", 1, 0.9, "Common", [P]),
+    (66, "Axe Head", 1, 1.6, "Common", [F]), (67, "Rabbit Trap", 1, 0.6, "Common", [F]),
+    (68, "Stone Chisel", 1, 0.5, "Common", [Q]), (69, "Rock Drill Bit", 1, 1.5, "Common", [Q]),
+    (70, "Cast Iron Dutch Oven", 2, 7, "Common", [F]), (71, "Sledgehammer", 2, 6.5, "Common", [Q]),
+    (72, "Cast Iron Radiator", 3, 40, "Common", [R]), (73, "Hunting Knife", 1, 0.3, "Uncommon", [F]),
+    (74, "Old Handcuffs", 1, 0.35, "Uncommon", [R]), (75, "Pickaxe Head", 1, 1.8, "Uncommon", [Q]),
+    (76, "Rail Spike", 1, 0.3, "Uncommon", [Q]), (77, "Parking Meter", 2, 9, "Uncommon", [R]),
+    (78, "Park Bench Frame", 3, 40, "Uncommon", [R]), (79, "Lion Door Knocker", 1, 1.2, "Rare", [P]),
+    (80, "Antique Coffee Grinder", 1, 1.8, "Rare", [P]), (81, "Wrought Iron Candlestick", 1, 0.9, "Rare", [P]),
+    (82, "Viking Axe Head", 1, 0.7, "Rare", [F]), (83, "Medieval Spearhead", 1, 0.4, "Rare", [F]),
+    (84, "Tin Toy Car", 1, 0.3, "Rare", [R]), (85, "Prospector's Pan", 1, 0.7, "Rare", [Q]),
+    (86, "Surveyor's Plumb Bob", 1, 0.5, "Rare", [Q]), (87, "Magnetite Chunk", 1, 1.5, "Rare", [Q]),
+    (88, "Pitcher Pump", 2, 9, "Rare", [P]), (89, "Pedal Car", 2, 9, "Rare", [R]),
+    (90, "Mechanical Coin Bank", 1, 1.4, "Epic", [P]), (91, "WW2 Steel Helmet", 1, 1.1, "Epic", [F]),
+    (92, "Old Revolver", 1, 1, "Epic", [R]), (93, "Carbide Mine Lamp", 1, 0.5, "Epic", [Q]),
+    (94, "Chainmail Shirt", 2, 10, "Epic", [F]), (95, "Victorian Post Box", 2, 18, "Epic", [R]),
+    (96, "Steam Rock Drill", 3, 60, "Epic", [Q]), (97, "Flintlock Pistol", 1, 1.2, "Legendary", [P]),
+    (98, "Medieval Sword", 1, 1.3, "Legendary", [F]), (99, "Cavalry Sabre", 1, 1.2, "Legendary", [R]),
+    (100, "Roman Mason's Hammer", 1, 1.4, "Legendary", [Q]),
 ]
 CONTAINERS = [
     (49, "Tin Coin Box", 1, 1.2, ALL, (64, 112, 56, 20, 4, 0)),
@@ -128,6 +149,11 @@ def shares(p, zone, kind):
         return [(x, 1 / len(p)) for x in p]
     w = [LIGHT_FAVOUR[zone] if x["kg"] <= CAPACITY_KG[x["cls"]][0] else 1 for x in p]
     return [(x, wi / sum(w)) for x, wi in zip(p, w)]
+
+
+def valuable(x):
+    """A Rare or better item or any container: what a valuable detector signal means (PRD 8.5)."""
+    return x["kind"] == "cont" or (x["kind"] == "item" and TIERS.index(x["tier"]) >= TIERS.index("Rare"))
 
 
 def light(x):
@@ -278,8 +304,8 @@ def signal_ev(lake, zone, cap, level, signal):
     if key not in _EV_CACHE:
         d, emp = DISTS[(lake, zone)]
         ev = sum(p * x["val"] for x, p in d if x["kg"] <= cap)
-        pv = sum(p for x, p in d if 34 <= x["code"] <= 57)
-        evv = sum(p * x["val"] for x, p in d if 34 <= x["code"] <= 57 and x["kg"] <= cap)
+        pv = sum(p for x, p in d if valuable(x))
+        evv = sum(p * x["val"] for x, p in d if valuable(x) and x["kg"] <= cap)
         if signal is None:
             out = ev
         elif signal == 0:
@@ -408,7 +434,7 @@ class Player:
                 if cells[i]["content"] == "new":
                     cells[i]["content"] = sample(lake, ZONE_OF[i], self.rng)
                 x_ = cells[i]["content"]
-                sig[i] = 0 if x_ is None else (2 if self.detector >= VALUABLE_SIGNAL_LEVEL and 34 <= x_["code"] <= 57 else 1)
+                sig[i] = 0 if x_ is None else (2 if self.detector >= VALUABLE_SIGNAL_LEVEL and valuable(x_) else 1)
 
     def session(self):
         lake = max(LAKES, key=self.lake_rate)
@@ -520,7 +546,7 @@ def print_tables():
     for lake in LAKES:
         for zone in ZONES:
             d, emp = DISTS[(lake, zone)]
-            val = sum(p for x, p in d if 34 <= x["code"] <= 57)
+            val = sum(p for x, p in d if valuable(x))
             el = sum(p for x, p in d if x["kind"] == "item" and x["tier"] in ("Epic", "Legendary"))
             print(f"  {lake:13s} {zone:5s} entries={len(d) + 1:2d} empty={emp:.3f} valuable={val:.3f} span={el * 65536:5.0f}")
     print("beginner tables (ADR 0017): entries and expected coins per cast")

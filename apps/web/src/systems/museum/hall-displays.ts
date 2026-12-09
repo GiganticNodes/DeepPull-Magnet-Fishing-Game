@@ -6,7 +6,7 @@ import { MUSEUM_HALL, hallFloor, type HallShape } from './hall-layout.ts';
 
 /**
  * What stands in the museum hall (PRD 13.2 interiors, 15.3 group 4): the wall cases that hold the
- * 85 entries of the collection, the pedestals that show the player's best finds, the plaque
+ * 124 entries of the collection, the pedestals that show the player's best finds, the plaque
  * frames of first discoveries above the cases, and the two leaderboard boards at the back wall.
  * Pure data in the frame of the hall (`hall-layout.ts`: origin at the middle of the floor, the
  * entrance at -Z); the interior scene draws it.
@@ -52,9 +52,12 @@ export const PEDESTAL_PIECE_SIZE = 0.36;
 const PLAQUE_COLUMNS = [-0.69, -0.23, 0.23, 0.69];
 const PLAQUE_ROWS = [2.7, 2.28];
 
-/** Seats of the cases along the long walls, from the entrance toward the back (Z). */
-const LEFT_CASE_SEATS: readonly number[] = [-8, -6, -4, 0, 2, 4];
-const RIGHT_CASE_SEATS: readonly number[] = [-8, -6, -4, 0, 2];
+/**
+ * Seats of the cases along the long walls, from the entrance toward the back (Z), clear of the
+ * seam columns at Z = -4 and 4. Eight a side hold the 16 cases of the collection.
+ */
+const LEFT_CASE_SEATS: readonly number[] = [-10, -8, -6, -2, 0, 2, 6, 8];
+const RIGHT_CASE_SEATS: readonly number[] = [-10, -8, -6, -2, 0, 2, 6, 8];
 
 /** A wall case and the codes of its eight places (undefined: an empty place). */
 export interface WallCase {
@@ -74,28 +77,29 @@ function inCases(codes: readonly number[]): (number | undefined)[][] {
 }
 
 /**
- * The wall cases of the hall and what each holds. The left wall shows the 48 direct items in code
- * order, from the entrance to the back; the right wall the 24 container contents, then the 9
- * containers and the 4 hazards. Each kind starts in a case of its own.
+ * The wall cases of the hall and what each holds: the 87 direct items in catalog order (codes 1
+ * to 48, then 62 to 100), the 24 container contents, then the 9 containers and the 4 hazards. The
+ * cases fill the left wall from the entrance to the back, then the right wall the same way. Each
+ * kind starts in a case of its own.
  */
 export function wallCases(shape: HallShape = MUSEUM_HALL): readonly WallCase[] {
   const { halfWidth } = hallFloor(shape);
-  const left = inCases(DIRECT_ITEMS.map((item) => item.code));
-  const right = [
+  const groups = [
+    ...inCases(DIRECT_ITEMS.map((item) => item.code)),
     ...inCases(CONTAINER_CONTENTS.map((content) => content.code)),
     ...inCases([...CONTAINERS, ...HAZARDS].map((entry) => entry.code)),
   ];
-  if (left.length !== LEFT_CASE_SEATS.length || right.length !== RIGHT_CASE_SEATS.length) {
+  const seats = [
+    ...LEFT_CASE_SEATS.map((z) => ({ z, side: -1 as const })),
+    ...RIGHT_CASE_SEATS.map((z) => ({ z, side: 1 as const })),
+  ];
+  if (groups.length !== seats.length) {
     throw new RangeError('The wall cases of the hall do not match the museum collection.');
   }
-  const seat = (z: number, side: -1 | 1, codes: (number | undefined)[]): WallCase => ({
+  return seats.map(({ z, side }, index) => ({
     pose: { x: side * (halfWidth - CASE_BACK), y: 0, z, heading: (-side * Math.PI) / 2 },
-    codes,
-  });
-  return [
-    ...LEFT_CASE_SEATS.map((z, index) => seat(z, -1, left[index] ?? [])),
-    ...RIGHT_CASE_SEATS.map((z, index) => seat(z, 1, right[index] ?? [])),
-  ];
+    codes: groups[index] ?? [],
+  }));
 }
 
 /** A point given in the frame of `pose` (+Z is where its front faces), in the hall frame. */

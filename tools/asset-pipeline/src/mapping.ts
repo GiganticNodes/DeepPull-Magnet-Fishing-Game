@@ -11,7 +11,8 @@ import { code3, type CatalogData, type ModelSlotRef } from './web-manifest.ts';
  * - Named slots (`bridge-pond`, `angler`, ...) are listed in `NAMED_SLOT_ASSETS`.
  * - Assets that fill no slot are listed in `NO_SLOT_ASSETS` with the reason. Those the fishing
  *   locations place still ship, as location parts.
- * - Named slots that no asset fills yet are listed in `NOT_YET_PRODUCED` with the reason.
+ * - Slots that no asset fills yet are listed in `NOT_YET_PRODUCED` with the reason: named slots,
+ *   and the catalog slots of the ADR 0022 items that wait for their art.
  *
  * `test/mapping.test.ts` fails when a manifest slot is in none of these, so a new slot or a new
  * asset always gets an explicit decision.
@@ -167,8 +168,20 @@ export const NO_SLOT_ASSETS: Readonly<Record<string, string>> = {
   'C-203': 'The manifest animals group has no firefly slot.',
 };
 
+/** The direct items that ADR 0022 added to widen the catch pools: codes 62 to 100. */
+const FIRST_WIDER_POOL_ITEM = 62;
+const LAST_WIDER_POOL_ITEM = 100;
+const WIDER_POOL_ITEM =
+  'ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the ' +
+  'fallback icon until they ship; remove the slot here and from AWAITING_ART_CODES in apps/web then.';
+
 /** Named slots that no asset of the generation manifest fills, with the reason. */
-export const NOT_YET_PRODUCED: Readonly<Record<string, string>> = {};
+export const NOT_YET_PRODUCED: Readonly<Record<string, string>> = Object.fromEntries(
+  Array.from({ length: LAST_WIDER_POOL_ITEM - FIRST_WIDER_POOL_ITEM + 1 }, (_, index) => [
+    `item-${code3(FIRST_WIDER_POOL_ITEM + index)}`,
+    WIDER_POOL_ITEM,
+  ]),
+);
 
 /** Source categories whose assets map to catalog slots by their game data entry. */
 const CATALOG_CATEGORIES: Readonly<

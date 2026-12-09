@@ -21,7 +21,7 @@ Version 1.0 had design defects that leaked confidential state, broke the fairnes
 | Area | Version 1.0 | Version 2.0 |
 |---|---|---|
 | Cell refill | `REFILL` sentinel, instant refill, no cooldown | Eager refill with a second random roll; every cast meets the cell's object or a drifter, and a cell takes the next cast at once (ADR 0015) |
-| Lookup | Three select chains, about 30 entries assumed | One packed `euint64` output, balanced select tree, 27 to 48 entries measured from the catalog |
+| Lookup | Three select chains, about 30 entries assumed | One packed `euint64` output, balanced select tree, 17 to 57 entries measured from the catalog |
 | Cast result | Stuck gave no information | Stuck returns a strain level (Almost, Heavy, Immovable) |
 | Selling | Record batches, cargo reset per call | Encrypted running cargo value per vehicle, one constant cost sale of the whole hold, cargo epochs; chosen records can be sold on their own, and the hold always equals its unsold records (ADR 0019) |
 | Verification | Revealed cells (overwritten on refill) | Every cast record stores the roll it used; records are revealed and can be checked on chain |
@@ -348,7 +348,7 @@ At 110 km/h, the top speed of the fastest vehicle, the drive from the trigger po
 **Encrypted steps** (the same operations for every outcome, section 7.5)
 6. Rolls: the resident is the stored cell roll, or `FHE.randEuint16()` if the cell was never generated (a public fact). The drifter is always a new `FHE.randEuint16()`. The coin is `hooked = FHE.randEuint8() < RESIDENT_HOOK_WEIGHT`, and the cast resolves `roll = select(hooked, resident, drifter)`.
 7. Lookup: map the roll to one packed outcome word through the lake zone table (section 12.4), then unpack `code`, `grams`, `value`.
-8. Flags: `isEmpty = (code == 0)`, `isHazard = (code >= 58)`, `fits = (grams <= capacity)`, `cargoOk = (cargo + grams <= cargoCapacity)`, `almost = (grams <= 2 * capacity)`, `heavy = (grams <= 8 * capacity)`.
+8. Flags: `isEmpty = (code == 0)`, `isHazard = (code >= 58) and (code <= 61)`, `fits = (grams <= capacity)`, `cargoOk = (cargo + grams <= cargoCapacity)`, `almost = (grams <= 2 * capacity)`, `heavy = (grams <= 8 * capacity)`.
 9. `caught = not isEmpty and not isHazard and fits and cargoOk`; `boom = isHazard and fits`; `removed = isEmpty or boom or caught`.
 10. Result code. The effects below are for the cell's own object; a drifter never changes the cell (step 11). The stored code adds `HOOKED_RESULT_FLAG = 8` when the magnet met the cell's object, so the player learns which one it was (codes 0 to 6 for a drifter, 8 to 14 for the cell's object):
 
@@ -384,8 +384,8 @@ A hazard that does not fit is reported as Stuck like any other object; the playe
   - `T_metal`: first non empty slot. `roll >= T_metal` means something is there.
   - `T_valuable`: first Rare slot. `roll >= T_valuable` means a Rare or better item or any container.
   - `T_treasure`: first Epic slot. Rolls from `T_treasure` to 65,535 are Epic and Legendary items; treasure maps draw from this range.
-- **Table sizes** with the current catalog: 41 entries per zone for Village Pond, 28 for Forest Lake, 47 for City River, 42 for Quarry Lake (including Empty).
-- **Beginner tables** (ADR 0017): one more table per lake, table slot 3 next to the zones 0 to 2, for the first 15 casts of a wallet (section 8.4). Category weights Empty 0, Item 224, Container 32, Hazard 0; tier weights 32, 64, 74, 58, 23, 5 (Junk to Legendary), so every tier from Uncommon up weighs more than at Shore. It holds the lake's class 1 items of at most 2 kg (the rope level 1 capacity), the global light pool where the lake has none of a tier, and class 1 containers within the same limit (the Tin Coin Box). Same apportioning and order; 12, 11, 14, and 9 entries for lakes 1 to 4; 41.9% of its rolls are Rare or better or a container. Codegen fails when a beginner table holds Empty, a hazard, or anything the starting rope cannot lift, and when some lake's Shore has no class 1 item of at most 2 kg in some tier. The contract stores 16 tables (`TABLE_COUNT`).
+- **Table sizes** with the current catalog: 54 entries per zone for Village Pond, 38 for Forest Lake, 56 for City River, 57 for Quarry Lake (including Empty). Before ADR 0022 widened the catch pools they were 41, 28, 47, and 42.
+- **Beginner tables** (ADR 0017): one more table per lake, table slot 3 next to the zones 0 to 2, for the first 15 casts of a wallet (section 8.4). Category weights Empty 0, Item 224, Container 32, Hazard 0; tier weights 32, 64, 74, 58, 23, 5 (Junk to Legendary), so every tier from Uncommon up weighs more than at Shore. It holds the lake's class 1 items of at most 2 kg (the rope level 1 capacity), the global light pool where the lake has none of a tier, and class 1 containers within the same limit (the Tin Coin Box). Same apportioning and order; 18, 17, 18, and 17 entries for lakes 1 to 4 (12, 11, 14, and 9 before ADR 0022); 41.9% of its rolls are Rare or better or a container. Codegen fails when a beginner table holds Empty, a hazard, or anything the starting rope cannot lift, and when some lake's Shore has no class 1 item of at most 2 kg in some tier. The contract stores 16 tables (`TABLE_COUNT`).
 
 **Zone category weights (out of 256)**
 
@@ -470,7 +470,7 @@ The detector turns hidden state into private knowledge. A scan reads a window of
 - Charges are public and computed from timestamps: `min(maxCharges, stored + elapsed / recharge)`. The recharge clock starts when a charge is taken from a full detector. Buying or upgrading the detector fills them. A returning player always has scans waiting.
 - A signal describes the cell's own object at scan time. The client marks it stale once a later own cast took that object away (it met the object, and the result was Empty, Caught, or Hazard), and in Quarry Lake as soon as another player's `Cast` event hits the cell. Own casts that met a drifter, or that left the object (Stuck, Cargo Full), keep it fresh (ADR 0015).
 - Per cell cost is two comparisons and two selects, plus one random roll for a new cell, so a 5 x 5 window fits one transaction (section 12.7).
-- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 3% (level 1), 8% (level 2), and 8% (level 3) faster (December 8, 2026, after ADR 0020; after ADR 0017, which tripled the detector prices, it was 6%, 9%, and 9%; after ADR 0016 9%, 14%, and 22%).
+- Reference simulation, detector owned from the first minute and used whenever a charge is ready: the main progression becomes about 6% (level 1), 8% (level 2), and 10% (level 3) faster (December 9, 2026, after ADR 0022; after ADR 0020 it was 3%, 8%, and 8%; after ADR 0017, which tripled the detector prices, it was 6%, 9%, and 9%; after ADR 0016 9%, 14%, and 22%).
 
 ### 8.10 Treasure maps
 
@@ -500,7 +500,7 @@ The museum is the public face of a private game and the season's long goal.
 
 - `exhibit(recordId)`: the owner asks the curator to certify one of their casts. The contract marks that record's outcome word (and content code, if the record was opened) as publicly decryptable. Only removed items carry a non zero outcome, so nothing about any live cell is revealed.
 - `finalizeExhibit(player, recordId, abiEncodedCleartexts, decryptionProof)`: anyone may submit the KMS proof. The contract verifies it with `FHE.checkSignatures`, reads the item code (and content code), and updates the public museum state.
-- **Collection**: each player has a public collection of the codes they have registered (85 possible entries). A code counts once per player.
+- **Collection**: each player has a public collection of the codes they have registered (124 possible entries). A code counts once per player.
 - **Points**:
 
 | Entry | Points |
@@ -511,7 +511,7 @@ The museum is the public face of a private game and the season's long goal.
 | First discovery of a code in the season | The entry's points again, and a plaque with the player's address |
 | Completing all direct items of a tier | Junk 20, Common 30, Uncommon 50, Rare 100, Epic 200, Legendary 500 |
 
-  A complete collection is worth 3,312 points before first discovery bonuses.
+  A complete collection is worth 4,678 points before first discovery bonuses (3,312 before ADR 0022 added 39 direct items).
 - **The choice**: registering is free of coin cost but public. It tells rivals what was found, in which lake, and at which cell. Players decide what to show and when.
 - A reveal covers what the record held when it was requested. A container that is exhibited before it is opened registers without its content, and that content cannot be registered from the same record later; the UI asks the player to open a container first. A record can be exhibited once.
 - A record without an outcome (an empty cell, a stuck item, a full cargo) can be exhibited, but it registers nothing. A registration with a real item counts as an exhibit for the daily mission, whether the code is new to the collection or not.
@@ -541,7 +541,7 @@ Ties: Tycoon ties are broken by museum points, then by earlier registration. Cur
 
 ### 8.16 Journal and badges
 
-- **Item journal**: 85 entries (48 items, 9 containers, 4 hazards, 24 container contents). Built in the client from the player's own decrypted records; private. Undiscovered entries show silhouettes. Each entry shows whether it is registered at the museum.
+- **Item journal**: 124 entries (87 items, 9 containers, 4 hazards, 24 container contents). Built in the client from the player's own decrypted records; private. Undiscovered entries show silhouettes. Each entry shows whether it is registered at the museum.
 - **Wildlife journal**: 12 species, marked as seen when the player gets close (client side).
 - **Badges** (client side, computed from decrypted history and public data):
 
@@ -653,41 +653,41 @@ Codegen rounds the product half up to whole coins (class 2 Junk 12.5 sells for 1
 
 ### 9.2 Main progression (prices and simulated timing)
 
-The player starts with 50 coins and the starter kit. Every lake is open from the start (ADR 0014): the main path is equipment only. Without a cooldown per cell (ADR 0015) the simulated player always fishes the best zone it reaches; the cable reaches by distance from where the player stands (ADR 0016). ADR 0017 made the early game rewarding: richer odds, heavy things deeper, beginner luck for the first 15 casts, higher sale values, and prices raised to keep the full run near 4.5 hours. ADR 0020 then gave every tool class the same 8 s interval, and the developer kept the prices: the target for the full run is now the accepted result of ADR 0020, a median of 3 h 39 in the reference (10th and 90th percentile 2 h 58 and 4 h 18), in place of the 4.5 hours of ADR 0017. The path totals 93,950 coins.
+The player starts with 50 coins and the starter kit. Every lake is open from the start (ADR 0014): the main path is equipment only. Without a cooldown per cell (ADR 0015) the simulated player always fishes the best zone it reaches; the cable reaches by distance from where the player stands (ADR 0016). ADR 0017 made the early game rewarding: richer odds, heavy things deeper, beginner luck for the first 15 casts, higher sale values, and prices raised to keep the full run near 4.5 hours. ADR 0020 then gave every tool class the same 8 s interval, and the developer kept the prices: the target for the full run is now the accepted result of ADR 0020, a median of 3 h 39 in the reference (10th and 90th percentile 2 h 58 and 4 h 18), in place of the 4.5 hours of ADR 0017. ADR 0022 widened the catch pools without touching weights or prices; the run is now 3 h 43 (3 h 08 and 4 h 24). The path totals 93,950 coins.
 
 | # | Purchase | Price | Median time reached |
 |---|---|---|---|
 | 1 | Class 1 magnet Level 2 | 250 | 4 min |
 | 2 | Class 1 magnet Level 3 | 600 | 9 min |
 | 3 | Cable Level 2 | 900 | 15 min |
-| 4 | Pickup + Winch (Class 2) | 4,500 | 47 min |
-| 5 | Class 2 magnet Level 2 | 2,000 | 58 min |
-| 6 | Class 2 magnet Level 3 | 3,200 | 1 h 10 min |
-| 7 | Cable Level 3 | 3,500 | 1 h 22 min |
-| 8 | Heavy Truck + Winch (Class 3) | 8,000 | 1 h 44 min |
-| 9 | Class 3 magnet Level 2 | 7,000 | 1 h 58 min |
-| 10 | Class 3 magnet Level 3 | 8,000 | 2 h 17 min |
-| 11 | Crane Truck (Class 4) | 19,000 | 2 h 47 min |
-| 12 | Class 4 magnet Level 2 | 15,000 | 3 h 09 min |
-| 13 | Class 4 magnet Level 3 | 22,000 | 3 h 39 min |
+| 4 | Pickup + Winch (Class 2) | 4,500 | 49 min |
+| 5 | Class 2 magnet Level 2 | 2,000 | 1 h 00 min |
+| 6 | Class 2 magnet Level 3 | 3,200 | 1 h 13 min |
+| 7 | Cable Level 3 | 3,500 | 1 h 24 min |
+| 8 | Heavy Truck + Winch (Class 3) | 8,000 | 1 h 46 min |
+| 9 | Class 3 magnet Level 2 | 7,000 | 2 h 05 min |
+| 10 | Class 3 magnet Level 3 | 8,000 | 2 h 22 min |
+| 11 | Crane Truck (Class 4) | 19,000 | 2 h 54 min |
+| 12 | Class 4 magnet Level 2 | 15,000 | 3 h 13 min |
+| 13 | Class 4 magnet Level 3 | 22,000 | 3 h 43 min |
 | | **Total** | **93,950** | |
 
-Simulation results (500 players, seed 20261111, baseline policy, December 8, 2026, after ADR 0020), 10th percentile / median / 90th percentile, and the same before ADR 0020 (December 7, after ADR 0017):
+Simulation results (500 players, seed 20261111, baseline policy, December 9, 2026, after ADR 0022), 10th percentile / median / 90th percentile, the same after ADR 0020 (December 8), and before ADR 0020 (December 7, after ADR 0017):
 
-| Milestone | After ADR 0020 | Before ADR 0020 |
-|---|---|---|
-| First upgrade (rope level 2) | 3 / 4 / 5 min | 3 / 4 / 5 min |
-| Cable level 2 | 8 / 15 / 25 min | 9 / 16 / 25 min |
-| Pickup | 30 / 47 / 65 min | 31 / 47 / 65 min |
-| Heavy truck | 1 h 22 / 1 h 44 / 2 h 09 | 1 h 26 / 1 h 52 / 2 h 17 |
-| Crane truck | 2 h 15 / 2 h 47 / 3 h 20 | 2 h 40 / 3 h 17 / 3 h 59 |
-| Final level | 2 h 58 / 3 h 39 / 4 h 18 | 3 h 50 / 4 h 35 / 5 h 25 |
+| Milestone | After ADR 0022 | After ADR 0020 | Before ADR 0020 |
+|---|---|---|---|
+| First upgrade (rope level 2) | 3 / 4 / 5 min | 3 / 4 / 5 min | 3 / 4 / 5 min |
+| Cable level 2 | 8 / 15 / 25 min | 8 / 15 / 25 min | 9 / 16 / 25 min |
+| Pickup | 33 / 49 / 67 min | 30 / 47 / 65 min | 31 / 47 / 65 min |
+| Heavy truck | 1 h 20 / 1 h 46 / 2 h 13 | 1 h 22 / 1 h 44 / 2 h 09 | 1 h 26 / 1 h 52 / 2 h 17 |
+| Crane truck | 2 h 21 / 2 h 54 / 3 h 29 | 2 h 15 / 2 h 47 / 3 h 20 | 2 h 40 / 3 h 17 / 3 h 59 |
+| Final level | 3 h 08 / 3 h 43 / 4 h 24 | 2 h 58 / 3 h 39 / 4 h 18 | 3 h 50 / 4 h 35 / 5 h 25 |
 
 - ADR 0020 gave every tool class the rope's 20 s cycle, so the pickup, the heavy truck, and the crane cast 1.25, 1.5, and 2 times as often as before and the run after the pickup is about a quarter shorter. The final median is now below the 4.5 hours ADR 0017 aimed for, and that is accepted (ADR 0020): a person's pace is set by the cast animation and the chain latency, not by the interval, so no price changed and the rebalance options of ADR 0020 were not taken.
-- The TypeScript simulator gives 4 / 15 / 45 min for the first three milestones and 3 h 02, 3 h 40, and 4 h 23 for the final level. Without beginner luck the reference reaches rope level 2 at 5 min, cable level 2 at 18 min, and the pickup at 49 min: the luck is a nudge, not a shortcut. Earlier runs: with the intervals of 15, 20, 25, and 35 s (before ADR 0020) the final median was 4 h 35, with the ring rule for the cable (before ADR 0016) 4 h 39, with the cell cooldown (before ADR 0015) 4 h 51, before ADR 0014 4 h 57.
-- Income while fishing grows from about 206 coins per minute (Village Pond, rope level 1) to about 3,280 (Quarry Lake, crane level 3; 1,640 before ADR 0020). Net of travel, selling, and buying it is about 107 coins per minute over the first three purchases and about 770 in the last stage.
-- A median run makes 361 casts (15 of them with beginner luck), opens 58 containers, drives 24 round trips, and spends about 4,900 coins on fuel: about 520 transactions in total, all sent by the session key.
-- Outcomes over a whole run: Caught 71%, Stuck 12%, Empty 10%, Hazard 4%, Cargo Full 2%.
+- After ADR 0022 the TypeScript simulator gives 4 / 15 / 45 min for the first three milestones and 3 h 04, 3 h 44, and 4 h 23 for the final level (3 h 02, 3 h 40, and 4 h 23 before). Without beginner luck the reference reaches rope level 2 at 5 min, cable level 2 at 18 min, and the pickup at 49 min: the luck is a nudge, not a shortcut. Earlier runs: with the intervals of 15, 20, 25, and 35 s (before ADR 0020) the final median was 4 h 35, with the ring rule for the cable (before ADR 0016) 4 h 39, with the cell cooldown (before ADR 0015) 4 h 51, before ADR 0014 4 h 57.
+- Income while fishing grows from about 206 coins per minute (Village Pond, rope level 1) to about 3,280 (Quarry Lake, crane level 3; 1,640 before ADR 0020). Net of travel, selling, and buying it is about 107 coins per minute over the first three purchases and about 760 in the last stage.
+- A median run makes 356 casts (15 of them with beginner luck), opens 55 containers, drives 25 round trips, and spends about 5,150 coins on fuel: about 510 transactions in total, all sent by the session key (361 casts, 58 openings, and 24 round trips before ADR 0022).
+- Outcomes over a whole run: Caught 69%, Stuck 15%, Empty 10%, Hazard 4%, Cargo Full 2% (Caught 71% and Stuck 12% before ADR 0022).
 
 Simulation assumptions: a cast cycle of 20 seconds for every class (ADR 0020; 20, 25, 30, and 40 seconds by class before it); 20 seconds per container opening; driving at 72 seconds per km plus 30 seconds in Town; 20 seconds per purchase; the player uses the strongest tool allowed at the lake, fishes the best zone it reaches, meets the cell's object half of the time and a drifter otherwise (ADR 0015), returns to stuck cells when the strain bound says the tool is strong enough, casts its first 15 casts with beginner luck, and sells when the cargo is full or the next purchase is affordable. Quarry Lake is simulated without other players. Treasure maps, missions, the museum, and the Bomb Disposal Kit are not modeled; the detector is modeled separately (section 8.9). The TypeScript simulator must add maps, missions, the kit, and Quarry contention before the numbers are locked.
 
@@ -699,10 +699,10 @@ Per cast, on a fresh cell, before cargo limits. Values are rounded. A drifter is
 |---|---|---|---|---|---|---|
 | Start, rope level 1 | Village Pond, Shore | 13% | 16% | 2% | 69% | 63.5 |
 | Rope level 3 | Village Pond, Mid | 12% | 22% | 4% | 62% | 75.3 |
-| Pickup level 3 | Forest Lake, Deep | 10% | 0% | 6% | 84% | 244.5 |
+| Pickup level 3 | Forest Lake, Deep | 10% | 0% | 6% | 84% | 244.4 |
 | Pickup level 3 | City River, Deep | 13% | 54% | 2% | 31% | 108.7 |
 | Heavy truck level 3 | City River, Deep | 13% | 22% | 2% | 63% | 396.7 |
-| Crane level 1 | Quarry Lake, Deep | 13% | 5% | 4% | 78% | 558.9 |
+| Crane level 1 | Quarry Lake, Deep | 13% | 5% | 4% | 78% | 558.8 |
 | Crane level 3 | Quarry Lake, Deep | 13% | 0% | 4% | 84% | 1,094.7 |
 
 A beginner cast (the first 15 of a wallet, section 8.4) is never Empty, Stuck, or a hazard and is worth about 105 coins at every lake.
@@ -747,11 +747,11 @@ Totals: cargo 66,000, detector 23,700, kit 7,500: 97,200 coins of optional upgra
 
 Physics rule: magnets attract only ferromagnetic metals (iron, steel, nickel, cobalt). Gold, silver, copper, brass, aluminium, and stainless steel do not stick. All valuables made of those materials appear only inside containers.
 
-Item codes are stable. Code 0 means Empty. Direct items are ordered by tier so that "Rare or better" is a contiguous code range (34 to 48). Containers are 49 to 57 and hazards 58 to 61, so `code >= 58` identifies a hazard.
+Item codes are stable. Code 0 means Empty. Direct items use two code blocks, 1 to 48 and 62 to 100, each ordered by tier; the second block was added after the hazards (ADR 0022), because codes are never renumbered. Containers are 49 to 57, hazards 58 to 61, and container contents 101 to 124, so `code >= 58 and code <= 61` identifies a hazard. Rare or better is a property of the entry's tier, not a code range; the roll thresholds of section 8.5 do not depend on codes.
 
-"Min tool" is the smallest class and magnet level that can lift the item. "Lakes" are home lakes (section 8.5). Every lake holds a class 1 item of at most 2 kg in every tier, so its Shore and its beginner table always have something the starting rope lifts (ADR 0017).
+"Min tool" is the smallest class and magnet level that can lift the item. "Lakes" are home lakes (section 8.5). Every lake holds a class 1 item of at most 2 kg in every tier, so its Shore and its beginner table always have something the starting rope lifts (ADR 0017). Every lake's own class 1 pool holds at least three items in Common, Uncommon, and Rare and at least two in Epic and Legendary, so the same find does not keep coming up (ADR 0022); codegen fails otherwise.
 
-### 10.1 Direct items (codes 1 to 48)
+### 10.1 Direct items (codes 1 to 48 and 62 to 100)
 
 | Code | Item | Class | Weight (kg) | Tier | Lakes | Min tool | Sell price |
 |---|---|---|---|---|---|---|---|
@@ -770,7 +770,7 @@ Item codes are stable. Code 0 means Empty. Direct items are ordered by tier so t
 | 13 | Door Hinge | 1 | 0.4 | Common | City River | C1 L1 | 15 |
 | 14 | Bike Chain | 1 | 0.5 | Common | City River | C1 L1 | 15 |
 | 15 | Padlock | 1 | 0.6 | Common | City River | C1 L1 | 15 |
-| 16 | Wrench | 1 | 0.8 | Common | All | C1 L1 | 15 |
+| 16 | Wrench | 1 | 0.8 | Common | City River, Quarry Lake | C1 L1 | 15 |
 | 17 | Steel Jerry Can | 2 | 5.5 | Common | Village Pond | C2 L1 | 38 |
 | 18 | Kick Scooter | 2 | 6 | Common | City River | C2 L1 | 38 |
 | 19 | Toolbox | 2 | 7 | Common | All | C2 L1 | 38 |
@@ -788,7 +788,7 @@ Item codes are stable. Code 0 means Empty. Direct items are ordered by tier so t
 | 31 | Antique Sewing Machine | 3 | 30 | Uncommon | Village Pond | C3 L1 | 240 |
 | 32 | Heavy Chain | 3 | 40 | Uncommon | Quarry Lake, City River | C3 L1 | 240 |
 | 33 | Mine Engine | 4 | 400 | Uncommon | Quarry Lake | C4 L1 | 560 |
-| 34 | Old Dagger | 1 | 0.8 | Rare | All | C1 L1 | 120 |
+| 34 | Old Dagger | 1 | 0.8 | Rare | Forest Lake, City River | C1 L1 | 120 |
 | 35 | Small Cannonball | 1 | 3 | Rare | City River | C1 L2 | 120 |
 | 36 | Vintage Road Sign | 2 | 6 | Rare | City River | C2 L1 | 300 |
 | 37 | Cast Iron Cauldron | 2 | 10 | Rare | Village Pond | C2 L1 | 300 |
@@ -803,6 +803,45 @@ Item codes are stable. Code 0 means Empty. Direct items are ordered by tier so t
 | 46 | Armor Chestplate | 2 | 14 | Legendary | Forest Lake | C2 L2 | 3,750 |
 | 47 | Fort Cannon | 3 | 95 | Legendary | City River | C3 L3 | 9,000 |
 | 48 | Steam Tractor | 4 | 1,200 | Legendary | Quarry Lake | C4 L3 | 21,000 |
+| 62 | Rusty Wheelbarrow | 2 | 12 | Junk | Village Pond | C2 L2 | 13 |
+| 63 | Garden Trowel | 1 | 0.3 | Common | Village Pond | C1 L1 | 15 |
+| 64 | Enamel Kettle | 1 | 0.9 | Common | Village Pond | C1 L1 | 15 |
+| 65 | Garden Shears | 1 | 0.9 | Common | Village Pond | C1 L1 | 15 |
+| 66 | Axe Head | 1 | 1.6 | Common | Forest Lake | C1 L1 | 15 |
+| 67 | Rabbit Trap | 1 | 0.6 | Common | Forest Lake | C1 L1 | 15 |
+| 68 | Stone Chisel | 1 | 0.5 | Common | Quarry Lake | C1 L1 | 15 |
+| 69 | Rock Drill Bit | 1 | 1.5 | Common | Quarry Lake | C1 L1 | 15 |
+| 70 | Cast Iron Dutch Oven | 2 | 7 | Common | Forest Lake | C2 L1 | 38 |
+| 71 | Sledgehammer | 2 | 6.5 | Common | Quarry Lake | C2 L1 | 38 |
+| 72 | Cast Iron Radiator | 3 | 40 | Common | City River | C3 L1 | 90 |
+| 73 | Hunting Knife | 1 | 0.3 | Uncommon | Forest Lake | C1 L1 | 40 |
+| 74 | Old Handcuffs | 1 | 0.35 | Uncommon | City River | C1 L1 | 40 |
+| 75 | Pickaxe Head | 1 | 1.8 | Uncommon | Quarry Lake | C1 L1 | 40 |
+| 76 | Rail Spike | 1 | 0.3 | Uncommon | Quarry Lake | C1 L1 | 40 |
+| 77 | Parking Meter | 2 | 9 | Uncommon | City River | C2 L1 | 100 |
+| 78 | Park Bench Frame | 3 | 40 | Uncommon | City River | C3 L1 | 240 |
+| 79 | Lion Door Knocker | 1 | 1.2 | Rare | Village Pond | C1 L1 | 120 |
+| 80 | Antique Coffee Grinder | 1 | 1.8 | Rare | Village Pond | C1 L1 | 120 |
+| 81 | Wrought Iron Candlestick | 1 | 0.9 | Rare | Village Pond | C1 L1 | 120 |
+| 82 | Viking Axe Head | 1 | 0.7 | Rare | Forest Lake | C1 L1 | 120 |
+| 83 | Medieval Spearhead | 1 | 0.4 | Rare | Forest Lake | C1 L1 | 120 |
+| 84 | Tin Toy Car | 1 | 0.3 | Rare | City River | C1 L1 | 120 |
+| 85 | Prospector's Pan | 1 | 0.7 | Rare | Quarry Lake | C1 L1 | 120 |
+| 86 | Surveyor's Plumb Bob | 1 | 0.5 | Rare | Quarry Lake | C1 L1 | 120 |
+| 87 | Magnetite Chunk | 1 | 1.5 | Rare | Quarry Lake | C1 L1 | 120 |
+| 88 | Pitcher Pump | 2 | 9 | Rare | Village Pond | C2 L1 | 300 |
+| 89 | Pedal Car | 2 | 9 | Rare | City River | C2 L1 | 300 |
+| 90 | Mechanical Coin Bank | 1 | 1.4 | Epic | Village Pond | C1 L1 | 400 |
+| 91 | WW2 Steel Helmet | 1 | 1.1 | Epic | Forest Lake | C1 L1 | 400 |
+| 92 | Old Revolver | 1 | 1 | Epic | City River | C1 L1 | 400 |
+| 93 | Carbide Mine Lamp | 1 | 0.5 | Epic | Quarry Lake | C1 L1 | 400 |
+| 94 | Chainmail Shirt | 2 | 10 | Epic | Forest Lake | C2 L1 | 1,000 |
+| 95 | Victorian Post Box | 2 | 18 | Epic | City River | C2 L3 | 1,000 |
+| 96 | Steam Rock Drill | 3 | 60 | Epic | Quarry Lake | C3 L2 | 2,400 |
+| 97 | Flintlock Pistol | 1 | 1.2 | Legendary | Village Pond | C1 L1 | 1,500 |
+| 98 | Medieval Sword | 1 | 1.3 | Legendary | Forest Lake | C1 L1 | 1,500 |
+| 99 | Cavalry Sabre | 1 | 1.2 | Legendary | City River | C1 L1 | 1,500 |
+| 100 | Roman Mason's Hammer | 1 | 1.4 | Legendary | Quarry Lake | C1 L1 | 1,500 |
 
 ### 10.2 Hazards (codes 58 to 61)
 
@@ -950,7 +989,7 @@ struct ScanRecord {
 }
 
 struct Museum {
-    uint64 itemMask;             // codes 1..61
+    uint128 itemMask;            // codes 1..100 (ADR 0022)
     uint32 contentMask;          // codes 101..124
     uint32 points;
     uint64 pointsReachedAt;
@@ -991,13 +1030,13 @@ node(lo, hi):
     return FHE.select(FHE.ge(roll, lowerBound[mid]), node(mid, hi), node(lo, mid - 1))
 ```
 
-This uses `n - 1` scalar comparisons and `n - 1` selects, and its sequential depth is one comparison plus `ceil(log2 n)` selects, instead of `n` selects in a chain. The current tables need at most 47 of each. The function is generic and iterative (it walks the arrays level by level); only the data is generated.
+This uses `n - 1` scalar comparisons and `n - 1` selects, and its sequential depth is one comparison plus `ceil(log2 n)` selects, instead of `n` selects in a chain. The current tables need at most 57 of each (47 before ADR 0022). The function is generic and iterative (it walks the arrays level by level); only the data is generated.
 
 **Leaves.** `FHE.select` needs encrypted operands, so each leaf word is a trivially encrypted constant. The leaf handles are created once per lake zone by an initialization call during deployment, stored, and reused by every cast. Whether stored leaves or per cast trivial encryption costs less gas is decided by measurement and recorded in `GAS.md`.
 
 **Unpacking.** `code = asEuint8(word)`, `grams = asEuint32(and(shr(word, 8), 0xFFFFFF))`, `value = shr(word, 32)`. Scalar shifts and masks are cheap.
 
-**Classification.** `isEmpty = (code == 0)`, `isHazard = (code >= 58)`, `isContainer = (code >= 49) and (code <= 57)`. The detector and the treasure map compare the roll itself against `T_metal`, `T_valuable`, and `T_treasure`, with no lookup.
+**Classification.** `isEmpty = (code == 0)`, `isHazard = (code >= 58) and (code <= 61)` (a closed range since ADR 0022 put items at 62 to 100), `isContainer = (code >= 49) and (code <= 57)`. The detector and the treasure map compare the roll itself against `T_metal`, `T_valuable`, and `T_treasure`, with no lookup.
 
 **Containers.** Each container's five cumulative tier thresholds (9 bits each) are packed into one constant. The constant is chosen with a select tree over the nine container codes, unpacked with scalar shifts and masks, and compared with the tier roll (cast to 16 bits). The tier index is the number of thresholds reached; the tier's value is chosen from six constants. The container type never becomes public.
 
@@ -1045,18 +1084,18 @@ The Zama Protocol limits FHE work per transaction: the documentation publishes 2
 
 | Function | Main FHE work | Estimated total | Estimated depth | Budget rule |
 |---|---|---|---|---|
-| `cast` | Up to 2 random 16 bit rolls (the resident of a new cell, and the drifter, which also refills the cell) and an 8 bit coin, up to 47 comparisons and 47 selects (lookup), unpacking, about 35 resolution operations | Measured: 6.82 million (34.1%); 6.84 million for the first cast at a cell | Measured: 1.15 million (23.0%) | Below 50% of both limits |
-| `cast` with beginner luck (ADR 0017) | 1 random 16 bit roll, up to 14 comparisons and 14 selects (lookup in the beginner table), unpacking, the same resolution; no cell, no coin | Measured: 3.28 million (16.4%) | Measured: 0.84 million (16.8%) | Below 50% of both limits |
+| `cast` | Up to 2 random 16 bit rolls (the resident of a new cell, and the drifter, which also refills the cell) and an 8 bit coin, up to 57 comparisons and 57 selects (lookup), unpacking, about 37 resolution operations | Measured: 8.33 million (41.7%); 8.35 million for the first cast at a cell (6.82 and 6.84 million before ADR 0022) | Measured: 1.15 million (23.0%) | Below 50% of both limits |
+| `cast` with beginner luck (ADR 0017) | 1 random 16 bit roll, up to 18 comparisons and 18 selects (lookup in the beginner table), unpacking, the same resolution; no cell, no coin | Measured: 4.02 million (20.1%; 3.28 million before ADR 0022) | Measured: 0.90 million (17.9%) | Below 50% of both limits |
 | `openContainer` | 2 random values, select tree over 9 containers, threshold comparisons, tier and value selects, cargo and map updates | Measured: 2.63 million (13.2%) | Measured: 1.00 million (19.9%) | Below 30% |
 | `scan`, 5 x 5 | Up to 25 random rolls, 50 comparisons, 50 selects | Measured: 6.08 million (30.4%) over untouched cells, 5.50 million over touched cells | Measured: 0.19 million (3.8%) | Below 50%; if exceeded, split the window into two transactions |
 | `scan`, 3 x 3 | Up to 9 random rolls, 18 comparisons, 18 selects | Measured: 2.19 million (10.9%) over untouched cells, 1.98 million over touched cells | Measured: 0.19 million (3.8%) | Below 20% |
 | `useTreasureMap` | Up to 2 random rolls, remainder, comparison, subtraction, addition, 2 selects | Measured: 0.95 million (4.7%) | Measured: 0.75 million (15.0%); the 16 bit remainder alone is 0.58 million | Below 10% of the total limit and 20% of the depth limit |
 | `sellCargo` | 2 additions | Measured: 0.32 million (1.6%) | Measured: 0.16 million (3.2%) | Constant |
-| `sellItems` | Per record: a cast, a comparison, a mask, a select (and a mask with the kit); per opened record a lookup over 8 entries (7 comparisons, 7 selects); one `FHE.sum`, unpacking, 2 additions, 2 saturating subtractions | Measured: 1.23 million (6.2%) for one record, 2.14 million (10.7%) for one opened record, 8.60 million (43.0%) for 8 opened records, the largest sale (ADR 0019) | Measured: 0.36 to 0.69 million (at most 13.7%) | Below 50% of both limits; sets the batch cap of 8 |
+| `sellItems` | Per record: a cast, a comparison, a mask, a select (and a mask with the kit); per opened record a lookup over 8 entries (7 comparisons, 7 selects); one `FHE.sum`, unpacking, 2 additions, 2 saturating subtractions | Measured: 1.32 million (6.6%) for one record, 2.22 million (11.1%) for one opened record, 9.26 million (46.3%) for 8 opened records, the largest sale (ADR 0019; 8.60 million before ADR 0022 made the hazard check a closed range) | Measured: 0.39 to 0.69 million (at most 13.7%) | Below 50% of both limits; sets the batch cap of 8 |
 | `requestPurchase`, `towToTown` | 1 comparison, 1 subtraction, 1 select | Measured: 0.30 million (1.5%) | Measured: 0.19 million (3.8%) | Constant |
 | `claimMission` | 1 scalar addition | Measured: 0.13 million (0.7%) | Measured: 0.13 million (2.7%) | Constant |
 
-Every row was measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and is kept current in `packages/contracts/HCU.md`. For a fixed public state each of these produced one total and one depth: `cast` for all seven results and for a drifter (ADR 0015; before it, `cast` measured 6.63 million and 0.93 million of depth), a beginner `cast` for a catch and a full cargo (ADR 0017), `openContainer` for a container, another catch, and a record without an outcome, `useTreasureMap` with and without a map, `requestPurchase` with and without enough coins, `sellCargo` with different cargo values, and `sellItems` for a catch, a hazard, an empty cast, and a closed container, for opened records with different contents, and for full batches with different mixes (ADR 0019). The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. `exhibit`, the finalize functions, and the reveal functions perform no FHE operation. Every function has an HCU measurement test, which fails when a function leaves its budget. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
+Every row was measured on November 11, 2026 on the FHEVM mock of `@fhevm/hardhat-plugin-v3` 0.13.1 and is kept current in `packages/contracts/HCU.md`. For a fixed public state each of these produced one total and one depth: `cast` for all seven results and for a drifter (ADR 0015; before it, `cast` measured 6.63 million and 0.93 million of depth; ADR 0022 re-measured `cast` and `sellItems` on December 9, 2026 after the tables grew and the hazard check became a closed range), a beginner `cast` for a catch and a full cargo (ADR 0017), `openContainer` for a container, another catch, and a record without an outcome, `useTreasureMap` with and without a map, `requestPurchase` with and without enough coins, `sellCargo` with different cargo values, and `sellItems` for a catch, a hazard, an empty cast, and a closed container, for opened records with different contents, and for full batches with different mixes (ADR 0019). The two per transaction limits are confirmed by `MAX_HCU_PER_TX` and `MAX_HCU_DEPTH_PER_TX` in `@fhevm/host-contracts-cleartext` 0.13.1. `exhibit`, the finalize functions, and the reveal functions perform no FHE operation. Every function has an HCU measurement test, which fails when a function leaves its budget. Limits and prices change between protocol versions. If a function exceeds its budget, split the work across transactions. Do not remove features.
 
 ### 12.8 Gas budget
 
@@ -1065,13 +1104,13 @@ Every FHE operation is also an EVM call, and every stored handle needs ACL write
 - the Sepolia ETH a full progression needs (about 580 transactions), which sets the amount the client asks the wallet to send to the session key and the funding of judge wallets.
 
 Measured on November 11, 2026 on the Hardhat 3 mock (details in `GAS.md`):
-- The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 7.9 to 8.5 million gas on a cell that was touched before (50% of the cap) and up to about 8.9 million on the first cast at a cell (53%; the mock's gas moves a little from run to run); before ADR 0015 it was 7.6 to 8.2 million and about 8.8 million. A beginner cast (ADR 0017) uses 4.2 to 4.5 million gas (27%). Gas, not HCU, is the tight budget of a cast.
-- `scan` uses 3.0 to 3.3 million gas for a 3 x 3 window over touched cells and 4.1 to 4.4 million over untouched cells (the mock's gas moves a little from run to run); a 5 x 5 window uses 8.6 million over touched cells and 11.7 million over untouched cells, which is 70% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
+- The per transaction cap is 16,777,216 gas (EIP-7825). `cast` uses 9.6 to 10.4 million gas on a cell that was touched before (62% of the cap) and up to about 10.4 million on the first cast at a cell (62%; the mock's gas moves a little from run to run); before ADR 0022 widened the tables it was 7.9 to 8.5 million and about 8.9 million, and before ADR 0015 7.6 to 8.2 million and about 8.8 million. A beginner cast (ADR 0017) uses 5.0 to 5.3 million gas (32%; 4.2 to 4.5 million before ADR 0022). Gas, not HCU, is the tight budget of a cast.
+- `scan` uses 3.0 to 3.3 million gas for a 3 x 3 window over touched cells and 4.1 to 4.4 million over untouched cells (the mock's gas moves a little from run to run); a 5 x 5 window uses 8.6 to 8.9 million over touched cells and 11.6 to 11.9 million over untouched cells, which is 71% of the cap and the largest transaction of the game. If Sepolia leaves less room than the mock, the 5 x 5 window is split into two transactions, as section 12.7 allows.
 - `openContainer` uses 4.0 to 4.3 million gas, and a full `revealRecords` batch of 40 records 4.2 million.
-- `sellItems` (ADR 0019) uses 1.3 to 1.5 million gas for one record, 2.4 to 2.5 million for one opened record, 3.4 million for 8 records none opened, and 10.0 to 10.2 million (61%) for 8 opened records, its largest sale, still below the 5 x 5 `scan`.
+- `sellItems` (ADR 0019) uses 1.5 to 1.6 million gas for one record, 2.5 to 2.7 million for one opened record, 4.3 million for 8 records none opened, and 10.9 to 11.1 million (66%) for 8 opened records, its largest sale, still below the 5 x 5 `scan` (ADR 0022 added about 0.1 million per record for the closed hazard range).
 - `register`, `towToTown`, `sellCargo`, `requestPurchase`, `finalizePurchase`, `useTreasureMap`, `claimMission`, `exhibit`, `finalizeExhibit`, `revealScores`, `publishScores`, and `verifyRecord` stay below 0.7 million gas each; `travel`, `setSession`, and `equipCosmetic` below 0.1 million.
-- `initLakeZone` needs 1.1 million gas for the smallest table (9 entries) to 5.2 million for the largest (47 entries), and 57.6 million for all 16 (ADR 0017 added the four beginner tables). Deploying a season costs about 78.9 million gas: 21.3 million for the nine libraries and the game (ADR 0019 added the content value table and `sellItems`), the rest for the tables.
-- A full progression is 565 transactions and about 3.27 billion gas (359 casts of which 15 with beginner luck, 59 container openings, 24 round trips, 37 purchases; re-measured on December 8, 2026 after ADR 0020), 91% of it in casts. That is 3.27 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
+- `initLakeZone` needs 1.9 million gas for the smallest table (17 entries) to 6.2 million for the largest (57 entries), and 75.4 million for all 16 (ADR 0017 added the four beginner tables, ADR 0022 widened every table). Deploying a season costs about 96.9 million gas: 21.5 million for the nine libraries and the game (ADR 0019 added the content value table and `sellItems`), the rest for the tables.
+- A full progression is 565 transactions and about 3.95 billion gas (359 casts of which 15 with beginner luck, 59 container openings, 24 round trips, 37 purchases; re-measured on December 9, 2026 after ADR 0022, 3.27 billion before it), 92% of it in casts. That is 3.95 ETH at a gas price of 1 gwei. Scans, maps, missions, cosmetics, and exhibits come on top.
 - The mock stores the cleartext of every FHE result, which makes its gas depend on the values. These numbers size the budget and must be replaced by Sepolia measurements before the session key funding and the judge wallet funding are fixed.
 
 ### 12.9 Testing
@@ -1163,9 +1202,9 @@ No positions are synced and no confidential value is ever shown for another play
 | Workshop and garage | Vehicles, magnet levels, cable, cargo upgrades, detector, Bomb Disposal Kit, paint, stickers, magnet skins, vehicle selection |
 | Fuel station | Gauge per vehicle, fill up, tow information |
 | Market stall | Hats, vests, boots |
-| Museum | Own collection (85 entries), register a find, plaques, other players' collections, Curator and Tycoon boards |
+| Museum | Own collection (124 entries), register a find, plaques, other players' collections, Curator and Tycoon boards |
 | Notice board | Daily missions with progress and claim, public feed |
-| Journal | Items (85 entries), wildlife (12), badges |
+| Journal | Items (124 entries), wildlife (12), badges |
 | Verification | After season end: every cast with roll, table entry, and result side by side, recomputed in the browser, with an on chain check button |
 | Settings | Volume per channel (music, SFX, ambience, voices), subtitles of spoken lines on or off, graphics quality, controls, session key management, language (English) |
 | Credits | Every third party asset with license |
@@ -1200,7 +1239,7 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 | 1 | Terrain | Terrain chunks, wide roads, narrow forest roads, the weight limited pond bridge, mud patches, lake shores for 4 biomes | Custom |
 | 2 | Vegetation and props | Trees, bushes, rocks, waterfall, fences, benches, lamp posts, road signs (weight limit, narrow road) | Kenney + custom |
 | 3 | Town | Scrap and antiques shop, workshop with garage, fuel station with pumps, museum, market stall, notice board, 4 houses | Kenney/Quaternius + custom |
-| 4 | Museum interior | Hall, 85 display slots (pedestals and wall cases), plaque frames, leaderboard boards | Custom |
+| 4 | Museum interior | Hall, 124 display slots (pedestals and wall cases), plaque frames, leaderboard boards | Custom |
 | 5 | Landmarks | City River dock, lighthouse, quarry structures, rails, 2 crane pads, Village Pond jetty | Custom |
 | 6 | Vehicles | Starter car, pickup with winch, heavy truck with hydraulic winch, crane truck, tow truck, 3 ambient cars | Kenney base + custom |
 | 7 | Magnets and lines | 4 magnet sizes x 3 levels, hand rope, winch cable, crane steel cable | Custom |
@@ -1213,7 +1252,7 @@ UI copy rules: English, short, friendly, consistent tier names and colors: Junk 
 | 14 | Hazards | 4 models, each with an armed and a defused state | Custom |
 | 15 | Container contents | 24 models for the reveal animation and the museum | Custom |
 | 16 | Tools | Metal detector (3 levels), Bomb Disposal Kit, map case with the Torn Treasure Map | Custom |
-| 17 | Icons | 85 item icons, 12 animal icons, UI icons, rendered from models | Custom (rendered in Blender) |
+| 17 | Icons | 124 item icons, 12 animal icons, UI icons, rendered from models | Custom (rendered in Blender) |
 | 18 | Effects | Water shader (4 biome presets), ripples, splash, bubbles, tier glow and sparkles, detector pulse, explosion, defusal puff, dust, rain | PlayCanvas shaders and particles |
 | 19 | Sky and light | Day and night cycle, overcast, street lights | PlayCanvas |
 | 20 | Branding | Logo, favicon, X thumbnail, video cover | Custom 2D |
@@ -1366,7 +1405,7 @@ These must be measured early and their results written back into this PRD, `HCU.
 5. Cast cycle time per class on Sepolia (target 20 seconds for every class, ADR 0020), including user decryption of two handles. `test:sepolia` measures it for the rope in three phases (send, mine, and the decryption of result and outcome word) and writes it to `SEPOLIA.md`. Still open until it runs on Sepolia.
 6. Batch limits of user decryption for a 25 signal scan, and of public decryption for 40 revealed records.
 7. Response headers required by the Zama SDK worker on the hosting platform, and wallet popups under those headers. Found on November 11, 2026 (ADR 0002): the SDK 3.7.1 docs require no header; cross origin isolation only enables multi-threaded encryption, which the client never uses, so none is sent. The wallet check under the production headers on Sepolia is still open.
-8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%. Re-measured on December 6, 2026 after ADR 0015 (no cell cooldown, drifters): the TypeScript simulator reaches the final level at a median of 4 h 33 min (reference: 4 h 39 min) with 359 casts, 47 container openings, 22 round trips, and about 2,400 coins of fuel; the detector saves about 8%, 18%, and 24% (reference). Re-measured on December 7, 2026 after ADR 0016 (cable reach by distance from where the player stands, cable level 2 at 1,000 coins): the TypeScript simulator reaches the final level at a median of 4 h 31 min (reference: 4 h 34 min) with 345 casts, 51 container openings, 22 round trips, and about 2,400 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 6%, 13%, and 20% (reference: 9%, 14%, and 22%).
+8. Economy simulation in TypeScript reproducing the reference, then extended with maps, missions, the Bomb Disposal Kit, and Quarry contention. Measured on November 11, 2026: `tools/economy-sim` reproduces the reference. With 500 players it reaches the final level at a median of 4 h 54 min (reference: 4 h 57 min), with 374 casts, 47 container openings, 25 round trips, and 2,500 coins of fuel; every step median is within 5% of a 4,000 player reference run; the detector saves about 5%, 15%, and 25% of the time, as in section 8.9. The four extensions are still open. Re-measured on December 6, 2026 after ADR 0014 (no permits, permit coins moved into the vehicles): the TypeScript simulator reaches the final level at a median of 4 h 45 min (reference: 4 h 51 min) with 376 casts, 46 container openings, 23 round trips, and about 2,440 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 8%, 16%, and 25%. Re-measured on December 6, 2026 after ADR 0015 (no cell cooldown, drifters): the TypeScript simulator reaches the final level at a median of 4 h 33 min (reference: 4 h 39 min) with 359 casts, 47 container openings, 22 round trips, and about 2,400 coins of fuel; the detector saves about 8%, 18%, and 24% (reference). Re-measured on December 7, 2026 after ADR 0016 (cable reach by distance from where the player stands, cable level 2 at 1,000 coins): the TypeScript simulator reaches the final level at a median of 4 h 31 min (reference: 4 h 34 min) with 345 casts, 51 container openings, 22 round trips, and about 2,400 coins of fuel; every step median stays within 5% of a new 4,000 player reference run; the detector saves about 6%, 13%, and 20% (reference: 9%, 14%, and 22%). Re-measured on December 9, 2026 after ADR 0022 (wider catch pools, 39 new direct items): the TypeScript simulator reaches the final level at a median of 3 h 44 min (reference: 3 h 43 min) with 356 casts, 55 container openings, 25 round trips, and about 5,180 coins of fuel; every step median stays within 5% of a new 4,000 player reference run (seed 7: 353 casts, 55 openings, 25 round trips, 5,274 coins of fuel); the detector saves about 6%, 9%, and 11% (reference: 6%, 8%, and 10%).
 9. Availability and quality of each Quaternius animal species.
 10. License terms of any AI generated mesh before use.
 11. Memory per browser tab (section 19, ADR 0007 point 5). Measured on December 6, 2026 in headed Chrome on Windows with the GPU on, canvas 1920x1080, as the sum of the private working set of every Chrome process of the tab; VRAM counted separately. Development build on the local chain, without the Zama SDK WASM and worker (they add to these numbers on Sepolia). Full tables, top consumers, proposed savings, and their risks: `docs/perf/memory-2026-12-06.md`. The savings are not implemented yet.

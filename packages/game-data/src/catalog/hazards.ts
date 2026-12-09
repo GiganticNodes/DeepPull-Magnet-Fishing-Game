@@ -3,7 +3,7 @@ import { LAKE, type LakeId, type PerClass, type ToolClass } from '../types.ts';
 /** Old ordnance. Lifting it costs coins, or pays a bounty with the Bomb Disposal Kit (PRD 8.11). */
 export interface Hazard {
   readonly kind: 'hazard';
-  /** Stable on chain code, 58 to 61. `code >= 58` identifies a hazard. */
+  /** Stable on chain code, 58 to 61. A code from 58 to 61 identifies a hazard (direct items follow from 62, ADR 0022). */
   readonly code: number;
   readonly name: string;
   readonly toolClass: ToolClass;

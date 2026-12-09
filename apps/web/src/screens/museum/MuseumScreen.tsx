@@ -253,7 +253,7 @@ function Plaques({ wallet }: { readonly wallet: `0x${string}` }) {
   );
 }
 
-/** The own collection: points, tier sets, the 85 entries by kind, and the plaques. */
+/** The own collection: points, tier sets, the 124 entries by kind, and the plaques. */
 function CollectionPage({
   museum,
   wallet,

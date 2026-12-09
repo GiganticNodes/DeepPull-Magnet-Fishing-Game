@@ -245,12 +245,12 @@ describe('Catalog.sol', () => {
     expect(source).toContain('uint8 internal constant TABLE_SLOT_COUNT = 4;');
   });
 
-  it('embeds the museum points of all 85 codes in one byte each', () => {
+  it('embeds the museum points of all 124 codes in one byte each', () => {
     const match = /MUSEUM_POINTS =\s+hex"([0-9a-f]+)";/.exec(sourceOf('Catalog.sol'));
     const points = decode(match?.[1] ?? '', 1).map(Number);
     expect(points).toHaveLength(125);
     const collection = [...LAKEBED_ENTRIES, ...CONTAINER_CONTENTS].map((entry) => entry.code);
-    expect(collection).toHaveLength(85);
+    expect(collection).toHaveLength(124);
     for (const [code, value] of points.entries()) {
       expect(value, `code ${code}`).toBe(collection.includes(code) ? museumEntryPoints(code) : 0);
     }
@@ -268,8 +268,10 @@ describe('Catalog.sol', () => {
       expect(source).toContain(`if (tier == ${tier.index}) return ${mask};`);
       expect(source).toContain(`if (tier == ${tier.index}) return ${tier.setBonus};`);
     }
-    // Codes 1 to 48, each in exactly one tier.
-    expect(union).toBe((1n << 49n) - 2n);
+    // Codes 1 to 48 and 62 to 100, each in exactly one tier, inside the 128 bit item mask.
+    expect(union).toBe((1n << 49n) - 2n + ((1n << 101n) - (1n << 62n)));
+    expect(union < 1n << 128n).toBe(true);
+    expect(source).toContain('function tierItemMask(uint8 tier) internal pure returns (uint128)');
   });
 
   it('embeds the slots and the vehicle of every cosmetic', () => {

@@ -54,16 +54,16 @@ describe('lake zone tables', () => {
     );
   });
 
-  it('has 41, 28, 47, 42 entries in every zone of lakes 1 to 4', () => {
+  it('has 54, 38, 56, 57 entries in every zone of lakes 1 to 4', () => {
     expect(
       LAKE_IDS.map((lakeId) =>
         ZONE_IDS.map((zone) => getLakeZoneTable(lakeId, zone).entries.length),
       ),
     ).toEqual([
-      [41, 41, 41],
-      [28, 28, 28],
-      [47, 47, 47],
-      [42, 42, 42],
+      [54, 54, 54],
+      [38, 38, 38],
+      [56, 56, 56],
+      [57, 57, 57],
     ]);
   });
 
@@ -125,12 +125,13 @@ describe('lake zone tables', () => {
   it('prefers items that are at home in the lake and falls back to the global pool', () => {
     const codes = new Set(getLakeZoneTable(1, 0).entries.map((entry) => entry.code));
     // Village Pond has its own class 1 Junk and Common items.
-    expect([1, 2, 3, 4, 5, 16].every((code) => codes.has(code))).toBe(true);
-    // Door Hinge is a City River class 1 Common item and must not leak into the pond.
-    expect(codes.has(13)).toBe(false);
-    // Old Dagger is a class 1 Rare item of every lake, so the City River Small Cannonball stays out.
-    expect(codes.has(34)).toBe(true);
-    expect(codes.has(35)).toBe(false);
+    expect([1, 2, 3, 4, 5, 63, 64, 65].every((code) => codes.has(code))).toBe(true);
+    // Door Hinge and the Wrench are class 1 Common items of other lakes and must not leak in.
+    expect(codes.has(13) || codes.has(16)).toBe(false);
+    // The pond has class 1 Rare items of its own, so the Old Dagger and the Small Cannonball
+    // stay out (ADR 0022).
+    expect([79, 80, 81].every((code) => codes.has(code))).toBe(true);
+    expect(codes.has(34) || codes.has(35)).toBe(false);
     // The pond has no class 3 Rare item of its own, so both global ones appear.
     expect(codes.has(38) && codes.has(39)).toBe(true);
   });
@@ -252,8 +253,8 @@ describe('beginner tables', () => {
     expect(getLakeTable(2, 1)).toBe(getLakeZoneTable(2, 1));
   });
 
-  it('has 12, 11, 14, 9 entries in lakes 1 to 4 and totals 65,536 slots', () => {
-    expect(beginnerTables.map((table) => table.entries.length)).toEqual([12, 11, 14, 9]);
+  it('has 18, 17, 18, 17 entries in lakes 1 to 4 and totals 65,536 slots', () => {
+    expect(beginnerTables.map((table) => table.entries.length)).toEqual([18, 17, 18, 17]);
     for (const table of beginnerTables) {
       expect(table.entries.reduce((slots, entry) => slots + entry.slots, 0)).toBe(ROLL_SLOTS);
       expect(table.entries[0]?.lowerBound).toBe(0);

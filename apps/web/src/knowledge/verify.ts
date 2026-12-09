@@ -13,6 +13,8 @@ import {
   containerTableByCode,
   decodeCastResult,
   isCastResultCode,
+  isContainerCode,
+  isHazardCode,
   lookupPlain,
   unpackOutcomeWord,
   type CastResult,
@@ -107,15 +109,12 @@ function allowedResults(word: bigint, capacityGrams: number): readonly Allowed[]
     else if (grams <= STRAIN_HEAVY_FACTOR * capacityGrams) strain = CAST_RESULT.stuckHeavy;
     return [{ result: strain, outcome: 0n }];
   }
-  if (code >= CODE_RANGES.hazard.first) return [{ result: CAST_RESULT.hazard, outcome: word }];
+  // Direct items follow the hazards (ADR 0022), so both bounds count.
+  if (isHazardCode(code)) return [{ result: CAST_RESULT.hazard, outcome: word }];
   return [
     { result: CAST_RESULT.caught, outcome: word },
     { result: CAST_RESULT.cargoFull, outcome: 0n },
   ];
-}
-
-function isContainerCode(code: number): boolean {
-  return code >= CODE_RANGES.container.first && code <= CODE_RANGES.container.last;
 }
 
 /** The share of the 256 tier rolls a container gives to a tier, as its thresholds encode it. */

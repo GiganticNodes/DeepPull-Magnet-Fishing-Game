@@ -210,7 +210,7 @@ library ShopLogic {
     /// on the record).
     function _catchShare(GameTypes.State storage s, GameTypes.CastRecord storage record) private returns (euint64) {
         euint64 word = record.outcome;
-        ebool isHazard = FHE.ge(FHE.asEuint8(word), Catalog.FIRST_HAZARD_CODE);
+        ebool isHazard = FheLookup.inCodeRange(FHE.asEuint8(word), Catalog.FIRST_HAZARD_CODE, Catalog.LAST_HAZARD_CODE);
         euint64 hazardShare = record.bombKit ? FHE.and(word, BOUNTY_MASK) : s.zero64;
         return FHE.select(isHazard, hazardShare, FHE.and(word, CATCH_MASK));
     }

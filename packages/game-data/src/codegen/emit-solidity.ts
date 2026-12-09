@@ -315,12 +315,19 @@ function encodeMuseumPoints(): string {
   return hex;
 }
 
+/** Bits of the museum's item mask (`GameTypes.Museum.itemMask`): lakebed code `c` is bit `c`. */
+const ITEM_MASK_BITS = 128;
+
 /** The direct item codes of a tier as a bit mask: code `c` is bit `c`. */
 function tierItemMask(tier: number): bigint {
-  return DIRECT_ITEMS.filter((item) => item.tier === tier).reduce(
-    (mask, item) => mask | (1n << BigInt(item.code)),
-    0n,
-  );
+  return DIRECT_ITEMS.filter((item) => item.tier === tier).reduce((mask, item) => {
+    if (item.code >= ITEM_MASK_BITS) {
+      throw new RangeError(
+        `${item.name} has code ${item.code}, past the ${ITEM_MASK_BITS} bit museum item mask.`,
+      );
+    }
+    return mask | (1n << BigInt(item.code));
+  }, 0n);
 }
 
 /** The equip slots a cosmetic fits as a bit mask: slot `s` is bit `s`. */
@@ -387,6 +394,9 @@ library Catalog {
     uint8 internal constant TABLE_SLOT_COUNT = ${TABLE_SLOTS.length};
 
     uint8 internal constant LAST_ITEM_CODE = ${CODE_RANGES.item.last};
+    /// @notice Direct items added after the hazards use a second block of codes (ADR 0022).
+    uint8 internal constant FIRST_EXTRA_ITEM_CODE = ${CODE_RANGES.extraItem.first};
+    uint8 internal constant LAST_EXTRA_ITEM_CODE = ${CODE_RANGES.extraItem.last};
     uint8 internal constant FIRST_CONTAINER_CODE = ${CODE_RANGES.container.first};
     uint8 internal constant LAST_CONTAINER_CODE = ${CODE_RANGES.container.last};
     uint8 internal constant FIRST_HAZARD_CODE = ${CODE_RANGES.hazard.first};
@@ -587,7 +597,7 @@ ${keyedLookup(
   'tierItemMask',
   'Direct item codes of a tier as a bit mask: code c is bit c.',
   'tier',
-  'uint64',
+  'uint128',
   TIERS.map((tier) => [tier.index, tierItemMask(tier.index)]),
 )}
 

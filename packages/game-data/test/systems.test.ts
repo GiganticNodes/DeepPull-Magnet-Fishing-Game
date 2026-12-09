@@ -103,16 +103,15 @@ describe('museum', () => {
 
   it('rejects a code that is not in the collection', () => {
     expect(() => museumEntryPoints(0)).toThrow(RangeError);
-    expect(() => museumEntryPoints(62)).toThrow(RangeError);
     expect(() => museumEntryPoints(125)).toThrow(RangeError);
   });
 
-  it('counts 85 collection entries', () => {
-    expect(COLLECTION_SIZE).toBe(85);
+  it('counts 124 collection entries', () => {
+    expect(COLLECTION_SIZE).toBe(124);
   });
 
-  it('scores a complete collection at 3,312 points before first discovery bonuses', () => {
-    expect(completeCollectionPoints()).toBe(3_312);
+  it('scores a complete collection at 4,678 points before first discovery bonuses', () => {
+    expect(completeCollectionPoints()).toBe(4_678);
   });
 });
 

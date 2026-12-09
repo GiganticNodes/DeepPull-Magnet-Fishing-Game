@@ -56,16 +56,19 @@ function entryOf(journal: readonly JournalEntry[], code: number): JournalEntry {
 const NO_MUSEUM = { itemMask: 0n, contentMask: 0 };
 
 describe('journalOf', () => {
-  it('lists the 85 entries in code order, none found before the first cast', () => {
+  it('lists the 124 entries by kind, none found before the first cast', () => {
     const journal = journalOf([], undefined);
     expect(journal).toHaveLength(COLLECTION_SIZE);
-    expect(journal).toHaveLength(85);
+    expect(journal).toHaveLength(124);
     const codes = journal.map((candidate) => candidate.entry.code);
     expect(codes.slice(0, 3)).toEqual([1, 2, 3]);
-    expect(codes.slice(59, 63)).toEqual([60, 61, 101, 102]);
+    // The second item block follows the first (ADR 0022), then containers and hazards.
+    expect(codes.slice(47, 49)).toEqual([48, 62]);
+    expect(codes.slice(86, 88)).toEqual([100, 49]);
+    expect(codes.slice(98, 102)).toEqual([60, 61, 101, 102]);
     expect(codes.at(-1)).toBe(124);
     expect(journal.every((candidate) => !candidate.found && candidate.count === 0)).toBe(true);
-    expect(journal.filter((candidate) => candidate.entry.kind === 'item')).toHaveLength(48);
+    expect(journal.filter((candidate) => candidate.entry.kind === 'item')).toHaveLength(87);
     expect(journal.filter((candidate) => candidate.entry.kind === 'container')).toHaveLength(9);
     expect(journal.filter((candidate) => candidate.entry.kind === 'hazard')).toHaveLength(4);
     expect(journal.filter((candidate) => candidate.entry.kind === 'content')).toHaveLength(24);

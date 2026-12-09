@@ -185,10 +185,10 @@ describe('decide: in Town', () => {
       quantity: 200,
     });
     const fueled = player({ ...PICKUP_STAGE, fuel: [0, 200, 0, 0] });
-    // The winch magnet at level 1 lifts little at Forest Lake: the pickup fishes Village Pond.
+    // Forest Lake holds light class 2 finds (ADR 0022): the level 1 winch magnet earns most there.
     expect(decide(situation({ player: fueled, secret: secret({ coins }) }))).toEqual({
       kind: 'travel',
-      destination: 1,
+      destination: 2,
       vehicleClass: 2,
     });
   });
@@ -196,10 +196,10 @@ describe('decide: in Town', () => {
 
 describe('chooseTrip', () => {
   it('drives each vehicle to the lake where it earns most', () => {
-    // Heavy things lie deeper (ADR 0017): a new magnet at level 1 earns most near Town, and once
-    // it reaches level 3 every vehicle earns most at its own lake.
+    // Forest Lake holds light class 2 finds (ADR 0022), so the pickup earns most there from its
+    // first winch magnet, and at level 3 every vehicle earns most at its own lake.
     expect(chooseTrip(player({ ...PICKUP_STAGE, fuel: [0, 200, 0, 0] }), 0n)).toEqual({
-      lakeId: 1,
+      lakeId: 2,
       vehicleClass: 2,
       fuelToBuy: 0,
     });

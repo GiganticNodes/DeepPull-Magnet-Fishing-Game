@@ -7,7 +7,7 @@ export const MUSEUM_CONTAINER_POINTS = 10;
 /** Museum points for registering any hazard (PRD 8.13). */
 export const MUSEUM_HAZARD_POINTS = 10;
 
-/** Codes a player can register: 48 items, 9 containers, 4 hazards, 24 container contents. */
+/** Codes a player can register: 87 items, 9 containers, 4 hazards, 24 container contents. */
 export const COLLECTION_SIZE = LAKEBED_ENTRIES.length + CONTAINER_CONTENTS.length;
 
 function lakebedEntryPoints(entry: LakebedEntry): number {

@@ -83,17 +83,23 @@ function record(
 const HOLDER = { cargoEpoch: [1, 0, 0, 0] };
 
 describe('collectionOf', () => {
-  it('lists the 85 entries: lakebed codes 1 to 61, then contents 101 to 124', () => {
+  it('lists the 124 entries: items, containers, hazards, then contents (ADR 0022)', () => {
     const entries = collectionOf(EMPTY);
-    expect(COLLECTION_SIZE).toBe(85);
-    expect(entries.map((entry) => entry.code)).toEqual([...range(1, 61), ...range(101, 124)]);
+    expect(COLLECTION_SIZE).toBe(124);
+    expect(entries.map((entry) => entry.code)).toEqual([
+      ...range(1, 48),
+      ...range(62, 100),
+      ...range(49, 61),
+      ...range(101, 124),
+    ]);
     expect(entries.some((entry) => entry.registered)).toBe(false);
   });
 
   it('reads item code c from bit c of the item mask', () => {
-    const museum = { itemMask: itemMaskOf([WRENCH, 61]), contentMask: 0 };
+    const museum = { itemMask: itemMaskOf([WRENCH, 61, 100]), contentMask: 0 };
     const registered = collectionOf(museum).filter((entry) => entry.registered);
-    expect(registered.map((entry) => entry.code)).toEqual([WRENCH, 61]);
+    // Bit 100 lies past 64 bits: the mask is 128 bits wide since ADR 0022.
+    expect(registered.map((entry) => entry.code)).toEqual([WRENCH, 100, 61]);
   });
 
   it('ignores bit 0 of the item mask: code 0 is an empty cell', () => {
@@ -132,7 +138,7 @@ describe('catalogEntry', () => {
 
   it('refuses a code outside the collection', () => {
     expect(() => catalogEntry(0)).toThrow(RangeError);
-    expect(() => catalogEntry(100)).toThrow(RangeError);
+    expect(() => catalogEntry(125)).toThrow(RangeError);
   });
 });
 
@@ -144,9 +150,9 @@ describe('collectionCounts', () => {
     };
     expect(collectionCounts(museum)).toEqual({
       registered: 6,
-      total: 85,
+      total: 124,
       byKind: {
-        item: { registered: 2, total: 48 },
+        item: { registered: 2, total: 87 },
         container: { registered: 1, total: 9 },
         hazard: { registered: 1, total: 4 },
         content: { registered: 2, total: 24 },
@@ -168,7 +174,7 @@ describe('tierSets', () => {
       complete: true,
     });
     expect(sets[1]).toMatchObject({ tier: 1, registered: 1, bonus: 30, complete: false });
-    expect(sets[5]).toMatchObject({ tier: 5, registered: 0, total: 4, bonus: 500 });
+    expect(sets[5]).toMatchObject({ tier: 5, registered: 0, total: 8, bonus: 500 });
   });
 
   it('ignores containers, hazards, and contents', () => {

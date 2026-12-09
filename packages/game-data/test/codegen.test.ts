@@ -117,10 +117,10 @@ describe('generated JSON', () => {
     );
   });
 
-  it('emits all 85 collection entries with their museum points', () => {
+  it('emits all 124 collection entries with their museum points', () => {
     const document = JSON.parse(contentOf('catalog.json')) as CatalogDocument;
-    expect(document.museum.entryPoints).toHaveLength(85);
-    expect(document.museum.completeCollectionPoints).toBe(3_312);
+    expect(document.museum.entryPoints).toHaveLength(124);
+    expect(document.museum.completeCollectionPoints).toBe(4_678);
   });
 });
 

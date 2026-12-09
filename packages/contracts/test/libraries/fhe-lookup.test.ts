@@ -170,12 +170,14 @@ void describe('FheLookup', async function () {
     }
   });
 
-  void it('keeps the largest lookup below 6,000,000 HCU and 500,000 HCU of depth', async function () {
-    const largest = getLakeZoneTable(3, 2);
-    assert.equal(largest.entries.length, 47);
-    const hash = await harness.write.lookupRoll([3, 2, 65_535]);
+  void it('keeps the largest lookup below 6,500,000 HCU and 500,000 HCU of depth', async function () {
+    // Quarry Lake holds the largest tables since the second item block (ADR 0022): 57 entries,
+    // 56 comparisons and 56 selects at 110,000 HCU a pair.
+    const largest = getLakeZoneTable(4, 2);
+    assert.equal(largest.entries.length, 57);
+    const hash = await harness.write.lookupRoll([4, 2, 65_535]);
     const hcu = await fhevm.computeTransactionHCU(hash);
-    assert.ok(hcu.globalHCU < 6_000_000, `total HCU ${hcu.globalHCU}`);
+    assert.ok(hcu.globalHCU < 6_500_000, `total HCU ${hcu.globalHCU}`);
     assert.ok(hcu.maxHCUDepth < 500_000, `HCU depth ${hcu.maxHCUDepth}`);
   });
 });

@@ -1,4 +1,4 @@
-import { CODE_RANGES, entryWordValue, type LakebedEntry } from './catalog/index.ts';
+import { CODE_RANGES_BY_KIND, entryWordValue, type LakebedEntry } from './catalog/index.ts';
 import { ROLL_SLOTS, WEIGHT_DENOMINATOR } from './odds.ts';
 import {
   DEFAULT_TABLE_INPUTS,
@@ -8,7 +8,7 @@ import {
   type TableInputs,
 } from './tables/lake-tables.ts';
 import { OUTCOME_WORD_LAYOUT, packOutcomeWord } from './tables/outcome-word.ts';
-import { TIER, TIERS } from './tiers.ts';
+import { TIERS } from './tiers.ts';
 import { CABLE_REACH_CELLS, MAGNET_CAPACITY_GRAMS } from './tools.ts';
 import {
   CABLE_LEVELS,
@@ -21,6 +21,7 @@ import {
   type PerClass,
   type PerLake,
   type PerLevel,
+  type PerTier,
 } from './types.ts';
 import { CARGO_CAPACITY_GRAMS, VEHICLES, type Vehicle } from './vehicles.ts';
 import {
@@ -114,14 +115,16 @@ function checkWeightRows(problems: string[], inputs: ValidationInputs): void {
   }
 }
 
-/** Codes are unique, inside the range of their kind, and Rare or better is contiguous. */
+/** Codes are unique and inside a range of their kind (PRD 10, ADR 0022). */
 function checkCodes(problems: string[], inputs: ValidationInputs): void {
   const nameByCode = new Map<number, string>();
   for (const entry of lakebedEntriesOf(inputs)) {
-    const range = CODE_RANGES[entry.kind];
-    if (!Number.isInteger(entry.code) || entry.code < range.first || entry.code > range.last) {
+    const ranges = CODE_RANGES_BY_KIND[entry.kind];
+    const inside = ranges.some((range) => entry.code >= range.first && entry.code <= range.last);
+    if (!Number.isInteger(entry.code) || !inside) {
+      const allowed = ranges.map((range) => `${range.first} to ${range.last}`).join(' or ');
       problems.push(
-        `${entry.name} has code ${entry.code}, but a ${entry.kind} code must be ${range.first} to ${range.last}.`,
+        `${entry.name} has code ${entry.code}, but a ${entry.kind} code must be ${allowed}.`,
       );
     }
     const other = nameByCode.get(entry.code);
@@ -131,15 +134,29 @@ function checkCodes(problems: string[], inputs: ValidationInputs): void {
       problems.push(`Duplicate code ${entry.code}: ${other} and ${entry.name}.`);
     }
   }
+}
 
-  const rareRange = CODE_RANGES.rareOrBetterItem;
-  for (const item of inputs.items) {
-    const inRareRange = item.code >= rareRange.first && item.code <= rareRange.last;
-    if (item.tier >= TIER.rare !== inRareRange) {
-      problems.push(
-        `${item.name} (code ${item.code}, ${TIERS[item.tier].name}): Rare or better items use codes ` +
-          `${rareRange.first} to ${rareRange.last}, and no other item does.`,
+/**
+ * Fewest class 1 items at home in every lake, by tier from Junk to Legendary (ADR 0022): a lake's
+ * class 1 pools carry most of its Shore and its beginner table, so a pool of one item would give
+ * the same find cast after cast.
+ */
+export const CLASS_ONE_POOL_MINIMUM: PerTier<number> = [3, 3, 3, 3, 2, 2];
+
+/** Every lake holds enough class 1 items of its own in every tier (ADR 0022). */
+function checkClassOnePools(problems: string[], inputs: ValidationInputs): void {
+  for (const lake of inputs.lakes) {
+    for (const tier of TIER_INDICES) {
+      const atHome = inputs.items.filter(
+        (item) => item.toolClass === 1 && item.tier === tier && item.homeLakes.includes(lake.id),
       );
+      const minimum = CLASS_ONE_POOL_MINIMUM[tier];
+      if (atHome.length < minimum) {
+        problems.push(
+          `${lake.name} holds ${atHome.length} ${TIERS[tier].name} class 1 items of its own; ` +
+            `it needs at least ${minimum} (ADR 0022).`,
+        );
+      }
     }
   }
 }
@@ -363,6 +380,7 @@ export function validateGameData(inputs: ValidationInputs = DEFAULT_VALIDATION_I
   const problems: string[] = [];
   checkWeightRows(problems, inputs);
   checkCodes(problems, inputs);
+  checkClassOnePools(problems, inputs);
   checkClassWeights(problems, inputs);
   checkOutcomeWords(problems, inputs);
   checkFuel(problems, inputs);

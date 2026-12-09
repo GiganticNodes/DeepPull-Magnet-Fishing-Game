@@ -42,6 +42,9 @@ library Catalog {
     uint8 internal constant TABLE_SLOT_COUNT = 4;
 
     uint8 internal constant LAST_ITEM_CODE = 48;
+    /// @notice Direct items added after the hazards use a second block of codes (ADR 0022).
+    uint8 internal constant FIRST_EXTRA_ITEM_CODE = 62;
+    uint8 internal constant LAST_EXTRA_ITEM_CODE = 100;
     uint8 internal constant FIRST_CONTAINER_CODE = 49;
     uint8 internal constant LAST_CONTAINER_CODE = 57;
     uint8 internal constant FIRST_HAZARD_CODE = 58;
@@ -83,7 +86,7 @@ library Catalog {
     /// @dev Museum points by code, one byte per code from 0 to LAST_CONTENT_CODE. A code outside
     /// the collection carries 0.
     bytes private constant MUSEUM_POINTS =
-        hex"000101010101010101010101020202020202020202020202050505050505050505050f0f0f0f0f0f0f32323232c8c8c8c80a0a0a0a0a0a0a0a0a0a0a0a0a0000000000000000000000000000000000000000000000000000000000000000000000000000000101010102020202050505050f0f0f0f32323232c8c8c8c8";
+        hex"000101010101010101010101020202020202020202020202050505050505050505050f0f0f0f0f0f0f32323232c8c8c8c80a0a0a0a0a0a0a0a0a0a0a0a0a01020202020202020202020505050505050f0f0f0f0f0f0f0f0f0f0f32323232323232c8c8c8c80101010102020202050505050f0f0f0f32323232c8c8c8c8";
 
     /// @notice Weight in grams a magnet lifts, by tool class and magnet level.
     function magnetCapacityGrams(uint8 toolClass, uint8 level) internal pure returns (uint32) {
@@ -364,13 +367,13 @@ library Catalog {
     }
 
     /// @notice Direct item codes of a tier as a bit mask: code c is bit c.
-    function tierItemMask(uint8 tier) internal pure returns (uint64) {
-        if (tier == 0) return 4094;
-        if (tier == 1) return 16773120;
-        if (tier == 2) return 17163091968;
-        if (tier == 3) return 2181843386368;
-        if (tier == 4) return 32985348833280;
-        if (tier == 5) return 527765581332480;
+    function tierItemMask(uint8 tier) internal pure returns (uint128) {
+        if (tier == 0) return 4611686018427391998;
+        if (tier == 1) return 9435509593702452424704;
+        if (tier == 2) return 595018176841592460017664;
+        if (tier == 3) return 1237335576375575142155157504;
+        if (tier == 4) return 157218384989243327897537609728;
+        if (tier == 5) return 2376844875427930655571899842560;
         revert UnknownCatalogEntry();
     }
 

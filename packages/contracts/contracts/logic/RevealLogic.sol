@@ -206,7 +206,9 @@ library RevealLogic {
             else if (grams <= Catalog.STRAIN_HEAVY_FACTOR * capacity) strain = RESULT_HEAVY;
             return result == strain && outcome == 0;
         }
-        if (code >= Catalog.FIRST_HAZARD_CODE) return result == RESULT_HAZARD && outcome == word;
+        if (code >= Catalog.FIRST_HAZARD_CODE && code <= Catalog.LAST_HAZARD_CODE) {
+            return result == RESULT_HAZARD && outcome == word;
+        }
         return (result == RESULT_CAUGHT && outcome == word) || (result == RESULT_CARGO_FULL && outcome == 0);
     }
 

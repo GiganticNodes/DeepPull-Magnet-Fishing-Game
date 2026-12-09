@@ -177,7 +177,7 @@ library CastLogic {
         (code, o.grams, o.value) = FheLookup.unpack(o.word);
 
         ebool isEmpty = FHE.eq(code, 0);
-        ebool isHazard = FHE.ge(code, Catalog.FIRST_HAZARD_CODE);
+        ebool isHazard = FheLookup.inCodeRange(code, Catalog.FIRST_HAZARD_CODE, Catalog.LAST_HAZARD_CODE);
         ebool fits = FHE.le(o.grams, c.capacity);
         ebool cargoOk = FHE.le(FHE.add(s.secrets[c.wallet].cargoGrams[c.vehicleSlot], o.grams), c.cargoCapacity);
 

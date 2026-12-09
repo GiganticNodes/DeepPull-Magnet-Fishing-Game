@@ -49,13 +49,13 @@ export interface HallShape {
 }
 
 /**
- * The default hall: 12 m across and 20 m long (three by five bays), entered through the
- * middle of a short side, with columns at the corners and at every second seam of the long
- * walls.
+ * The default hall: 12 m across and 24 m long (three by six bays, long enough for the 16 wall
+ * cases of the 124 entry collection, ADR 0022), entered through the middle of a short side, with
+ * columns at the corners and at every second seam of the long walls.
  */
 export const MUSEUM_HALL: HallShape = {
   widthBays: 3,
-  lengthBays: 5,
+  lengthBays: 6,
   doorwayBay: 1,
   seamColumnEvery: 2,
 };

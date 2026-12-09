@@ -4,6 +4,9 @@ import {
   COSMETICS,
   DIRECT_ITEMS,
   HAZARDS,
+  isContainerCode,
+  isContentCode,
+  isHazardCode,
   lakeLocationSlug,
   type LakeId,
   type LocationSlug,
@@ -302,11 +305,15 @@ export function locationPath(slug: LocationSlug): string {
   return `/assets/locations/${slug}.json`;
 }
 
-/** The model slot of a lakebed entry or container content, by its catalog code. */
+/**
+ * The model slot of a lakebed entry or container content, by its catalog code. Direct items use
+ * two code blocks, 1 to 48 and 62 to 100 after the hazards (ADR 0022), so the kind comes from the
+ * code ranges, not from one threshold.
+ */
 export function catalogModelId(catalogCode: number): CatalogModelId {
-  if (catalogCode >= 101) return `content-${code(catalogCode)}`;
-  if (catalogCode >= 58) return `hazard-${code(catalogCode)}`;
-  if (catalogCode >= 49) return `container-${code(catalogCode)}`;
+  if (isContentCode(catalogCode)) return `content-${code(catalogCode)}`;
+  if (isHazardCode(catalogCode)) return `hazard-${code(catalogCode)}`;
+  if (isContainerCode(catalogCode)) return `container-${code(catalogCode)}`;
   return `item-${code(catalogCode)}`;
 }
 

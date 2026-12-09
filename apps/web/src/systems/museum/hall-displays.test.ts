@@ -49,7 +49,7 @@ describe('museum hall displays', () => {
     for (const code of CODES) expect(modelSlotOf(pieceSlot(code)).id).toBe(pieceSlot(code));
   });
 
-  it('gives each of the 85 entries one place in the wall cases', () => {
+  it('gives each of the 124 entries one place in the wall cases', () => {
     const placed = CASES.flatMap((wallCase) => wallCase.codes).filter(
       (code): code is number => code !== undefined,
     );

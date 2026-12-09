@@ -28,7 +28,7 @@ import { ownedVehicles } from '../systems/travel.ts';
 
 /** The registered codes of a collection, as `museumOf` returns them. */
 export interface MuseumMasks {
-  /** Bit `c` is set when the lakebed code `c` (1 to 61) is registered. */
+  /** Bit `c` is set when the lakebed code `c` (1 to 100) is registered; 128 bits wide. */
   readonly itemMask: bigint;
   /** Bit `c - 101` is set when the content code `c` (101 to 124) is registered. */
   readonly contentMask: number;
@@ -36,7 +36,7 @@ export interface MuseumMasks {
 
 export type CollectionKind = 'item' | 'container' | 'hazard' | 'content';
 
-/** One of the 85 codes a player can register. */
+/** One of the 124 codes a player can register. */
 export interface CatalogEntry {
   readonly code: number;
   readonly name: string;
@@ -61,7 +61,7 @@ function toCatalogEntry(entry: LakebedEntry | ContainerContent): CatalogEntry {
   };
 }
 
-/** Lakebed codes 1 to 61, then content codes 101 to 124. */
+/** The lakebed entries by kind (items, containers, hazards), then content codes 101 to 124. */
 const CATALOG: readonly CatalogEntry[] = [...LAKEBED_ENTRIES, ...CONTAINER_CONTENTS].map(
   toCatalogEntry,
 );
@@ -86,7 +86,7 @@ export function isRegistered(museum: MuseumMasks, code: number): boolean {
   return ((museum.itemMask >> BigInt(code)) & 1n) === 1n;
 }
 
-/** The 85 entries of a collection in code order, each with whether it is registered. */
+/** The 124 entries of a collection in catalog order, each with whether it is registered. */
 export function collectionOf(museum: MuseumMasks): CollectionEntry[] {
   return CATALOG.map((entry) => ({ ...entry, registered: isRegistered(museum, entry.code) }));
 }

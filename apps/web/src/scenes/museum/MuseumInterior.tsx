@@ -120,14 +120,14 @@ function HallLook() {
         intensity: 1.4,
         color: COLORS.panel,
         position: [0, 7, 0],
-        scale: [8, 16],
+        scale: [2 * halfWidth - 4, 2 * halfLength - 4],
       },
       {
         form: 'rect',
         intensity: 0.35,
         color: COLORS.floor,
         position: [0, -5, 0],
-        scale: [12, 20],
+        scale: [2 * halfWidth, 2 * halfLength],
       },
     ],
     hemisphere: {

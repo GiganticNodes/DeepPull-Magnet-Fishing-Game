@@ -18,6 +18,14 @@ function withItem(code: number, change: Partial<DirectItem>): ValidationInputs {
   };
 }
 
+/** A copy of the shipped inputs with several direct items changed the same way. */
+function withItems(codes: readonly number[], change: Partial<DirectItem>): ValidationInputs {
+  return {
+    ...base,
+    items: base.items.map((item) => (codes.includes(item.code) ? { ...item, ...change } : item)),
+  };
+}
+
 /** True when at least one problem mentions every fragment. */
 function mentions(problems: readonly string[], ...fragments: string[]): boolean {
   return problems.some((problem) => fragments.every((fragment) => problem.includes(fragment)));
@@ -79,8 +87,9 @@ describe('validateGameData', () => {
   });
 
   it('rejects a lake whose Shore holds no rope liftable item of a tier', () => {
-    // Without the light meteorite no lake holds a Legendary class 1 item of at most 2 kg.
-    const problems = validateGameData(withItem(45, { grams: 2_500 }));
+    // Without the light meteorite, pistol, swords, and hammer no lake holds a Legendary class 1
+    // item of at most 2 kg.
+    const problems = validateGameData(withItems([45, 97, 98, 99, 100], { grams: 2_500 }));
     expect(mentions(problems, 'Village Pond Shore', 'Legendary', '2000 g')).toBe(true);
     expect(mentions(problems, 'beginner table', 'Legendary')).toBe(true);
   });
@@ -139,9 +148,22 @@ describe('validateGameData', () => {
     expect(mentions(problems, 'Aerial Bomb', '62', '58 to 61')).toBe(true);
   });
 
-  it('rejects a Rare item whose code is below 34', () => {
-    const problems = validateGameData(withItem(33, { tier: 3 }));
-    expect(mentions(problems, 'Mine Engine', '34 to 48')).toBe(true);
+  it('rejects an item code outside the two item blocks (ADR 0022)', () => {
+    const problems = validateGameData(withItem(100, { code: 101 }));
+    expect(mentions(problems, "Roman Mason's Hammer", '1 to 48 or 62 to 100')).toBe(true);
+    const hazardCode = validateGameData(withItem(62, { code: 58 }));
+    expect(mentions(hazardCode, 'Rusty Wheelbarrow', 'code 58')).toBe(true);
+  });
+
+  it('rejects a lake with fewer than three class 1 items of its own in a tier (ADR 0022)', () => {
+    // Without the trowel, Village Pond keeps two class 1 Common items.
+    const problems = validateGameData(withItem(63, { homeLakes: [2] }));
+    expect(mentions(problems, 'Village Pond', '2 Common class 1', 'at least 3')).toBe(true);
+  });
+
+  it('rejects a lake with one class 1 Epic item of its own (ADR 0022)', () => {
+    const problems = validateGameData(withItem(93, { homeLakes: [1] }));
+    expect(mentions(problems, 'Quarry Lake', '1 Epic class 1', 'at least 2')).toBe(true);
   });
 
   it('rejects a trip whose fuel cost is not a whole number', () => {

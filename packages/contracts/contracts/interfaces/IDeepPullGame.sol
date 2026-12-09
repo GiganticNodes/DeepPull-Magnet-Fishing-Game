@@ -328,7 +328,7 @@ interface IDeepPullGame {
     function museumOf(address player) external view returns (GameTypes.Museum memory museum);
 
     /// @notice The player who registered a code first in this season.
-    /// @param code Item code 1 to 61 or content code 101 to 124.
+    /// @param code Lakebed code 1 to 100 or content code 101 to 124.
     /// @return player The wallet address, or the zero address when nobody registered the code.
     function firstFinderOf(uint8 code) external view returns (address player);
 

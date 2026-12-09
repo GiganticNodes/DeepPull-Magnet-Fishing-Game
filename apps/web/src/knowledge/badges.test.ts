@@ -476,12 +476,12 @@ describe('badgesOf', () => {
       const all = everything();
       expect(badge('archivist', { records: all })).toMatchObject({
         earned: true,
-        progress: { current: 85, target: 85 },
+        progress: { current: 124, target: 124 },
       });
       const missingOne = all.filter((candidate) => candidate.contentCode !== contentCode(5, 3));
       expect(badge('archivist', { records: missingOne })).toMatchObject({
         earned: false,
-        progress: { current: 84 },
+        progress: { current: 123 },
       });
     });
   });

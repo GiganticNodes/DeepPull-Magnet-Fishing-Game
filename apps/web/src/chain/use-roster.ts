@@ -7,7 +7,7 @@ import type { PlayerProfile } from './use-player.ts';
 
 /** The public museum collection of a player, as `museumOf` returns it. */
 export interface MuseumView {
-  /** Bit `c` is set when the lakebed code `c` (1 to 61) is registered. */
+  /** Bit `c` is set when the lakebed code `c` (1 to 100) is registered; 128 bits wide. */
   readonly itemMask: bigint;
   /** Bit `c - 101` is set when the content code `c` (101 to 124) is registered. */
   readonly contentMask: number;

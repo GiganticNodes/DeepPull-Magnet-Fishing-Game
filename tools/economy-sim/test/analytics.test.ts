@@ -50,7 +50,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 2,
     level: 3,
-    prd: [10, 0, 6, 84, 244.5],
+    prd: [10, 0, 6, 84, 244.4],
   },
   {
     label: 'Pickup level 3, City River Deep',
@@ -74,7 +74,7 @@ const PRD_STAGES: readonly Stage[] = [
     zone: 2,
     toolClass: 4,
     level: 1,
-    prd: [13, 5, 4, 78, 558.9],
+    prd: [13, 5, 4, 78, 558.8],
   },
   {
     label: 'Crane level 3, Quarry Lake Deep',

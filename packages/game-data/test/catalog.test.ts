@@ -12,25 +12,38 @@ import {
   contentValue,
   entryWordValue,
   itemSellPrice,
+  isContainerCode,
+  isContentCode,
+  isHazardCode,
+  isItemCode,
   lakebedEntryByCode,
   minTool,
 } from '../src/index.ts';
 
 /**
- * Sell price column of PRD section 10.1, codes 1 to 48: tier base times class multiplier, rounded
- * half up (class 2 Junk 12.5 sells for 13, class 2 Common 37.5 for 38).
+ * Sell price column of PRD section 10.1, codes 1 to 48 and 62 to 100: tier base times class
+ * multiplier, rounded half up (class 2 Junk 12.5 sells for 13, class 2 Common 37.5 for 38).
  */
 const PRD_PRICES = [
   5, 5, 5, 5, 5, 13, 13, 13, 30, 30, 70, 15, 15, 15, 15, 15, 38, 38, 38, 38, 90, 90, 210, 40, 40,
   40, 40, 100, 100, 100, 240, 240, 560, 120, 120, 300, 300, 720, 720, 1680, 400, 1000, 2400, 5600,
   1500, 3750, 9000, 21000,
+  // Codes 62 to 100 (ADR 0022).
+  13, 15, 15, 15, 15, 15, 15, 15, 38, 38, 90, 40, 40, 40, 40, 100, 240, 120, 120, 120, 120, 120,
+  120, 120, 120, 120, 300, 300, 400, 400, 400, 400, 1000, 1000, 2400, 1500, 1500, 1500, 1500,
 ];
 
-/** Minimum tool column of PRD sections 10.1 to 10.3 as "class.level", codes 1 to 61. */
+/**
+ * Minimum tool column of PRD sections 10.1 to 10.3 as "class.level", in the order of
+ * `LAKEBED_ENTRIES`: items 1 to 48 and 62 to 100, containers 49 to 57, hazards 58 to 61.
+ */
 const PRD_MIN_TOOLS =
   '1.1 1.1 1.1 1.1 1.1 2.1 2.1 2.2 3.1 3.1 4.1 1.1 1.1 1.1 1.1 1.1 2.1 2.1 2.1 2.2 3.1 3.2 4.1 ' +
   '1.1 1.1 1.1 1.2 2.1 2.1 2.2 3.1 3.1 4.1 1.1 1.2 2.1 2.1 3.3 3.3 4.1 1.1 2.2 3.1 4.2 1.1 2.2 ' +
-  '3.3 4.3 1.1 1.3 2.2 2.1 2.3 3.1 3.3 4.1 4.2 1.1 1.3 2.1 4.1';
+  '3.3 4.3 ' +
+  '2.2 1.1 1.1 1.1 1.1 1.1 1.1 1.1 2.1 2.1 3.1 1.1 1.1 1.1 1.1 2.1 3.1 1.1 1.1 1.1 1.1 1.1 1.1 ' +
+  '1.1 1.1 1.1 2.1 2.1 1.1 1.1 1.1 1.1 2.1 2.3 3.2 1.1 1.1 1.1 1.1 ' +
+  '1.1 1.3 2.2 2.1 2.3 3.1 3.3 4.1 4.2 1.1 1.3 2.1 4.1';
 
 const codesOf = (entries: readonly { code: number }[]): number[] =>
   entries.map((entry) => entry.code);
@@ -44,8 +57,8 @@ const formatMinTool = (grams: number): string => {
 };
 
 describe('catalog codes', () => {
-  it('numbers the 48 direct items 1 to 48', () => {
-    expect(codesOf(DIRECT_ITEMS)).toEqual(span(1, 48));
+  it('numbers the 87 direct items 1 to 48, then 62 to 100', () => {
+    expect(codesOf(DIRECT_ITEMS)).toEqual([...span(1, 48), ...span(62, 100)]);
   });
 
   it('numbers the 9 containers 49 to 57', () => {
@@ -60,39 +73,62 @@ describe('catalog codes', () => {
     expect(codesOf(CONTAINER_CONTENTS)).toEqual(span(101, 124));
   });
 
-  it('lists all 61 lakebed entries in ascending code order', () => {
-    expect(codesOf(LAKEBED_ENTRIES)).toEqual(span(1, 61));
+  it('lists all 100 lakebed entries once: items, containers, then hazards', () => {
+    expect(codesOf(LAKEBED_ENTRIES)).toEqual([
+      ...codesOf(DIRECT_ITEMS),
+      ...codesOf(CONTAINERS),
+      ...codesOf(HAZARDS),
+    ]);
+    expect([...codesOf(LAKEBED_ENTRIES)].sort((a, b) => a - b)).toEqual(span(1, 100));
   });
 
-  it('orders direct items by tier', () => {
-    const tiers = DIRECT_ITEMS.map((item) => item.tier);
-    expect(tiers).toEqual([...tiers].sort((a, b) => a - b));
+  it('orders each block of direct items by tier', () => {
+    for (const block of [CODE_RANGES.item, CODE_RANGES.extraItem]) {
+      const tiers = DIRECT_ITEMS.filter(
+        (item) => item.code >= block.first && item.code <= block.last,
+      ).map((item) => item.tier);
+      expect(tiers).toEqual([...tiers].sort((a, b) => a - b));
+    }
   });
 
-  it('makes Rare or better exactly codes 34 to 48', () => {
-    expect(codesOf(DIRECT_ITEMS.filter((item) => item.tier >= 3))).toEqual(span(34, 48));
+  it('keeps every class 1 item of the second block within the rope at level 1 (ADR 0022)', () => {
+    const added = DIRECT_ITEMS.filter((item) => item.code >= CODE_RANGES.extraItem.first);
+    for (const item of added.filter((candidate) => candidate.toolClass === 1)) {
+      expect(item.grams, item.name).toBeLessThanOrEqual(2_000);
+    }
   });
 
   it('publishes the code ranges', () => {
     expect(CODE_RANGES).toEqual({
       item: { first: 1, last: 48 },
-      rareOrBetterItem: { first: 34, last: 48 },
+      extraItem: { first: 62, last: 100 },
       container: { first: 49, last: 57 },
       hazard: { first: 58, last: 61 },
       content: { first: 101, last: 124 },
     });
   });
 
+  it('classifies a code by its range', () => {
+    expect([1, 48, 62, 100].every(isItemCode)).toBe(true);
+    expect([0, 49, 61, 101].some(isItemCode)).toBe(false);
+    expect([49, 57].every(isContainerCode)).toBe(true);
+    expect([58, 61].every(isHazardCode)).toBe(true);
+    expect([57, 62, 100, 101].some(isHazardCode)).toBe(false);
+    expect([101, 124].every(isContentCode)).toBe(true);
+  });
+
   it('finds a lakebed entry by its code', () => {
     expect(lakebedEntryByCode(44).name).toBe('Sunken Car');
     expect(lakebedEntryByCode(57).name).toBe('Vault Safe');
     expect(lakebedEntryByCode(61).name).toBe('Aerial Bomb');
+    expect(lakebedEntryByCode(62).name).toBe('Rusty Wheelbarrow');
+    expect(lakebedEntryByCode(100).name).toBe("Roman Mason's Hammer");
   });
 
   it('rejects a code that is not a lakebed entry', () => {
     expect(() => lakebedEntryByCode(0)).toThrow(RangeError);
-    expect(() => lakebedEntryByCode(62)).toThrow(RangeError);
     expect(() => lakebedEntryByCode(101)).toThrow(RangeError);
+    expect(() => lakebedEntryByCode(125)).toThrow(RangeError);
   });
 });
 

@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { AWAITING_ART_SLOTS } from './awaiting-art.ts';
 import { noteStandIn, standInsShown, unshippedSlots } from './fallback-report.ts';
 import { LOCATION_SLUGS, MODEL_SLOTS, locationAvailable } from './manifest.ts';
 
 describe('the stand-in check', () => {
   it('finds no model slot that resolves to a stand-in: every slot has its shipped file', () => {
-    // A slot listed here draws a primitive stand-in in the game. Ship its file instead.
-    expect(unshippedSlots()).toEqual([]);
+    // A slot listed here draws a primitive stand-in in the game. Ship its file instead. The
+    // items whose art is still to be made (ADR 0022) are the only exception, and a shipped one
+    // must leave the list.
+    const unshipped = unshippedSlots();
+    expect(unshipped.filter((id) => !AWAITING_ART_SLOTS.has(id))).toEqual([]);
+    expect(new Set(unshipped.filter((id) => AWAITING_ART_SLOTS.has(id)))).toEqual(
+      AWAITING_ART_SLOTS,
+    );
   });
 
   it('finds every fishing location shipped', () => {

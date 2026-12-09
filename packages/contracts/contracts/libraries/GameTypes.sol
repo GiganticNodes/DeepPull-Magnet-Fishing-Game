@@ -97,7 +97,7 @@ library GameTypes {
 
     /// @notice The public museum collection of a player.
     struct Museum {
-        uint64 itemMask; // lakebed codes 1 to 61, code c is bit c
+        uint128 itemMask; // lakebed codes 1 to 100, code c is bit c (ADR 0022)
         uint32 contentMask; // content codes 101 to 124, code c is bit c - 101
         uint32 points;
         uint64 pointsReachedAt; // when the points last rose: the earlier time wins a tie

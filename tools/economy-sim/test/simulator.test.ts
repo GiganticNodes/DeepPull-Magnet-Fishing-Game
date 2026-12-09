@@ -15,19 +15,19 @@ import { STEP_COUNT, runSimulation, type CastResult, type PlayerRun } from '../s
  */
 const REFERENCE = {
   /** 500 players, seed 20261111: the run behind PRD section 9.2. */
-  prdRunFinalMedian: 13_148.4,
+  prdRunFinalMedian: 13_403.6,
   /** 4,000 players, seed 7: the same policy with less sampling noise. */
   stepMedians: [
-    245.2, 550.4, 955.6, 2_828.6, 3_489.0, 4_227.6, 4_928.0, 6_264.6, 7_094.2, 8_289.2, 10_126.6,
-    11_435.6, 13_242.0,
+    245.2, 550.4, 955.6, 2_856.4, 3_562.4, 4_303.2, 4_974.8, 6_281.2, 7_437.2, 8_420.2, 10_320.4,
+    11_533.2, 13_300.2,
   ],
-  casts: 361,
-  opens: 59,
-  trips: 24,
-  fuel: 5_070,
-  share: { empty: 0.1031, stuck: 0.1186, hazard: 0.0427, caught: 0.7151, cargoFull: 0.0205 },
+  casts: 353,
+  opens: 55,
+  trips: 25,
+  fuel: 5_274,
+  share: { empty: 0.1032, stuck: 0.1438, hazard: 0.0402, caught: 0.6907, cargoFull: 0.0221 },
   /** Share of the baseline time saved with detector levels 1, 2, 3 (500 players each). */
-  detectorSpeedup: [0.032, 0.081, 0.083],
+  detectorSpeedup: [0.057, 0.082, 0.099],
 } as const;
 
 const RESULTS: readonly CastResult[] = ['empty', 'stuck', 'hazard', 'caught', 'cargoFull'];
@@ -108,7 +108,7 @@ describe('agreement with the Python reference', () => {
     ).toBeLessThanOrEqual(0.05);
   });
 
-  it('finishes within 5 percent of the PRD median of 3 h 39 min', () => {
+  it('finishes within 5 percent of the PRD median of 3 h 43 min', () => {
     expect(relativeError(finalMedian(baseline), REFERENCE.prdRunFinalMedian)).toBeLessThanOrEqual(
       0.05,
     );
@@ -148,7 +148,7 @@ describe('metal detector', () => {
     expect(withDetector.every((runs) => runs.every((run) => run.finished))).toBe(true);
   });
 
-  it('saves about 3, 8, and 8 percent of the time at levels 1, 2, 3', () => {
+  it('saves about 6, 8, and 10 percent of the time at levels 1, 2, 3', () => {
     speedups.forEach((speedup, index) => {
       expect(
         Math.abs(speedup - (REFERENCE.detectorSpeedup[index] ?? Number.NaN)),

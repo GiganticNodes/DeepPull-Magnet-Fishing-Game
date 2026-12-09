@@ -137,7 +137,7 @@ library MuseumLogic {
         if (entryPoints == 0) return (0, false);
 
         if (code < Catalog.FIRST_CONTENT_CODE) {
-            uint64 bit = uint64(1) << code;
+            uint128 bit = uint128(1) << code;
             if (museum.itemMask & bit != 0) return (0, false);
             museum.itemMask |= bit;
             points = entryPoints + _setBonus(museum.itemMask, bit);
@@ -156,9 +156,9 @@ library MuseumLogic {
     }
 
     /// @dev The set bonus of the tier a newly registered direct item completes, or zero.
-    function _setBonus(uint64 itemMask, uint64 bit) private pure returns (uint32) {
+    function _setBonus(uint128 itemMask, uint128 bit) private pure returns (uint32) {
         for (uint8 tier = 0; tier < Catalog.TIER_COUNT; ++tier) {
-            uint64 tierMask = Catalog.tierItemMask(tier);
+            uint128 tierMask = Catalog.tierItemMask(tier);
             if (tierMask & bit != 0) {
                 return itemMask & tierMask == tierMask ? Catalog.tierSetBonus(tier) : 0;
             }

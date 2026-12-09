@@ -117,6 +117,18 @@ library FheLookup {
         value = FHE.shr(word, VALUE_SHIFT);
     }
 
+    /// @notice Whether an unpacked code lies in a closed range of codes, such as the hazards.
+    /// @dev Both bounds count: direct items follow the hazards (ADR 0022), so `code >= first`
+    /// alone would take them for hazards. Two scalar comparisons side by side and one AND, the
+    /// same work for every code.
+    /// @param code The encrypted code.
+    /// @param first The first code of the range.
+    /// @param last The last code of the range.
+    /// @return inside True when `first <= code <= last`.
+    function inCodeRange(euint8 code, uint8 first, uint8 last) internal returns (ebool inside) {
+        return FHE.and(FHE.ge(code, first), FHE.le(code, last));
+    }
+
     /// @notice `a - b`, or zero when `b` is larger: an encrypted balance never underflows.
     /// @param a The balance.
     /// @param b The amount to subtract.

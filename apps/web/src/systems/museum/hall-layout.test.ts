@@ -33,10 +33,10 @@ describe('museum hall layout', () => {
     }
   });
 
-  it('is a 12 by 20 m hall of 4 m bays', () => {
+  it('is a 12 by 24 m hall of 4 m bays', () => {
     expect(BAY_METERS).toBe(4);
     expect(halfWidth).toBe(6);
-    expect(halfLength).toBe(10);
+    expect(halfLength).toBe(12);
   });
 
   it('closes every side with one module per bay and one doorway', () => {
@@ -77,7 +77,7 @@ describe('museum hall layout', () => {
     )
       .map((piece) => piece.z)
       .sort((a, b) => a - b);
-    expect(left).toEqual([-8, -4, 0, 4, 8]);
+    expect(left).toEqual([-10, -6, -2, 2, 6, 10]);
   });
 
   it('covers the four corners and every second seam of the long walls with columns', () => {
@@ -91,7 +91,7 @@ describe('museum hall layout', () => {
       .filter((column) => Math.abs(column.z) !== halfLength)
       .map((column) => `${column.x}:${column.z}`)
       .sort();
-    expect(seams).toEqual(['-6:-2', '-6:6', '6:-2', '6:6']);
+    expect(seams).toEqual(['-6:-4', '-6:4', '6:-4', '6:4']);
   });
 
   it('builds other halls and refuses impossible ones', () => {
