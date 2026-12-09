@@ -1,3 +1,6 @@
+import './connect/title.css';
+
+import { MossTuft } from '@deeppull/ui';
 import { useId, type ReactNode } from 'react';
 
 export interface StepProps {
@@ -10,14 +13,19 @@ export interface StepProps {
 }
 
 /**
- * One step before the game (PRD 8.19): register, renew, the permit. A title, at most one
- * sentence, the values that matter, and one brass action at the foot.
+ * One step before the game (PRD 8.19): register, renew, the permit. A riveted sand slab under the
+ * title screen's sky: the title on a brick plank across its top edge, at most one sentence, the
+ * values that matter, and one sand plank at the foot.
  */
 export function Step({ title, lead, action, children }: StepProps) {
   const titleId = useId();
   return (
-    <section className="dp-step" aria-labelledby={titleId}>
-      <h2 id={titleId} className="dp-step__title">
+    <section
+      className="dp-step dp-slab dp-slab--lg dp-slab--riveted dp-on-sand"
+      aria-labelledby={titleId}
+    >
+      <MossTuft className="dp-step__moss" size={34} variant={2} />
+      <h2 id={titleId} className="dp-step__title dp-slab dp-slab--md dp-stone--brick">
         {title}
       </h2>
       {lead === undefined ? null : <p className="dp-step__lead">{lead}</p>}

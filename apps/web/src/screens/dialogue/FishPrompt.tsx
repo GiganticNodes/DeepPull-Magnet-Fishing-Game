@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { NUDGE_MS, useShoreStore } from '../../systems/fishing/shore-watch.ts';
 import { triggerAction } from '../../systems/input/input.ts';
 import { useFishPrompt, useFishPromptWaiting, usePromptKey } from './prompt-key.ts';
+import { PROMPT_CLASS, PromptKeyCap } from './PromptKey.tsx';
 
 /**
  * The fish prompt (bug 87): the fish key and a word while the player stands at a lake's shore,
@@ -32,7 +33,7 @@ export function FishPrompt() {
 
   // A line said does not hide it: the fish key does not advance the subtitles.
   if (label === undefined) return null;
-  let className = 'dp-prompt dp-prompt--fish';
+  let className = `${PROMPT_CLASS} dp-prompt--fish`;
   if (waiting) className += ' dp-prompt--waiting';
   if (waiting && nudgedAt !== undefined) className += ' dp-prompt--nudged';
   return (
@@ -45,14 +46,7 @@ export function FishPrompt() {
         triggerAction('ready');
       }}
     >
-      {key === undefined ? null : (
-        <kbd
-          className={key.pad ? 'dp-prompt__key dp-prompt__key--pad' : 'dp-prompt__key'}
-          aria-hidden="true"
-        >
-          {key.label}
-        </kbd>
-      )}
+      <PromptKeyCap cap={key} />
       <span className="dp-prompt__label">{label}</span>
     </button>
   );

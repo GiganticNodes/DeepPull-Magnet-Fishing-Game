@@ -1,4 +1,6 @@
-import { Button, Notice } from '@deeppull/ui';
+import './title.css';
+
+import { Button, LockIcon, MossTuft, Notice } from '@deeppull/ui';
 import { useConnect, useConnectors, type Connector } from 'wagmi';
 
 import { isJudgeConnector } from '../../app/judge-connector.ts';
@@ -7,6 +9,7 @@ import { describeFailure } from '../../chain/errors.ts';
 import { SeasonPicker } from './SeasonPicker.tsx';
 import { SeasonProblem } from './SeasonProblem.tsx';
 import { SecretLakebed } from './SecretLakebed.tsx';
+import { TitleLogo } from './TitleLogo.tsx';
 
 /** The name a player reads for a wallet connector. */
 function connectorLabel(connector: Connector): string {
@@ -22,9 +25,10 @@ function connectorLabel(connector: Connector): string {
 }
 
 /**
- * The landing screen (PRD 8.19 and 14): one line of pitch, the one brass action that connects
- * the wallet, the local test wallet as a quiet action on a local node only, the season
- * selector, and how the secret lakebed works.
+ * The landing screen (PRD 8.19 and 14), drawn as the title screen of the game: the stone logo
+ * under the pastel sky, one line of pitch on a dark slab, the one sand plank that connects the
+ * wallet, the local test wallet as a quiet plank on a local node only, the season selector, and
+ * how the secret lakebed works.
  */
 export function ConnectScreen() {
   const connectors = useConnectors();
@@ -36,13 +40,17 @@ export function ConnectScreen() {
       ? connectors
       : [primary, ...connectors.filter((connector) => connector !== primary)];
   return (
-    <div className="dp-landing">
+    <div className="dp-title-screen">
       <SeasonProblem />
-      <p className="dp-landing__pitch">
+      <TitleLogo />
+      <p className="dp-title-screen__pitch dp-slab dp-slab--md dp-stone--stone">
+        <span className="dp-title-screen__lock dp-slab dp-slab--sm dp-stone--pebble">
+          <LockIcon />
+        </span>
         Magnet fishing on a lakebed nobody can see, not even the game.
       </p>
-      <div className="dp-landing__actions">
-        {ordered.map((connector) => (
+      <div className="dp-title-screen__actions">
+        {ordered.map((connector, index) => (
           <Button
             key={connector.uid}
             tone={connector === primary ? 'primary' : 'quiet'}
@@ -52,6 +60,9 @@ export function ConnectScreen() {
             }}
           >
             {connectorLabel(connector)}
+            {index === 0 ? (
+              <MossTuft className="dp-title-screen__moss" size={30} variant={2} />
+            ) : null}
           </Button>
         ))}
       </div>

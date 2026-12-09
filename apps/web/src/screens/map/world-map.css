@@ -1,0 +1,105 @@
+/*
+ * The full map in the Quarry Stone look (docs/style-guide-ui.md, ADR 0021): the land in a dark
+ * stone frame with the ink outline, a light top bevel and rivets, like the HUD minimap; the plate
+ * of the pin as a small dark slab; the legend icons on the ink badges the map draws. The layout of
+ * these blocks stays in app/app.css; this file only paints them, so its rules name the map.
+ */
+
+.dp-worldmap .dp-worldmap__frame {
+  border: var(--dp-line-thick) solid var(--dp-ink);
+  background: var(--dp-stone-dark);
+  box-shadow: 0 5px 0 var(--dp-ink);
+}
+
+@supports (corner-shape: bevel) {
+  .dp-worldmap .dp-worldmap__frame {
+    border-radius: var(--dp-chip-md);
+    corner-shape: bevel;
+  }
+}
+
+/* The bevel and the rivets of the frame, over the land and out of the pointer's way. */
+.dp-worldmap__frame::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--dp-rivets);
+  box-shadow:
+    inset 0 3px 0 rgb(255 255 255 / 22%),
+    inset 0 -4px 0 rgb(0 0 0 / 28%);
+  content: '';
+  pointer-events: none;
+}
+
+.dp-worldmap .dp-worldmap__canvas:focus-visible {
+  outline-offset: -7px;
+}
+
+.dp-worldmap .dp-worldmap__tools {
+  top: var(--dp-space-3);
+  right: var(--dp-space-3);
+  z-index: 2;
+  gap: var(--dp-space-2);
+}
+
+/* The pin's plate: a dark slab in the frame's corner, its buttons without stubs. */
+.dp-worldmap .dp-worldmap__pin {
+  --dp-button-stub: 0px;
+
+  bottom: var(--dp-space-3);
+  left: var(--dp-space-3);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--dp-space-3));
+  padding: var(--dp-space-1) var(--dp-space-2) 6px;
+  border-radius: var(--dp-slab-chip);
+  background: var(--dp-slab-fill);
+  color: var(--dp-reed);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1.2 var(--dp-font);
+}
+
+.dp-worldmap .dp-worldmap__pin > .dp-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--dp-brick-light);
+}
+
+.dp-worldmap .dp-worldmap__pin-name {
+  font: 400 var(--dp-text-md) / 1.2 var(--dp-font-display);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
+/* Fredoka has no figures of one width: a minimum width keeps the buttons still as it counts down. */
+.dp-worldmap .dp-worldmap__pin-distance {
+  display: inline-block;
+  min-width: 6ch;
+  color: var(--dp-haze);
+  text-align: right;
+}
+
+.dp-worldmap .dp-worldmap__pin-distance:empty {
+  display: none;
+}
+
+.dp-worldmap .dp-worldmap__legend {
+  gap: var(--dp-space-2) var(--dp-space-4);
+  font-weight: var(--dp-weight-text);
+}
+
+.dp-worldmap .dp-worldmap__legend li {
+  gap: 6px;
+}
+
+/* Each icon on the ink badge the map draws for it, so the legend reads as the map does. */
+.dp-worldmap .dp-worldmap__legend .dp-icon {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--dp-ink);
+  color: var(--dp-cream);
+}
+
+.dp-worldmap .dp-worldmap__legend li[data-lake='true'] .dp-icon {
+  color: var(--dp-sky-top);
+}

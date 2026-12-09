@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CuratorRow, ProgressRow } from '../../knowledge/museum.ts';
 import { BOARD_ROWS } from '../../systems/museum/hall-displays.ts';
 import {
   PLAQUE_ATLAS_COLUMNS,
   curatorLines,
+  paintPlaques,
   plaqueCell,
   plaqueLines,
   progressLines,
@@ -69,5 +70,57 @@ describe('museum display text', () => {
     expect(second.u0).toBeCloseTo(1 / PLAQUE_ATLAS_COLUMNS, 6);
     expect(second.v0).toBe(0);
     expect(second.v1).toBe(0.5);
+  });
+});
+
+describe('museum display painting', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
+  it('paints again in the interface faces once they have loaded', async () => {
+    // A 2D context that records the face of every line it fills.
+    const filled: string[] = [];
+    const context = {
+      fillStyle: '',
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+      clearRect: vi.fn(),
+      measureText: () => ({ width: 10 }),
+      fillText: () => {
+        filled.push(context.font);
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    // The faces download on the first request.
+    let loaded = false;
+    const load = vi.fn(() => {
+      loaded = true;
+      return Promise.resolve([]);
+    });
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { check: () => loaded, load },
+    });
+
+    const canvas = paintPlaques([['Wrench', 'First found by You']]);
+    const repainted = new Promise<void>((resolve) => {
+      canvas.addEventListener('deeppull:repainted', () => {
+        resolve();
+      });
+    });
+    expect(filled).toHaveLength(2);
+    await repainted;
+
+    expect(load).toHaveBeenCalled();
+    expect(context.clearRect).toHaveBeenCalledOnce();
+    expect(filled).toHaveLength(4);
+    expect(filled[2]).toContain('"Lilita One"');
+    expect(filled[3]).toContain('"Fredoka"');
+    expect(filled.join(' ')).not.toContain('Barlow');
   });
 });

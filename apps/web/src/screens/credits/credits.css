@@ -12,6 +12,7 @@
 
 .dp-credits__details dt {
   color: var(--dp-haze);
+  font-weight: var(--dp-weight-strong);
 }
 
 .dp-credits__details dd {

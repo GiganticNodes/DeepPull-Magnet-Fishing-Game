@@ -17,7 +17,15 @@ export interface WorldProblemProps {
  * error may hold values the player decrypted.
  */
 export function WorldProblem({ failure, onReload, hidden = false }: WorldProblemProps) {
-  const classes = hidden ? 'dp-world-problem dp-world-problem--hidden' : 'dp-world-problem';
+  const classes = [
+    'dp-world-problem',
+    'dp-slab',
+    'dp-slab--md',
+    'dp-stone--stone',
+    hidden ? 'dp-world-problem--hidden' : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className={classes} role="status" aria-hidden={hidden}>
       <p className="dp-world-problem__text">{WORLD_FAILURE_TEXT[failure]}</p>

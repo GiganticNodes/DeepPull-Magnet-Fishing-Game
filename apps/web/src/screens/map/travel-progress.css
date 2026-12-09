@@ -1,13 +1,41 @@
-/* The travel progress: the trip gauge, the chain countdown, and the drive controls on one line. */
+/*
+ * The travel progress at the top of the screen, on a dark stone slab (DESIGN.md: text on slabs,
+ * never on the world): the destination on a brick plank, the trip gauge, the chain countdown, and
+ * the drive controls on one line.
+ */
 .dp-trip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--dp-space-3);
+  max-width: 100%;
+  padding: var(--dp-space-2) var(--dp-space-3) 10px var(--dp-space-6);
+}
+
+/* The plank's stubs stand out of both ends: the slab's padding keeps the left one inside. */
+.dp-trip__place {
+  min-height: 32px;
+  margin-right: var(--dp-space-2);
+  padding: 1px var(--dp-space-3) 3px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .dp-trip .dp-gauge {
   flex: 1 1 180px;
+}
+
+/* Lilita has no figures of one width: minimum widths keep the line still as the values count. */
+.dp-trip .dp-gauge__value {
+  display: inline-block;
+  min-width: 6ch;
+  text-align: right;
+}
+
+.dp-trip .dp-stat__value {
+  display: inline-block;
+  min-width: 4.5ch;
+  text-align: right;
 }
 
 .dp-trip__controls {

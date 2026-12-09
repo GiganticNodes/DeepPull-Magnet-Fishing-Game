@@ -1,18 +1,20 @@
 /*
  * Fishing in the world (docs/style-guide-ui.md, Layout): a few short lines at the bottom center
  * over the water, never catching a click, and a small bar at the bottom right with the magnets
- * and the detector and maps. The water stays in view.
+ * and the detector and maps. The water stays in view. Every line stands on its own stone (the
+ * `.dp-slab` classes in the markup): the stage of a cast on sand, quiet lines on dark stone, a
+ * refusal or an error on brick, toasts on slate, and the key hints as sand key caps.
  */
 
 .dp-fishing-hud {
   position: fixed;
   left: 50%;
-  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 72px);
+  bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 76px);
   z-index: 35;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--dp-space-1);
+  gap: var(--dp-space-2);
   width: min(520px, calc(100vw - 2 * var(--dp-space-4)));
   translate: -50% 0;
   pointer-events: none;
@@ -20,60 +22,62 @@
 }
 
 .dp-fishing-hud__line,
-.dp-fishing-hud__hint,
-.dp-fishing-hud__notice,
-.dp-fishing-hud__setup {
+.dp-fishing-hud__hint {
   margin: 0;
-  padding: var(--dp-space-1) var(--dp-space-3);
-  border-radius: var(--dp-radius);
-  background: rgb(22 48 47 / 72%);
+  padding: 3px var(--dp-space-3) 6px;
   color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
+}
+
+/* The stage of a cast: "Pulling up...", in the display face on sand. */
+.dp-fishing-hud__line--stage {
+  --dp-slab-drop: 3px;
+
+  padding: 4px var(--dp-space-4) 7px;
+  font: 400 var(--dp-text-lg) / 1.2 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
 }
 
 .dp-fishing-hud__hint {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--dp-space-1) var(--dp-space-3);
-  color: var(--dp-haze);
+  gap: var(--dp-space-1) var(--dp-space-4);
+  padding: 5px var(--dp-space-3) 8px;
+  color: var(--dp-cream);
   font-size: var(--dp-text-xs);
 }
 
 .dp-fishing-hud__hint-part {
   display: inline-flex;
   align-items: center;
-  gap: var(--dp-space-1);
+  gap: 6px;
   white-space: nowrap;
 }
 
+/* A smaller key cap than the prompt's, to keep the row low. */
 .dp-fishing-hud__key {
-  min-width: 20px;
-  padding: 1px var(--dp-space-1);
-  border: 1px solid var(--dp-haze);
-  border-radius: 2px;
-  color: var(--dp-reed);
-  font: var(--dp-weight-strong) var(--dp-text-xs) / 1.2 var(--dp-font);
-  text-align: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: var(--dp-text-sm);
 }
 
 .dp-fishing-hud__or {
-  margin: 0 2px;
-  color: var(--dp-haze);
+  margin: 0 3px;
+  color: var(--dp-slate-light);
 }
 
 .dp-fishing-hud__line--why {
-  color: var(--dp-brass);
+  color: var(--dp-gold);
 }
 
-/* A throw that was refused: louder than the quiet lines, with a short shake. */
+/* A throw that was refused: louder than the quiet lines, on brick, with a short shake. */
 .dp-fishing-hud__line--refused {
-  padding: var(--dp-space-2) var(--dp-space-4);
-  border-left: 3px solid var(--dp-rust);
-  background: var(--dp-surface);
-  color: var(--dp-reed);
+  padding: 5px var(--dp-space-4) 8px;
+  color: var(--dp-cream);
   font-size: var(--dp-text-md);
-  font-weight: var(--dp-weight-strong);
+  text-shadow: var(--dp-text-outline-thin);
   animation: dp-fishing-refused 360ms var(--dp-ease-out);
 }
 
@@ -97,8 +101,8 @@
 }
 
 .dp-fishing-hud__line--error {
-  color: var(--dp-rust);
-  background: var(--dp-surface);
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-fishing-hud__notice,
@@ -108,52 +112,91 @@
   left: 50%;
   z-index: 45;
   max-width: min(420px, calc(100vw - 2 * var(--dp-space-4)));
+  margin: 0;
+  padding: var(--dp-space-2) var(--dp-space-4) 10px;
+  color: var(--dp-reed);
+  font: var(--dp-weight-strong) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
   translate: -50% 0;
   pointer-events: none;
-  font-size: var(--dp-text-md);
 }
 
+.dp-fishing-hud__notice {
+  animation: dp-fishing-toast-in var(--dp-motion-in) var(--dp-ease-spring) both;
+}
+
+/*
+ * The setup counts down by the second in a face without even figures: a fixed width keeps the
+ * slab still while the line turns over.
+ */
 .dp-fishing-hud__setup {
-  top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 96px);
+  top: calc(max(var(--dp-space-4), env(safe-area-inset-top)) + 100px);
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 2 * var(--dp-space-4)));
+  text-align: center;
 }
 
+@keyframes dp-fishing-toast-in {
+  from {
+    opacity: 0;
+    translate: -50% -12px;
+  }
+}
+
+/*
+ * The result of a cast: a sand card with its picture, the tier as a stripe of its stone along
+ * the left edge (the slab's face layer), thudding in.
+ */
 .dp-fishing-hud__toast {
+  --dp-toast-tier: var(--dp-sand-dark);
+  --dp-slab-face: linear-gradient(var(--dp-toast-tier), var(--dp-toast-tier)) left top / 7px 100%
+    no-repeat;
+
   display: flex;
   align-items: center;
   gap: var(--dp-space-3);
   max-width: 100%;
-  padding: var(--dp-space-2) var(--dp-space-3);
-  border-left: 3px solid var(--dp-reed);
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
+  padding: var(--dp-space-2) var(--dp-space-4) 10px calc(7px + var(--dp-space-3));
   color: var(--dp-reed);
   font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
   text-align: left;
+  animation: dp-fishing-thud var(--dp-motion-in) var(--dp-ease-spring) both;
 }
 
 .dp-fishing-hud__toast strong {
   display: block;
-  font-size: var(--dp-text-md);
+  font: 400 var(--dp-text-lg) / 1.2 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
 }
 
 .dp-fishing-hud__toast[data-tier='junk'] {
-  border-left-color: var(--dp-tier-junk);
+  --dp-toast-tier: var(--dp-tier-junk);
+}
+
+.dp-fishing-hud__toast[data-tier='common'] {
+  --dp-toast-tier: var(--dp-tier-common);
 }
 
 .dp-fishing-hud__toast[data-tier='uncommon'] {
-  border-left-color: var(--dp-tier-uncommon);
+  --dp-toast-tier: var(--dp-tier-uncommon);
 }
 
 .dp-fishing-hud__toast[data-tier='rare'] {
-  border-left-color: var(--dp-tier-rare);
+  --dp-toast-tier: var(--dp-tier-rare);
 }
 
 .dp-fishing-hud__toast[data-tier='epic'] {
-  border-left-color: var(--dp-tier-epic);
+  --dp-toast-tier: var(--dp-tier-epic);
 }
 
 .dp-fishing-hud__toast[data-tier='legendary'] {
-  border-left-color: var(--dp-tier-legendary);
+  --dp-toast-tier: var(--dp-tier-legendary);
+}
+
+@keyframes dp-fishing-thud {
+  from {
+    opacity: 0;
+    translate: 0 -16px;
+  }
 }
 
 .dp-fishing-hud__detail {
@@ -175,47 +218,63 @@
 
 .dp-fishing-hud__magnets {
   display: flex;
-  gap: var(--dp-space-1);
+  gap: var(--dp-space-2);
 }
 
+/* The magnets and the tools: small slate slabs; the chosen or open one stands on gold. */
 .dp-fishing-hud__chip {
   min-height: 32px;
-  padding: 0 var(--dp-space-3);
-  border: 1px solid var(--dp-shoal);
-  border-radius: var(--dp-radius);
-  background: rgb(22 48 47 / 80%);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  padding: 0 var(--dp-space-3) 2px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-sm) / 1 var(--dp-font-display);
+  text-shadow: 0 1px 0 var(--dp-slate-light);
   cursor: pointer;
+  transition: translate var(--dp-motion-quick) var(--dp-ease-spring);
+}
+
+@media (hover: hover) {
+  .dp-fishing-hud__chip:not(:disabled):hover {
+    --dp-slab-drop: 3px;
+
+    translate: 0 -1px;
+  }
+}
+
+.dp-fishing-hud__chip:not(:disabled):active {
+  --dp-slab-drop: 0px;
+
+  translate: 0 2px;
+  transition-duration: var(--dp-motion-press);
 }
 
 .dp-fishing-hud__chip[aria-pressed='true'],
 .dp-fishing-hud__chip[aria-expanded='true'] {
-  border-color: var(--dp-brass);
-  color: var(--dp-brass);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
+  text-shadow: 0 1px 0 var(--dp-gold-light);
 }
 
 .dp-fishing-hud__chip:disabled {
   cursor: default;
-  opacity: 0.55;
+  opacity: 0.6;
 }
 
 .dp-fishing-hud__chip:focus-visible {
-  outline: var(--dp-focus-ring);
-  outline-offset: 2px;
+  outline: 3px solid var(--dp-gold);
+  outline-offset: 3px;
 }
 
 .dp-fishing-hud__note {
-  color: var(--dp-haze);
+  padding: 2px var(--dp-space-2) 4px;
+  color: var(--dp-cream);
   font: var(--dp-weight-text) var(--dp-text-xs) / var(--dp-leading) var(--dp-font);
 }
 
 /* Most finds of this lake are too heavy for the magnet in hand: one quiet line names the tool. */
 .dp-fishing-hud__note--lift {
-  padding: var(--dp-space-1) var(--dp-space-2);
-  border-radius: var(--dp-radius);
-  background: rgb(22 48 47 / 72%);
-  color: var(--dp-brass);
+  color: var(--dp-gold);
   text-align: right;
 }
 
@@ -224,15 +283,14 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--dp-space-2);
-  padding: var(--dp-space-2) var(--dp-space-3);
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
+  padding: var(--dp-space-3) var(--dp-space-6) var(--dp-space-4);
   color: var(--dp-reed);
   font: var(--dp-weight-text) var(--dp-text-sm) / var(--dp-leading) var(--dp-font);
 }
 
 .dp-fishing-tools__error {
   color: var(--dp-rust);
+  font-weight: var(--dp-weight-strong);
 }
 
 @media (pointer: coarse) {
@@ -254,7 +312,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dp-fishing-hud__line--refused {
+  .dp-fishing-hud__line--refused,
+  .dp-fishing-hud__notice,
+  .dp-fishing-hud__toast {
     animation: none;
+  }
+
+  .dp-fishing-hud__chip {
+    transition: none;
   }
 }

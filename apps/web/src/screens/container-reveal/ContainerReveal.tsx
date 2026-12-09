@@ -316,7 +316,9 @@ export function ContainerReveal({ recordId, container, state, content }: Contain
         </div>
         <div className="dp-reveal__foot" aria-live="polite">
           {ANTICIPATION_STAGES.has(stage) || stage === 'charge' ? (
-            <p className="dp-reveal__status">Opening the {container.name}</p>
+            <p className="dp-reveal__status dp-slab dp-slab--md dp-slab--plain dp-stone--stone">
+              Opening the {container.name}
+            </p>
           ) : null}
           {(stage === 'card' || (stage === 'leave' && known)) && content !== undefined ? (
             <>
@@ -329,7 +331,9 @@ export function ContainerReveal({ recordId, container, state, content }: Contain
                   level={2}
                 />
               </div>
-              <p className="dp-reveal__hint">Click or press Space</p>
+              <p className="dp-reveal__hint dp-slab dp-slab--sm dp-slab--plain dp-stone--stone">
+                Click or press Space
+              </p>
             </>
           ) : null}
           {(stage === 'settle' || stage === 'failed' || stage === 'leave') && !known ? (

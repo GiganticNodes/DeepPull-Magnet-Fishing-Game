@@ -29,10 +29,10 @@ const NEEDLE_OUTER = 44;
 
 /**
  * The speedometer at the bottom right while the player drives (ADR 0004, minimal HUD): a round
- * dial on the HUD's surface with a needle, the speed in km/h, and the gear. It reads the driven
- * vehicle's physics (`vehicleTelemetry`, written every physics step) once per frame and moves
- * the needle and the number directly, without a React render per frame. Off chain and public:
- * nothing here touches the chain.
+ * dial carved in a dark stone slab with a gold needle, the speed in km/h, and the gear. It reads
+ * the driven vehicle's physics (`vehicleTelemetry`, written every physics step) once per frame
+ * and moves the needle and the number directly, without a React render per frame. Off chain and
+ * public: nothing here touches the chain.
  */
 export function Speedometer() {
   const driving = useWorldStore((store) => store.mode === 'driving');
@@ -42,7 +42,7 @@ export function Speedometer() {
 function SpeedDial() {
   const [maxKmh, setMaxKmh] = useState(() => dialMaxKmh(vehicleTelemetry.topSpeed));
   const root = useRef<HTMLDivElement | null>(null);
-  const needle = useRef<SVGLineElement | null>(null);
+  const needle = useRef<SVGGElement | null>(null);
   const fill = useRef<SVGPathElement | null>(null);
   const number = useRef<HTMLSpanElement | null>(null);
   const gear = useRef<HTMLSpanElement | null>(null);
@@ -92,8 +92,14 @@ function SpeedDial() {
   const ticks = useMemo(() => dialTicks(maxKmh), [maxKmh]);
   const track = arcPath(CENTER, ARC_RADIUS, DIAL_START, DIAL_END);
   return (
-    <div ref={root} className="dp-speedo" role="group" aria-label="Speedometer">
+    <div
+      ref={root}
+      className="dp-speedo dp-slab dp-slab--md dp-stone--stone"
+      role="group"
+      aria-label="Speedometer"
+    >
       <svg className="dp-speedo__dial" viewBox="0 0 100 100" aria-hidden="true">
+        <path className="dp-speedo__groove" d={track} />
         <path className="dp-speedo__track" d={track} />
         <path
           ref={fill}
@@ -126,15 +132,26 @@ function SpeedDial() {
             </g>
           );
         })}
-        <line
+        <g
           ref={needle}
           className="dp-speedo__needle"
-          x1={CENTER}
-          y1={CENTER - NEEDLE_INNER}
-          x2={CENTER}
-          y2={CENTER - NEEDLE_OUTER}
           transform={`rotate(${DIAL_START} ${CENTER} ${CENTER})`}
-        />
+        >
+          <line
+            className="dp-speedo__needle-edge"
+            x1={CENTER}
+            y1={CENTER - NEEDLE_INNER}
+            x2={CENTER}
+            y2={CENTER - NEEDLE_OUTER}
+          />
+          <line
+            className="dp-speedo__needle-core"
+            x1={CENTER}
+            y1={CENTER - NEEDLE_INNER}
+            x2={CENTER}
+            y2={CENTER - NEEDLE_OUTER}
+          />
+        </g>
       </svg>
       <span className="dp-speedo__readout">
         <span ref={number} className="dp-speedo__value">

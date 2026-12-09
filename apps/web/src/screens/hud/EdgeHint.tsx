@@ -25,7 +25,9 @@ export function EdgeHint() {
   }, [hint, clear]);
   return (
     <div className="dp-edge-hint-live" role="status" aria-live="polite">
-      {hint === undefined ? null : <p className="dp-edge-hint">{hint.text}</p>}
+      {hint === undefined ? null : (
+        <p className="dp-edge-hint dp-slab dp-slab--md dp-stone--slate dp-on-slate">{hint.text}</p>
+      )}
     </div>
   );
 }

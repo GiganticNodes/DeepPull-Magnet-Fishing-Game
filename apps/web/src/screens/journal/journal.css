@@ -1,0 +1,56 @@
+/*
+ * The journal's entries in the Quarry Stone look (docs/style-guide-ui.md, ADR 0021). Their layout
+ * is shared with the museum collection in app/app.css; this file only paints them inside the
+ * journal: a found entry is a small cream stone with the ink line, an entry not found yet is a
+ * groove carved into the row, and its silhouette a chipped shape, never a rounded one.
+ */
+
+.dp-sheet--journal .dp-entries {
+  gap: var(--dp-space-2);
+  padding-bottom: 3px;
+}
+
+.dp-sheet--journal .dp-entry--thumb {
+  --dp-slab-fill: var(--dp-cream);
+  --dp-slab-light: #fff;
+
+  border-radius: var(--dp-slab-chip);
+  background: var(--dp-slab-fill);
+  color: var(--dp-haze);
+}
+
+.dp-sheet--journal .dp-entry--done,
+.dp-sheet--journal .dp-entry__name {
+  color: var(--dp-reed);
+}
+
+.dp-sheet--journal .dp-entry--unknown {
+  border: var(--dp-line-thin) solid rgb(43 33 28 / 30%);
+  background: rgb(43 33 28 / 8%);
+  box-shadow: inset 0 3px 0 rgb(43 33 28 / 16%);
+  outline: 0;
+}
+
+@supports (corner-shape: bevel) {
+  .dp-sheet--journal .dp-entry--unknown {
+    border-radius: var(--dp-chip-sm);
+    corner-shape: bevel;
+  }
+}
+
+.dp-sheet--journal .dp-journal__silhouette {
+  border-radius: 0;
+  background: rgb(43 33 28 / 45%);
+}
+
+.dp-sheet--journal .dp-journal__silhouette--item {
+  clip-path: polygon(14% 12%, 60% 0, 100% 32%, 88% 86%, 42% 100%, 0 68%);
+}
+
+.dp-sheet--journal .dp-journal__silhouette--container {
+  clip-path: polygon(14% 0, 86% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+}
+
+.dp-sheet--journal .dp-journal__silhouette--hazard {
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}

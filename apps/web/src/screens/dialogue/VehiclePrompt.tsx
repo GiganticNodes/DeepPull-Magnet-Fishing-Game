@@ -2,6 +2,7 @@ import { useBoardTarget } from '../../systems/interaction/use-interaction.ts';
 import { triggerAction } from '../../systems/input/input.ts';
 import { GET_OUT_LABEL, useLeaveOfferStore } from '../../systems/driving/leave-offer.ts';
 import { usePromptKey } from './prompt-key.ts';
+import { PROMPT_CLASS, PromptKeyCap } from './PromptKey.tsx';
 
 /**
  * The vehicle prompt (GTA V style): the vehicle key (F) and "Drive" beside a parked vehicle, or
@@ -19,20 +20,13 @@ export function VehiclePrompt() {
   return (
     <button
       type="button"
-      className="dp-prompt dp-prompt--vehicle"
+      className={`${PROMPT_CLASS} dp-prompt--vehicle`}
       aria-keyshortcuts={key === undefined || key.pad ? undefined : key.label}
       onClick={() => {
         triggerAction('vehicle');
       }}
     >
-      {key === undefined ? null : (
-        <kbd
-          className={key.pad ? 'dp-prompt__key dp-prompt__key--pad' : 'dp-prompt__key'}
-          aria-hidden="true"
-        >
-          {key.label}
-        </kbd>
-      )}
+      <PromptKeyCap cap={key} />
       <span className="dp-prompt__label">{label}</span>
     </button>
   );

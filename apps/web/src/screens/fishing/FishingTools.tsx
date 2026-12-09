@@ -110,7 +110,10 @@ export function FishingTools({ lakeId, now }: { readonly lakeId: LakeId; readonl
 
   const failure = scanTx.state.failure ?? mapTx.state.failure;
   return (
-    <section className="dp-fishing-tools" aria-label="Detector and maps">
+    <section
+      className="dp-fishing-tools dp-slab dp-slab--md dp-slab--riveted dp-stone--sand dp-on-sand"
+      aria-label="Detector and maps"
+    >
       {scan.kind === 'none' ? <span>No detector yet: the workshop sells one.</span> : null}
       {scan.kind === 'empty' ? (
         <span>

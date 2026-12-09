@@ -1,3 +1,5 @@
+import './season.css';
+
 import { ZONES, cellZone, isLakeId, lakeById } from '@deeppull/game-data';
 import { Badge, Button, Notice, Row, RowList, Spinner, TIER_TONES, tierLabel } from '@deeppull/ui';
 import { useMemo, useState } from 'react';

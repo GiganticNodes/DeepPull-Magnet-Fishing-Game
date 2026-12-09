@@ -11,9 +11,10 @@ import {
   Texture,
   type GraphicsDevice,
 } from 'playcanvas';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useEngine, useFrame } from '../../engine/host/engine-context.ts';
+import { DISPLAY_FACE, canvasFont, loadCanvasFont } from '../../lib/canvas-fonts.ts';
 import { useWorldStore } from '../../state/world-store.ts';
 import { DRESSING_BOXES, dressingLevelBounds } from '../../systems/placement/dressing-models.ts';
 import { junctionSignposts } from '../../systems/placement/dressing.ts';
@@ -31,7 +32,11 @@ import { QUALITY_PRESETS } from '../../systems/quality.ts';
 const PIXELS_PER_METER = 900;
 /** The ink of the names: the dark green of the post and the boards' border line. */
 const INK = '#1f3b2b';
-const FONT = '"Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif';
+/**
+ * The face of the names: Lilita One, the display face of the interface, a sturdy painted letter
+ * that stays legible on the narrow boards from a distance. It has one weight.
+ */
+const FONT_WEIGHT = 400;
 /** The letters fill this share of the label's height, and keep this margin at each end. */
 const LETTER_SHARE = 0.78;
 const END_MARGIN_SHARE = 0.03;
@@ -72,12 +77,12 @@ function paintNames(quads: readonly LabelQuad[]): {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     let size = Math.round(row * LETTER_SHARE);
-    context.font = `600 ${size}px ${FONT}`;
+    context.font = canvasFont(FONT_WEIGHT, size, DISPLAY_FACE);
     const room = pixels * (1 - 2 * END_MARGIN_SHARE);
     const measured = context.measureText(name).width;
     if (measured > room) {
       size = Math.floor((size * room) / measured);
-      context.font = `600 ${size}px ${FONT}`;
+      context.font = canvasFont(FONT_WEIGHT, size, DISPLAY_FACE);
     }
     context.fillText(name, pixels / 2, top + row / 2 + size * 0.04);
   }
@@ -160,29 +165,39 @@ export function SignpostLabels() {
   const { app } = useEngine();
   const parent = useParent();
   const built = useRef<{ entity: Entity; posts: readonly { x: number; z: number }[] } | null>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const posts = junctionSignposts();
     const quads = posts.flatMap((post) => labelQuads(post.piece, post.piece.scale, post.labels));
     if (quads.length === 0) return undefined;
-    const device = app.graphicsDevice;
-    const { canvas, cells } = paintNames(quads);
-    const texture = nameTexture(device, canvas);
-    const material = paintMaterial(texture);
-    const mesh = namesMesh(device, quads, cells);
-    const entity = new Entity('signpost-names', app);
-    entity.addComponent('render', {
-      meshInstances: [new MeshInstance(mesh, material)],
-      castShadows: false,
-      receiveShadows: true,
+    let disposed = false;
+    let dispose: (() => void) | undefined;
+    // The names are painted once: wait for their face, or the boards keep the fallback face.
+    void loadCanvasFont(canvasFont(FONT_WEIGHT, 64, DISPLAY_FACE)).then(() => {
+      if (disposed) return;
+      const device = app.graphicsDevice;
+      const { canvas, cells } = paintNames(quads);
+      const texture = nameTexture(device, canvas);
+      const material = paintMaterial(texture);
+      const mesh = namesMesh(device, quads, cells);
+      const entity = new Entity('signpost-names', app);
+      entity.addComponent('render', {
+        meshInstances: [new MeshInstance(mesh, material)],
+        castShadows: false,
+        receiveShadows: true,
+      });
+      parent.addChild(entity);
+      built.current = { entity, posts: posts.map(({ piece }) => ({ x: piece.x, z: piece.z })) };
+      dispose = () => {
+        built.current = null;
+        entity.destroy();
+        mesh.destroy();
+        material.destroy();
+        texture.destroy();
+      };
     });
-    parent.addChild(entity);
-    built.current = { entity, posts: posts.map(({ piece }) => ({ x: piece.x, z: piece.z })) };
     return () => {
-      built.current = null;
-      entity.destroy();
-      mesh.destroy();
-      material.destroy();
-      texture.destroy();
+      disposed = true;
+      dispose?.();
     };
   }, [app, parent]);
 

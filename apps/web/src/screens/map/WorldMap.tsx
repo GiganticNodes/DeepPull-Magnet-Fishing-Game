@@ -2,6 +2,9 @@ import { LAKE_IDS, lakeById } from '@deeppull/game-data';
 import { Button, IconButton, createIcon } from '@deeppull/ui';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
+import './world-map.css';
+
+import { DISPLAY_FACE, canvasFont, loadCanvasFont } from '../../lib/canvas-fonts.ts';
 import { formatDistance } from '../../lib/format.ts';
 import { useNavigationStore } from '../../state/navigation-store.ts';
 import { useTravelPostStore } from '../../state/travel-post-store.ts';
@@ -97,6 +100,8 @@ const CLICK_PIXELS = 6;
 /** A click this close to a badge or the pin lands on it, in pixels. */
 const HIT_PIXELS = 14;
 const BADGE_PIXELS = 20;
+/** The place names: the display face, in cream with the ink line (DESIGN.md, Type). */
+const PLACE_FONT = canvasFont(400, 13, DISPLAY_FACE);
 const ARROW_PIXELS = 18;
 /** Each zoom button and key step zooms by this factor. */
 const ZOOM_STEP = 1.6;
@@ -238,6 +243,14 @@ export function WorldMap() {
     let lastDraw = 0;
     let lastTime = 0;
     let animation = 0;
+    // The names wait for their face: a canvas never redraws a fallback by itself.
+    let namesReady = false;
+    let disposed = false;
+    void loadCanvasFont(PLACE_FONT).then(() => {
+      if (disposed) return;
+      namesReady = true;
+      dirty.current = true;
+    });
 
     const resize = (): void => {
       const width = frame.clientWidth;
@@ -333,17 +346,20 @@ export function WorldMap() {
       }
 
       applyScreenTransform(context, pixelRatio);
-      context.font = `700 12px 'Barlow Semi Condensed', 'Arial Narrow', sans-serif`;
-      context.textAlign = 'center';
-      context.textBaseline = 'top';
-      context.lineJoin = 'round';
-      for (const place of PLACE_NAMES) {
-        worldToScreen(view, place.x, place.z, point);
-        context.lineWidth = 3;
-        context.strokeStyle = MAP_COLORS.routeCasing;
-        context.strokeText(place.name, point.x, point.y + BADGE_PIXELS / 2 + 3);
-        context.fillStyle = MAP_COLORS.icon;
-        context.fillText(place.name, point.x, point.y + BADGE_PIXELS / 2 + 3);
+      if (namesReady) {
+        context.font = PLACE_FONT;
+        context.textAlign = 'center';
+        context.textBaseline = 'top';
+        context.lineJoin = 'round';
+        for (const place of PLACE_NAMES) {
+          worldToScreen(view, place.x, place.z, point);
+          const top = point.y + BADGE_PIXELS / 2 + 3;
+          context.lineWidth = 4;
+          context.strokeStyle = MAP_COLORS.routeCasing;
+          context.strokeText(place.name, point.x, top);
+          context.fillStyle = MAP_COLORS.icon;
+          context.fillText(place.name, point.x, top);
+        }
       }
       for (const poi of pois) {
         if (!markShows(poi.kind, view.scale)) continue;
@@ -506,6 +522,7 @@ export function WorldMap() {
     canvas.addEventListener('wheel', wheel, { passive: false });
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animation);
       observer.disconnect();
       canvas.removeEventListener('pointerdown', down);
@@ -594,7 +611,7 @@ export function WorldMap() {
           />
         </div>
         {waypoint === undefined ? null : (
-          <div className="dp-worldmap__pin">
+          <div className="dp-worldmap__pin dp-slab dp-slab--sm dp-slab--plain dp-stone--stone dp-on-stone">
             <PinIcon />
             <span className="dp-worldmap__pin-name">{waypoint.label ?? 'Waypoint'}</span>
             <span ref={distanceRef} className="dp-worldmap__pin-distance" />

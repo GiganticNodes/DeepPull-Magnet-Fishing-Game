@@ -17,26 +17,29 @@ import type { PoiKind } from './points-of-interest.ts';
  */
 
 export const MAP_COLORS = {
-  /** Past the edge of the land image. */
-  rim: '#33402f',
-  water: '#4a8aa3',
-  waterEdge: '#2f6278',
-  roadCasing: 'rgb(22 48 47 / 80%)',
-  road: '#e2dccb',
-  narrowRoad: '#d3c6a2',
-  bridge: '#b08a5c',
-  square: '#c9c1ad',
-  building: '#8f8578',
-  buildingEdge: '#3d3b34',
-  route: '#f0c34e',
-  routeCasing: '#16302f',
-  badge: 'rgb(22 48 47 / 92%)',
-  badgeEdge: 'rgb(233 228 210 / 85%)',
-  icon: '#e9e4d2',
-  lakeIcon: '#8fd0e8',
-  waypoint: '#f0c34e',
-  player: '#f2f0e8',
-  playerEdge: '#16302f',
+  /** Past the edge of the land image: the dark stone of the frame. */
+  rim: '#2f2924',
+  /** The lake color of the palette (DESIGN.md: water, minimap lake) and its dark edge. */
+  water: '#2fa7a8',
+  waterEdge: '#1d7a80',
+  roadCasing: 'rgb(43 33 28 / 75%)',
+  road: '#f3e6c6',
+  narrowRoad: '#e3c78f',
+  bridge: '#b8642c',
+  square: '#d8d5ca',
+  building: '#6a6158',
+  buildingEdge: '#2b211c',
+  /** The route in gold with the ink line, as every bar fill of the interface. */
+  route: '#ffcf4a',
+  routeCasing: '#2b211c',
+  badge: 'rgb(43 33 28 / 92%)',
+  badgeEdge: 'rgb(255 244 220 / 85%)',
+  icon: '#fff4dc',
+  lakeIcon: '#8fd0e0',
+  /** The red of a map mark (DESIGN.md, red). */
+  waypoint: '#c8402c',
+  player: '#fff4dc',
+  playerEdge: '#2b211c',
 } as const;
 
 /** Roads at least this wide count as wide roads; narrower ones are the forest track. */
@@ -404,8 +407,8 @@ export function drawParkedVehicle(
   context.arc(x, y, size / 2, 0, Math.PI * 2);
   context.fillStyle = MAP_COLORS.badge;
   context.fill();
-  context.lineWidth = 1;
-  context.strokeStyle = MAP_COLORS.waypoint;
+  context.lineWidth = 1.5;
+  context.strokeStyle = MAP_COLORS.route;
   context.stroke();
   strokeIcon(context, VEHICLE_ICON_PATH, x, y, size * 0.7, MAP_COLORS.icon, pixelRatio);
 }

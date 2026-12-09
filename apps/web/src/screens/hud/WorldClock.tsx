@@ -97,7 +97,7 @@ export function WorldClock() {
       <SunIcon />
     );
   return (
-    <span className="dp-clock">
+    <span className="dp-clock dp-slab dp-slab--sm dp-slab--plain dp-stone--slate dp-on-slate">
       <Stat
         label={`Time of day, ${SKY_WORDS[face.kind].toLowerCase()}`}
         icon={icon}

@@ -1,4 +1,4 @@
-import { LockIcon } from '@deeppull/ui';
+import { LockIcon, MossTuft } from '@deeppull/ui';
 import { useId, useState, type ReactNode } from 'react';
 
 import { EyeIcon, KeyIcon } from '../icons.tsx';
@@ -48,8 +48,9 @@ const LAKEBED_FACTS: readonly Fact[] = [
 ];
 
 /**
- * "How the secret lakebed works" (PRD 8.19 and 14) as three icons: what the Zama Protocol keeps
- * encrypted, what everyone can see, and who can decrypt what. Each one opens its details.
+ * "How the secret lakebed works" (PRD 8.19 and 14) as three stone tiles on a sand slab: what the
+ * Zama Protocol keeps encrypted, what everyone can see, and who can decrypt what. Each one opens
+ * its details; the open one stands raised on a gold plate.
  */
 export function SecretLakebed() {
   const titleId = useId();
@@ -58,28 +59,37 @@ export function SecretLakebed() {
   const fact = LAKEBED_FACTS.find((candidate) => candidate.key === shown);
 
   return (
-    <section className="dp-lakebed" aria-labelledby={titleId}>
-      <h2 id={titleId} className="dp-lakebed__title">
+    <section
+      className="dp-secrets dp-slab dp-slab--lg dp-slab--riveted dp-on-sand"
+      aria-labelledby={titleId}
+    >
+      <MossTuft className="dp-secrets__moss" size={34} variant={2} />
+      <h2 id={titleId} className="dp-secrets__title dp-slab dp-slab--md dp-stone--brick">
         How the secret lakebed works
       </h2>
-      <div className="dp-lakebed__choices">
-        {LAKEBED_FACTS.map((candidate) => (
-          <button
-            key={candidate.key}
-            type="button"
-            className="dp-lakebed__choice"
-            aria-expanded={candidate.key === shown}
-            aria-controls={detailsId}
-            onClick={() => {
-              setShown((current) => (current === candidate.key ? undefined : candidate.key));
-            }}
-          >
-            {candidate.icon}
-            <span>{candidate.title}</span>
-          </button>
-        ))}
+      <div className="dp-secrets__choices">
+        {LAKEBED_FACTS.map((candidate) => {
+          const open = candidate.key === shown;
+          return (
+            <button
+              key={candidate.key}
+              type="button"
+              className={
+                open ? 'dp-secrets__choice dp-tile dp-tile--selected' : 'dp-secrets__choice dp-tile'
+              }
+              aria-expanded={open}
+              aria-controls={detailsId}
+              onClick={() => {
+                setShown((current) => (current === candidate.key ? undefined : candidate.key));
+              }}
+            >
+              {candidate.icon}
+              <span>{candidate.title}</span>
+            </button>
+          );
+        })}
       </div>
-      <ul id={detailsId} className="dp-lakebed__details" hidden={fact === undefined}>
+      <ul id={detailsId} className="dp-secrets__details" hidden={fact === undefined}>
         {fact?.lines.map((line) => (
           <li key={line}>{line}</li>
         ))}

@@ -1,0 +1,38 @@
+/*
+ * The counters of Town (merchant, workshop, market stall, museum) and the inventory: sheets of
+ * rows, each a thing with its tier, its weight or place, its value, and one action. The sheet
+ * carries `.dp-counter`; the rows and buttons are the stone of `@deeppull/ui`.
+ */
+
+/* The tier badge and the weight, place, or origin beside it sit on one line, wrapping whole. */
+.dp-counter .dp-line__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--dp-space-1);
+  margin-top: 1px;
+}
+
+/* A state badge in the action place (in the museum, registering) lines up with the buttons. */
+.dp-counter .dp-line__action > .dp-badge {
+  margin-inline-end: var(--dp-space-1);
+}
+
+/*
+ * The museum's entries: small sand stones in a grid, cream once registered. `.dp-entry` paints a
+ * flat well; inside the counters each entry is a `.dp-slab`, so it takes the slab's fill back.
+ */
+.dp-counter .dp-entries {
+  gap: var(--dp-space-2);
+  padding-bottom: 2px;
+}
+
+.dp-counter .dp-entry.dp-slab {
+  --dp-slab-fill: var(--dp-sand);
+
+  background: var(--dp-slab-fill);
+}
+
+.dp-counter .dp-entry--done.dp-slab {
+  --dp-slab-fill: var(--dp-cream);
+}

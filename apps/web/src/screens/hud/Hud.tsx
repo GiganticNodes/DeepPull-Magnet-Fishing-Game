@@ -6,7 +6,9 @@ import {
   DetectorIcon,
   FuelIcon,
   Gauge,
+  LockIcon,
   MapIcon,
+  MossTuft,
   Notice,
   Stat,
 } from '@deeppull/ui';
@@ -100,13 +102,15 @@ function FuelGauge() {
   if (vehicleByClass(vehicleClass).tankUnits === 0) return null;
   const share = tankShare(profile, vehicleClass);
   return (
-    <Gauge
-      label="Fuel"
-      icon={<FuelIcon />}
-      value={Math.round(share * 100)}
-      max={100}
-      valueText={formatPercent(share)}
-    />
+    <span className="dp-hud__fuel">
+      <Gauge
+        label="Fuel"
+        icon={<FuelIcon />}
+        value={Math.round(share * 100)}
+        max={100}
+        valueText={formatPercent(share)}
+      />
+    </span>
   );
 }
 
@@ -151,10 +155,11 @@ function TabMarks() {
 }
 
 /**
- * The HUD (ADR 0004): the player's values at the top left; at the top right the transaction
- * chip and the time of day, with the minimap under them; and between them whatever the game
- * board puts there (the trip under way, the season start). The gas warning shows only when the
- * session key runs low.
+ * The HUD (ADR 0004): the player's values at the top left (the coins on a sand slab with the
+ * lock of a private value, the hold, the tank and the tools on a slate one); at the top right the
+ * transaction chip and the time of day, with the minimap under them; and between them whatever
+ * the game board puts there (the trip under way, the season start). The gas warning shows only
+ * when the session key runs low.
  *
  * @param panelOpen True while a panel covers the world: the minimap stops drawing.
  */
@@ -168,10 +173,21 @@ export function Hud({
   return (
     <div className="dp-top">
       <section className="dp-hud" aria-label="Your angler">
-        <CoinBalance />
-        <CargoLine />
-        <FuelGauge />
-        <ToolStats />
+        <div className="dp-hud__coins dp-slab dp-slab--md dp-slab--plain dp-stone--sand dp-on-sand">
+          <CoinBalance />
+          <span
+            className="dp-hud__lock dp-slab dp-slab--sm dp-slab--plain dp-stone--pebble"
+            aria-hidden="true"
+          >
+            <LockIcon />
+          </span>
+          <MossTuft className="dp-hud__moss" size={30} variant={2} />
+        </div>
+        <div className="dp-hud__values dp-slab dp-slab--md dp-stone--slate dp-on-slate">
+          <CargoLine />
+          <FuelGauge />
+          <ToolStats />
+        </div>
         <GasWarning />
       </section>
       <div className="dp-top__center">{children}</div>

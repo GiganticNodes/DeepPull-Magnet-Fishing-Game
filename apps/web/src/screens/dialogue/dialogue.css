@@ -19,12 +19,12 @@
 
 .dp-prompts {
   display: flex;
-  gap: var(--dp-space-2);
+  gap: var(--dp-space-4);
   justify-content: center;
 }
 
 .dp-subtitles:not(:empty) + .dp-prompts:not(:empty) {
-  margin-top: var(--dp-space-2);
+  margin-top: var(--dp-space-3);
 }
 
 .dp-subtitle,
@@ -37,14 +37,18 @@
   max-width: min(560px, calc(100vw - 2 * var(--dp-space-4)));
 }
 
+/*
+ * The dialogue box (DESIGN.md, Dialogue box): a dark stone slab, the speaker's brick name plate
+ * across its top edge, the line in cream with the ink outline, and a gold arrow to go on.
+ */
 .dp-subtitle {
   display: flex;
   align-items: stretch;
   gap: var(--dp-space-1);
-  background: var(--dp-surface);
-  border-radius: var(--dp-radius);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
+  min-width: 240px;
+  margin-top: 14px;
+  color: var(--dp-cream);
+  font: var(--dp-weight-strong) var(--dp-text-lg) / 1.35 var(--dp-font);
 }
 
 /* Subtitles off: a spoken line is heard, not shown; screen readers still read it. */
@@ -57,14 +61,19 @@
   white-space: nowrap;
 }
 
+.dp-subtitle__moss {
+  top: -17px;
+  right: 28px;
+}
+
 .dp-subtitle__line {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
   min-height: var(--dp-control);
-  padding: var(--dp-space-2) var(--dp-space-4);
+  padding: 24px 40px 18px var(--dp-space-4);
   border: 0;
   background: none;
   color: inherit;
@@ -73,46 +82,85 @@
   cursor: pointer;
 }
 
+/* The continue arrow: a small gold wedge with the ink line, in the bottom right corner. */
+.dp-subtitle__line::after {
+  position: absolute;
+  right: var(--dp-space-4);
+  bottom: 14px;
+  width: 14px;
+  height: 10px;
+  background: var(--dp-gold);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 0 var(--dp-ink));
+  content: '';
+}
+
 .dp-subtitle__speaker {
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-  font-weight: var(--dp-weight-strong);
+  position: absolute;
+  top: -18px;
+  left: var(--dp-space-3);
+  max-width: calc(100% - 2 * var(--dp-space-6));
+  padding: 3px var(--dp-space-3) 5px;
+  overflow: hidden;
+  color: var(--dp-gold);
+  font: 400 var(--dp-text-md) / 1.1 var(--dp-font-display);
+  text-overflow: ellipsis;
+  text-shadow: var(--dp-text-outline-thin);
+  white-space: nowrap;
+}
+
+.dp-subtitle__text {
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-subtitle__skip {
   align-self: center;
-  min-height: var(--dp-control);
-  margin-right: var(--dp-space-2);
-  padding: 0 var(--dp-space-3);
-  border: 0;
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  min-height: 32px;
+  margin-right: var(--dp-space-3);
+  padding: 2px var(--dp-space-3) 4px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-sm) / 1 var(--dp-font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 var(--dp-slate-light);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  .dp-subtitle__skip:hover {
+    --dp-slab-fill: var(--dp-slate-light);
+  }
+}
+
+/*
+ * The prompt (DESIGN.md, HUD): a dark stone slab with the sand key cap standing over its left
+ * end, and the word in cream with the ink outline.
+ */
 .dp-prompt {
   display: inline-flex;
   align-items: center;
-  gap: var(--dp-space-2);
+  gap: var(--dp-space-3);
   min-height: var(--dp-control);
-  padding: 0 var(--dp-space-4) 0 var(--dp-space-2);
-  border: 0;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-md) / 1 var(--dp-font);
+  margin-left: var(--dp-space-2);
+  padding: 2px var(--dp-space-4) 4px 0;
+  color: var(--dp-cream);
+  font: 400 var(--dp-text-lg) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-text-outline-thin);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  .dp-prompt:not([aria-disabled='true']):hover {
+    --dp-slab-fill: var(--dp-stone-light);
+  }
+}
+
 .dp-prompt__key {
-  min-width: 28px;
-  padding: var(--dp-space-1) var(--dp-space-2);
-  border: 1px solid var(--dp-haze);
-  border-radius: 2px;
-  font: var(--dp-weight-strong) var(--dp-text-sm) / 1 var(--dp-font);
-  text-align: center;
+  flex: none;
+  height: 38px;
+  min-width: 38px;
+  margin: -6px 0 -6px calc(var(--dp-space-2) * -1 - var(--dp-slab-line));
+  font-size: var(--dp-text-lg);
 }
 
 /*
@@ -154,22 +202,29 @@
   }
 }
 
-/* A gamepad button (A, LB): a rounded cap, so it never reads as a keyboard key. */
+/* A gamepad button (A, LB): a pebble with eight cut corners, so it never reads as a keyboard key. */
 .dp-prompt__key--pad {
-  border-radius: 999px;
-  background: var(--dp-shoal);
+  --dp-slab-chip: 9px;
+
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
-.dp-subtitle__line:focus-visible,
+.dp-subtitle__line:focus-visible {
+  outline: var(--dp-focus-ring);
+  outline-offset: -6px;
+}
+
 .dp-subtitle__skip:focus-visible,
 .dp-prompt:focus-visible {
   outline: var(--dp-focus-ring);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 /* A touch screen has no key to show: the prompt is the button. */
 @media (pointer: coarse) {
   .dp-prompt {
+    margin-left: 0;
     padding-left: var(--dp-space-4);
   }
 

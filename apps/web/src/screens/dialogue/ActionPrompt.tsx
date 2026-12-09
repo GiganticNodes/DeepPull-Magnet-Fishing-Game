@@ -1,6 +1,7 @@
 import { interactWithFocused } from '../../systems/interaction/registry.ts';
 import { usePromptTarget } from '../../systems/interaction/use-interaction.ts';
 import { usePromptKey } from './prompt-key.ts';
+import { PROMPT_CLASS, PromptKeyCap } from './PromptKey.tsx';
 
 /**
  * The action prompt at the bottom center (style guide, Layout): the interact key and a word, only
@@ -14,20 +15,13 @@ export function ActionPrompt() {
   return (
     <button
       type="button"
-      className="dp-prompt"
+      className={PROMPT_CLASS}
       aria-keyshortcuts={key === undefined || key.pad ? undefined : key.label}
       onClick={() => {
         interactWithFocused();
       }}
     >
-      {key === undefined ? null : (
-        <kbd
-          className={key.pad ? 'dp-prompt__key dp-prompt__key--pad' : 'dp-prompt__key'}
-          aria-hidden="true"
-        >
-          {key.label}
-        </kbd>
-      )}
+      <PromptKeyCap cap={key} />
       <span className="dp-prompt__label">{target.label}</span>
     </button>
   );

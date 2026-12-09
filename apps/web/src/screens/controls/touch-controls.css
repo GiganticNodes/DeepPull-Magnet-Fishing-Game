@@ -1,7 +1,9 @@
 /*
  * Touch controls (PRD 13.7): the joystick at the bottom left, above the dock, and the action
  * buttons at the bottom right. Both stay inside the safe area in portrait and landscape and sit
- * under the sheets (z-index 40), which cover them while a panel is open.
+ * under the sheets (z-index 40), which cover them while a panel is open. Quarry Stone: the pad is
+ * a dark stone well with a sand knob, the buttons are stone tiles (slate, the throw on sand, the
+ * hand on gold, the magnet on brick), each with the ink outline.
  */
 
 .dp-stick {
@@ -15,9 +17,13 @@
   place-items: center;
   width: var(--dp-stick-size);
   height: var(--dp-stick-size);
-  border: 2px solid var(--dp-shoal);
+  box-sizing: border-box;
+  border: var(--dp-line) solid var(--dp-ink);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--dp-silt) 55%, transparent);
+  background: color-mix(in srgb, var(--dp-stone-dark) 62%, transparent);
+  box-shadow:
+    inset 0 4px 0 rgb(0 0 0 / 30%),
+    0 4px 0 var(--dp-ink);
 
   /* The pad owns the finger: no scroll, no zoom, no text selection, no callout. */
   touch-action: none;
@@ -27,22 +33,28 @@
 }
 
 .dp-stick__knob {
+  box-sizing: border-box;
   width: 52px;
   height: 52px;
+  border: var(--dp-line) solid var(--dp-ink);
   border-radius: 50%;
-  background: var(--dp-reed);
-  opacity: 0.85;
+  background: var(--dp-sand);
+  box-shadow:
+    inset 0 3px 0 var(--dp-sand-light),
+    inset 0 -4px 0 var(--dp-sand-dark),
+    0 3px 0 var(--dp-ink);
   pointer-events: none;
-  transition:
-    background-color 120ms ease-out,
-    box-shadow 120ms ease-out;
+  transition: background-color 120ms ease-out;
 }
 
-/* Out at the rim the player runs: the knob lights up. */
+/* Out at the rim the player runs: the knob turns gold. */
 .dp-stick__knob--run {
-  background: var(--dp-brass);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--dp-brass) 40%, transparent);
-  opacity: 1;
+  background: var(--dp-gold);
+  box-shadow:
+    inset 0 3px 0 var(--dp-gold-light),
+    inset 0 -4px 0 var(--dp-gold-dark),
+    0 3px 0 var(--dp-ink),
+    0 0 0 4px color-mix(in srgb, var(--dp-gold) 45%, transparent);
 }
 
 .dp-touch-actions {
@@ -75,12 +87,13 @@
 }
 
 .dp-touch-actions .dp-touch-actions__fish .dp-icon-button {
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+
   width: 60px;
   height: 60px;
-  border: 2px solid var(--dp-brass);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--dp-silt) 70%, transparent);
-  color: var(--dp-reed);
+  color: var(--dp-cream);
 }
 
 .dp-touch-actions__map {
@@ -99,34 +112,40 @@
   grid-area: throw;
 }
 
-/* Fishing: a press throws. */
+/* Fishing: a press throws. A sand tile with its word in the display face. */
 .dp-touch-throw {
   width: 72px;
   height: 72px;
-  border: 2px solid var(--dp-brass);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--dp-silt) 70%, transparent);
-  color: var(--dp-reed);
-  font: var(--dp-weight-strong) var(--dp-text-sm) / 1 var(--dp-font);
+  padding: 0;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-md) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
+  text-transform: uppercase;
   touch-action: none;
 }
 
 .dp-touch-throw:active {
-  background: color-mix(in srgb, var(--dp-brass) 45%, transparent);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+  --dp-slab-drop: 1px;
+
+  translate: 0 3px;
 }
 
 .dp-touch-actions .dp-icon-button {
   width: 52px;
   height: 52px;
-  border: 1px solid var(--dp-shoal);
 }
 
 .dp-touch-actions__interact .dp-icon-button {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
   width: 68px;
   height: 68px;
-  border-radius: 50%;
-  background: var(--dp-brass);
-  color: var(--dp-silt);
+  color: var(--dp-ink);
 }
 
 .dp-touch-actions__interact .dp-icon-button .dp-icon {

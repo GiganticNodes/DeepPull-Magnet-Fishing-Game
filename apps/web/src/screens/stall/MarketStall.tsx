@@ -28,6 +28,7 @@ export function MarketStall({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Market stall"
+      className="dp-counter"
       help="Looks are public and never change your luck."
     >
       <PurchaseStatus />

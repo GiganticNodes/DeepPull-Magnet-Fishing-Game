@@ -37,6 +37,7 @@ import { usePlayerStore } from '../../state/player-store.ts';
 import type { OwnRecord } from '../../state/record-book.ts';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import '../shop/counter.css';
 import { CatalogThumb } from '../thumbs.tsx';
 import { Boards } from './Boards.tsx';
 import { ExhibitStatus } from './ExhibitStatus.tsx';
@@ -298,8 +299,8 @@ function CollectionPage({
                       key={entry.code}
                       className={
                         entry.registered
-                          ? 'dp-entry dp-entry--thumb dp-entry--done'
-                          : 'dp-entry dp-entry--thumb'
+                          ? 'dp-entry dp-entry--thumb dp-entry--done dp-slab dp-slab--sm dp-slab--plain'
+                          : 'dp-entry dp-entry--thumb dp-slab dp-slab--sm dp-slab--plain'
                       }
                     >
                       <CatalogThumb
@@ -358,7 +359,7 @@ export function MuseumScreen({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Museum"
-      className="dp-sheet--wide"
+      className="dp-sheet--wide dp-counter"
       help="New entries earn points, and the first finder gets a plaque."
       footer={
         pending === undefined ? undefined : (

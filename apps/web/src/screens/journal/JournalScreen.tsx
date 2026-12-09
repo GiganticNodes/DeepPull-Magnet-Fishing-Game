@@ -13,6 +13,8 @@ import {
 } from '@deeppull/ui';
 import { useMemo } from 'react';
 
+import './journal.css';
+
 import { usePlay } from '../../app/PlayContext.tsx';
 import { speciesThumbnail } from '../../assets/icons.ts';
 import { useContractEvents } from '../../chain/event-log.ts';
@@ -34,6 +36,9 @@ const SECTIONS: readonly { readonly kind: JournalSubject['kind']; readonly title
   { kind: 'hazard', title: 'Hazards' },
   { kind: 'content', title: 'Container contents' },
 ];
+
+/** A found entry: a small cream stone with its picture (style guide, Row). */
+const FOUND_ENTRY_CLASS = 'dp-entry dp-entry--thumb dp-slab dp-slab--sm dp-slab--plain';
 
 function tierOf(subject: JournalSubject): TierTone | undefined {
   return subject.kind === 'item' || subject.kind === 'content'
@@ -60,7 +65,7 @@ function EntryTile({ entry }: { readonly entry: JournalEntry }) {
   }
   const tier = tierOf(subject);
   return (
-    <li className="dp-entry dp-entry--thumb">
+    <li className={FOUND_ENTRY_CLASS}>
       <CatalogThumb code={subject.code} name={subject.name} />
       <span className="dp-entry__text">
         <span className="dp-entry__name">{subject.name}</span>
@@ -88,7 +93,7 @@ function SpeciesTile({ entry }: { readonly entry: WildlifeEntry }) {
     );
   }
   return (
-    <li className="dp-entry dp-entry--thumb dp-entry--done">
+    <li className={`${FOUND_ENTRY_CLASS} dp-entry--done`}>
       <ThingThumb
         picture={speciesThumbnail(entry.species)}
         alt={entry.name}
@@ -180,6 +185,7 @@ export function JournalScreen({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Journal"
+      className="dp-sheet--journal"
       help="Only you can see this journal: it is built from your own catches."
     >
       {book.ready ? (

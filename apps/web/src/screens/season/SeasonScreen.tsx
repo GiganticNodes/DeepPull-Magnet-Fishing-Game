@@ -26,7 +26,7 @@ import { VerificationPage } from './VerificationPage.tsx';
 export function SeasonStartNotice({ now }: { readonly now: number }) {
   const { instance } = useGame();
   return (
-    <p className="dp-banner" role="status">
+    <p className="dp-banner dp-slab dp-slab--md dp-stone--stone" role="status">
       Season opens in <strong>{formatDuration(instance.seasonStart - now)}</strong>
     </p>
   );

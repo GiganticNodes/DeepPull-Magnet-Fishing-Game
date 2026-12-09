@@ -1,0 +1,34 @@
+/*
+ * The season results sheet (Quarry Stone, ADR 0021). The pickers of the Verification page are
+ * sunk wells on the sand: an ink outline, a light sand face, and an inner shadow at the top.
+ */
+.dp-fields .dp-field {
+  color: var(--dp-haze);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1.3 var(--dp-font);
+}
+
+.dp-fields .dp-field select {
+  box-sizing: border-box;
+  min-height: var(--dp-control);
+  padding: 0 var(--dp-space-3);
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  border-radius: 0;
+  background: var(--dp-shoal);
+  box-shadow: inset 0 3px 0 rgb(43 33 28 / 14%);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) var(--dp-font);
+}
+
+@supports (corner-shape: bevel) {
+  .dp-fields .dp-field select {
+    border-radius: var(--dp-chip-xs);
+    corner-shape: bevel;
+  }
+}
+
+.dp-fields .dp-field select:disabled {
+  border-color: var(--dp-disabled-text);
+  background: var(--dp-disabled);
+  color: var(--dp-disabled-text);
+  cursor: not-allowed;
+}

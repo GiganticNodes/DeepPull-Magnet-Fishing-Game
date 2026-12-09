@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { useAction } from '../../systems/input/input.ts';
 import { RECOVER_LABEL, useRecoveryStore } from '../../systems/driving/vehicle-recovery.ts';
 import { usePromptKey } from './prompt-key.ts';
+import { PROMPT_CLASS, PromptKeyCap } from './PromptKey.tsx';
 
 /**
  * The "Recover vehicle" prompt (bug 151): the recover key (R) and the words, beside the action
@@ -22,18 +23,11 @@ export function RecoverPrompt() {
   return (
     <button
       type="button"
-      className="dp-prompt dp-prompt--recover"
+      className={`${PROMPT_CLASS} dp-prompt--recover`}
       aria-keyshortcuts={key === undefined || key.pad ? undefined : key.label}
       onClick={request}
     >
-      {key === undefined ? null : (
-        <kbd
-          className={key.pad ? 'dp-prompt__key dp-prompt__key--pad' : 'dp-prompt__key'}
-          aria-hidden="true"
-        >
-          {key.label}
-        </kbd>
-      )}
+      <PromptKeyCap cap={key} />
       <span className="dp-prompt__label">{RECOVER_LABEL}</span>
     </button>
   );

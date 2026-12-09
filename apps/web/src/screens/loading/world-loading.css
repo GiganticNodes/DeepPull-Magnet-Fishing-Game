@@ -1,6 +1,7 @@
 /*
- * The loading screen of the world: the page color, the title, one thin bar with a brass fill,
- * and one line of text. It covers the HUD and the dock until the world is whole, then fades.
+ * The loading screen of the world: the title screen's sky and stone logo, then one dark slab with
+ * the bar (a stone channel with a gold fill) and one line of text. It covers the HUD and the dock
+ * until the world is whole, then fades. The sky comes from `.dp-sky` (connect/title.css).
  */
 .dp-loading {
   position: fixed;
@@ -8,8 +9,7 @@
   z-index: 200;
   display: grid;
   place-items: center;
-  background: var(--dp-silt);
-  color: var(--dp-reed);
+  color: var(--dp-cream);
   pointer-events: auto;
   opacity: 1;
   transition:
@@ -34,36 +34,56 @@
 .dp-loading__body {
   display: flex;
   flex-direction: column;
-  gap: var(--dp-space-3);
-  width: min(320px, calc(100vw - 2 * var(--dp-space-8)));
+  align-items: center;
+  gap: var(--dp-space-4);
+  margin-bottom: 8vh;
 }
 
+/* The name stays for assistive technology; the logo shows it. */
 .dp-loading__title {
-  margin: 0 0 var(--dp-space-3);
-  font: var(--dp-weight-strong) var(--dp-text-2xl) / 1 var(--dp-font);
-  text-align: center;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dp-loading__slab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  padding: var(--dp-space-3) var(--dp-space-4) var(--dp-space-2);
 }
 
 .dp-loading__track {
-  position: relative;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--dp-shoal);
+  width: 100%;
 }
 
 .dp-loading__fill {
-  height: 100%;
-  background: var(--dp-brass);
   transition: width 200ms linear;
 }
 
 .dp-loading__caption {
   display: flex;
   justify-content: space-between;
+  gap: var(--dp-space-3);
   margin: 0;
-  color: var(--dp-haze);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
+  color: var(--dp-cream);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1.3 var(--dp-font);
+  text-shadow: 0 1px 0 var(--dp-ink);
+}
+
+/* Lilita One has no tabular figures: a fixed box keeps the number from jittering. */
+.dp-loading__percent {
+  display: inline-block;
+  min-width: 4ch;
+  font-family: var(--dp-font-display);
+  font-weight: 400;
+  text-align: right;
 }
 
 @media (prefers-reduced-motion: reduce) {

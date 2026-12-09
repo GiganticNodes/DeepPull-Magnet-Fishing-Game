@@ -18,21 +18,21 @@ export function SeasonPicker() {
   if (choices.length < 2) return null;
 
   return (
-    <nav className="dp-segments" aria-label="Seasons">
+    <nav className="dp-title-seasons" aria-label="Seasons">
       {choices.map((choice) => {
         const current = choice.chainId === instance.chainId && choice.game === instance.game;
         return (
           <Button
             key={choice.season}
             tone="quiet"
-            className="dp-season-choice"
+            className="dp-title-season"
             aria-current={current ? 'page' : undefined}
             onClick={() => {
               if (!current) window.location.assign(seasonHref(window.location.href, choice.season));
             }}
           >
             <span>{seasonLabel(choice.season)}</span>
-            <span className="dp-season-choice__status">{seasonStatus(choice, now).text}</span>
+            <span className="dp-title-season__status">{seasonStatus(choice, now).text}</span>
           </Button>
         );
       })}

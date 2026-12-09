@@ -9,39 +9,102 @@
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316302f'/%3E%3Cpath d='M9 7v9a7 7 0 0 0 14 0V7h-5v9a2 2 0 0 1-4 0V7z' fill='%23d2a23a'/%3E%3Cpath d='M9 7h5v4H9zm9 0h5v4h-5z' fill='%23e9e4d2'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 1.5h20l5.5 4.5v19.5L26 30.5H6l-4.5-4V5z' fill='%23e3c78f' stroke='%232b211c' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M5.5 4.5h19.5' stroke='%23f8e7bf' stroke-width='2'/%3E%3Cpath d='M9 7v9a7 7 0 0 0 14 0V7h-5v9a2 2 0 0 1-4 0V7z' fill='%23c8402c' stroke='%232b211c' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M9 7h5v4H9zm9 0h5v4h-5z' fill='%23d8d5ca' stroke='%232b211c' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <title>Deep Pull</title>
     <!--
-      Before the client's styles load the page already has its dark ground, so a start never
-      flashes white. The boot screen in #root says the game is starting; React replaces it as
-      soon as the game renders. It is never a blank page: a failed start shows what to do at once
-      (the boot guard below), and a start that takes long shows a reload button after 15 s.
+      Before the client's styles load the page already has its dark stone ground, so a start
+      never flashes white. The boot screen in #root says the game is starting, under the title
+      screen's sky (Quarry Stone, ADR 0021); React replaces it as soon as the game renders. It is
+      never a blank page: a failed start shows what to do at once (the boot guard below), and a
+      start that takes long shows a reload button after 15 s. The web fonts are not loaded yet,
+      so the boot screen names system fallbacks of the same weight.
     -->
     <style>
       html,
       body {
         margin: 0;
-        background: #16302f;
-        color: #e9e4d2;
+      }
+
+      /*
+       * The ground is painted by the body alone, so that the browser paints it on the canvas and
+       * the sky of the pages before the game (a fixed layer below the page) shows above it.
+       */
+      body {
+        background: #2f2924;
+        color: #fff4dc;
         font:
-          16px / 1.5 system-ui,
+          500 16px / 1.5 'Fredoka',
+          'Trebuchet MS',
+          system-ui,
           sans-serif;
       }
 
       .dp-boot {
-        max-width: 520px;
-        margin: 0 auto;
+        position: fixed;
+        inset: 0;
+        box-sizing: border-box;
+        overflow-y: auto;
         padding: 12vh 16px 32px;
+        background: linear-gradient(#8fd0e0, #d3ece6 50%, #f9dcc0 78%);
+        color: #2b211c;
+      }
+
+      .dp-boot > * {
+        box-sizing: border-box;
+        max-width: 520px;
+        margin-inline: auto;
       }
 
       .dp-boot__title {
-        margin: 0 0 16px;
+        margin-block: 0 24px;
+        color: #f8e7bf;
+        font:
+          400 48px / 1 'Lilita One',
+          'Arial Black',
+          system-ui,
+          sans-serif;
+        text-align: center;
+        text-transform: uppercase;
+        text-shadow:
+          -3px 0 0 #2b211c,
+          3px 0 0 #2b211c,
+          0 -3px 0 #2b211c,
+          0 3px 0 #2b211c,
+          -2px -2px 0 #2b211c,
+          2px -2px 0 #2b211c,
+          -2px 2px 0 #2b211c,
+          2px 2px 0 #2b211c,
+          0 7px 0 #2b211c;
       }
 
+      /* Text never sits on the sky: a dark slab for the line, sand slabs for the cards. */
       .dp-boot__starting {
+        display: table;
+        padding: 6px 16px;
+        border: 3px solid #2b211c;
+        background: #4a423b;
+        box-shadow:
+          inset 0 3px 0 #6a6158,
+          0 4px 0 #2b211c;
+        color: #fff4dc;
         opacity: 0;
         animation: dp-boot-fade 0.3s 1s forwards;
+      }
+
+      .dp-boot__failed,
+      .dp-boot__late {
+        padding: 4px 20px 20px;
+        border: 3px solid #2b211c;
+        background: #e3c78f;
+        box-shadow:
+          inset 0 4px 0 #f8e7bf,
+          inset 0 -6px 0 #b8955a,
+          0 6px 0 #2b211c;
+      }
+
+      .dp-boot__failed {
+        margin-bottom: 16px;
       }
 
       /* Shown by the boot guard after 15 s, and by this animation if the guard itself never ran. */
@@ -70,33 +133,78 @@
       }
 
       .dp-boot__button {
-        padding: 8px 16px;
-        border: 0;
-        border-radius: 4px;
-        background: #d2a23a;
-        color: #16302f;
-        font: inherit;
-        font-weight: 600;
+        min-height: 44px;
+        padding: 6px 18px 9px;
+        border: 3px solid #2b211c;
+        border-radius: 0;
+        background: #f8e7bf;
+        box-shadow:
+          inset 0 3px 0 #fff4dc,
+          inset 0 -4px 0 #b8955a,
+          0 4px 0 #2b211c;
+        color: #2b211c;
+        font:
+          400 16px / 1.1 'Lilita One',
+          'Arial Black',
+          system-ui,
+          sans-serif;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
         cursor: pointer;
+      }
+
+      .dp-boot__button:active {
+        translate: 0 3px;
+        box-shadow:
+          inset 0 3px 0 #fff4dc,
+          inset 0 -4px 0 #b8955a,
+          0 1px 0 #2b211c;
+      }
+
+      .dp-boot__button:focus-visible,
+      .dp-boot__details summary:focus-visible {
+        outline: 3px solid #2b211c;
+        outline-offset: 3px;
       }
 
       .dp-boot__actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 12px;
+        gap: 16px;
       }
 
       .dp-boot__button--quiet {
-        border: 1px solid #e9e4d2;
-        background: transparent;
-        color: #e9e4d2;
-        font-weight: 400;
+        background: #aaa79d;
+        box-shadow:
+          inset 0 3px 0 #d8d5ca,
+          inset 0 -4px 0 #75716a,
+          0 4px 0 #2b211c;
+      }
+
+      .dp-boot__button--quiet:active {
+        box-shadow:
+          inset 0 3px 0 #d8d5ca,
+          inset 0 -4px 0 #75716a,
+          0 1px 0 #2b211c;
+      }
+
+      @supports (corner-shape: bevel) {
+        .dp-boot__starting,
+        .dp-boot__button {
+          border-radius: 6px 4px 7px 5px;
+          corner-shape: bevel;
+        }
+
+        .dp-boot__failed,
+        .dp-boot__late {
+          border-radius: 14px 9px 16px 11px;
+          corner-shape: bevel;
+        }
       }
 
       .dp-boot__details {
         margin: 0 0 16px;
         font-size: 14px;
-        opacity: 0.8;
       }
 
       .dp-boot__details summary {
@@ -110,8 +218,9 @@
       }
 
       .dp-boot__note {
+        margin-bottom: 0;
+        color: #5e4a2e;
         font-size: 14px;
-        opacity: 0.7;
       }
 
       @keyframes dp-boot-show {
@@ -122,7 +231,13 @@
 
       @keyframes dp-boot-fade {
         to {
-          opacity: 0.7;
+          opacity: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .dp-boot__starting {
+          animation-duration: 0s;
         }
       }
     </style>

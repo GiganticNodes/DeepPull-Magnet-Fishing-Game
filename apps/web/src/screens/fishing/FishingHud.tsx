@@ -42,6 +42,16 @@ const TICK_MS = 200;
 const REACH_MS = 1_500;
 
 /**
+ * The stones of the fishing lines (Quarry Stone, `.dp-slab` of @deeppull/ui): toasts over the
+ * world on slate, quiet lines on dark stone, the stage of a cast on sand, a refusal on brick.
+ */
+const TOAST = 'dp-slab dp-slab--md dp-stone--slate dp-on-slate';
+const LINE = 'dp-fishing-hud__line dp-slab dp-slab--sm dp-slab--plain';
+const STONE_LINE = `${LINE} dp-stone--stone`;
+const NOTE = 'dp-fishing-hud__note dp-slab dp-slab--sm dp-slab--plain dp-stone--stone';
+const CHIP = 'dp-fishing-hud__chip dp-slab dp-slab--sm dp-slab--plain dp-stone--slate';
+
+/**
  * The few words and marks of fishing in the world (a minimal HUD): the wait of a trip to Town
  * started at a counter, then while fishing one line of key hints, one line about the aimed
  * water, the magnets to choose from, the detector and maps behind a small button, and the result
@@ -69,7 +79,7 @@ function TownWait() {
   const now = useChainNow();
   if (hereTrip?.to !== 0 || fromRoad) return null;
   return (
-    <p className="dp-fishing-hud__setup" role="status">
+    <p className={`dp-fishing-hud__setup ${TOAST}`} role="status">
       {townSetupLine(secondsUntil(hereTrip.arrivalTime, now))}
     </p>
   );
@@ -95,7 +105,7 @@ function Notice() {
   return (
     <div className="dp-edge-hint-live" role="status" aria-live="polite">
       {shown === undefined || shown.text === '' ? null : (
-        <p className="dp-fishing-hud__notice">{shown.text}</p>
+        <p className={`dp-fishing-hud__notice ${TOAST}`}>{shown.text}</p>
       )}
     </div>
   );
@@ -180,36 +190,40 @@ function FishingLines() {
       <div className="dp-fishing-hud" aria-label="Fishing">
         {showResult ? <ResultToast view={cast.view} hooked={cast.hooked ?? true} /> : null}
         {failure === undefined ? null : (
-          <p className="dp-fishing-hud__line dp-fishing-hud__line--error" role="alert">
+          <p className={`${LINE} dp-fishing-hud__line--error dp-stone--brick`} role="alert">
             {failure.message}
           </p>
         )}
-        {castLine === '' ? null : <p className="dp-fishing-hud__line">{castLine}</p>}
+        {castLine === '' ? null : (
+          <p className={`${LINE} dp-fishing-hud__line--stage dp-stone--sand dp-on-sand`}>
+            {castLine}
+          </p>
+        )}
         {refusal === '' || refusedNow === undefined ? null : (
           <p
             key={refusedNow.at}
-            className="dp-fishing-hud__line dp-fishing-hud__line--refused"
+            className={`${LINE} dp-fishing-hud__line--refused dp-stone--brick`}
             role="alert"
           >
             {refusal}
           </p>
         )}
         {whyLine === '' ? null : (
-          <p className="dp-fishing-hud__line dp-fishing-hud__line--why" role="status">
+          <p className={`${STONE_LINE} dp-fishing-hud__line--why`} role="status">
             {whyLine}
           </p>
         )}
-        {line === '' ? null : <p className="dp-fishing-hud__line">{line}</p>}
+        {line === '' ? null : <p className={STONE_LINE}>{line}</p>}
         <ControlHints keys={keys} busy={busy} tools={tools.length} />
       </div>
       <div className="dp-fishing-hud__bar">
         {luck === '' ? null : (
-          <span className="dp-fishing-hud__note" role="note">
+          <span className={NOTE} role="note">
             {luck}
           </span>
         )}
         {lift === undefined || tool === undefined ? null : (
-          <span className="dp-fishing-hud__note dp-fishing-hud__note--lift" role="note">
+          <span className={`${NOTE} dp-fishing-hud__note--lift`} role="note">
             {liftHintLine(lift, tool)}
           </span>
         )}
@@ -219,7 +233,7 @@ function FishingLines() {
               <button
                 key={candidate}
                 type="button"
-                className="dp-fishing-hud__chip"
+                className={CHIP}
                 aria-pressed={candidate === tool}
                 disabled={busy}
                 onClick={() => {
@@ -233,7 +247,7 @@ function FishingLines() {
         ) : null}
         <button
           type="button"
-          className="dp-fishing-hud__chip"
+          className={CHIP}
           aria-expanded={toolsOpen}
           onClick={() => {
             setToolsOpen((open) => !open);
@@ -242,11 +256,9 @@ function FishingLines() {
           Detector and maps
         </button>
         {toolsOpen ? <FishingTools lakeId={lakeId} now={now} /> : null}
-        {overlay.behind ? (
-          <span className="dp-fishing-hud__note">Some notes may be out of date</span>
-        ) : null}
+        {overlay.behind ? <span className={NOTE}>Some notes may be out of date</span> : null}
         {overlay.treasureConsistent ? null : (
-          <span className="dp-fishing-hud__note">Map notes hidden until confirmed</span>
+          <span className={NOTE}>Map notes hidden until confirmed</span>
         )}
       </div>
     </>
@@ -265,14 +277,14 @@ function ControlHints({
 }) {
   const state = { busy, tools };
   return (
-    <p className="dp-fishing-hud__hint">
+    <p className="dp-fishing-hud__hint dp-slab dp-slab--sm dp-slab--plain dp-stone--stone">
       <span className="dp-sr-only">{hintLine(keys, state)}</span>
       {hintParts(keys, state).map((part) => (
         <span key={part.label} className="dp-fishing-hud__hint-part" aria-hidden="true">
           {part.keys.map((key, index) => (
             <span key={key}>
               {index === 0 ? null : <span className="dp-fishing-hud__or">/</span>}
-              <kbd className="dp-fishing-hud__key">{key}</kbd>
+              <kbd className="dp-fishing-hud__key dp-key">{key}</kbd>
             </span>
           ))}
           <span>{part.label}</span>
@@ -287,7 +299,11 @@ function ResultToast({ view, hooked }: { readonly view: CastView; readonly hooke
   const text = resultText(view, hooked);
   const entry = view.kind === 'caught' || view.kind === 'hazard' ? view.entry : undefined;
   return (
-    <div className="dp-fishing-hud__toast" role="status" data-tier={text.tier}>
+    <div
+      className="dp-fishing-hud__toast dp-slab dp-slab--md dp-stone--sand dp-on-sand"
+      role="status"
+      data-tier={text.tier}
+    >
       {entry === undefined ? null : <CatalogThumb code={entry.code} name={entry.name} size="sm" />}
       <span>
         <strong>{text.title}</strong>

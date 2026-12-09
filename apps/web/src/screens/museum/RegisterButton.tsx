@@ -26,13 +26,13 @@ export interface RegisterButtonProps extends PendingRegistration {
   readonly label?: string;
 }
 
-/** The quiet button of a row that asks to register a find at the museum. */
+/** The olive button of a row that asks to register a find at the museum. */
 export function RegisterButton({ record, name, onAsk, label = 'Register' }: RegisterButtonProps) {
   const { state } = useExhibits();
   const description = `Register the ${name} at the museum`;
   return (
     <Button
-      tone="quiet"
+      tone="confirm"
       busy={isBusy(state)}
       aria-label={description}
       title={description}
@@ -93,7 +93,7 @@ export function RegisterConfirm({
         >
           Register publicly
         </Button>
-        <Button tone="quiet" onClick={onDone}>
+        <Button tone="confirm" onClick={onDone}>
           Keep it secret
         </Button>
       </div>

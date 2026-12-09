@@ -1,4 +1,5 @@
 import { CHARACTERS } from '@deeppull/game-data';
+import { MossTuft } from '@deeppull/ui';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { isAudible } from '../../systems/audio/mixing.ts';
@@ -16,6 +17,9 @@ import {
 } from '../../systems/interaction/subtitles.ts';
 import { useTutorialStore } from '../../systems/tutorial/tutorial-store.ts';
 import { useSettingsStore } from '../../state/settings-store.ts';
+
+/** The dialogue box (style guide, Dialogue): a dark stone slab, its cracks clear of the words. */
+const SUBTITLE_CLASS = 'dp-subtitle dp-slab dp-slab--lg dp-stone--stone';
 
 /**
  * What the characters say, one line at a time near the bottom of the screen with the speaker's
@@ -65,19 +69,22 @@ export function Subtitles() {
           key={line.key}
           className={
             showsSubtitleText(line.hold, voiced, subtitlesOn)
-              ? 'dp-subtitle'
-              : 'dp-subtitle dp-subtitle--spoken-only'
+              ? SUBTITLE_CLASS
+              : `${SUBTITLE_CLASS} dp-subtitle--spoken-only`
           }
           data-voiced={voiced ? 'true' : 'false'}
         >
+          <MossTuft className="dp-subtitle__moss" size={40} variant={2} />
           <button type="button" className="dp-subtitle__line" onClick={advance}>
-            <span className="dp-subtitle__speaker">{CHARACTERS[line.speaker].name}</span>
+            <span className="dp-subtitle__speaker dp-slab dp-slab--sm dp-slab--plain dp-stone--brick">
+              {CHARACTERS[line.speaker].name}
+            </span>
             <span className="dp-subtitle__text">{line.text}</span>
           </button>
           {step === undefined ? null : (
             <button
               type="button"
-              className="dp-subtitle__skip"
+              className="dp-subtitle__skip dp-slab dp-slab--sm dp-slab--plain dp-stone--slate"
               onClick={() => {
                 skip(step);
               }}

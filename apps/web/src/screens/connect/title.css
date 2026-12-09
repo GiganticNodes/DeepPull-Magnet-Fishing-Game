@@ -1,0 +1,431 @@
+/*
+ * The title screen (Quarry Stone, ADR 0021, DESIGN.md "01 Title"): the pages before the game
+ * stand under a pastel sky with quarry cliffs, a lake, and floating ledges. The landing shows the
+ * stone logo, the pitch on a dark slab, and the wallet planks; the steps (register, renew, the
+ * permit) are riveted sand slabs. Text never sits on the sky itself: always on a slab.
+ */
+
+/* The sky: a small vector picture, cropped from the top so the lake stays in view. */
+.dp-sky {
+  background:
+    url('./title-backdrop.svg') center bottom / cover no-repeat,
+    var(--dp-sky-top);
+}
+
+/*
+ * The page before the game: the sky fills the window behind the page column. The body's ground
+ * is painted on the canvas (index.html), below this layer.
+ */
+.dp-app:not(:has(.dp-board))::before {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    url('./title-backdrop.svg') center bottom / cover no-repeat,
+    var(--dp-sky-top);
+  content: '';
+}
+
+/* The game's name as a carved word on the steps; the landing shows the logo instead. */
+.dp-app:not(:has(.dp-board)) > .dp-app__header {
+  justify-content: center;
+}
+
+.dp-app:not(:has(.dp-board)) .dp-app__title {
+  color: var(--dp-sand-light);
+  font: 400 var(--dp-text-2xl) / 1 var(--dp-font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow:
+    var(--dp-text-outline),
+    0 5px 0 var(--dp-ink);
+}
+
+.dp-app:has(.dp-title-screen) {
+  gap: var(--dp-space-4);
+  padding-top: max(var(--dp-space-6), 4vh);
+  padding-bottom: var(--dp-space-4);
+}
+
+.dp-app:has(.dp-title-screen) .dp-app__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The season and network badges, and the judge wallet, stand in the top corners when there is room. */
+@media (min-width: 1000px) {
+  .dp-app:not(:has(.dp-board)) .dp-app__tags {
+    position: absolute;
+    top: var(--dp-space-4);
+    left: var(--dp-space-4);
+  }
+
+  .dp-app:not(:has(.dp-board)) .dp-judge {
+    position: absolute;
+    top: var(--dp-space-4);
+    right: calc(var(--dp-space-4) + var(--dp-button-stub));
+  }
+}
+
+.dp-app:not(:has(.dp-board)) .dp-judge {
+  justify-content: center;
+}
+
+/* A wait of the page itself ("Reading your angler"): a dark slab, never bare text on the sky. */
+.dp-app:not(:has(.dp-board)) .dp-app__main > .dp-spinner {
+  box-sizing: border-box;
+  align-self: center;
+  padding: var(--dp-space-2) var(--dp-space-4);
+  border: var(--dp-line) solid var(--dp-ink);
+  background: var(--dp-stone);
+  box-shadow:
+    inset 0 3px 0 var(--dp-stone-light),
+    inset 0 -4px 0 var(--dp-stone-dark),
+    0 4px 0 var(--dp-ink);
+  color: var(--dp-cream);
+  font-size: var(--dp-text-md);
+}
+
+@supports (corner-shape: bevel) {
+  .dp-app:not(:has(.dp-board)) .dp-app__main > .dp-spinner {
+    border-radius: var(--dp-chip-md);
+    corner-shape: bevel;
+  }
+}
+
+/* A season that cannot be played: the notice and "Try again", in the middle of the page. */
+.dp-app:not(:has(.dp-board)) .dp-season-problem {
+  align-items: center;
+}
+
+/* The landing. */
+.dp-title-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-6);
+}
+
+/*
+ * The logo is wider than the page column and overflows it evenly on both sides. It grows on large
+ * windows, as far as the height allows, and never past the window's width.
+ */
+.dp-title-logo {
+  position: relative;
+  flex: none;
+  width: min(calc(100vw - 2 * var(--dp-space-4)), max(560px, min(44vw, 72vh, 820px)));
+}
+
+.dp-title-logo__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.dp-title-logo__glyph {
+  font-family: var(--dp-font-display);
+  font-size: 200px;
+  font-weight: 400;
+  text-anchor: middle;
+}
+
+.dp-title-logo__shadow {
+  fill: var(--dp-ink);
+  stroke: var(--dp-ink);
+  stroke-width: 26px;
+  stroke-linejoin: round;
+}
+
+.dp-title-logo__face {
+  stroke: var(--dp-ink);
+  stroke-width: 26px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.dp-title-logo__crack {
+  fill: none;
+  stroke-width: 5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dp-title-logo__crack--sand {
+  stroke: #8a6a3a;
+}
+
+.dp-title-logo__crack--slate {
+  stroke: #5e5a52;
+}
+
+.dp-title-logo__rope-edge,
+.dp-title-logo__rope,
+.dp-title-logo__rope-twist {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.dp-title-logo__rope-edge {
+  stroke: var(--dp-ink);
+  stroke-width: 15px;
+}
+
+.dp-title-logo__rope {
+  stroke: #c9a46a;
+  stroke-width: 9px;
+}
+
+.dp-title-logo__rope-twist {
+  stroke: #8e6e3c;
+  stroke-width: 3px;
+  stroke-dasharray: 5 9;
+}
+
+.dp-title-logo__magnet-edge,
+.dp-title-logo__magnet-body {
+  fill: none;
+}
+
+.dp-title-logo__magnet-edge {
+  stroke: var(--dp-ink);
+  stroke-width: 30px;
+}
+
+.dp-title-logo__magnet-body {
+  stroke: var(--dp-red);
+  stroke-width: 22px;
+}
+
+.dp-title-logo__magnet-tip {
+  fill: var(--dp-slate-light);
+  stroke: var(--dp-ink);
+  stroke-width: 4px;
+}
+
+/* Moss tufts on three letters, placed in the logo's own proportions. */
+.dp-title-logo__moss {
+  height: auto;
+}
+
+.dp-title-logo__moss--d {
+  top: 2%;
+  left: 26%;
+  width: 7.5%;
+}
+
+.dp-title-logo__moss--p {
+  top: 5%;
+  left: 64.5%;
+  width: 6%;
+}
+
+.dp-title-logo__moss--l {
+  top: 39%;
+  left: 57.5%;
+  width: 6%;
+}
+
+/* The pitch: one line on a dark slab, with the pebble lock of confidential things. */
+.dp-title-screen__pitch {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: calc(var(--dp-space-6) * -1) 0 0;
+  padding: var(--dp-space-2) var(--dp-space-4) var(--dp-space-2) var(--dp-space-2);
+  color: var(--dp-cream);
+  font: var(--dp-weight-strong) var(--dp-text-md) / 1.35 var(--dp-font);
+  text-shadow: 0 1px 0 var(--dp-ink);
+}
+
+.dp-title-screen__lock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--dp-cream);
+}
+
+.dp-title-screen__lock .dp-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* The wallet planks: wide enough that the longest label stays on one line. */
+.dp-title-screen__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--dp-space-4);
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  padding-inline: calc(var(--dp-button-stub) + var(--dp-line));
+}
+
+.dp-title-screen__actions > .dp-button {
+  min-height: 52px;
+  padding-inline: var(--dp-space-6);
+  font-size: var(--dp-text-lg);
+  text-wrap: balance;
+}
+
+.dp-title-screen__moss {
+  top: -17px;
+  right: 18%;
+}
+
+/* The season selector: quiet planks; the season of this page stands on a gold plate. */
+.dp-title-seasons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--dp-space-3) calc(var(--dp-space-4) + 2 * var(--dp-button-stub));
+  padding-inline: var(--dp-button-stub);
+}
+
+.dp-title-season {
+  flex-direction: column;
+  gap: 0;
+  min-width: 132px;
+  padding-block: var(--dp-space-1) 6px;
+}
+
+.dp-title-season__status {
+  font: var(--dp-weight-strong) var(--dp-text-xs) / 1.2 var(--dp-font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.dp-title-season.dp-button[aria-current='page'],
+.dp-title-season.dp-button[aria-current='page']:not(:disabled):hover {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
+  background: var(--dp-slab-cracks), var(--dp-slab-fill);
+  color: var(--dp-ink);
+  text-shadow: 0 1px 0 var(--dp-gold-light);
+}
+
+/* How the secret lakebed works: a riveted sand slab, its title on a brick plank across the top. */
+.dp-secrets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: var(--dp-space-4);
+  padding: 0 var(--dp-space-6) var(--dp-space-6);
+  color: var(--dp-reed);
+}
+
+.dp-secrets__moss,
+.dp-step__moss {
+  top: -33px;
+  left: calc(var(--dp-space-6) - 6px);
+}
+
+.dp-secrets__title,
+.dp-step > .dp-step__title {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: -18px 0 0;
+  padding: 5px var(--dp-space-4) 7px;
+  color: var(--dp-gold);
+  font: 400 var(--dp-text-lg) / 1.15 var(--dp-font-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow: var(--dp-text-outline);
+  overflow-wrap: anywhere;
+}
+
+.dp-secrets__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--dp-space-4);
+}
+
+.dp-secrets__choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-2);
+  width: 100%;
+  height: auto;
+  min-height: 88px;
+  padding: var(--dp-space-3) var(--dp-space-2) var(--dp-space-4);
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-md) / 1.15 var(--dp-font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 var(--dp-slate-light);
+  cursor: pointer;
+  transition: translate var(--dp-motion-quick) var(--dp-ease-spring);
+}
+
+.dp-secrets__choice > .dp-icon {
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) {
+  .dp-secrets__choice:not(.dp-tile--selected):hover {
+    translate: 0 -2px;
+  }
+}
+
+.dp-secrets__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  margin: 0;
+  padding: 0 0 0 var(--dp-space-6);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-sm) / 1.4 var(--dp-font);
+}
+
+.dp-secrets__details[hidden] {
+  display: none;
+}
+
+.dp-secrets__details > li::marker {
+  color: var(--dp-brick);
+}
+
+/* A step before the game: a riveted sand slab, its title on a brick plank across the top. */
+.dp-app .dp-step {
+  gap: var(--dp-space-4);
+  margin-top: var(--dp-space-4);
+  padding: 0 var(--dp-space-6) var(--dp-space-6);
+  color: var(--dp-reed);
+}
+
+.dp-app .dp-step__lead {
+  color: var(--dp-haze);
+}
+
+.dp-app .dp-step__action {
+  display: flex;
+  justify-content: center;
+  padding: var(--dp-space-2) calc(var(--dp-button-stub) + var(--dp-line)) 0;
+}
+
+.dp-app .dp-step__action > .dp-button {
+  min-height: 48px;
+  font-size: var(--dp-text-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-secrets__choice {
+    transition-duration: 0s;
+  }
+}

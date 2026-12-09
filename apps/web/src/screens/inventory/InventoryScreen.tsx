@@ -24,6 +24,7 @@ import {
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import '../shop/counter.css';
 import { CatalogThumb } from '../thumbs.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
 import { GearView, UpgradeFoot } from './GearView.tsx';
@@ -187,6 +188,7 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
       open={open}
       onClose={onClose}
       title="Inventory"
+      className="dp-counter"
       help={
         page === 'gear'
           ? 'Your equipment and what its next level costs.'

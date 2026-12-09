@@ -1,5 +1,5 @@
 import { Button, Row, RowList } from '@deeppull/ui';
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 import {
   VOLUME_CHANNELS,
@@ -39,6 +39,7 @@ function VolumeRow({
         <input
           type="range"
           className="dp-settings-section__slider"
+          style={{ '--dp-range': String(percent / 100) } as CSSProperties}
           min={0}
           max={100}
           step={STEP_PERCENT}

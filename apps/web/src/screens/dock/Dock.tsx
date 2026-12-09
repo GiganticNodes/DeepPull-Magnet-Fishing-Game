@@ -29,6 +29,9 @@ const PANEL_ICON: Readonly<Record<GamePanel, ReactNode>> = {
   season: <PodiumIcon />,
 };
 
+/** A group of tiles on its dark stone tray (Quarry Stone hotbar). */
+const TRAY = 'dp-dock__group dp-slab dp-slab--md dp-slab--plain dp-stone--stone';
+
 /** The key action of a panel that has one. */
 const PANEL_ACTION: Partial<Record<GamePanel, InputAction>> = {
   map: 'map',
@@ -67,7 +70,7 @@ export interface DockProps {
 /**
  * The dock at the bottom left (ADR 0004): icon buttons for what the player carries (map,
  * inventory, journal, settings), then the counters of the place. Each one opens its sheet and
- * shows its key in the tooltip; the button of the open sheet turns over.
+ * shows its key in the tooltip; the tile of the open sheet stands on its gold plate.
  */
 export function Dock({ place, available, open, onToggle, bindings }: DockProps) {
   const playerBindings = useSettingsStore((store) => store.bindings);
@@ -87,8 +90,8 @@ export function Dock({ place, available, open, onToggle, bindings }: DockProps) 
   );
   return (
     <nav className="dp-dock" aria-label="Panels">
-      <div className="dp-dock__group">{CARRIED_PANELS.map(button)}</div>
-      {place.length === 0 ? null : <div className="dp-dock__group">{place.map(button)}</div>}
+      <div className={TRAY}>{CARRIED_PANELS.map(button)}</div>
+      {place.length === 0 ? null : <div className={TRAY}>{place.map(button)}</div>}
     </nav>
   );
 }

@@ -5,6 +5,7 @@ import { isBusy } from '../../chain/transaction-machine.ts';
 import { formatCoins } from '../../lib/format.ts';
 import type { Offer } from '../../systems/shop-offers.ts';
 import { ShopItemThumb } from '../thumbs.tsx';
+import './counter.css';
 
 export interface OfferListProps {
   readonly offers: readonly Offer[];

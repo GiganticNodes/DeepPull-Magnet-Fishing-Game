@@ -36,8 +36,12 @@ export function TravelProgress({ remaining }: TravelProgressProps) {
   const drivable = readout.present && trip !== undefined && !trip.tow;
 
   return (
-    <div className="dp-trip" role="group" aria-label={`Trip to ${destination}`}>
-      <span className="dp-trip__place">{destination}</span>
+    <div
+      className="dp-trip dp-slab dp-slab--md dp-slab--plain dp-stone--stone"
+      role="group"
+      aria-label={`Trip to ${destination}`}
+    >
+      <span className="dp-trip__place dp-plank dp-stone--brick">{destination}</span>
       <Gauge
         label="Distance left"
         icon={<RoadIcon />}

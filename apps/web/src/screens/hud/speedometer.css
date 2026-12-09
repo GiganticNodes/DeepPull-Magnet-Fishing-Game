@@ -1,11 +1,13 @@
 /*
- * The speedometer (docs/style-guide-ui.md): a round dial on the HUD's surface at the bottom
+ * The speedometer (docs/style-guide-ui.md): a round dial carved in a dark stone slab at the bottom
  * right while the player drives, clear of the dock at the bottom left and of the minimap at the
  * top right. It never catches a click. On a touch screen it moves left of the action buttons.
+ * The needle, the fill, and the number change every frame: plain strokes and fills only, no
+ * filters, and the number keeps a fixed width (the display face has no even figures).
  */
 
 .dp-speedo {
-  --dp-speedo-size: 132px;
+  --dp-speedo-size: 136px;
 
   position: fixed;
   right: max(var(--dp-space-3), env(safe-area-inset-right));
@@ -13,11 +15,8 @@
   z-index: 30;
   width: var(--dp-speedo-size);
   height: var(--dp-speedo-size);
-  border-radius: 50%;
-  background: var(--dp-surface);
-  color: var(--dp-reed);
+  color: var(--dp-cream);
   font-family: var(--dp-font);
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
   user-select: none;
 }
@@ -28,50 +27,67 @@
 
 .dp-speedo__dial {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 4px 4px 6px;
+  width: calc(100% - 8px);
+  height: calc(100% - 10px);
   overflow: visible;
 }
 
+.dp-speedo__groove,
 .dp-speedo__track,
 .dp-speedo__fill {
   fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
+  stroke-linecap: butt;
+}
+
+/* The groove: an ink edge around a dark channel, like the bars of the interface. */
+.dp-speedo__groove {
+  stroke: var(--dp-ink);
+  stroke-width: 7;
 }
 
 .dp-speedo__track {
-  stroke: var(--dp-shoal);
+  stroke: var(--dp-stone-dark);
+  stroke-width: 4;
 }
 
 .dp-speedo__fill {
-  stroke: var(--dp-brass);
-  opacity: 0.55;
+  stroke: var(--dp-gold);
+  stroke-width: 4;
 }
 
 .dp-speedo__tick {
-  stroke: var(--dp-haze);
-  stroke-width: 0.8;
+  stroke: var(--dp-slate);
+  stroke-width: 0.9;
 }
 
 .dp-speedo__tick--major {
-  stroke: var(--dp-reed);
-  stroke-width: 1.2;
+  stroke: var(--dp-cream);
+  stroke-width: 1.4;
 }
 
 .dp-speedo__label {
-  fill: var(--dp-haze);
-  font-size: 7.5px;
-  font-weight: var(--dp-weight-text);
+  fill: var(--dp-slate-light);
+  font-family: var(--dp-font-display);
+  font-size: 8px;
+  font-weight: 400;
   text-anchor: middle;
   dominant-baseline: central;
 }
 
-.dp-speedo__needle {
-  stroke: var(--dp-brass);
-  stroke-width: 2.8;
+.dp-speedo__needle-edge,
+.dp-speedo__needle-core {
   stroke-linecap: round;
+}
+
+.dp-speedo__needle-edge {
+  stroke: var(--dp-ink);
+  stroke-width: 5;
+}
+
+.dp-speedo__needle-core {
+  stroke: var(--dp-gold);
+  stroke-width: 2.6;
 }
 
 /* The number and its unit in the middle, the gear in the gap at the bottom of the dial. */
@@ -83,42 +99,43 @@
   flex-direction: column;
   align-items: center;
   line-height: 1;
-  translate: -50% -38%;
+  translate: -50% -40%;
 }
 
 .dp-speedo__value {
-  font-size: var(--dp-text-xl);
-  font-weight: var(--dp-weight-strong);
+  display: inline-block;
+  min-width: 3.2ch;
+  font: 400 var(--dp-text-xl) / 1 var(--dp-font-display);
+  text-align: center;
+  text-shadow: 0 2px 0 var(--dp-ink);
 }
 
 .dp-speedo__unit {
   margin-top: 2px;
-  color: var(--dp-haze);
+  color: var(--dp-slate-light);
   font-size: var(--dp-text-xs);
-  font-weight: var(--dp-weight-text);
+  font-weight: var(--dp-weight-strong);
 }
 
 .dp-speedo__gear {
   position: absolute;
-  bottom: 9px;
+  bottom: 12px;
   left: 50%;
-  min-width: 1ch;
-  color: var(--dp-haze);
-  font-size: var(--dp-text-sm);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1;
+  min-width: 1.4ch;
+  color: var(--dp-slate-light);
+  font: 400 var(--dp-text-md) / 1 var(--dp-font-display);
   text-align: center;
   translate: -50% 0;
 }
 
 .dp-speedo[data-reverse] .dp-speedo__gear {
-  color: var(--dp-reed);
+  color: var(--dp-gold);
 }
 
 /* Left of the touch action buttons (`touch-controls.css`: 52 + 12 + 68 px wide). */
 @media (pointer: coarse) {
   .dp-speedo {
-    --dp-speedo-size: 112px;
+    --dp-speedo-size: 116px;
 
     right: calc(max(var(--dp-space-4), env(safe-area-inset-right)) + 132px + var(--dp-space-3));
     bottom: calc(max(var(--dp-space-4), env(safe-area-inset-bottom)) + 64px);

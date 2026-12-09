@@ -2,20 +2,41 @@
 .dp-sale-hold {
   display: flex;
   flex-direction: column;
-  gap: var(--dp-space-1);
+  gap: var(--dp-space-2);
 }
 
 .dp-sale-hold + .dp-sale-hold {
-  margin-top: var(--dp-space-2);
+  margin-top: var(--dp-space-3);
 }
 
-/* The head of a hold stands apart from its catches: a quieter tile with the hold's total. */
-.dp-sale-hold > .dp-lines:first-child .dp-line {
-  background: color-mix(in srgb, var(--dp-shoal) 60%, var(--dp-silt));
+/*
+ * The head of a hold stands apart from its catches: a dark stone slab (the `.dp-on-stone`
+ * context: cream text) with the hold's load and its total in gold.
+ */
+.dp-sale-head .dp-line {
+  --dp-slab-fill: var(--dp-stone);
+  --dp-slab-light: var(--dp-stone-light);
+  --dp-slab-dark: var(--dp-stone-dark);
+}
+
+.dp-sale-head .dp-line__value {
+  color: var(--dp-brass);
+  font-size: var(--dp-text-lg);
+}
+
+.dp-sale-head .dp-line__unit {
+  color: var(--dp-haze);
+}
+
+/* A hovered head brightens a little, as a sand row does. */
+@media (hover: hover) {
+  .dp-sale-head .dp-line:has(> .dp-line__main--select:not([data-disabled]):hover) {
+    --dp-slab-fill: color-mix(in srgb, var(--dp-stone) 80%, var(--dp-stone-light));
+  }
 }
 
 /* The catches of a hold sit a step in, under the head that ticks them all. */
-.dp-sale-hold > .dp-lines + .dp-lines {
+.dp-sale-head + .dp-lines {
   padding-left: var(--dp-space-2);
 }
 
@@ -26,7 +47,7 @@
 
 .dp-sale-foot {
   display: grid;
-  gap: var(--dp-space-2);
+  gap: var(--dp-space-3);
 }
 
 .dp-sale-foot > .dp-button {

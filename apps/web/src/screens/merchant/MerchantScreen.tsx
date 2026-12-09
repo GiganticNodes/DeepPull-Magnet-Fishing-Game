@@ -60,6 +60,7 @@ import { ownedVehicles, vehicleOf } from '../../systems/travel.ts';
 import { ContainerOpening } from '../inventory/ContainerOpening.tsx';
 import { useContainerOpener } from '../inventory/use-container-opener.ts';
 import type { SheetPanelProps } from '../panels.ts';
+import '../shop/counter.css';
 import { CatalogThumb, ThingThumb } from '../thumbs.tsx';
 import './merchant.css';
 import {
@@ -406,6 +407,7 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Merchant"
+      className="dp-counter"
       help="Tick what to sell, or sell everything at once. Every sale counts toward your score on the Tycoon board."
       footer={
         <div className="dp-sale-foot">
@@ -469,15 +471,17 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
 
       {shownHolds.map((hold) => (
         <section key={hold.vehicleClass} className="dp-sale-hold">
-          <RowList label={`${vehicleByClass(hold.vehicleClass).name} hold`}>
-            <HoldHead
-              hold={hold}
-              cargo={cargoOf(hold.vehicleClass)}
-              selected={selected}
-              disabled={locked}
-              onChoose={choose}
-            />
-          </RowList>
+          <div className="dp-sale-head dp-on-stone">
+            <RowList label={`${vehicleByClass(hold.vehicleClass).name} hold`}>
+              <HoldHead
+                hold={hold}
+                cargo={cargoOf(hold.vehicleClass)}
+                selected={selected}
+                disabled={locked}
+                onChoose={choose}
+              />
+            </RowList>
+          </div>
           {hold.items.length === 0 ? null : (
             <RowList label={`Catches in the ${vehicleByClass(hold.vehicleClass).name}`}>
               {listed(hold).map((held) => (

@@ -73,9 +73,68 @@ export function plaqueLines(
 
 /** Engraved text: dark on the gold and the brass. */
 const INK = '#2a1a0c';
-const FONT = '"Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif';
+/** Titles and names: the display face of the interface (Lilita One has one weight, 400). */
+const DISPLAY_FONT = '"Lilita One", "Arial Black", system-ui, sans-serif';
+/** Rows and lines: the text face of the interface (Fredoka 500, and 600 for the player's own). */
+const TEXT_FONT = '"Fredoka", "Arial Rounded MT Bold", system-ui, sans-serif';
 
-/** A canvas texture: sRGB, smooth when seen at an angle. */
+/**
+ * The faces the displays paint with, as `document.fonts` names them. The interface declares them
+ * (`@deeppull/ui` styles); the browser downloads a face only when something asks for it.
+ */
+const DISPLAY_FACES = [
+  `400 32px ${DISPLAY_FONT}`,
+  `500 32px ${TEXT_FONT}`,
+  `600 32px ${TEXT_FONT}`,
+] as const;
+
+/** Sent by a painted canvas when it was painted again with the faces loaded. */
+const REPAINTED = 'deeppull:repainted';
+
+let facesLoading: Promise<void> | undefined;
+
+/** The font set of the page, or undefined where there is none (tests, workers). */
+function fontSet(): FontFaceSet | undefined {
+  return typeof document === 'undefined' ? undefined : document.fonts;
+}
+
+/** True when every display face is ready, or when the page cannot load fonts at all. */
+function facesReady(fonts: FontFaceSet): boolean {
+  return DISPLAY_FACES.every((face) => fonts.check(face));
+}
+
+/**
+ * Paints `canvas` with `paint` at once. When a display face is still downloading, the canvas is
+ * painted with the fallback face first, then painted again once the faces have loaded, and the
+ * texture made from it (`canvasTexture`) uploads it again. A face that fails to load keeps the
+ * fallback.
+ */
+function paintWithFaces(
+  canvas: HTMLCanvasElement,
+  paint: (context: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement {
+  const context = canvas.getContext('2d');
+  if (context === null) return canvas;
+  paint(context);
+  const fonts = fontSet();
+  if (fonts === undefined || facesReady(fonts)) return canvas;
+  facesLoading ??= Promise.all(DISPLAY_FACES.map((face) => fonts.load(face))).then(
+    () => undefined,
+    () => undefined,
+  );
+  void facesLoading.then(() => {
+    if (!facesReady(fonts)) return;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    paint(context);
+    canvas.dispatchEvent(new Event(REPAINTED));
+  });
+  return canvas;
+}
+
+/**
+ * A canvas texture: sRGB, smooth when seen at an angle. When the canvas is painted again (its
+ * faces finished loading), the texture uploads it again, unless it was destroyed meanwhile.
+ */
 export function canvasTexture(device: GraphicsDevice, canvas: HTMLCanvasElement): Texture {
   const texture = new Texture(device, {
     name: 'museum-text',
@@ -88,6 +147,10 @@ export function canvasTexture(device: GraphicsDevice, canvas: HTMLCanvasElement)
     anisotropy: 4,
   });
   texture.setSource(canvas);
+  canvas.addEventListener(REPAINTED, () => {
+    // `destroy` clears the device: a texture of a hall that was left is not uploaded again.
+    if ((texture.device as GraphicsDevice | null) !== null) texture.upload();
+  });
   return texture;
 }
 
@@ -112,31 +175,33 @@ export function paintBoard(lines: readonly BoardLine[], rowHeight: number): HTML
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = Math.round((top - bottom) * BOARD_PIXELS_PER_METER);
-  const context = canvas.getContext('2d');
-  if (context === null) return canvas;
   const scale = canvas.width / 1.54;
   const rowPixels = rowHeight * scale;
   const margin = 18;
-  context.fillStyle = INK;
-  context.textBaseline = 'middle';
-  for (const [index, line] of lines.entries()) {
-    const height = BOARD_ROWS[index];
-    if (height === undefined) break;
-    const y = (top - height) * (canvas.height / (top - bottom));
-    const title = index === 0;
-    const size = Math.round(rowPixels * (title ? 0.62 : 0.58));
-    context.font = `${title || line.own ? 700 : 500} ${size}px ${FONT}`;
-    context.textAlign = 'right';
-    context.fillText(line.right, canvas.width - margin, y);
-    const valueWidth = context.measureText(line.right).width;
-    context.textAlign = 'left';
-    context.fillText(
-      fitted(context, line.left, canvas.width - 2 * margin - valueWidth - 12),
-      margin,
-      y,
-    );
-  }
-  return canvas;
+  return paintWithFaces(canvas, (context) => {
+    context.fillStyle = INK;
+    context.textBaseline = 'middle';
+    for (const [index, line] of lines.entries()) {
+      const height = BOARD_ROWS[index];
+      if (height === undefined) break;
+      const y = (top - height) * (canvas.height / (top - bottom));
+      // The title row in the display face; the places in the text face, the player's bolder.
+      // Fredoka runs wider than a condensed face: a little smaller, the same weight of line.
+      context.font =
+        index === 0
+          ? `400 ${Math.round(rowPixels * 0.6)}px ${DISPLAY_FONT}`
+          : `${line.own ? 600 : 500} ${Math.round(rowPixels * 0.54)}px ${TEXT_FONT}`;
+      context.textAlign = 'right';
+      context.fillText(line.right, canvas.width - margin, y);
+      const valueWidth = context.measureText(line.right).width;
+      context.textAlign = 'left';
+      context.fillText(
+        fitted(context, line.left, canvas.width - 2 * margin - valueWidth - 12),
+        margin,
+        y,
+      );
+    }
+  });
 }
 
 /** One plaque's field in the plaque atlas, in pixels. */
@@ -165,19 +230,18 @@ export function paintPlaques(lines: readonly (readonly [string, string])[]): HTM
   const canvas = document.createElement('canvas');
   canvas.width = PLAQUE_CELL.width * PLAQUE_ATLAS_COLUMNS;
   canvas.height = PLAQUE_CELL.height * rows;
-  const context = canvas.getContext('2d');
-  if (context === null) return canvas;
-  context.fillStyle = INK;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
   const width = PLAQUE_CELL.width - 28;
-  for (const [index, [name, finder]] of lines.entries()) {
-    const x = (index % PLAQUE_ATLAS_COLUMNS) * PLAQUE_CELL.width + PLAQUE_CELL.width / 2;
-    const y = Math.floor(index / PLAQUE_ATLAS_COLUMNS) * PLAQUE_CELL.height;
-    context.font = `700 30px ${FONT}`;
-    context.fillText(fitted(context, name, width), x, y + PLAQUE_CELL.height * 0.38);
-    context.font = `500 22px ${FONT}`;
-    context.fillText(fitted(context, finder, width), x, y + PLAQUE_CELL.height * 0.7);
-  }
-  return canvas;
+  return paintWithFaces(canvas, (context) => {
+    context.fillStyle = INK;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    for (const [index, [name, finder]] of lines.entries()) {
+      const x = (index % PLAQUE_ATLAS_COLUMNS) * PLAQUE_CELL.width + PLAQUE_CELL.width / 2;
+      const y = Math.floor(index / PLAQUE_ATLAS_COLUMNS) * PLAQUE_CELL.height;
+      context.font = `400 29px ${DISPLAY_FONT}`;
+      context.fillText(fitted(context, name, width), x, y + PLAQUE_CELL.height * 0.38);
+      context.font = `500 21px ${TEXT_FONT}`;
+      context.fillText(fitted(context, finder, width), x, y + PLAQUE_CELL.height * 0.7);
+    }
+  });
 }

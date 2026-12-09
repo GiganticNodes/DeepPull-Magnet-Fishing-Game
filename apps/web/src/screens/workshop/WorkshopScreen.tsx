@@ -136,6 +136,7 @@ export function WorkshopScreen({ open, onClose }: SheetPanelProps) {
       open={open}
       onClose={onClose}
       title="Workshop"
+      className="dp-counter"
       help="Paint, stickers, and skins are worn at the market stall."
     >
       <PurchaseStatus />

@@ -18,7 +18,7 @@ export type PromptAction = 'interact' | 'vehicle' | 'ready' | 'recover';
 /** What a prompt's key cap shows. */
 export interface PromptKey {
   readonly label: string;
-  /** True for a pad button: drawn as a round cap, not a key. */
+  /** True for a pad button: drawn as a pebble, not a key cap. */
   readonly pad: boolean;
 }
 

@@ -1,3 +1,5 @@
+import { MossTuft } from '@deeppull/ui';
+
 import './fast-travel-overlay.css';
 
 import { useChainNow } from '../../chain/use-chain-now.ts';
@@ -49,11 +51,12 @@ export function FastTravelOverlay() {
       aria-live="polite"
       aria-hidden={!covering}
     >
-      <div className="dp-fast-travel__body">
-        <p className="dp-fast-travel__title">{name}</p>
-        <div className="dp-fast-travel__track" aria-hidden="true">
+      <div className="dp-fast-travel__body dp-slab dp-slab--lg dp-slab--riveted dp-stone--stone">
+        <MossTuft className="dp-fast-travel__moss" size={44} />
+        <p className="dp-fast-travel__title dp-plank dp-stone--brick">{name}</p>
+        <div className="dp-fast-travel__track dp-channel" aria-hidden="true">
           <div
-            className="dp-fast-travel__fill"
+            className="dp-fast-travel__fill dp-channel__fill"
             style={{ width: `${String((share ?? 0) * 100)}%` }}
           />
         </div>

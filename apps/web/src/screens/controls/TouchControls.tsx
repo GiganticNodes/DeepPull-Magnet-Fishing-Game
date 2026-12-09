@@ -34,7 +34,7 @@ function ThrowButton({ label }: { readonly label: string }) {
     <span className="dp-touch-actions__throw">
       <button
         type="button"
-        className="dp-touch-throw"
+        className="dp-touch-throw dp-slab dp-slab--md dp-slab--plain dp-stone--sand"
         onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           setHeldFrom('touch', 'throw', true);

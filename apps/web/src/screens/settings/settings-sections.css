@@ -11,44 +11,131 @@
   margin: var(--dp-space-2) 0 0;
 }
 
+/* The stubs of a lone button stand out of its left end: room for them in the sheet. */
 .dp-settings-section > .dp-button {
   align-self: flex-start;
+  margin-left: calc(var(--dp-button-stub) + var(--dp-line));
 }
 
+/*
+ * The volume slider: the stone channel of every bar with its gold fill up to the thumb, and a
+ * sand thumb cut like a key cap. `--dp-range` (0 to 1) is the value, set by the row.
+ */
 .dp-settings-section__slider {
+  --dp-range: 0.5;
+  --dp-thumb: 16px;
+
   width: 132px;
   min-height: 44px;
   margin: 0;
-  accent-color: var(--dp-brass);
+  background: transparent;
   cursor: pointer;
+  appearance: none;
 }
 
+.dp-settings-section__slider::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: 14px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  border-radius: var(--dp-chip-xs);
+  corner-shape: bevel;
+  background:
+    linear-gradient(var(--dp-gold-light), var(--dp-gold)) 0 0 /
+      calc(var(--dp-thumb) / 2 + (100% - var(--dp-thumb)) * var(--dp-range)) 100% no-repeat,
+    var(--dp-stone-dark);
+  box-shadow:
+    inset 0 2px 0 rgb(0 0 0 / 35%),
+    0 2px 0 var(--dp-ink);
+}
+
+.dp-settings-section__slider::-moz-range-track {
+  box-sizing: border-box;
+  height: 14px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-stone-dark);
+  box-shadow:
+    inset 0 2px 0 rgb(0 0 0 / 35%),
+    0 2px 0 var(--dp-ink);
+}
+
+.dp-settings-section__slider::-moz-range-progress {
+  height: 10px;
+  background: linear-gradient(var(--dp-gold-light), var(--dp-gold));
+}
+
+.dp-settings-section__slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: var(--dp-thumb);
+  height: 26px;
+  margin-top: -8px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  border-radius: var(--dp-chip-xs);
+  corner-shape: bevel;
+  background: var(--dp-sand);
+  box-shadow:
+    inset 0 2px 0 var(--dp-sand-light),
+    inset 0 -3px 0 var(--dp-sand-dark),
+    0 2px 0 var(--dp-ink);
+  appearance: none;
+}
+
+.dp-settings-section__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--dp-thumb);
+  height: 26px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  border-radius: 0;
+  background: var(--dp-sand);
+  box-shadow:
+    inset 0 2px 0 var(--dp-sand-light),
+    inset 0 -3px 0 var(--dp-sand-dark),
+    0 2px 0 var(--dp-ink);
+}
+
+@media (hover: hover) {
+  .dp-settings-section__slider:hover::-webkit-slider-thumb {
+    background: var(--dp-sand-light);
+  }
+
+  .dp-settings-section__slider:hover::-moz-range-thumb {
+    background: var(--dp-sand-light);
+  }
+}
+
+/* One of a few: slate planks side by side without stubs; the chosen one is the gold plate. */
 .dp-settings-section__choice {
+  --dp-button-stub: 0px;
+
   display: flex;
-  gap: 2px;
+  gap: var(--dp-space-1);
 }
 
 .dp-settings-section__choice .dp-button {
-  padding: 0 var(--dp-space-3);
-  background: var(--dp-silt);
+  min-height: 36px;
+  padding: 2px var(--dp-space-3) 4px;
 }
 
-.dp-settings-section__choice .dp-button[aria-pressed='true'] {
-  background: var(--dp-reed);
-  color: var(--dp-silt);
+.dp-settings-section .dp-settings-section__choice .dp-button[aria-pressed='true']:not(:disabled),
+.dp-settings-section .dp-line__action .dp-button[aria-pressed='true']:not(:disabled) {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
+  background: var(--dp-slab-cracks), var(--dp-slab-fill);
+  color: var(--dp-ink);
+  text-shadow: 0 1px 0 var(--dp-gold-light);
 }
 
-/* An action without a key: a rust mark, with the text kept readable. */
+/* An action without a key: a small brick chip before the word, the word kept readable. */
 .dp-settings-section__unbound::before {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
   margin-right: 6px;
-  background: var(--dp-rust);
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-brick);
+  vertical-align: -1px;
+  rotate: 45deg;
   content: '';
-}
-
-.dp-settings-section .dp-line__action .dp-button[aria-pressed='true'] {
-  outline: 1px solid var(--dp-brass);
-  outline-offset: -1px;
 }
