@@ -1,7 +1,8 @@
 # 0004: Interface direction and the UI typeface
 
-- Status: accepted
+- Status: accepted; its look is superseded by ADR 0021
 - Date: 2026-11-11
+- Note: the colors, the typeface (point 6), and the brass catch tag of this ADR are superseded by `docs/adr/0021-quarry-stone-interface.md` (Quarry Stone). Points 1, 2, and 5 and the role of the catch tag (point 4) still apply.
 
 ## Context
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { IconButton } from './IconButton.tsx';
 import { CloseIcon, InfoIcon } from './icons/index.tsx';
+import { MossTuft } from './ornaments.tsx';
 
 /** How long a sheet takes to leave, in milliseconds: `--dp-motion-out` in styles.css. */
 export const SHEET_EXIT_MS = 120;
@@ -31,7 +32,8 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * A side sheet on wide screens and a bottom sheet on phones: title, close button, content, and
+ * A sand slab: a side sheet on wide screens and a bottom sheet on phones, its title on a brick
+ * plank across the top edge. Title, close button, content, and
  * one footer action. It leaves the world visible and usable, so it is not modal. Escape closes
  * it; focus moves into it when it opens and back to where it was when it closes.
  */
@@ -112,6 +114,7 @@ export function Sheet({
       inert={closing}
     >
       <header className="dp-sheet__header">
+        <MossTuft className="dp-sheet__moss" size={40} />
         <h2 id={titleId} className="dp-sheet__title">
           {title}
         </h2>

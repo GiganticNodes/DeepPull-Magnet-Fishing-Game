@@ -8,6 +8,7 @@ export * from './IconButton.tsx';
 export * from './icons/index.tsx';
 export * from './Meter.tsx';
 export * from './Notice.tsx';
+export * from './ornaments.tsx';
 export * from './Panel.tsx';
 export * from './Row.tsx';
 export * from './Sheet.tsx';

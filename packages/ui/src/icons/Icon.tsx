@@ -14,8 +14,11 @@ export interface IconProps {
 
 export type IconComponent = ((props: IconProps) => ReactElement) & { displayName: string };
 
-/** The one stroke width of the set, in units of the 24 unit grid. */
-export const ICON_STROKE_WIDTH = 1.75;
+/**
+ * The one stroke width of the set, in units of the 24 unit grid: chunky, to match the heavy
+ * outlines of Quarry Stone (ADR 0021).
+ */
+export const ICON_STROKE_WIDTH = 2.25;
 
 /**
  * Builds an icon component from its strokes. Every icon shares the 24 unit grid, the stroke

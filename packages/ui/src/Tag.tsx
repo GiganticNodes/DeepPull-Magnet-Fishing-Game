@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 
 import { CargoIcon } from './icons/index.tsx';
+import { MossTuft } from './ornaments.tsx';
 import { tierLabel, type TierTone } from './tones.ts';
 
 export interface TagProps {
@@ -23,31 +24,35 @@ export interface TagProps {
   readonly swing?: boolean | undefined;
 }
 
-/** The string tied through the punched hole, from the knot it hangs from. */
+/** The rope the card hangs from: two strands from a peg to a rivet at each top corner. */
 function TagString() {
-  const strands = 'M12 0v6M12 6 9 48M12 6l3 42';
+  const strands = 'M52 6 14 33M52 6l38 27';
   return (
     <svg
       className="dp-tag__string"
-      width="24"
-      height="48"
-      viewBox="0 0 24 48"
+      width="104"
+      height="38"
+      viewBox="0 0 104 38"
       fill="none"
       strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
     >
-      <path className="dp-tag__string-under" d={strands} strokeWidth="3.5" />
-      <path className="dp-tag__string-over" d={strands} strokeWidth="1.5" />
-      <circle className="dp-tag__knot" cx="12" cy="6" r="2.25" strokeWidth="1" />
+      <path className="dp-tag__string-under" d={strands} strokeWidth="6" />
+      <path className="dp-tag__string-over" d={strands} strokeWidth="3" />
+      <path className="dp-tag__string-twist" d={strands} strokeWidth="3" strokeDasharray="1.5 3" />
+      <circle className="dp-tag__knot" cx="52" cy="6" r="4.5" strokeWidth="2" />
+      <circle className="dp-tag__knot" cx="14" cy="33" r="3.5" strokeWidth="2" />
+      <circle className="dp-tag__knot" cx="90" cy="33" r="3.5" strokeWidth="2" />
     </svg>
   );
 }
 
 /**
- * The catch tag (ADR 0004 point 4): a brass luggage tag on a string for a catch, a container's
- * content, a sale total, or a museum find. The tier is written on its edge, never shown by
- * color alone.
+ * The catch card (ADR 0004 point 4, drawn in Quarry Stone by ADR 0021): a sand slab hung on a
+ * rope for a catch, a container's content, a sale total, or a museum find. The tier is written on
+ * a badge across its foot, never shown by color alone.
  */
 export function Tag({
   title,
@@ -65,6 +70,7 @@ export function Tag({
     <article className={classes} aria-labelledby={titleId} data-swing={swing ? '' : undefined}>
       <TagString />
       <div className="dp-tag__body">
+        <MossTuft className="dp-tag__moss" variant={2} />
         <Heading id={titleId} className="dp-tag__title">
           {title}
         </Heading>

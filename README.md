@@ -193,7 +193,7 @@ One PlayCanvas canvas sits behind the screens (`apps/web/src/scenes/WorldCanvas.
 
 ### Interface
 
-The interface follows `docs/adr/0004-ui-direction.md` and `docs/style-guide-ui.md`. `@deeppull/ui` holds the tokens (`src/styles.css`), the self hosted typeface (Barlow Semi Condensed, 500 and 700), the icon set (`src/icons/`, decorative unless given a `title`), and the primitives:
+The interface follows `docs/adr/0004-ui-direction.md`, its Quarry Stone look `docs/adr/0021-quarry-stone-interface.md`, and `docs/style-guide-ui.md`. `@deeppull/ui` holds the tokens (`src/styles.css`), the self hosted typefaces (Lilita One for display, Fredoka 500 and 600 for text), the stone ornaments (`src/ornaments.tsx`), the icon set (`src/icons/`, decorative unless given a `title`), and the primitives:
 
 | Primitive                | Use it for                                                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

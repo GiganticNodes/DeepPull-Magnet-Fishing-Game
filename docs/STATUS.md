@@ -1,6 +1,6 @@
 # Project status
 
-Read this first in every new session, then read only the files your task needs. Update it when a task changes what is written here (in the same commit). Keep it under two pages: state, not history. Last updated: 2026-12-07.
+Read this first in every new session, then read only the files your task needs. Update it when a task changes what is written here (in the same commit). Keep it under two pages: state, not history. Last updated: 2026-12-09.
 
 ## Where the work happens
 
@@ -20,6 +20,10 @@ Read this first in every new session, then read only the files your task needs. 
 ## Stack (since ADR 0010)
 
 PlayCanvas 2.24.3 + @playcanvas/react 0.11.7 + standalone Rapier (@dimforge/rapier3d-compat 0.19.2). three.js, drei, and React Three Fiber are removed. Engine layer: `apps/web/src/engine/` (API in `engine/index.ts`, conventions in `engine/PORTING.md` section 6). Models: KTX2 textures (transcoder vendored in `apps/web/vendor/basis/`), Meshopt geometry. Blended pipeline materials draw a solid cutout pass first (`engine/scene/blend-passes.ts`) on every render path: placed models call `splitBlendPasses`, and `InstanceBatch` gives every part its passes (parked cars of the lots, museum cases, lighthouse); `blend-paths.test.ts` fails for a path that skips it.
+
+## Interface look
+
+Quarry Stone (ADR 0021, `docs/style-guide-ui.md`): chipped stone slabs and planks with an ink outline, bevels, and a hard drop shadow, earthy button stones, moss and crack ornaments; fonts Lilita One (display, buttons, numbers) and Fredoka (text), self hosted through `@deeppull/ui`, which holds the tokens, slab utilities, and ornaments (`src/styles.css`, `src/ornaments.tsx`). Canvas text (minimap, world map, signposts, museum displays) waits for the faces (`apps/web/src/lib/canvas-fonts.ts`). The corner bevels need `corner-shape` (Chromium 139 and later); other browsers draw square corners.
 
 ## What works
 

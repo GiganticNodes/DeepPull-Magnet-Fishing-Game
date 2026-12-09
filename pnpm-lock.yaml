@@ -252,7 +252,10 @@ importers:
 
   packages/ui:
     dependencies:
-      '@fontsource/barlow-semi-condensed':
+      '@fontsource/fredoka':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/lilita-one':
         specifier: 5.3.0
         version: 5.3.0
     devDependencies:
@@ -773,8 +776,11 @@ packages:
     resolution: {integrity: sha512-640bez2LP5cvWgaGYz9h7ZUrIwfoY3JWnsGoQqrro7roOAK2YLyv1C2qVAX9D5W7nXfgY7MpGCaKkNNeurCRRA==}
     engines: {node: '>=20.0.0'}
 
-  '@fontsource/barlow-semi-condensed@5.3.0':
-    resolution: {integrity: sha512-EdpQ1GlLMofGqDsQhEw+g6DonNKmzt21p8y/oNbTl4BFzEkqYkFyE2fj25YGxmZBL/LZZGAxe74FlvEWcgc31w==}
+  '@fontsource/fredoka@5.3.0':
+    resolution: {integrity: sha512-s2IhjQ50wDnKkkaKmjhtL0rxQg6ITsVusiipM3m7zUwVZZbbCKsscNDkngwp28xVzfIt7neWrkgU1qKqyTycQg==}
+
+  '@fontsource/lilita-one@5.3.0':
+    resolution: {integrity: sha512-bNW3tD+m5pOsAQpW/NvtRbFthFe+B73hDJK2DLLCFCtF+1p+UMBgo7ibxdcb9Sftr06LKAVbt080wiMdSqGbOg==}
 
   '@gltf-transform/core@4.5.1':
     resolution: {integrity: sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g==}
@@ -3137,7 +3143,9 @@ snapshots:
       solidity-comments-darwin-arm64: 0.1.1
       solidity-comments-linux-x64-gnu: 0.1.1
 
-  '@fontsource/barlow-semi-condensed@5.3.0': {}
+  '@fontsource/fredoka@5.3.0': {}
+
+  '@fontsource/lilita-one@5.3.0': {}
 
   '@gltf-transform/core@4.5.1':
     dependencies:

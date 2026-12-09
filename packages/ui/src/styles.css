@@ -1,43 +1,105 @@
 /*
- * Design tokens and component styles of the Deep Pull interface (ADR 0004,
- * docs/style-guide-ui.md). The interface is the tackle box beside the water:
- * silt surfaces over the world, reed text, brass for the one action of a view
- * and for coins, and one memorable element, the catch tag.
+ * Design tokens and component styles of the Deep Pull interface: Quarry Stone (ADR 0021,
+ * docs/style-guide-ui.md). Hand-carved quarry rock under a pastel sky: chunky slabs with chipped
+ * corners, one ink outline, a light top bevel, a dark bottom edge, a hard drop shadow, and the odd
+ * crack, rivet, or moss tuft. Each kind of action has its own earthy stone.
+ *
+ * Three surface contexts remap the semantic tokens (--dp-reed, --dp-haze, --dp-shoal,
+ * --dp-silt, --dp-brass, --dp-rust, --dp-surface) so that screen styles read on any slab:
+ * dark stone (the default, :root), sand (.dp-on-sand, sheets, panels, cards, catch cards), and
+ * slate (.dp-on-slate).
  */
 
-@import '@fontsource/barlow-semi-condensed/latin-500.css';
-@import '@fontsource/barlow-semi-condensed/latin-700.css';
+@import '@fontsource/lilita-one/latin-400.css';
+@import '@fontsource/fredoka/latin-500.css';
+@import '@fontsource/fredoka/latin-600.css';
 
 :root {
-  /* Color */
-  --dp-silt: #16302f;
-  --dp-shoal: #24413e;
-  --dp-reed: #e9e4d2;
-  --dp-haze: #9fb2ab;
-  --dp-brass: #d2a23a;
-  --dp-rust: #b9532f;
+  /* Palette (DESIGN.md color tokens). Fixed values: use them for materials. */
+  --dp-ink: #2b211c;
+  --dp-sand: #e3c78f;
+  --dp-sand-light: #f8e7bf;
+  --dp-sand-dark: #b8955a;
+  --dp-brick: #b04a32;
+  --dp-brick-light: #db7552;
+  --dp-brick-dark: #7a2a1a;
+  --dp-olive: #9aaa3c;
+  --dp-olive-light: #c6d36a;
+  --dp-olive-dark: #5f6e26;
+  --dp-olive-text: #2f3a10;
+  --dp-slate: #aaa79d;
+  --dp-slate-light: #d8d5ca;
+  --dp-slate-dark: #75716a;
+  --dp-stone: #4a423b;
+  --dp-stone-light: #6a6158;
+  --dp-stone-dark: #2f2924;
+  --dp-moss: #8fae2f;
+  --dp-moss-light: #bcd65c;
+  --dp-moss-dark: #5b7a1d;
+  --dp-rust-metal: #b8642c;
+  --dp-rust-metal-light: #d98a4a;
+  --dp-lake: #2fa7a8;
+  --dp-lake-dark: #1d7a80;
+  --dp-sky-top: #8fd0e0;
+  --dp-sky-mid: #d3ece6;
+  --dp-sky-bottom: #f9dcc0;
+  --dp-cream: #fff4dc;
+  --dp-gold: #ffcf4a;
+  --dp-gold-light: #ffe7a0;
+  --dp-gold-dark: #c98a16;
+  --dp-red: #c8402c;
+  --dp-green: #7cc243;
+  --dp-pebble: #5d7378;
+  --dp-disabled: #bdb8ad;
+  --dp-disabled-text: #6f695f;
 
-  /* Sheets and the HUD: silt at 94 percent, so the world shows through a little. */
-  --dp-surface: rgb(22 48 47 / 94%);
+  /* Tier colors (fill) and the text that reads on each. Always with the tier name. */
+  --dp-tier-junk: #8f8b82;
+  --dp-tier-common: #d9c290;
+  --dp-tier-uncommon: #93a83a;
+  --dp-tier-rare: #4f8cb8;
+  --dp-tier-epic: #8d5bb0;
+  --dp-tier-legendary: #e5a72a;
 
-  /* Tier colors of PRD 14, only on tier edges and tier marks, always with the tier name. */
-  --dp-tier-junk: #8e9c98;
-  --dp-tier-common: #f2f0e8;
-  --dp-tier-uncommon: #6db37a;
-  --dp-tier-rare: #5ea2e0;
-  --dp-tier-epic: #b08ae6;
-  --dp-tier-legendary: #f0c34e;
+  /*
+   * Semantic tokens of the dark stone context. Their names come from the first interface; their
+   * meaning stays: reed = text, haze = quiet text, shoal = a raised row or input, silt = a sunk
+   * well and the text on a turned over control, brass = the accent (coins, selection, the one
+   * primary mark), rust = errors and danger, surface = the HUD slab behind values.
+   */
+  --dp-reed: var(--dp-cream);
+  --dp-haze: var(--dp-slate-light);
+  --dp-shoal: var(--dp-stone-light);
+  --dp-silt: var(--dp-stone-dark);
+  --dp-brass: var(--dp-gold);
+  --dp-rust: var(--dp-brick-light);
+  --dp-surface: rgb(74 66 59 / 96%);
 
-  /* Type: one family, 500 for text, 700 for values and titles. */
-  --dp-font: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif;
+  /* Text outlines: never a soft shadow. Display text on dark stone or brick gets the ink outline. */
+  --dp-text-outline:
+    -2px 0 0 var(--dp-ink), 2px 0 0 var(--dp-ink), 0 -2px 0 var(--dp-ink), 0 2px 0 var(--dp-ink),
+    -1.5px -1.5px 0 var(--dp-ink), 1.5px -1.5px 0 var(--dp-ink), -1.5px 1.5px 0 var(--dp-ink),
+    1.5px 1.5px 0 var(--dp-ink), 0 3px 0 var(--dp-ink);
+  --dp-text-outline-thin:
+    -1px 0 0 var(--dp-ink), 1px 0 0 var(--dp-ink), 0 -1px 0 var(--dp-ink), 0 1px 0 var(--dp-ink),
+    -1px -1px 0 var(--dp-ink), 1px -1px 0 var(--dp-ink), -1px 1px 0 var(--dp-ink),
+    1px 1px 0 var(--dp-ink), 0 2px 0 var(--dp-ink);
+  --dp-text-engrave: 0 1px 0 var(--dp-sand-light);
+  /* What display text (titles, values) wears in this context. */
+  --dp-display-shadow: var(--dp-text-outline-thin);
+
+  /* Type: Lilita One for display, buttons, and numbers; Fredoka for body and hints. */
+  --dp-font: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif;
+  --dp-font-display: 'Lilita One', 'Fredoka', 'Arial Black', system-ui, sans-serif;
   --dp-weight-text: 500;
-  --dp-weight-strong: 700;
+  --dp-weight-strong: 600;
   --dp-text-xs: 12px;
   --dp-text-sm: 13.5px;
   --dp-text-md: 15px;
   --dp-text-lg: 18px;
   --dp-text-xl: 24px;
   --dp-text-2xl: 36px;
+  --dp-text-3xl: 52px;
   --dp-leading: 1.4;
 
   /* Space: steps of 4px. */
@@ -48,25 +110,75 @@
   --dp-space-6: 24px;
   --dp-space-8: 32px;
 
-  /* Shape */
-  --dp-radius: 4px;
+  /*
+   * Shape. Corners are never round: slabs cut them (corner-shape: bevel) with four different
+   * chips, so no two corners match. --dp-radius stays 0 for screens that still name it.
+   */
+  --dp-radius: 0px;
+  --dp-chip-xs: 3px 2px 3px 2px;
+  --dp-chip-sm: 5px 3px 6px 4px;
+  --dp-chip-md: 8px 5px 9px 6px;
+  --dp-chip-lg: 16px 10px 18px 12px;
+  --dp-line: 3px;
+  --dp-line-thin: 2px;
+  --dp-line-thick: 4px;
   --dp-control: 40px;
   --dp-sheet-width: 400px;
   --dp-sheet-top: 0px;
-  --dp-sheet-shadow: 0 0 32px rgb(0 0 0 / 40%);
+  --dp-sheet-shadow: 0 6px 0 var(--dp-ink);
+  --dp-button-stub: 8px;
 
-  /* Motion */
-  --dp-motion-in: 160ms;
+  /* Material layers: two short cracks from the edges, and four rivets for panel corners. */
+  --dp-cracks:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 22'%3E%3Cpath d='M6 0l2 5-3 5 3 5-2 7M7 10l5 3' fill='none' stroke='%232b211c' stroke-opacity='.32' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      right 21% top 0 / 11px 18px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Cpath d='M4 14l2-4-2-4 4-3 2-3M6 7l5 1' fill='none' stroke='%232b211c' stroke-opacity='.28' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      left 14% bottom 0 / 13px 11px no-repeat;
+  --dp-rivets:
+    radial-gradient(
+        circle,
+        var(--dp-slate-light) 0 2.4px,
+        var(--dp-ink) 2.9px 4px,
+        transparent 4.4px
+      )
+      left 5px top 5px / 10px 10px no-repeat,
+    radial-gradient(
+        circle,
+        var(--dp-slate-light) 0 2.4px,
+        var(--dp-ink) 2.9px 4px,
+        transparent 4.4px
+      )
+      right 5px top 5px / 10px 10px no-repeat,
+    radial-gradient(
+        circle,
+        var(--dp-slate-light) 0 2.4px,
+        var(--dp-ink) 2.9px 4px,
+        transparent 4.4px
+      )
+      left 5px bottom 7px / 10px 10px no-repeat,
+    radial-gradient(
+        circle,
+        var(--dp-slate-light) 0 2.4px,
+        var(--dp-ink) 2.9px 4px,
+        transparent 4.4px
+      )
+      right 5px bottom 7px / 10px 10px no-repeat;
+
+  /* Motion: heavy, short, and only in answer to an action. */
+  --dp-motion-in: 220ms;
   --dp-motion-out: 120ms;
   --dp-motion-quick: 120ms;
+  --dp-motion-press: 60ms;
   --dp-motion-swing: 900ms;
   --dp-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dp-ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+  --dp-ease-spring: cubic-bezier(0.3, 1.5, 0.6, 1);
 
-  /* Focus */
-  --dp-focus-ring: 2px solid var(--dp-brass);
+  /* Focus: gold on dark stone, ink on light slabs (non-text contrast of at least 3:1). */
+  --dp-focus-ring: 3px solid var(--dp-gold);
 
   color-scheme: dark;
+  font-synthesis-weight: none;
   font-variant-numeric: tabular-nums;
 }
 
@@ -77,10 +189,58 @@
   }
 }
 
-/* Every control shows a brass ring when it has keyboard focus. */
+/* The light slab contexts: sand (sheets, panels, cards) and slate. */
+.dp-on-sand,
+.dp-sheet,
+.dp-panel,
+.dp-card,
+.dp-tag {
+  --dp-reed: var(--dp-ink);
+  --dp-haze: #5e4a2e;
+  --dp-shoal: var(--dp-sand-light);
+  --dp-silt: var(--dp-cream);
+  --dp-brass: #7a4a05;
+  --dp-rust: #9e3a24;
+  --dp-surface: var(--dp-sand);
+  --dp-display-shadow: var(--dp-text-engrave);
+  --dp-focus-ring: 3px solid var(--dp-ink);
+
+  color-scheme: light;
+}
+
+.dp-on-slate {
+  --dp-reed: var(--dp-ink);
+  --dp-haze: #3f3832;
+  --dp-shoal: var(--dp-slate-light);
+  --dp-silt: var(--dp-cream);
+  --dp-brass: #6e4404;
+  --dp-rust: var(--dp-brick-dark);
+  --dp-surface: var(--dp-slate);
+  --dp-display-shadow: 0 1px 0 var(--dp-slate-light);
+  --dp-focus-ring: 3px solid var(--dp-ink);
+
+  color-scheme: light;
+}
+
+/* The dark stone context, to go back to it inside a light slab. */
+.dp-on-stone {
+  --dp-reed: var(--dp-cream);
+  --dp-haze: var(--dp-slate-light);
+  --dp-shoal: var(--dp-stone-light);
+  --dp-silt: var(--dp-stone-dark);
+  --dp-brass: var(--dp-gold);
+  --dp-rust: var(--dp-brick-light);
+  --dp-surface: rgb(74 66 59 / 96%);
+  --dp-display-shadow: var(--dp-text-outline-thin);
+  --dp-focus-ring: 3px solid var(--dp-gold);
+
+  color-scheme: dark;
+}
+
+/* Every control shows a thick ring when it has keyboard focus. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: var(--dp-focus-ring);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .dp-sr-only {
@@ -95,7 +255,7 @@
   border: 0;
 }
 
-/* Icons: one 24 unit grid, one stroke, the color of the text around them. */
+/* Icons: one 24 unit grid, one chunky stroke, the color of the text around them. */
 .dp-icon {
   flex: none;
   width: 1.25em;
@@ -103,21 +263,460 @@
   vertical-align: -0.25em;
 }
 
-/* Tooltips of icon buttons, gauges, and stats: an inverted label with an optional key. */
+/*
+ * Stone. Every slab of the interface shares this paint: one ink outline, a light top bevel, a
+ * dark bottom edge, a hard drop shadow straight down, and cut corners. A slab sets its material
+ * with --dp-slab-fill, --dp-slab-light, --dp-slab-dark, and its size with --dp-slab-line,
+ * --dp-slab-drop, --dp-slab-bevel, --dp-slab-chip. Optional layers: --dp-slab-cracks,
+ * --dp-slab-rivets, --dp-slab-face (the lighter top face of a tile). None of these inherit
+ * into a nested slab: the rule below resets them on every slab.
+ */
+:where(
+  .dp-slab,
+  .dp-plank,
+  .dp-tile,
+  .dp-key,
+  .dp-button,
+  .dp-icon-button,
+  .dp-panel,
+  .dp-panel__title,
+  .dp-card,
+  .dp-line,
+  .dp-thumb,
+  .dp-badge,
+  .dp-chip,
+  .dp-notice,
+  .dp-sheet,
+  .dp-sheet__title,
+  .dp-tag__body,
+  .dp-tag__edge,
+  .dp-check__box,
+  .dp-tip__bubble,
+  .dp-tip__key,
+  .dp-tile__badge
+) {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: color-mix(in srgb, var(--dp-slab-fill) 45%, #fff);
+  --dp-slab-dark: color-mix(in srgb, var(--dp-slab-fill) 70%, var(--dp-ink));
+  --dp-slab-line: var(--dp-line-thin);
+  --dp-slab-drop: 3px;
+  --dp-slab-bevel: 2px;
+  --dp-slab-chip: var(--dp-chip-sm);
+  --dp-slab-cracks: none;
+  --dp-slab-rivets: none;
+  --dp-slab-face: none;
+
+  box-sizing: border-box;
+  border: var(--dp-slab-line) solid var(--dp-ink);
+  border-radius: 0;
+  background:
+    var(--dp-slab-rivets), var(--dp-slab-face), var(--dp-slab-cracks), var(--dp-slab-fill);
+  box-shadow:
+    inset 0 var(--dp-slab-bevel) 0 var(--dp-slab-light),
+    inset 0 calc(var(--dp-slab-bevel) * -1.5) 0 var(--dp-slab-dark),
+    0 var(--dp-slab-drop) 0 var(--dp-ink);
+}
+
+/* Browsers without corner-shape keep square corners: never rounded ones. */
+@supports (corner-shape: bevel) {
+  :where(
+    .dp-slab,
+    .dp-plank,
+    .dp-tile,
+    .dp-key,
+    .dp-button,
+    .dp-icon-button,
+    .dp-panel,
+    .dp-panel__title,
+    .dp-card,
+    .dp-line,
+    .dp-thumb,
+    .dp-badge,
+    .dp-chip,
+    .dp-notice,
+    .dp-sheet,
+    .dp-sheet__title,
+    .dp-tag__body,
+    .dp-tag__edge,
+    .dp-check__box,
+    .dp-tip__bubble,
+    .dp-tip__key,
+    .dp-tile__badge,
+    .dp-meter__track,
+    .dp-gauge__track,
+    .dp-channel
+  ) {
+    border-radius: var(--dp-slab-chip);
+    corner-shape: bevel;
+  }
+}
+
+/* Slab utility: a block of stone for any screen element. Sand unless a material says otherwise. */
+.dp-slab {
+  --dp-slab-cracks: var(--dp-cracks);
+
+  position: relative;
+}
+
+.dp-slab--sm {
+  --dp-slab-chip: var(--dp-chip-xs);
+  --dp-slab-drop: 2px;
+}
+
+.dp-slab--md {
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 4px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-md);
+}
+
+.dp-slab--lg {
+  --dp-slab-line: var(--dp-line-thick);
+  --dp-slab-drop: 7px;
+  --dp-slab-bevel: 4px;
+  --dp-slab-chip: var(--dp-chip-lg);
+}
+
+.dp-slab--plain {
+  --dp-slab-cracks: none;
+}
+
+.dp-slab--riveted {
+  --dp-slab-rivets: var(--dp-rivets);
+}
+
+/* Ornaments (ornaments.tsx): decorative, out of the pointer's way, placed by the screen. */
+.dp-ornament {
+  position: absolute;
+  z-index: 1;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dp-moss__body {
+  fill: var(--dp-moss);
+  stroke: var(--dp-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dp-moss__light,
+.dp-moss__dot {
+  fill: var(--dp-moss-light);
+}
+
+.dp-moss__blade {
+  fill: var(--dp-moss-light);
+  stroke: var(--dp-ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.dp-crack {
+  color: rgb(43 33 28 / 35%);
+}
+
+.dp-stone-chip__body {
+  fill: var(--dp-slate);
+  stroke: var(--dp-ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.dp-stone-chip__light {
+  fill: var(--dp-slate-light);
+}
+
+.dp-rivet__head {
+  fill: var(--dp-slate-light);
+  stroke: var(--dp-ink);
+  stroke-width: 2;
+}
+
+.dp-rivet__shade {
+  fill: none;
+  stroke: var(--dp-slate-dark);
+  stroke-width: 1.5;
+}
+
+.dp-rope__edge {
+  stroke: var(--dp-ink);
+}
+
+.dp-rope__strand {
+  stroke: #c9a46a;
+}
+
+.dp-rope__twist {
+  stroke: #8e6e3c;
+}
+
+/* Text utilities. */
+.dp-display {
+  font-family: var(--dp-font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: var(--dp-display-shadow);
+}
+
+.dp-num {
+  font-family: var(--dp-font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* Cream or gold text with the ink outline: for text on dark stone, brick, or the world. */
+.dp-outlined {
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
+.dp-engraved {
+  color: var(--dp-ink);
+  text-shadow: var(--dp-text-engrave);
+}
+
+/*
+ * Plank: the button shape, with a stone stub at each end, for things that are not buttons (the
+ * location plank of the HUD, a header plate). Material classes apply; sand by default.
+ */
+.dp-plank,
+.dp-button {
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 4px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-md);
+  --dp-slab-cracks: var(--dp-cracks);
+
+  position: relative;
+  isolation: isolate;
+}
+
+.dp-plank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--dp-control);
+  padding: 0 var(--dp-space-4);
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-md) / 1.1 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
+}
+
+.dp-plank.dp-stone--brick,
+.dp-plank.dp-stone--stone,
+.dp-plank.dp-stone--rust,
+.dp-plank.dp-stone--lake,
+.dp-plank.dp-stone--pebble {
+  color: var(--dp-gold);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
+/* The stubs: two small slabs that stick out of both ends of the plank, at its middle. */
+.dp-plank::before,
+.dp-plank::after,
+.dp-button::before,
+.dp-button::after {
+  position: absolute;
+  top: 24%;
+  bottom: 22%;
+  z-index: -1;
+  box-sizing: border-box;
+  width: var(--dp-button-stub);
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-slab-fill);
+  box-shadow:
+    inset 0 2px 0 var(--dp-slab-light),
+    0 3px 0 var(--dp-ink);
+  content: '';
+  pointer-events: none;
+}
+
+.dp-plank::before,
+.dp-button::before {
+  right: 100%;
+  margin-right: var(--dp-slab-line);
+  border-right: 0;
+}
+
+.dp-plank::after,
+.dp-button::after {
+  left: 100%;
+  margin-left: var(--dp-slab-line);
+  border-left: 0;
+}
+
+@supports (corner-shape: bevel) {
+  .dp-plank::before,
+  .dp-button::before {
+    border-radius: 3px 0 0 2px;
+    corner-shape: bevel;
+  }
+
+  .dp-plank::after,
+  .dp-button::after {
+    border-radius: 0 2px 3px 0;
+    corner-shape: bevel;
+  }
+}
+
+/* Tile: a square cube of stone with a lighter top face, for an icon. */
+.dp-tile {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 5px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-md);
+  --dp-slab-face: linear-gradient(
+      color-mix(in srgb, var(--dp-slab-light) 60%, transparent),
+      color-mix(in srgb, var(--dp-slab-light) 60%, transparent)
+    )
+    center top 5px / calc(100% - 12px) calc(100% - 16px) no-repeat;
+
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--dp-ink);
+}
+
+.dp-tile > .dp-icon {
+  width: 64%;
+  height: 64%;
+}
+
+/* A selected tile stands raised on a gold plate. */
+.dp-tile--selected {
+  translate: 0 -6px;
+  box-shadow:
+    inset 0 var(--dp-slab-bevel) 0 var(--dp-slab-light),
+    inset 0 calc(var(--dp-slab-bevel) * -1.5) 0 var(--dp-slab-dark),
+    0 var(--dp-slab-drop) 0 var(--dp-ink),
+    0 0 0 5px var(--dp-gold),
+    0 calc(var(--dp-slab-drop) + 2px) 0 7px var(--dp-ink);
+}
+
+/* The key number in the top left corner of a tile, and a level plate in its bottom right one. */
+.dp-tile__key {
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  color: var(--dp-cream);
+  font: 400 var(--dp-text-sm) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
+.dp-tile__badge {
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+  --dp-slab-drop: 2px;
+  --dp-slab-chip: var(--dp-chip-xs);
+
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  padding: 1px 4px;
+  color: var(--dp-cream);
+  font: 400 var(--dp-text-xs) / 1.2 var(--dp-font-display);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
+/* Key: a small sand key cap for a key prompt, `E`, `Space`. */
+.dp-key {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-drop: 3px;
+
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--dp-space-2);
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-lg) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
+}
+
+/* Materials, for .dp-slab, .dp-plank, and .dp-tile: after them, so that a material wins. */
+.dp-stone--sand {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+}
+
+.dp-stone--brick {
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+}
+
+.dp-stone--olive {
+  --dp-slab-fill: var(--dp-olive);
+  --dp-slab-light: var(--dp-olive-light);
+  --dp-slab-dark: var(--dp-olive-dark);
+}
+
+.dp-stone--slate {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+}
+
+.dp-stone--stone {
+  --dp-slab-fill: var(--dp-stone);
+  --dp-slab-light: var(--dp-stone-light);
+  --dp-slab-dark: var(--dp-stone-dark);
+}
+
+.dp-stone--gold {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+}
+
+.dp-stone--rust {
+  --dp-slab-fill: var(--dp-rust-metal);
+  --dp-slab-light: var(--dp-rust-metal-light);
+  --dp-slab-dark: #7d3c16;
+}
+
+.dp-stone--lake {
+  --dp-slab-fill: var(--dp-lake);
+  --dp-slab-light: #6fcfc9;
+  --dp-slab-dark: var(--dp-lake-dark);
+}
+
+.dp-stone--pebble {
+  --dp-slab-fill: var(--dp-pebble);
+  --dp-slab-light: #86a0a3;
+  --dp-slab-dark: #3c4f53;
+}
+
+/* Tooltips of icon buttons, gauges, and stats: a small dark stone with an optional key. */
 .dp-tip {
   position: relative;
 }
 
 .dp-tip__bubble {
+  --dp-slab-fill: var(--dp-stone-dark);
+  --dp-slab-light: var(--dp-stone);
+  --dp-slab-dark: #1f1a17;
+  --dp-slab-chip: var(--dp-chip-xs);
+
   position: absolute;
   z-index: 50;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: var(--dp-space-1) var(--dp-space-2);
-  border-radius: var(--dp-radius);
-  background: var(--dp-reed);
-  color: var(--dp-silt);
+  padding: 3px var(--dp-space-2) 5px;
+  color: var(--dp-cream);
   font: var(--dp-weight-text) var(--dp-text-sm) / 1.2 var(--dp-font);
   white-space: nowrap;
   pointer-events: none;
@@ -136,26 +735,26 @@
 }
 
 .dp-tip[data-side='top'] > .dp-tip__bubble {
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 8px);
   left: 50%;
   translate: -50% 0;
 }
 
 .dp-tip[data-side='bottom'] > .dp-tip__bubble {
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 50%;
   translate: -50% 0;
 }
 
 .dp-tip[data-side='left'] > .dp-tip__bubble {
   top: 50%;
-  right: calc(100% + 6px);
+  right: calc(100% + 8px);
   translate: 0 -50%;
 }
 
 .dp-tip[data-side='right'] > .dp-tip__bubble {
   top: 50%;
-  left: calc(100% + 6px);
+  left: calc(100% + 8px);
   translate: 0 -50%;
 }
 
@@ -187,63 +786,99 @@
 }
 
 .dp-tip__key {
-  padding: 0 var(--dp-space-1);
-  border: 1px solid var(--dp-silt);
-  border-radius: 2px;
-  font: var(--dp-weight-strong) var(--dp-text-xs) / 16px var(--dp-font);
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-drop: 2px;
+  --dp-slab-bevel: 1px;
+  --dp-slab-chip: var(--dp-chip-xs);
+
+  padding: 0 5px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-xs) / 16px var(--dp-font-display);
 }
 
-/* Button: brass for the one action of a view, shoal for the others, a rust outline to destroy. */
+/*
+ * Button: a plank with stubs. Sand for the one action of a view, slate for the others, olive to
+ * keep, brick to give up. It lifts on hover and sinks into its shadow when pressed.
+ */
 .dp-button {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--dp-space-2);
   min-height: var(--dp-control);
-  padding: 0 var(--dp-space-4);
-  border: 1px solid transparent;
-  border-radius: var(--dp-radius);
-  font: var(--dp-weight-text) var(--dp-text-md) / 1.2 var(--dp-font);
+  padding: 2px var(--dp-space-4) 4px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-md) / 1.1 var(--dp-font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: var(--dp-text-engrave);
   cursor: pointer;
-  transition: background-color var(--dp-motion-quick) ease;
+  transition:
+    translate var(--dp-motion-quick) var(--dp-ease-spring),
+    box-shadow var(--dp-motion-quick) var(--dp-ease-spring);
 }
 
-.dp-button:not(:disabled):active {
-  translate: 0 1px;
-}
-
-.dp-button--primary {
-  background: var(--dp-brass);
-  color: var(--dp-silt);
-}
-
-.dp-button--primary:not(:disabled):hover {
-  background: color-mix(in srgb, var(--dp-brass) 86%, var(--dp-reed));
+.dp-button .dp-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .dp-button--quiet {
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+
+  text-shadow: 0 1px 0 var(--dp-slate-light);
 }
 
-.dp-button--quiet:not(:disabled):hover {
-  background: color-mix(in srgb, var(--dp-reed) 8%, var(--dp-shoal));
+.dp-button--confirm {
+  --dp-slab-fill: var(--dp-olive);
+  --dp-slab-light: var(--dp-olive-light);
+  --dp-slab-dark: var(--dp-olive-dark);
+
+  color: var(--dp-olive-text);
+  text-shadow: 0 1px 0 var(--dp-olive-light);
 }
 
 .dp-button--danger {
-  border-color: var(--dp-rust);
-  background: transparent;
-  color: var(--dp-reed);
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+
+  color: var(--dp-gold);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
-.dp-button--danger:not(:disabled):hover {
-  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+@media (hover: hover) {
+  .dp-button:not(:disabled):hover {
+    --dp-slab-drop: 6px;
+    --dp-slab-bevel: 4px;
+
+    translate: 0 -2px;
+  }
+}
+
+.dp-button:not(:disabled):active {
+  --dp-slab-drop: 1px;
+
+  translate: 0 3px;
+  transition-duration: var(--dp-motion-press);
 }
 
 .dp-button:disabled {
-  border-color: transparent;
-  background: var(--dp-shoal);
-  color: var(--dp-haze);
+  --dp-slab-fill: var(--dp-disabled);
+  --dp-slab-light: #d2cec4;
+  --dp-slab-dark: #9c978d;
+  --dp-slab-drop: 2px;
+
+  color: var(--dp-disabled-text);
+  text-shadow: 0 1px 0 #d2cec4;
   cursor: not-allowed;
 }
 
@@ -251,110 +886,142 @@
   cursor: progress;
 }
 
-/* IconButton: a square with one icon, named for assistive technology and in its tooltip. */
+/* IconButton: a square stone tile with one icon, named for assistive technology and its tooltip. */
 .dp-icon-button__tip {
   display: inline-flex;
 }
 
 .dp-icon-button {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-drop: 4px;
+  --dp-slab-chip: var(--dp-chip-sm);
+  --dp-slab-face: linear-gradient(
+      color-mix(in srgb, var(--dp-slab-light) 55%, transparent),
+      color-mix(in srgb, var(--dp-slab-light) 55%, transparent)
+    )
+    center top 3px / calc(100% - 8px) calc(100% - 10px) no-repeat;
+
   display: inline-grid;
   place-items: center;
   width: var(--dp-control);
   height: var(--dp-control);
   padding: 0;
-  border: 0;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
-  color: var(--dp-reed);
+  color: var(--dp-ink);
   cursor: pointer;
   transition:
-    background-color var(--dp-motion-quick) ease,
-    color var(--dp-motion-quick) ease;
+    translate var(--dp-motion-quick) var(--dp-ease-spring),
+    box-shadow var(--dp-motion-quick) var(--dp-ease-spring);
 }
 
 .dp-icon-button .dp-icon {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
-.dp-icon-button:not(:disabled, [aria-pressed='true'], [aria-expanded='true']):hover {
-  background: var(--dp-shoal);
+@media (hover: hover) {
+  .dp-icon-button:not(:disabled):hover {
+    --dp-slab-drop: 5px;
+    --dp-slab-bevel: 3px;
+
+    translate: 0 -1px;
+  }
 }
 
 .dp-icon-button:not(:disabled):active {
-  translate: 0 1px;
+  --dp-slab-drop: 1px;
+
+  translate: 0 3px;
+  transition-duration: var(--dp-motion-press);
 }
 
-/* An open sheet or a pressed toggle: the button turns over. */
+/* An open sheet or a pressed toggle: the tile stands on its gold plate. */
 .dp-icon-button[aria-pressed='true'],
 .dp-icon-button[aria-expanded='true'] {
-  background: var(--dp-reed);
-  color: var(--dp-silt);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
 }
 
 .dp-icon-button:disabled {
-  color: var(--dp-haze);
+  --dp-slab-fill: var(--dp-disabled);
+  --dp-slab-light: #d2cec4;
+  --dp-slab-dark: #9c978d;
+  --dp-slab-drop: 2px;
+
+  color: var(--dp-disabled-text);
   cursor: not-allowed;
 }
 
-/* Panel: a titled surface for one topic. */
+/* Panel: a titled sand slab for one topic, riveted, its title on a brick plank. */
 .dp-panel {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 6px;
+  --dp-slab-bevel: 4px;
+  --dp-slab-chip: var(--dp-chip-lg);
+  --dp-slab-cracks: var(--dp-cracks);
+  --dp-slab-rivets: var(--dp-rivets);
+
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-3);
-  padding: var(--dp-space-4);
-  border: 1px solid var(--dp-shoal);
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
+  padding: var(--dp-space-4) var(--dp-space-4) var(--dp-space-6);
   color: var(--dp-reed);
   font-family: var(--dp-font);
 }
 
-.dp-panel__title {
+/* Moss sits on the top edge of the title plank, at its left corner, clear of the letters. */
+.dp-panel__moss {
+  top: calc(var(--dp-space-4) - 15px);
+  left: calc(var(--dp-space-4) - 6px);
+}
+
+/* The brick plank of a title: gold capitals with the ink outline. */
+.dp-panel__title,
+.dp-sheet__title {
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 4px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-md);
+
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
-  font-size: var(--dp-text-lg);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1.2;
+  padding: 5px var(--dp-space-4) 7px;
+  color: var(--dp-gold);
+  font: 400 var(--dp-text-lg) / 1.15 var(--dp-font-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow: var(--dp-text-outline);
+  overflow-wrap: anywhere;
 }
 
 .dp-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--dp-space-2);
+  gap: var(--dp-space-3) calc(var(--dp-space-4) + 2 * var(--dp-button-stub));
+  padding-inline: var(--dp-button-stub);
 }
 
-/* Card: one thing in a list, flat on shoal, its tier on the left edge. */
+/* Card: one thing in a list, a lighter sand slab. Its tier is a badge beside the title. */
 .dp-card {
+  --dp-slab-fill: var(--dp-sand-light);
+  --dp-slab-light: var(--dp-cream);
+  --dp-slab-dark: var(--dp-sand);
+  --dp-slab-drop: 3px;
+  --dp-slab-cracks: var(--dp-cracks);
+
   padding: var(--dp-space-3);
-  border-left: 3px solid var(--dp-shoal);
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
   color: var(--dp-reed);
   font-family: var(--dp-font);
-}
-
-.dp-card--junk {
-  border-left-color: var(--dp-tier-junk);
-}
-
-.dp-card--common {
-  border-left-color: var(--dp-tier-common);
-}
-
-.dp-card--uncommon {
-  border-left-color: var(--dp-tier-uncommon);
-}
-
-.dp-card--rare {
-  border-left-color: var(--dp-tier-rare);
-}
-
-.dp-card--epic {
-  border-left-color: var(--dp-tier-epic);
-}
-
-.dp-card--legendary {
-  border-left-color: var(--dp-tier-legendary);
 }
 
 .dp-card__header {
@@ -366,9 +1033,8 @@
 
 .dp-card__title {
   margin: 0;
-  font-size: var(--dp-text-md);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1.25;
+  font: 400 var(--dp-text-lg) / 1.15 var(--dp-font-display);
+  text-shadow: var(--dp-display-shadow);
 }
 
 .dp-card__subtitle {
@@ -382,9 +1048,57 @@
 }
 
 /*
- * Meter and Gauge share one bar: a thin haze line with a tick at the end shows the range,
- * a reed bar on top shows the amount.
+ * Channel: the dark stone groove of every bar (Meter, Gauge, .dp-channel for a screen's own bar).
+ * The fill is gold by default, with a light top; set --dp-fill and --dp-fill-light on the bar
+ * (moss for fuel, for example). Tick grooves split it in fifths.
  */
+.dp-meter__track,
+.dp-gauge__track,
+.dp-channel {
+  --dp-slab-chip: var(--dp-chip-xs);
+
+  position: relative;
+  box-sizing: border-box;
+  height: 14px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-stone-dark);
+  box-shadow:
+    inset 0 2px 0 rgb(0 0 0 / 35%),
+    0 2px 0 var(--dp-ink);
+}
+
+.dp-meter__track::after,
+.dp-gauge__track::after,
+.dp-channel::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(20% - 2px),
+    rgb(43 33 28 / 30%) calc(20% - 2px) 20%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.dp-meter__fill,
+.dp-gauge__fill,
+.dp-channel__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+  background: linear-gradient(
+    var(--dp-fill-light, var(--dp-gold-light)),
+    var(--dp-fill, var(--dp-gold))
+  );
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 40%),
+    inset 0 -2px 0 rgb(0 0 0 / 18%);
+  transition: width 200ms ease;
+}
+
 .dp-meter {
   display: flex;
   flex-direction: column;
@@ -404,48 +1118,9 @@
 }
 
 .dp-meter__caption > :last-child {
-  font-weight: var(--dp-weight-strong);
+  font-family: var(--dp-font-display);
+  font-weight: 400;
   text-align: right;
-}
-
-.dp-meter__track,
-.dp-gauge__track {
-  position: relative;
-  height: 8px;
-}
-
-.dp-meter__track::before,
-.dp-gauge__track::before {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--dp-haze);
-  content: '';
-}
-
-.dp-meter__track::after,
-.dp-gauge__track::after {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--dp-haze);
-  content: '';
-}
-
-.dp-meter__fill,
-.dp-gauge__fill {
-  position: absolute;
-  top: 2px;
-  left: 0;
-  height: 4px;
-  max-width: 100%;
-  border-radius: 1px;
-  background: var(--dp-reed);
-  transition: width 200ms ease;
 }
 
 /* Gauge: an icon and the bar, the exact value in its tooltip. */
@@ -460,7 +1135,7 @@
 
 .dp-gauge__icon {
   display: inline-flex;
-  color: var(--dp-haze);
+  color: var(--dp-reed);
 }
 
 .dp-gauge__icon .dp-icon {
@@ -474,11 +1149,13 @@
 }
 
 .dp-gauge__value {
-  font-weight: var(--dp-weight-strong);
+  font-family: var(--dp-font-display);
+  font-weight: 400;
   white-space: nowrap;
+  text-shadow: var(--dp-display-shadow);
 }
 
-/* Stat: icon, value, unit. */
+/* Stat: icon, value, unit. The value is a number in the display face. */
 .dp-stat {
   display: inline-flex;
   align-items: center;
@@ -499,8 +1176,8 @@
 }
 
 .dp-stat__value {
-  font-size: var(--dp-text-md);
-  font-weight: var(--dp-weight-strong);
+  font: 400 var(--dp-text-md) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-display-shadow);
 }
 
 .dp-stat__unit {
@@ -514,31 +1191,33 @@
 }
 
 .dp-stat--xl .dp-stat__icon .dp-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
+/* The coin balance: icon and value in the accent of their context (gold on dark stone). */
 .dp-stat--brass .dp-stat__icon,
 .dp-stat--brass .dp-stat__value {
   color: var(--dp-brass);
 }
 
-/* Row: label left, value right in tabular figures, details on demand. */
+/* Row: a lighter plank in a list, label left, value right, details on demand. */
 .dp-lines {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--dp-space-2);
   margin: 0;
-  padding: 0;
+  padding: 0 0 3px;
   list-style: none;
 }
 
 .dp-line {
+  --dp-slab-fill: var(--dp-shoal);
+  --dp-slab-drop: 3px;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
   color: var(--dp-reed);
   font: var(--dp-weight-text) var(--dp-text-md) / 1.3 var(--dp-font);
 }
@@ -555,7 +1234,6 @@
 button.dp-line__main {
   width: 100%;
   border: 0;
-  border-radius: inherit;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -564,12 +1242,12 @@ button.dp-line__main {
 }
 
 button.dp-line__main:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -4px;
 }
 
 @media (hover: hover) {
-  button.dp-line__main:hover {
-    box-shadow: inset 0 0 0 1px var(--dp-haze);
+  .dp-line:has(> button.dp-line__main:hover) {
+    --dp-slab-fill: color-mix(in srgb, var(--dp-shoal) 55%, #fff);
   }
 }
 
@@ -585,9 +1263,19 @@ button.dp-line__main:focus-visible {
   margin-block: calc(var(--dp-space-1) * -1);
 }
 
-/* Thumb: a rendered picture of a game thing, fixed size, on a quiet studio tile. */
+/* Thumb: a rendered picture of a game thing, fixed size, on a slate tile. */
 .dp-thumb {
   --dp-thumb-height: 40px;
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-drop: 3px;
+  --dp-slab-chip: var(--dp-chip-sm);
+  --dp-slab-face: linear-gradient(
+      color-mix(in srgb, var(--dp-slate-light) 55%, transparent),
+      color-mix(in srgb, var(--dp-slate-light) 55%, transparent)
+    )
+    center top 3px / calc(100% - 8px) calc(100% - 10px) no-repeat;
 
   position: relative;
   display: inline-grid;
@@ -595,11 +1283,7 @@ button.dp-line__main:focus-visible {
   place-items: center;
   width: var(--dp-thumb-height);
   height: var(--dp-thumb-height);
-  overflow: hidden;
-  border-radius: var(--dp-radius);
-  background:
-    radial-gradient(circle at 50% 38%, rgb(233 228 210 / 9%), transparent 72%), var(--dp-silt);
-  color: var(--dp-haze);
+  color: var(--dp-ink);
 }
 
 .dp-thumb--md {
@@ -608,6 +1292,9 @@ button.dp-line__main:focus-visible {
 
 .dp-thumb--lg {
   --dp-thumb-height: 96px;
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 5px;
+  --dp-slab-chip: var(--dp-chip-md);
 }
 
 .dp-thumb--wide {
@@ -634,7 +1321,7 @@ button.dp-line__main:focus-visible {
 .dp-thumb[data-state='loading']::before {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgb(233 228 210 / 10%) 50%, transparent 80%);
+  background: linear-gradient(100deg, transparent 20%, rgb(255 244 220 / 35%) 50%, transparent 80%);
   background-size: 200% 100%;
   animation: dp-thumb-shimmer 1.2s linear infinite;
   content: '';
@@ -655,8 +1342,8 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-thumb__fallback .dp-icon {
-  width: 50%;
-  height: 50%;
+  width: 56%;
+  height: 56%;
   margin: auto;
 }
 
@@ -667,26 +1354,35 @@ button.dp-line__main:focus-visible {
   height: 100%;
 }
 
+.dp-thumb--dimmed {
+  --dp-slab-fill: var(--dp-disabled);
+}
+
 .dp-thumb--dimmed .dp-thumb__img,
 .dp-thumb--dimmed .dp-thumb__fallback {
-  filter: grayscale(0.7) brightness(0.6);
+  filter: grayscale(0.7) brightness(0.7);
 }
 
 /* Ghost: the picture's outline only, pale on the tile, for an empty place it would fill. */
 .dp-thumb--ghost .dp-thumb__img,
 .dp-thumb--ghost .dp-thumb__fallback {
-  filter: brightness(0) invert(1) opacity(0.22);
+  filter: brightness(0) invert(1) opacity(0.45);
 }
 
+/* The corner badge: a blue grey pebble with a cream icon, such as the lock. */
 .dp-thumb__badge {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  right: -5px;
+  bottom: -5px;
   display: inline-flex;
+  box-sizing: border-box;
   padding: 2px;
-  border-radius: var(--dp-radius);
-  background: var(--dp-surface);
-  color: var(--dp-reed);
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-pebble);
+  box-shadow:
+    inset 0 1px 0 #86a0a3,
+    0 2px 0 var(--dp-ink);
+  color: var(--dp-cream);
 }
 
 .dp-thumb__badge .dp-icon {
@@ -703,17 +1399,19 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-line__label {
+  font-weight: var(--dp-weight-strong);
   overflow-wrap: anywhere;
 }
 
 .dp-line__meta {
   color: var(--dp-haze);
   font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-text);
 }
 
 .dp-line__value {
   margin-left: auto;
-  font-weight: var(--dp-weight-strong);
+  font: 400 var(--dp-text-md) / 1.2 var(--dp-font-display);
   text-align: right;
   white-space: nowrap;
 }
@@ -721,8 +1419,7 @@ button.dp-line__main:focus-visible {
 .dp-line__unit {
   margin-left: var(--dp-space-1);
   color: var(--dp-haze);
-  font-size: var(--dp-text-xs);
-  font-weight: var(--dp-weight-text);
+  font: var(--dp-weight-text) var(--dp-text-xs) / 1 var(--dp-font);
 }
 
 .dp-line__chevron {
@@ -737,6 +1434,16 @@ button.dp-line__main:focus-visible {
 
 .dp-line__action {
   padding-right: var(--dp-space-2);
+}
+
+/*
+ * A row's action is a shorter plank without stubs: the stubs would cut into the row on one side
+ * and stick out of its edge on the other. Its height stays the control height.
+ */
+.dp-line__action .dp-button {
+  --dp-button-stub: 0px;
+
+  padding-inline: var(--dp-space-3);
 }
 
 .dp-line__details {
@@ -755,14 +1462,19 @@ button.dp-line__main:focus-visible {
   cursor: default;
 }
 
-/* A chosen row is outlined whole, its action included. */
+/* A chosen row stands on a gold plate, its action included. */
 .dp-line:has(> .dp-line__main--select .dp-check__input:checked) {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dp-brass) 55%, transparent);
+  box-shadow:
+    inset 0 var(--dp-slab-bevel) 0 var(--dp-slab-light),
+    inset 0 calc(var(--dp-slab-bevel) * -1.5) 0 var(--dp-slab-dark),
+    0 var(--dp-slab-drop) 0 var(--dp-ink),
+    0 0 0 3px var(--dp-gold),
+    0 calc(var(--dp-slab-drop) + 1px) 0 4px var(--dp-ink);
 }
 
 @media (hover: hover) {
-  .dp-line__main--select:not([data-disabled]):hover {
-    box-shadow: inset 0 0 0 1px var(--dp-haze);
+  .dp-line:has(> .dp-line__main--select:not([data-disabled]):hover) {
+    --dp-slab-fill: color-mix(in srgb, var(--dp-shoal) 55%, #fff);
   }
 }
 
@@ -772,18 +1484,18 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-line--muted .dp-line__media {
-  opacity: 0.55;
+  opacity: 0.6;
   filter: grayscale(0.7);
 }
 
-/* Check box: a native input under a drawn square, which fills with brass when checked. */
+/* Check box: a native input under a small stone, which turns gold with an ink mark when checked. */
 .dp-check {
   position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 .dp-check__input {
@@ -797,18 +1509,17 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-check__box {
+  --dp-slab-fill: var(--dp-cream);
+  --dp-slab-dark: var(--dp-sand);
+  --dp-slab-drop: 2px;
+  --dp-slab-chip: var(--dp-chip-xs);
+
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid var(--dp-haze);
-  border-radius: var(--dp-radius);
-  background: var(--dp-silt);
-  color: var(--dp-silt);
+  width: 22px;
+  height: 22px;
+  color: var(--dp-ink);
   pointer-events: none;
-  transition:
-    background-color var(--dp-motion-quick) ease,
-    border-color var(--dp-motion-quick) ease;
 }
 
 .dp-check__mark,
@@ -820,20 +1531,20 @@ button.dp-line__main:focus-visible {
 .dp-check__mark {
   width: 16px;
   height: 16px;
-  stroke-width: 3;
+  stroke-width: 3.5;
 }
 
 .dp-check__dash {
   width: 10px;
-  height: 2.5px;
-  border-radius: 1px;
+  height: 3px;
   background: currentColor;
 }
 
 .dp-check__input:checked + .dp-check__box,
 .dp-check__input:indeterminate + .dp-check__box {
-  border-color: var(--dp-brass);
-  background: var(--dp-brass);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
 }
 
 .dp-check__input:checked:not(:indeterminate) + .dp-check__box .dp-check__mark,
@@ -843,93 +1554,94 @@ button.dp-line__main:focus-visible {
 
 .dp-check__input:focus-visible + .dp-check__box {
   outline: var(--dp-focus-ring);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .dp-check__input:disabled + .dp-check__box {
-  border-color: color-mix(in srgb, var(--dp-haze) 45%, transparent);
-  background: transparent;
+  --dp-slab-fill: var(--dp-disabled);
+  --dp-slab-drop: 1px;
+
+  opacity: 0.75;
 }
 
-/* Badge: a short label with a square mark for a state, a diamond for a tier. */
+/*
+ * Badge: a small slab with a short label in capitals. A tier wears its tier color; a state
+ * wears the stone of its meaning: slate neutral, olive good, gold warning, brick danger.
+ */
 .dp-badge {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-drop: 2px;
+  --dp-slab-chip: var(--dp-chip-xs);
+
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1.3 var(--dp-font);
-}
-
-.dp-badge::before {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--dp-badge-mark, transparent);
-  content: '';
-}
-
-.dp-badge--neutral::before {
-  display: none;
+  padding: 2px 8px 3px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-xs) / 1.2 var(--dp-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .dp-badge--good {
-  --dp-badge-mark: var(--dp-reed);
+  --dp-slab-fill: var(--dp-olive);
+  --dp-slab-light: var(--dp-olive-light);
+  --dp-slab-dark: var(--dp-olive-dark);
+
+  color: var(--dp-olive-text);
 }
 
 .dp-badge--warning {
-  --dp-badge-mark: var(--dp-brass);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
 }
 
 .dp-badge--danger {
-  --dp-badge-mark: var(--dp-rust);
-}
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
 
-.dp-badge--junk,
-.dp-badge--common,
-.dp-badge--uncommon,
-.dp-badge--rare,
-.dp-badge--epic,
-.dp-badge--legendary {
-  font-weight: var(--dp-weight-strong);
-}
-
-.dp-badge--junk::before,
-.dp-badge--common::before,
-.dp-badge--uncommon::before,
-.dp-badge--rare::before,
-.dp-badge--epic::before,
-.dp-badge--legendary::before {
-  rotate: 45deg;
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-badge--junk {
-  --dp-badge-mark: var(--dp-tier-junk);
+  --dp-slab-fill: var(--dp-tier-junk);
+
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-badge--common {
-  --dp-badge-mark: var(--dp-tier-common);
+  --dp-slab-fill: var(--dp-tier-common);
 }
 
 .dp-badge--uncommon {
-  --dp-badge-mark: var(--dp-tier-uncommon);
+  --dp-slab-fill: var(--dp-tier-uncommon);
 }
 
 .dp-badge--rare {
-  --dp-badge-mark: var(--dp-tier-rare);
+  --dp-slab-fill: var(--dp-tier-rare);
+
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-badge--epic {
-  --dp-badge-mark: var(--dp-tier-epic);
+  --dp-slab-fill: var(--dp-tier-epic);
+
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
 }
 
 .dp-badge--legendary {
-  --dp-badge-mark: var(--dp-tier-legendary);
+  --dp-slab-fill: var(--dp-tier-legendary);
 }
 
-/* Spinner: a turning ring next to what is being waited for. */
+/* Spinner: a small gold stone that tumbles next to what is being waited for. */
 .dp-spinner {
   display: inline-flex;
   align-items: center;
@@ -941,92 +1653,130 @@ button.dp-line__main:focus-visible {
 .dp-spinner__ring,
 .dp-chip__ring {
   flex: none;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--dp-shoal);
-  border-top-color: var(--dp-reed);
-  border-radius: 50%;
-  animation: dp-spin 800ms linear infinite;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: var(--dp-line-thin) solid var(--dp-ink);
+  background: var(--dp-gold);
+  box-shadow: inset 0 2px 0 var(--dp-gold-light);
+  animation: dp-tumble 1200ms steps(8, end) infinite;
 }
 
-@keyframes dp-spin {
+@supports (corner-shape: bevel) {
+  .dp-spinner__ring,
+  .dp-chip__ring {
+    border-radius: 3px 2px 3px 2px;
+    corner-shape: bevel;
+  }
+}
+
+@keyframes dp-tumble {
   to {
     rotate: 360deg;
   }
 }
 
-/* Notice: one sentence, only for an error or an action the player must take. */
+/* Notice: one sentence on a small slab, only for an error or an action the player must take. */
 .dp-notice {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-drop: 3px;
+
   display: flex;
   align-items: flex-start;
   gap: var(--dp-space-2);
   max-width: 70ch;
   margin: 0;
   padding: var(--dp-space-2) var(--dp-space-3);
-  border-left: 3px solid var(--dp-haze);
-  border-radius: var(--dp-radius);
-  background: var(--dp-shoal);
-  color: var(--dp-reed);
+  color: var(--dp-ink);
   font: var(--dp-weight-text) var(--dp-text-sm) / 1.4 var(--dp-font);
 }
 
 .dp-notice .dp-icon {
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
 }
 
 .dp-notice--success {
-  border-left-color: var(--dp-reed);
+  --dp-slab-fill: var(--dp-olive);
+  --dp-slab-light: var(--dp-olive-light);
+  --dp-slab-dark: var(--dp-olive-dark);
 }
 
 .dp-notice--warning {
-  border-left-color: var(--dp-brass);
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
 }
 
 .dp-notice--error {
-  border-left-color: var(--dp-rust);
-  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+
+  color: var(--dp-cream);
 }
 
-/* Chip: the transaction chip of the HUD, the only pill. */
+.dp-notice--error .dp-icon {
+  color: var(--dp-gold);
+}
+
+/* Chip: the transaction chip of the HUD, a small slate slab. */
 .dp-chip {
+  --dp-slab-fill: var(--dp-slate);
+  --dp-slab-light: var(--dp-slate-light);
+  --dp-slab-dark: var(--dp-slate-dark);
+  --dp-slab-drop: 3px;
+
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 0 var(--dp-space-3) 0 var(--dp-space-2);
-  border: 1px solid var(--dp-shoal);
-  border-radius: 999px;
-  background: var(--dp-surface);
-  color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1 var(--dp-font);
+  min-height: 30px;
+  padding: 0 var(--dp-space-3) 1px var(--dp-space-2);
+  color: var(--dp-ink);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1 var(--dp-font);
   white-space: nowrap;
 }
 
 .dp-chip .dp-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.dp-chip--running {
-  border-color: var(--dp-haze);
+  width: 16px;
+  height: 16px;
 }
 
 .dp-chip--done {
-  border-color: var(--dp-reed);
+  --dp-slab-fill: var(--dp-olive);
+  --dp-slab-light: var(--dp-olive-light);
+  --dp-slab-dark: var(--dp-olive-dark);
+
+  color: var(--dp-olive-text);
 }
 
 .dp-chip--failed {
-  border-color: var(--dp-rust);
-  background: color-mix(in srgb, var(--dp-rust) 30%, var(--dp-silt));
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+
+  color: var(--dp-cream);
 }
 
 /*
- * Sheet: a bottom sheet of at most 70 percent height on phones, a 400px side sheet on wider
- * screens. It slides in from its edge in 160ms and out in 120ms.
+ * Sheet: a riveted sand slab. A bottom sheet of at most 70 percent height on phones; on wider
+ * screens a side sheet that stands a little off the screen edge, its brick title plank across
+ * the top edge. It drops in when it opens and lifts away when it closes.
  */
 .dp-sheet {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 0px;
+  --dp-slab-bevel: 4px;
+  --dp-slab-chip: var(--dp-chip-lg);
+  --dp-slab-cracks: var(--dp-cracks);
+  --dp-slab-rivets: var(--dp-rivets);
+
   position: fixed;
   inset: auto 0 0;
   z-index: 40;
@@ -1034,8 +1784,9 @@ button.dp-line__main:focus-visible {
   flex-direction: column;
   max-height: 70vh;
   max-height: 70dvh;
-  background: var(--dp-surface);
-  box-shadow: var(--dp-sheet-shadow);
+  border-width: var(--dp-line) 0 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
   color: var(--dp-reed);
   font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
   animation: dp-sheet-rise var(--dp-motion-in) var(--dp-ease-out);
@@ -1052,19 +1803,33 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-sheet__header {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--dp-space-1);
-  padding: var(--dp-space-3) var(--dp-space-3) var(--dp-space-2) var(--dp-space-4);
+  gap: var(--dp-space-2);
+  margin-top: -14px;
+  padding: 0 var(--dp-space-3) var(--dp-space-2) var(--dp-space-4);
+}
+
+.dp-sheet__moss {
+  top: -16px;
+  left: calc(var(--dp-space-4) - 6px);
 }
 
 .dp-sheet__title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  margin: 0;
-  font-size: var(--dp-text-lg);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1.2;
+  margin-right: auto;
+  font-size: var(--dp-text-xl);
+}
+
+/* The close button of a sheet is a brick tile with a cream cross. */
+.dp-sheet__header > .dp-icon-button__tip:last-child > .dp-icon-button {
+  --dp-slab-fill: var(--dp-brick);
+  --dp-slab-light: var(--dp-brick-light);
+  --dp-slab-dark: var(--dp-brick-dark);
+
+  color: var(--dp-cream);
 }
 
 .dp-sheet__help {
@@ -1080,14 +1845,19 @@ button.dp-line__main:focus-visible {
   flex-direction: column;
   gap: var(--dp-space-3);
   min-height: 0;
-  padding: var(--dp-space-1) var(--dp-space-4) max(var(--dp-space-4), env(safe-area-inset-bottom));
+  padding: var(--dp-space-2) var(--dp-space-4) max(var(--dp-space-4), env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-color: var(--dp-sand-dark) transparent;
+  scrollbar-width: thin;
 }
 
+/* The foot is set apart by a groove cut into the slab. */
 .dp-sheet__footer {
-  padding: var(--dp-space-3) var(--dp-space-4) max(var(--dp-space-4), env(safe-area-inset-bottom));
-  border-top: 1px solid var(--dp-shoal);
+  padding: var(--dp-space-3) calc(var(--dp-space-4) + var(--dp-button-stub))
+    max(var(--dp-space-4), env(safe-area-inset-bottom));
+  border-top: 3px solid var(--dp-sand-dark);
+  box-shadow: inset 0 2px 0 var(--dp-sand-light);
 }
 
 .dp-sheet__footer > .dp-button {
@@ -1096,14 +1866,25 @@ button.dp-line__main:focus-visible {
 
 @media (width > 640px) {
   .dp-sheet {
-    inset: var(--dp-sheet-top) 0 0 auto;
-    width: min(var(--dp-sheet-width), 100vw);
+    --dp-slab-drop: 7px;
+
+    inset: calc(var(--dp-sheet-top) + 14px) var(--dp-space-3) calc(var(--dp-space-3) + 7px) auto;
+    width: min(var(--dp-sheet-width), calc(100vw - 2 * var(--dp-space-3)));
     max-height: none;
-    animation-name: dp-sheet-slide;
+    border-width: var(--dp-line-thick);
+    border-radius: var(--dp-slab-chip);
+    animation-name: dp-sheet-drop;
   }
 
   .dp-sheet[data-state='closing'] {
-    animation-name: dp-sheet-leave;
+    animation-name: dp-sheet-lift;
+  }
+
+  /* Rounded corners where corner-shape is missing would break the stone: keep them square. */
+  @supports not (corner-shape: bevel) {
+    .dp-sheet {
+      border-radius: 0;
+    }
   }
 }
 
@@ -1119,32 +1900,60 @@ button.dp-line__main:focus-visible {
   }
 }
 
-@keyframes dp-sheet-slide {
-  from {
-    translate: 100% 0;
+/* Drops in from 40px above with a heavy ease and a 2px settle. */
+@keyframes dp-sheet-drop {
+  0% {
+    opacity: 0;
+    translate: 0 -40px;
+  }
+
+  70% {
+    opacity: 1;
+    translate: 0 2px;
+  }
+
+  100% {
+    translate: 0 0;
   }
 }
 
-@keyframes dp-sheet-leave {
+@keyframes dp-sheet-lift {
   to {
-    translate: 100% 0;
+    opacity: 0;
+    translate: 0 -24px;
+  }
+}
+
+/* The moss of a slab wobbles once when its sheet or panel appears. */
+.dp-sheet .dp-moss,
+.dp-tag[data-swing] .dp-moss {
+  transform-origin: 50% 100%;
+  animation: dp-moss-wobble 420ms ease-out 160ms both;
+}
+
+@keyframes dp-moss-wobble {
+  30% {
+    scale: 1.08 0.9;
+  }
+
+  65% {
+    scale: 0.96 1.06;
   }
 }
 
 /*
- * Tag: the catch tag of ADR 0004. A brass luggage tag on a string, a punched hole with a
- * grommet, the tier color as an enamel band along its foot. It swings once when it appears.
+ * Tag: the catch card. A riveted sand slab hung by a rope from a peg, the value in large display
+ * figures, and the tier on a badge across its foot. It swings once when it appears and the badge
+ * slams down a moment later.
  */
 .dp-tag {
-  --dp-tag-edge: var(--dp-silt);
-
   position: relative;
   display: inline-flex;
   flex-direction: column;
-  width: 200px;
+  width: 208px;
   margin: 0;
   padding-top: 30px;
-  color: var(--dp-silt);
+  color: var(--dp-reed);
   font-family: var(--dp-font);
   transform-origin: 50% 0;
 }
@@ -1162,51 +1971,50 @@ button.dp-line__main:focus-visible {
   translate: -50% 0;
 }
 
-/* Reed twine with a silt edge, so the string shows on the brass and on the sheet alike. */
 .dp-tag__string-under {
-  stroke: var(--dp-silt);
+  stroke: var(--dp-ink);
 }
 
 .dp-tag__string-over {
-  stroke: var(--dp-reed);
+  stroke: #c9a46a;
+}
+
+.dp-tag__string-twist {
+  stroke: #8e6e3c;
 }
 
 .dp-tag__knot {
-  fill: var(--dp-reed);
-  stroke: var(--dp-silt);
+  fill: var(--dp-slate-light);
+  stroke: var(--dp-ink);
 }
 
 .dp-tag__body {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 6px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-md);
+  --dp-slab-cracks: var(--dp-cracks);
+
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px var(--dp-space-4) var(--dp-space-4);
-  background: var(--dp-brass);
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
-  mask: radial-gradient(circle at 50% 18px, transparent 6px, #000 6.5px);
+  padding: var(--dp-space-6) var(--dp-space-4) var(--dp-space-6);
   text-align: center;
 }
 
-/* The grommet around the punched hole. */
-.dp-tag__body::before {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  box-sizing: border-box;
-  width: 20px;
-  height: 20px;
-  border: 4px solid color-mix(in srgb, var(--dp-silt) 30%, var(--dp-brass));
-  border-radius: 50%;
-  translate: -50% 0;
-  content: '';
+.dp-tag__moss {
+  top: -10px;
+  right: 14px;
 }
 
 .dp-tag__title {
   margin: 0;
-  font-size: var(--dp-text-md);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1.2;
+  font: 400 var(--dp-text-lg) / 1.15 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
   overflow-wrap: anywhere;
 }
 
@@ -1219,13 +2027,14 @@ button.dp-line__main:focus-visible {
 }
 
 .dp-tag__amount {
-  font-size: var(--dp-text-2xl);
-  font-weight: var(--dp-weight-strong);
-  line-height: 1;
+  font: 400 var(--dp-text-2xl) / 1 var(--dp-font-display);
+  text-shadow: var(--dp-text-engrave);
 }
 
 .dp-tag__unit {
+  color: var(--dp-haze);
   font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-strong);
 }
 
 .dp-tag__weight {
@@ -1234,21 +2043,37 @@ button.dp-line__main:focus-visible {
   gap: var(--dp-space-1);
   margin: var(--dp-space-2) 0 0;
   font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-strong);
 }
 
 .dp-tag__weight .dp-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
+/* The tier badge across the foot of the card. */
 .dp-tag__edge {
-  margin: 0;
-  padding: var(--dp-space-1) 0;
-  border-top: 2px solid var(--dp-silt);
-  background: var(--dp-tag-edge);
-  font-size: var(--dp-text-xs);
-  font-weight: var(--dp-weight-strong);
+  --dp-slab-fill: var(--dp-tag-edge, var(--dp-slate));
+  --dp-slab-line: var(--dp-line);
+  --dp-slab-drop: 4px;
+  --dp-slab-bevel: 3px;
+  --dp-slab-chip: var(--dp-chip-sm);
+
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  min-width: 112px;
+  margin: -16px 0 0;
+  padding: 3px var(--dp-space-4) 5px;
+  color: var(--dp-ink);
+  font: 400 var(--dp-text-md) / 1.1 var(--dp-font-display);
+  letter-spacing: 0.06em;
   text-align: center;
+  text-transform: uppercase;
+}
+
+.dp-tag[data-swing] .dp-tag__edge {
+  animation: dp-tag-slam 260ms var(--dp-ease-out) 120ms both;
 }
 
 .dp-tag--junk {
@@ -1275,6 +2100,13 @@ button.dp-line__main:focus-visible {
   --dp-tag-edge: var(--dp-tier-legendary);
 }
 
+.dp-tag--junk .dp-tag__edge,
+.dp-tag--rare .dp-tag__edge,
+.dp-tag--epic .dp-tag__edge {
+  color: var(--dp-cream);
+  text-shadow: var(--dp-text-outline-thin);
+}
+
 @keyframes dp-tag-swing {
   0% {
     rotate: 10deg;
@@ -1297,11 +2129,33 @@ button.dp-line__main:focus-visible {
   }
 }
 
+@keyframes dp-tag-slam {
+  0% {
+    opacity: 0;
+    scale: 1.35;
+    translate: 0 -12px;
+  }
+
+  70% {
+    opacity: 1;
+    scale: 0.96;
+    translate: 0 1px;
+  }
+
+  100% {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
 /* With reduced motion, everything appears in place. */
 @media (prefers-reduced-motion: reduce) {
   .dp-sheet,
   .dp-sheet[data-state='closing'],
   .dp-tag[data-swing],
+  .dp-tag[data-swing] .dp-tag__edge,
+  .dp-sheet .dp-moss,
+  .dp-tag[data-swing] .dp-moss,
   .dp-thumb[data-state='loading']::before {
     animation: none;
   }
@@ -1315,9 +2169,15 @@ button.dp-line__main:focus-visible {
   .dp-icon-button,
   .dp-meter__fill,
   .dp-gauge__fill,
+  .dp-channel__fill,
   .dp-line__chevron,
   .dp-thumb__img,
   .dp-tip__bubble {
     transition-duration: 0s;
+  }
+
+  .dp-button:not(:disabled):hover,
+  .dp-icon-button:not(:disabled):hover {
+    translate: none;
   }
 }
