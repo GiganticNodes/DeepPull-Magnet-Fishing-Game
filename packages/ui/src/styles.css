@@ -871,15 +871,23 @@
   transition-duration: var(--dp-motion-press);
 }
 
+/*
+ * Disabled: washed grey at 75% opacity, flat (no cracks, a thin bevel, a short shadow), so it never
+ * reads as the slate `quiet` plank beside it. It does not lift or sink, and keeps the arrow cursor.
+ * The label is darker than `--dp-disabled-text` so it still reads at about 3:1 through the opacity.
+ */
 .dp-button:disabled {
   --dp-slab-fill: var(--dp-disabled);
   --dp-slab-light: #d2cec4;
   --dp-slab-dark: #9c978d;
   --dp-slab-drop: 2px;
+  --dp-slab-bevel: 1px;
+  --dp-slab-cracks: none;
 
-  color: var(--dp-disabled-text);
+  color: #4a443c;
   text-shadow: 0 1px 0 #d2cec4;
-  cursor: not-allowed;
+  opacity: 0.75;
+  cursor: default;
 }
 
 .dp-button[aria-busy='true'] {

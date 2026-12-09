@@ -13,6 +13,34 @@
   margin-top: 1px;
 }
 
+/*
+ * The button a player is about to press (Buy, Sell, Fill up, Sell all, Exhibit) turns to the gold
+ * plate under the pointer and under keyboard focus, so it stands out from the row around it. The
+ * lift on hover and the sink on press come from `@deeppull/ui` (and stop with reduced motion).
+ * Toggles (`aria-pressed`, the wardrobe) keep gold for the chosen look only; disabled buttons
+ * never light up.
+ */
+@media (hover: hover) {
+  .dp-counter .dp-button:not(:disabled, [aria-pressed]):hover {
+    --dp-slab-fill: var(--dp-gold);
+    --dp-slab-light: var(--dp-gold-light);
+    --dp-slab-dark: var(--dp-gold-dark);
+
+    color: var(--dp-ink);
+    text-shadow: 0 1px 0 var(--dp-gold-light);
+  }
+}
+
+.dp-counter .dp-button:not(:disabled, [aria-pressed]):focus-visible,
+.dp-counter .dp-button:not(:disabled, [aria-pressed]):active {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
+  color: var(--dp-ink);
+  text-shadow: 0 1px 0 var(--dp-gold-light);
+}
+
 /* A state badge in the action place (in the museum, registering) lines up with the buttons. */
 .dp-counter .dp-line__action > .dp-badge {
   margin-inline-end: var(--dp-space-1);

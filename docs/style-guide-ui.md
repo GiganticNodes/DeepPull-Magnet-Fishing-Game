@@ -95,7 +95,7 @@ Inline SVG components from `@deeppull/ui`, decorative (`aria-hidden`), absolutel
 
 ## Components
 
-- **Button**: a plank with stubs, capitals in Lilita One. Tones: `primary` sand (ink text), `quiet` slate (ink text), `confirm` olive (dark olive text), `danger` brick (gold text with the ink outline). Disabled: washed grey, shorter shadow.
+- **Button**: a plank with stubs, capitals in Lilita One. Tones: `primary` sand (ink text), `quiet` slate (ink text), `confirm` olive (dark olive text), `danger` brick (gold text with the ink outline). Disabled: washed grey at 75% opacity, flat (no cracks, thin bevel, short shadow), so it never reads as an enabled slate `quiet` plank.
 - **IconButton**: a slate tile with an ink icon; pressed or expanded, it stands on gold. The close button of a sheet is a brick tile with a cream cross.
 - **Sheet**: a riveted, cracked sand slab with a moss tuft on its brick title plank; the footer is set apart by a carved groove; one footer action, full width.
 - **Panel**: the same slab in the flow of a screen; its title plank sits inside the top edge.
@@ -116,7 +116,9 @@ Inline SVG components from `@deeppull/ui`, decorative (`aria-hidden`), absolutel
 - Hover lifts a plank or tile 1 to 2px and deepens its shadow; pressing sinks it into its shadow in 60ms and springs back.
 - Selected or pressed: a gold plate (`--dp-gold`) behind or under the element.
 - Focus: a 3px ring (`--dp-focus-ring`) 3px off the element, gold on dark stone, ink on light slabs.
-- Disabled: washed grey (`--dp-disabled`), quieter text, a short shadow.
+- Disabled: washed grey (`--dp-disabled`) at 75% opacity, quieter text (dark enough to keep about 3:1 through the opacity), no cracks, a 1px bevel and a 2px shadow. It never lifts, sinks or lights up, and keeps the arrow cursor (not the hand).
+- Counter buttons (`.dp-counter`: merchant, workshop, market stall, museum, inventory; `apps/web/src/screens/shop/counter.css`): the button about to be pressed (Buy, Sell, Fill up, Sell all, Exhibit) turns to the gold plate under the pointer, while pressed, and under keyboard focus (`:focus-visible`, with the focus ring), on top of the lift and sink above; the light top bevel becomes `--dp-gold-light`. Toggles (`aria-pressed`, the wardrobe looks) are left out, because gold marks the chosen look there. The olive Register and Keep it secret buttons take the gold too while hovered, focused or pressed, and return to olive after. Other screens keep the plain lift: gold on hover would read as selected on toggles, segments and dock tiles, and would hide the meaning of `danger` and `confirm`.
+- Reduced motion: hover gives no lift and nothing transitions; the gold plate stays.
 - Busy: the button keeps its label and shows a progress cursor; a spinner tells what is being waited for.
 
 ## Words
