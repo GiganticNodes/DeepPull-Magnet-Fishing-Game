@@ -14,11 +14,15 @@
     <title>Deep Pull</title>
     <!--
       Before the client's styles load the page already has its dark stone ground, so a start
-      never flashes white. The boot screen in #root says the game is starting, under the title
-      screen's sky (Quarry Stone, ADR 0021); React replaces it as soon as the game renders. It is
-      never a blank page: a failed start shows what to do at once (the boot guard below), and a
-      start that takes long shows a reload button after 15 s. The web fonts are not loaded yet,
-      so the boot screen names system fallbacks of the same weight.
+      never flashes white. The boot screen in #root is the title screen itself (Quarry Stone, ADR
+      0021): the sky with its cliffs and lake, and the stone logo, both in the same place and size
+      as on the connect screen, with one small quiet line where the menu will stand. Both pictures
+      are inlined into this page (`?inline`: Vite turns them into data URLs in the dev server and
+      in the build), so they are painted with the first frame, and the logo's letters are outlines,
+      so no font is waited for. React replaces the boot screen with the same scene. It is never a
+      blank page: a failed start shows what to do at once (the boot guard below), and a start that
+      takes long shows a reload button after 15 s. The web fonts are not loaded yet, so the boot
+      screen names system fallbacks of the same weight.
     -->
     <style>
       html,
@@ -40,58 +44,97 @@
           sans-serif;
       }
 
+      /*
+       * The column of the connect screen (app.css .dp-app, connect/title.css): the same top
+       * padding, the same 16 px from the (empty) header to the logo, and the logo's size rule.
+       */
       .dp-boot {
         position: fixed;
         inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
         box-sizing: border-box;
         overflow-y: auto;
-        padding: 12vh 16px 32px;
-        background: linear-gradient(#8fd0e0, #d3ece6 50%, #f9dcc0 78%);
+        padding: max(24px, 4vh) 16px 32px;
+        background:
+          url('./src/screens/connect/title-backdrop.svg?inline') center bottom / cover no-repeat,
+          #8fd0e0;
         color: #2b211c;
       }
 
       .dp-boot > * {
+        flex: none;
         box-sizing: border-box;
-        max-width: 520px;
-        margin-inline: auto;
+        width: min(520px, 100%);
+        margin: 0;
       }
 
+      /* The name stays for assistive technology; the logo shows it. */
       .dp-boot__title {
-        margin-block: 0 24px;
-        color: #f8e7bf;
-        font:
-          400 48px / 1 'Lilita One',
-          'Arial Black',
-          system-ui,
-          sans-serif;
-        text-align: center;
-        text-transform: uppercase;
-        text-shadow:
-          -3px 0 0 #2b211c,
-          3px 0 0 #2b211c,
-          0 -3px 0 #2b211c,
-          0 3px 0 #2b211c,
-          -2px -2px 0 #2b211c,
-          2px -2px 0 #2b211c,
-          -2px 2px 0 #2b211c,
-          2px 2px 0 #2b211c,
-          0 7px 0 #2b211c;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
-      /* Text never sits on the sky: a dark slab for the line, sand slabs for the cards. */
+      .dp-boot__logo {
+        width: min(calc(100vw - 32px), max(560px, min(44vw, 72vh, 820px)));
+        margin-top: 16px;
+        aspect-ratio: 1120 / 480;
+        background: url('./src/screens/connect/title-logo.svg?inline') center / 100% 100% no-repeat;
+      }
+
+      /*
+       * Below 1000 px the season and network badges stand in the header, above the logo: one row
+       * of badges, 23.4 px high.
+       */
+      @media (max-width: 999px) {
+        .dp-boot__logo {
+          margin-top: calc(16px + 23.4px);
+        }
+      }
+
+      /*
+       * Where the pitch and the wallet planks will stand: one small, quiet dark slab with a
+       * tumbling gold stone (the Spinner of @deeppull/ui). Text never sits on the sky.
+       */
       .dp-boot__starting {
-        display: table;
-        padding: 6px 16px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: auto;
+        margin-top: -24px;
+        padding: 4px 14px 5px 10px;
         border: 3px solid #2b211c;
         background: #4a423b;
         box-shadow:
           inset 0 3px 0 #6a6158,
           0 4px 0 #2b211c;
         color: #fff4dc;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.3;
         opacity: 0;
         animation: dp-boot-fade 0.3s 1s forwards;
       }
 
+      .dp-boot__stone {
+        flex: none;
+        box-sizing: border-box;
+        width: 12px;
+        height: 12px;
+        border: 2px solid #2b211c;
+        background: #ffcf4a;
+        box-shadow: inset 0 2px 0 #ffe7a0;
+        animation: dp-boot-tumble 1200ms steps(8, end) infinite;
+      }
+
+      /* Text never sits on the sky: sand slabs for the cards. */
       .dp-boot__failed,
       .dp-boot__late {
         padding: 4px 20px 20px;
@@ -103,16 +146,11 @@
           0 6px 0 #2b211c;
       }
 
-      .dp-boot__failed {
-        margin-bottom: 16px;
-      }
-
       /* Shown by the boot guard after 15 s, and by this animation if the guard itself never ran. */
       .dp-boot__late {
         visibility: hidden;
         animation: dp-boot-show 0s 15s forwards;
       }
-
       .dp-boot[data-state] .dp-boot__late {
         visibility: visible;
         animation: none;
@@ -195,6 +233,11 @@
           corner-shape: bevel;
         }
 
+        .dp-boot__stone {
+          border-radius: 3px 2px 3px 2px;
+          corner-shape: bevel;
+        }
+
         .dp-boot__failed,
         .dp-boot__late {
           border-radius: 14px 9px 16px 11px;
@@ -235,9 +278,19 @@
         }
       }
 
+      @keyframes dp-boot-tumble {
+        to {
+          rotate: 360deg;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .dp-boot__starting {
           animation-duration: 0s;
+        }
+
+        .dp-boot__stone {
+          animation-duration: 3s;
         }
       }
     </style>
@@ -624,7 +677,10 @@
     <div id="root">
       <div class="dp-boot" role="status">
         <h1 class="dp-boot__title">Deep Pull</h1>
-        <p class="dp-boot__starting">Starting the game.</p>
+        <div class="dp-boot__logo" aria-hidden="true"></div>
+        <p class="dp-boot__starting">
+          <span class="dp-boot__stone" aria-hidden="true"></span>Starting the game.
+        </p>
         <div class="dp-boot__failed">
           <p>
             The game could not start. Reload the page. If this keeps happening, reset the local game

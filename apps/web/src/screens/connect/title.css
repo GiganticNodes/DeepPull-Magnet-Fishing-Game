@@ -5,24 +5,28 @@
  * permit) are riveted sand slabs. Text never sits on the sky itself: always on a slab.
  */
 
-/* The sky: a small vector picture, cropped from the top so the lake stays in view. */
-.dp-sky {
-  background:
-    url('./title-backdrop.svg') center bottom / cover no-repeat,
-    var(--dp-sky-top);
+/*
+ * The sky: a small vector picture, cropped from the top so the lake stays in view. It is inlined
+ * into the style sheet (`?inline`), so it is painted with the first frame that shows it and never
+ * flashes the bare sky color while a file loads. The boot screen of index.html paints the same.
+ * On the pages before the game it fills the window behind the page column, as a fixed layer above
+ * the body's ground (painted on the canvas, index.html). The picture is held once in a custom
+ * property: the minifier keeps the `:has()` rule apart from `.dp-sky` (a browser without `:has()`
+ * drops a whole selector list), and a literal URL would be copied into both rules.
+ */
+:root {
+  --dp-title-sky: url('./title-backdrop.svg?inline') center bottom / cover no-repeat;
 }
 
-/*
- * The page before the game: the sky fills the window behind the page column. The body's ground
- * is painted on the canvas (index.html), below this layer.
- */
+.dp-sky {
+  background: var(--dp-title-sky), var(--dp-sky-top);
+}
+
 .dp-app:not(:has(.dp-board))::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    url('./title-backdrop.svg') center bottom / cover no-repeat,
-    var(--dp-sky-top);
+  background: var(--dp-title-sky), var(--dp-sky-top);
   content: '';
 }
 
@@ -112,123 +116,16 @@
 }
 
 /*
- * The logo is wider than the page column and overflows it evenly on both sides. It grows on large
- * windows, as far as the height allows, and never past the window's width.
+ * The logo (`title-logo.svg`, inlined like the sky) is wider than the page column and overflows
+ * it evenly on both sides. It grows on large windows, as far as the height allows, and never past
+ * the window's width. The boot screen of index.html sizes its copy with the same numbers.
  */
 .dp-title-logo {
   position: relative;
   flex: none;
   width: min(calc(100vw - 2 * var(--dp-space-4)), max(560px, min(44vw, 72vh, 820px)));
-}
-
-.dp-title-logo__art {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.dp-title-logo__glyph {
-  font-family: var(--dp-font-display);
-  font-size: 200px;
-  font-weight: 400;
-  text-anchor: middle;
-}
-
-.dp-title-logo__shadow {
-  fill: var(--dp-ink);
-  stroke: var(--dp-ink);
-  stroke-width: 26px;
-  stroke-linejoin: round;
-}
-
-.dp-title-logo__face {
-  stroke: var(--dp-ink);
-  stroke-width: 26px;
-  stroke-linejoin: round;
-  paint-order: stroke fill;
-}
-
-.dp-title-logo__crack {
-  fill: none;
-  stroke-width: 5px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.dp-title-logo__crack--sand {
-  stroke: #8a6a3a;
-}
-
-.dp-title-logo__crack--slate {
-  stroke: #5e5a52;
-}
-
-.dp-title-logo__rope-edge,
-.dp-title-logo__rope,
-.dp-title-logo__rope-twist {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.dp-title-logo__rope-edge {
-  stroke: var(--dp-ink);
-  stroke-width: 15px;
-}
-
-.dp-title-logo__rope {
-  stroke: #c9a46a;
-  stroke-width: 9px;
-}
-
-.dp-title-logo__rope-twist {
-  stroke: #8e6e3c;
-  stroke-width: 3px;
-  stroke-dasharray: 5 9;
-}
-
-.dp-title-logo__magnet-edge,
-.dp-title-logo__magnet-body {
-  fill: none;
-}
-
-.dp-title-logo__magnet-edge {
-  stroke: var(--dp-ink);
-  stroke-width: 30px;
-}
-
-.dp-title-logo__magnet-body {
-  stroke: var(--dp-red);
-  stroke-width: 22px;
-}
-
-.dp-title-logo__magnet-tip {
-  fill: var(--dp-slate-light);
-  stroke: var(--dp-ink);
-  stroke-width: 4px;
-}
-
-/* Moss tufts on three letters, placed in the logo's own proportions. */
-.dp-title-logo__moss {
-  height: auto;
-}
-
-.dp-title-logo__moss--d {
-  top: 2%;
-  left: 26%;
-  width: 7.5%;
-}
-
-.dp-title-logo__moss--p {
-  top: 5%;
-  left: 64.5%;
-  width: 6%;
-}
-
-.dp-title-logo__moss--l {
-  top: 39%;
-  left: 57.5%;
-  width: 6%;
+  aspect-ratio: 1120 / 480;
+  background: url('./title-logo.svg?inline') center / 100% 100% no-repeat;
 }
 
 /* The pitch: one line on a dark slab, with the pebble lock of confidential things. */
