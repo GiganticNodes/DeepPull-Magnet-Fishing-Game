@@ -55,6 +55,8 @@ import {
   type LocationPlacement,
   type ModelFootprint,
 } from '../../systems/locations/location-data.ts';
+import { meshGround } from '../../systems/locations/mesh-ground.ts';
+import { locationRamps, type LocationRamps } from '../../systems/locations/shore-ramps.ts';
 import { terrainArcHeight } from '../../systems/locations/skirt-height.ts';
 import type { Place } from '../../systems/world-layout.ts';
 import { styleOfLocation, type WaterStyleId } from '../water/water-look.ts';
@@ -81,6 +83,7 @@ import {
   type TreeKind,
 } from '../../systems/terrain/tree-sources.ts';
 import { openContour, triangulatePolygon, type PolygonPoint } from './polygon-fill.ts';
+import { RAMP_MATERIALS, attachRampTextures } from './ramp-material.ts';
 
 /**
  * Turns a loaded location (its layout and every GLB it names) into entities: the ground with its
@@ -132,6 +135,8 @@ export interface BuiltLocation {
   readonly stance: FishingStance | undefined;
   readonly approach: Place | undefined;
   readonly colliders: readonly ColliderMesh[];
+  /** The ramps out of the water (`shore-ramps.ts`): drawn under `root`, colliding in `colliders`. */
+  readonly ramps: LocationRamps;
   /** Frees what the build created; the loaded models stay cached. */
   readonly dispose: () => void;
 }
@@ -508,15 +513,27 @@ export function buildLocation(
   splitBlendPasses(groundRoot);
   const groundSwitch = new LevelSwitch(groundRoot);
   const colliders: ColliderMesh[] = [];
+  const groundMatrix = poseMatrix(frame.origin.x, 0, frame.origin.z, frame.heading, 1);
   const groundCollider = colliderLevel(groundLevels, 'ground');
   if (groundCollider !== undefined) {
     colliders.push(
       colliderMeshOf(
         groundCollider.parts.map((part) => part.mesh),
-        poseMatrix(frame.origin.x, 0, frame.origin.z, frame.heading, 1),
+        groundMatrix,
       ),
     );
   }
+
+  // The ramps out of the water stand on the ground as it is drawn up close and as it collides.
+  const ramps = locationRamps(
+    data.location,
+    frame,
+    data.water.level,
+    meshGround(rampGroundMeshes(groundLevels, groundMatrix)),
+  );
+  const rampRoot = buildRampEntity(app, ramps, data.water.level);
+  if (rampRoot !== undefined) root.addChild(rampRoot);
+  if (ramps.collider !== undefined) colliders.push(ramps.collider);
 
   // The placements, grouped by model: one batch per static asset type.
   const byModel = new Map<string, LocationPlacement[]>();
@@ -644,6 +661,7 @@ export function buildLocation(
     stance,
     approach,
     colliders,
+    ramps,
     dispose() {
       releasePlants();
       for (const release of releaseTrees) release();
@@ -657,6 +675,60 @@ export function buildLocation(
       for (const levels of ownedLevels) destroyLevels(levels);
     },
   };
+}
+
+/**
+ * The ground the ramps stand on (`shore-ramps.ts`): the finest level, drawn up close, and the
+ * level that collides, so a ramp lies over both.
+ */
+export function rampGroundMeshes(
+  levels: readonly { readonly parts: readonly { readonly mesh: Mesh }[] }[],
+  matrix: Mat4,
+): ColliderMesh[] {
+  const used = new Set([0, colliderLevelIndex(levels.length, 'ground')]);
+  return [...used].flatMap((index) => {
+    const level = levels[index];
+    return level === undefined
+      ? []
+      : [
+          colliderMeshOf(
+            level.parts.map((part) => part.mesh),
+            matrix,
+          ),
+        ];
+  });
+}
+
+/**
+ * The ramps of a location as one entity: per style one mesh for the walking surfaces and one
+ * for the sides, with the shared ramp materials and the water level beside them. Undefined
+ * for a location without ramps.
+ */
+function buildRampEntity(app: AppBase, ramps: LocationRamps, level: number): Entity | undefined {
+  if (ramps.ramps.length === 0) return undefined;
+  attachRampTextures(app);
+  const device = app.graphicsDevice;
+  const instances: MeshInstance[] = [];
+  for (const [style, top] of ramps.tops) {
+    const sides = ramps.sides.get(style);
+    for (const [part, arrays] of [
+      ['top', top],
+      ['sides', sides],
+    ] as const) {
+      if (arrays === undefined || arrays.indices.length === 0) continue;
+      const mesh = meshFromArrays(device, arrays);
+      const instance = new MeshInstance(mesh, RAMP_MATERIALS[style][part].get(device));
+      instance.setParameter('uRampLevel', level);
+      instances.push(instance);
+    }
+  }
+  const entity = new Entity('shore-ramps', app);
+  entity.addComponent('render', {
+    meshInstances: instances,
+    castShadows: false,
+    receiveShadows: true,
+  });
+  return entity;
 }
 
 /** The material of channel ground beyond a location: vertex colored, both sides lit. */

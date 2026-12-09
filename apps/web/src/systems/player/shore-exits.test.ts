@@ -45,6 +45,8 @@ import {
   type LocationData,
 } from '../locations/location-data.ts';
 import { solidGroups } from '../collision/collision-groups.ts';
+import { meshGround } from '../locations/mesh-ground.ts';
+import { SHORE_RAMPS, locationRamps, type BuiltRamp } from '../locations/shore-ramps.ts';
 import { placeSolid } from '../collision/solid-placement.ts';
 import { LOCATION_ASSET_SOLIDS } from '../collision/solid-rules.ts';
 import { headingOf } from '../world-layout.ts';
@@ -59,6 +61,10 @@ import { playerWater, waterTopSpeed } from './water-state.ts';
  * either walks out up the bank or climbs out onto a ledge. No stretch of shore longer than
  * `MAX_STRETCH_METERS` may lack such an exit. Before, the steep earth bank and the higher quarry
  * ledges at Quarry Lake (1.25 to 1.34 m over the water) had none: the swimmer was stuck there.
+ * Every shore ramp (`shore-ramps.ts`) is walked: a swimmer coming up its axis wades and walks
+ * out onto its landing without a jump or a climb. A swimmer who meets a ramp from the side and
+ * ends up standing on it, against the wall the ramp runs along, has reached a way out too: the
+ * ramp's own approach shows the walk up from there.
  */
 
 const PUBLIC = path.resolve(import.meta.dirname, '..', '..', '..', 'public');
@@ -75,6 +81,13 @@ const RIM_MARGIN_METERS = 4;
 const GIVE_UP_SECONDS = 14;
 /** Out of the water: dry and at least this far past the waterline, in meters. */
 const OUT_METERS = 0.6;
+/**
+ * Up a ramp, a walker keeps pushing straight on at most this long after leaving the water (at the
+ * walk's 1.5 m/s about 12 m): past the landing, wherever that leads.
+ */
+const ONWARD_SECONDS = 8;
+/** The walker has left the ramp once it stood this long on the bank, off the ramp, in seconds. */
+const BANK_SECONDS = 1;
 
 /** Triangles of one level of a GLB, in the model's frame. */
 interface LevelMesh {
@@ -161,6 +174,10 @@ interface Scene {
   readonly location: MountedLocation;
   /** The colliders of the location's solid placements (boulders, rock clusters, trees). */
   readonly solids: ReadonlySet<number>;
+  /** The shore ramps, built on the ground as `buildLocation` builds them. */
+  readonly ramps: readonly BuiltRamp[];
+  /** The collider of the ramps, undefined at a location without one. */
+  readonly rampCollider: number | undefined;
 }
 
 /**
@@ -175,13 +192,31 @@ async function scene(slug: LocationSlug): Promise<Scene> {
   const frame = frameOf(data);
   const handles = new Set<number>();
   const groundLevels = await levelsOf(data.groundModel);
+  const groundMatrix = poseMatrix(frame.origin.x, 0, frame.origin.z, frame.heading, 1);
   const ground = groundLevels[colliderLevelIndex(groundLevels.length, 'ground')];
   if (ground !== undefined) {
-    const matrix = poseMatrix(frame.origin.x, 0, frame.origin.z, frame.heading, 1);
     handles.add(
-      world.createCollider(R.ColliderDesc.trimesh(placed(ground, matrix), ground.indices)).handle,
+      world.createCollider(R.ColliderDesc.trimesh(placed(ground, groundMatrix), ground.indices))
+        .handle,
     );
   }
+  // The ramps sit on the finest level and on the collider level (`rampGroundMeshes`).
+  const rampGround = [...new Set([0, colliderLevelIndex(groundLevels.length, 'ground')])].flatMap(
+    (index) => {
+      const level = groundLevels[index];
+      return level === undefined
+        ? []
+        : [{ vertices: placed(level, groundMatrix), indices: level.indices }];
+    },
+  );
+  const ramps = locationRamps(slug, frame, data.water.level, meshGround(rampGround));
+  const rampCollider =
+    ramps.collider === undefined
+      ? undefined
+      : world.createCollider(
+          R.ColliderDesc.trimesh(ramps.collider.vertices, ramps.collider.indices),
+        ).handle;
+  if (rampCollider !== undefined) handles.add(rampCollider);
   for (const placement of data.placements) {
     if (!STRUCTURE_ASSETS.has(placement.asset)) continue;
     const levels = await levelsOf(placement.model);
@@ -221,7 +256,7 @@ async function scene(slug: LocationSlug): Promise<Scene> {
     approach: undefined,
     colliders: handles,
   };
-  return { R, world, location, solids };
+  return { R, world, location, solids, ramps: ramps.ramps, rampCollider };
 }
 
 /** A point of the shore, in the location's frame, with the way onto the land. */
@@ -287,14 +322,36 @@ function bedAt({ R, world, location }: Scene, across: number, toward: number): n
   return hit === null ? undefined : 40 - hit.timeOfImpact;
 }
 
-/** How an approach ended. */
-type Outcome = 'walked' | 'climbed' | 'stuck';
+/** How an approach ended: `ramp` stands on a shore ramp, out of the deep water. */
+type Outcome = 'walked' | 'climbed' | 'ramp' | 'stuck';
+
+/** Where a walker who kept going straight on after leaving the water ended up. */
+interface Onward {
+  /** Back in the water (not dry, or under its surface) at any moment after leaving it. */
+  readonly wetAgain: boolean;
+  /** Standing on a ramp (its landing, wedge, or kerb) or over nothing at the end, not on the bank. */
+  readonly onRamp: boolean;
+  readonly end: { readonly x: number; readonly y: number; readonly z: number };
+}
 
 /**
  * A swimmer (or a wader, where the water is shallow) from up to `START_OUT_METERS` out, pushing
  * straight at the bank with the game's swim, walk, and climb out, Space pressed at a ledge.
  */
 function approach(where: Scene, shore: ShorePoint, swim: SwimStep): Outcome {
+  return run(where, shore, swim, 0).outcome;
+}
+
+/**
+ * `approach`, and once out of the water the walker keeps pushing the same way for
+ * `onwardSeconds` (0: stop there), as a player holding forward does.
+ */
+function run(
+  where: Scene,
+  shore: ShorePoint,
+  swim: SwimStep,
+  onwardSeconds: number,
+): { readonly outcome: Outcome; readonly onward: Onward | undefined } {
   const { R, world, location } = where;
   const level = location.data.water.level;
   const outline = location.data.water.outline;
@@ -346,8 +403,22 @@ function approach(where: Scene, shore: ShorePoint, swim: SwimStep): Outcome {
   const axes = { x: 0, y: 1 };
   let outcome: Outcome = 'stuck';
   let climbed = false;
+  let stoodOnRamp = false;
+  const down = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  /** The collider under the walker, among the location's. */
+  const under = (at: { x: number; y: number; z: number }) => {
+    down.origin = { x: at.x, y: at.y + 0.5, z: at.z };
+    return world.castRay(down, 1.5, true, undefined, undefined, undefined, body, (c) =>
+      location.colliders.has(c.handle),
+    );
+  };
+  let outAt: number | undefined;
+  let offRampSince: number | undefined;
+  let wetAgain = false;
+  let onward: Onward | undefined;
   try {
-    for (let index = 0; index < GIVE_UP_SECONDS / STEP; index += 1) {
+    for (let index = 0; index < GIVE_UP_SECONDS / STEP + onwardSeconds / STEP; index += 1) {
+      if (outAt === undefined && index >= GIVE_UP_SECONDS / STEP) break;
       // Space at a ledge in reach (`space-key.ts`).
       if (swim.canClimb) swim.climbPrompt.onInteract();
       const from = body.translation();
@@ -371,6 +442,24 @@ function approach(where: Scene, shore: ShorePoint, swim: SwimStep): Outcome {
       }
       world.step();
       const at = body.translation();
+      if (!stoodOnRamp && (playerWater.mode === 'dry' || playerWater.mode === 'shallow')) {
+        // Standing in the shallows or on dry ground on a ramp: that is its way out.
+        const hit = under(at);
+        stoodOnRamp = hit !== null && hit.collider.handle === where.rampCollider;
+      }
+      if (outAt !== undefined) {
+        if (playerWater.mode !== 'dry' || at.y < level + 0.05) wetAgain = true;
+        const hit = under(at);
+        const onRamp = hit === null || hit.collider.handle === where.rampCollider;
+        offRampSince = onRamp ? undefined : (offRampSince ?? index);
+        // Done once on the bank for a while, or when the time is up.
+        const settled = offRampSince !== undefined && (index - offRampSince) * STEP >= BANK_SECONDS;
+        if (settled || (index - outAt) * STEP >= onwardSeconds) {
+          onward = { wetAgain, onRamp, end: { x: at.x, y: at.y, z: at.z } };
+          break;
+        }
+        continue;
+      }
       const past =
         ((at.x - shoreWorld.x) * outX + (at.z - shoreWorld.z) * outZ) /
         Math.max(1e-6, Math.hypot(outX, outZ));
@@ -381,15 +470,17 @@ function approach(where: Scene, shore: ShorePoint, swim: SwimStep): Outcome {
         past >= OUT_METERS
       ) {
         outcome = climbed ? 'climbed' : 'walked';
-        break;
+        if (onwardSeconds <= 0) break;
+        outAt = index;
       }
     }
+    if (outcome === 'stuck' && stoodOnRamp) outcome = 'ramp';
   } finally {
     world.removeCharacterController(controller);
     world.removeRigidBody(body);
     swim.reset();
   }
-  return outcome;
+  return { outcome, onward };
 }
 
 /** The result of every approach along a location's shore. */
@@ -398,6 +489,31 @@ interface ShoreAudit {
   readonly results: readonly { readonly shore: ShorePoint; readonly outcome: Outcome }[];
   /** The longest stretches of shore without an exit, longest first: [from, to, meters]. */
   readonly gaps: readonly (readonly [number, number, number])[];
+}
+
+/**
+ * The shore point of a ramp: where the middle of its walking surface meets the water, the way
+ * out pointing up the ramp.
+ */
+function rampShore(ramp: BuiltRamp, level: number, side = 0): ShorePoint | undefined {
+  for (let index = 1; index < ramp.spine.length; index += 1) {
+    const upper = ramp.spine[index - 1];
+    const lower = ramp.spine[index];
+    if (upper === undefined || lower === undefined || lower.y >= level) continue;
+    const share = upper.y > lower.y ? (upper.y - level) / (upper.y - lower.y) : 0;
+    const dx = upper.across - lower.across;
+    const dz = upper.toward - lower.toward;
+    const length = Math.max(1e-6, Math.hypot(dx, dz));
+    // `side` meters to the right of the way up.
+    return {
+      along: 0,
+      across: upper.across - dx * share + (dz / length) * side,
+      toward: upper.toward - dz * share - (dx / length) * side,
+      outAcross: dx / length,
+      outToward: dz / length,
+    };
+  }
+  return undefined;
 }
 
 function audit(where: Scene): ShoreAudit {
@@ -428,11 +544,29 @@ function audit(where: Scene): ShoreAudit {
 
 describe('every shore has a way out of the water (bug 58)', () => {
   const audits = new Map<LocationSlug, ShoreAudit>();
+  const rampWalks = new Map<string, Outcome | 'dry'>();
+  const onwardWalks = new Map<string, { side: number; onward: Onward | undefined }[]>();
   beforeAll(async () => {
     for (const slug of LOCATION_SLUGS) {
       const where = await scene(slug);
       useLocationStore.setState({ loaded: { [slug]: where.location } });
       audits.set(slug, audit(where));
+      const swim = new SwimStep(where.world, where.R);
+      for (const ramp of where.ramps) {
+        const shore = rampShore(ramp, where.location.data.water.level);
+        rampWalks.set(ramp.spec.id, shore === undefined ? 'dry' : approach(where, shore, swim));
+        // Out of the water and on, straight up the ramp, at its middle and near either edge.
+        const half = ramp.spec.width / 2 - CAPSULE_RADIUS - 0.1;
+        onwardWalks.set(
+          ramp.spec.id,
+          [-half, 0, half].map((side) => {
+            const from = rampShore(ramp, where.location.data.water.level, side);
+            const onward =
+              from === undefined ? undefined : run(where, from, swim, ONWARD_SECONDS).onward;
+            return { side, onward };
+          }),
+        );
+      }
     }
   }, 600_000);
   afterAll(() => {
@@ -446,10 +580,12 @@ describe('every shore has a way out of the water (bug 58)', () => {
       if (result === undefined) return;
       const walked = result.results.filter((r) => r.outcome === 'walked').length;
       const climbed = result.results.filter((r) => r.outcome === 'climbed').length;
+      const ramp = result.results.filter((r) => r.outcome === 'ramp').length;
       const stuck = result.results.filter((r) => r.outcome === 'stuck');
       const line =
         `${slug}: ${result.length.toFixed(0)} m of outline, ${result.results.length} approaches: ` +
-        `${walked} walked out, ${climbed} climbed out, ${stuck.length} stuck; longest gaps ` +
+        `${walked} walked out, ${climbed} climbed out, ${ramp} onto a ramp, ${stuck.length} stuck; ` +
+        `longest gaps ` +
         result.gaps
           .slice(0, 4)
           .map(
@@ -466,5 +602,20 @@ describe('every shore has a way out of the water (bug 58)', () => {
         `${slug} longest stretch without an exit`,
       ).toBeLessThanOrEqual(MAX_STRETCH_METERS);
     });
+    for (const ramp of SHORE_RAMPS[slug]) {
+      it(`${slug}: ${ramp.id} is walked out of the water`, () => {
+        expect(rampWalks.get(ramp.id)).toBe('walked');
+      });
+      it(`${slug}: ${ramp.id} leads a walker going straight on onto the bank`, () => {
+        const walks = onwardWalks.get(ramp.id) ?? [];
+        expect(walks).toHaveLength(3);
+        for (const { side, onward } of walks) {
+          const where = `${ramp.id}, ${side.toFixed(2)} m to the side`;
+          expect(onward, `${where}: out of the water`).toBeDefined();
+          expect(onward?.wetAgain, `${where}: back in the water`).toBe(false);
+          expect(onward?.onRamp, `${where}: still on the ramp`).toBe(false);
+        }
+      });
+    }
   }
 });
