@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 206,
-    "bytes": 176238072,
+    "files": 209,
+    "bytes": 177969396,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 58, "bytes": 41022412 },
+      "items": { "files": 61, "bytes": 42753736 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5582,6 +5582,147 @@
     },
     {
       "kind": "slot",
+      "asset": "C-229",
+      "slot": "item-082",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/viking-axe-head/viking-axe-head.glb",
+      "output": "apps/web/public/assets/models/items/item-082.glb",
+      "url": "/assets/models/items/item-082.glb",
+      "sourceBytes": 1221508,
+      "outputBytes": 598264,
+      "triangles": 2891,
+      "trianglesPerLod": { "LOD0": 2136, "LOD1": 755 },
+      "vertices": 3406,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "viking-axe-head_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 273310
+        },
+        {
+          "name": "viking-axe-head_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 207512
+        },
+        {
+          "name": "viking-axe-head_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 41434
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.006,
+      "sourceSha256": "7dfb45160e0979b3a85a5e46de2b7883bf49dc68ba6aadecbda51ce8f741ffd6",
+      "outputSha256": "a20ba2d224cdd7d87d12354ae2f8a01f6a8007a35657820ae7e6aaec7facdf5e",
+      "cacheKey": "ff9bbe340d608298d53092b64afa73ee76c9e8ae777852cc8bac2793d7ed810c"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-231",
+      "slot": "item-084",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/tin-toy-car/tin-toy-car.glb",
+      "output": "apps/web/public/assets/models/items/item-084.glb",
+      "url": "/assets/models/items/item-084.glb",
+      "sourceBytes": 1235432,
+      "outputBytes": 622652,
+      "triangles": 2986,
+      "trianglesPerLod": { "LOD0": 2228, "LOD1": 758 },
+      "vertices": 3900,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "tin-toy-car_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 273677
+        },
+        {
+          "name": "tin-toy-car_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 224854
+        },
+        {
+          "name": "tin-toy-car_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 51602
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.005,
+      "sourceSha256": "854baa9babf6391efa762bf260d3077f13d51298f257c1a12c221c3a48434852",
+      "outputSha256": "281f3662a4a340d44604c6a7c6eebf98d2ba328ec9e59c7f49e5f6ea3ff17e6d",
+      "cacheKey": "34759c21abc6570b1d3abe721c40a75a54fac815622e79fb36a09262bae88887"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-232",
+      "slot": "item-085",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/prospector-s-pan/prospector-s-pan.glb",
+      "output": "apps/web/public/assets/models/items/item-085.glb",
+      "url": "/assets/models/items/item-085.glb",
+      "sourceBytes": 1068608,
+      "outputBytes": 510408,
+      "triangles": 3040,
+      "trianglesPerLod": { "LOD0": 2284, "LOD1": 756 },
+      "vertices": 3454,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "prospector-s-pan_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 193632
+        },
+        {
+          "name": "prospector-s-pan_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 207896
+        },
+        {
+          "name": "prospector-s-pan_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 34948
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.012,
+      "sourceSha256": "3bbdc07c35fe285d39f918cc327f98645ab6cbc6cb3dbffc79c991dde9673528",
+      "outputSha256": "50aafb17f4013d72da4a61309bfcd7b952633082d54302868f714ce4f63bf32c",
+      "cacheKey": "ebe8ec536a0edb670c161374881ba7f71c426bbd3a7ecd6d5e7bd6ae8ce1fe72"
+    },
+    {
+      "kind": "slot",
       "asset": "C-238",
       "slot": "item-091",
       "group": "items",
@@ -10347,22 +10488,7 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-082",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-083",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-084",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-085",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
