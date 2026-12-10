@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 203,
-    "bytes": 174324108,
+    "files": 206,
+    "bytes": 176238072,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 55, "bytes": 39108448 },
+      "items": { "files": 58, "bytes": 41022412 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5441,6 +5441,147 @@
     },
     {
       "kind": "slot",
+      "asset": "C-221",
+      "slot": "item-074",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/old-handcuffs/old-handcuffs.glb",
+      "output": "apps/web/public/assets/models/items/item-074.glb",
+      "url": "/assets/models/items/item-074.glb",
+      "sourceBytes": 1296508,
+      "outputBytes": 655008,
+      "triangles": 3073,
+      "trianglesPerLod": { "LOD0": 2322, "LOD1": 751 },
+      "vertices": 4370,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "old-handcuffs_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 286458
+        },
+        {
+          "name": "old-handcuffs_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 238985
+        },
+        {
+          "name": "old-handcuffs_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 44130
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.005,
+      "sourceSha256": "460221bb0edefc8570c19ddba501638226ea9bc1dd67af7bf9ed3ec0d07b7247",
+      "outputSha256": "3a216e19e6aad34ef26b068d4ae4c6815175842584815b250a892c009d49ee86",
+      "cacheKey": "89fd4741869567e839fb70d1c0cb265ade9b59e2c32f94a09e80842dd3ab3a02"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-223",
+      "slot": "item-076",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/rail-spike/rail-spike.glb",
+      "output": "apps/web/public/assets/models/items/item-076.glb",
+      "url": "/assets/models/items/item-076.glb",
+      "sourceBytes": 1202892,
+      "outputBytes": 620500,
+      "triangles": 1594,
+      "trianglesPerLod": { "LOD0": 838, "LOD1": 756 },
+      "vertices": 2054,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "rail-spike_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 286629
+        },
+        {
+          "name": "rail-spike_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 243419
+        },
+        {
+          "name": "rail-spike_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 41020
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.005,
+      "sourceSha256": "9d771a882a6b208af77abfc961e70ae84fba0cb03bea43fc15d06adf7acc305f",
+      "outputSha256": "1d076ee5df2c6de15c89dce3f74e91e1412b0d19c3691b2be81af78b718cd623",
+      "cacheKey": "b555d135825a2cbf73529e70fc0759f8bcaff9e37b8f12b2c722406ee9ac7358"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-226",
+      "slot": "item-079",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/lion-door-knocker/lion-door-knocker.glb",
+      "output": "apps/web/public/assets/models/items/item-079.glb",
+      "url": "/assets/models/items/item-079.glb",
+      "sourceBytes": 1351816,
+      "outputBytes": 638456,
+      "triangles": 3002,
+      "trianglesPerLod": { "LOD0": 2248, "LOD1": 754 },
+      "vertices": 4599,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "lion-door-knocker_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 251900
+        },
+        {
+          "name": "lion-door-knocker_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 244241
+        },
+        {
+          "name": "lion-door-knocker_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 40605
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.006,
+      "sourceSha256": "489ed134a10629f861c635f4821b186146ff26d3af47d97a0f4fba52c50f7388",
+      "outputSha256": "45685cc290b7602d12054813026bc9715a5bb55d525c64167f1998ca45b78770",
+      "cacheKey": "180512b9099cb10acbe08e361e79341da12fdfe24d0441aeac37952f7c21e8af"
+    },
+    {
+      "kind": "slot",
       "asset": "C-238",
       "slot": "item-091",
       "group": "items",
@@ -10181,17 +10322,7 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-074",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-075",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-076",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
@@ -10202,11 +10333,6 @@
       },
       {
         "slot": "item-078",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-079",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },

@@ -2221,6 +2221,66 @@
       ]
     },
     {
+      "id": "item-074",
+      "group": "items",
+      "kind": "model",
+      "key": "48bcc9f0d479151f34f9c7af44a385ce47f8c2754e64e8021ce5068968e68a4f",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-074-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4344
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-074-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2262
+        }
+      ]
+    },
+    {
+      "id": "item-076",
+      "group": "items",
+      "kind": "model",
+      "key": "5dca20df46e21bb57796d600ea36ba47e02301ee55139592ca69f913677a28c6",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-076-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3504
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-076-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1994
+        }
+      ]
+    },
+    {
+      "id": "item-079",
+      "group": "items",
+      "kind": "model",
+      "key": "cb282c7acb3ebb029ae228077e308e1cf7a7247fad4a829564fdb04c7f4c8b3e",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-079-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 6578
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-079-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3230
+        }
+      ]
+    },
+    {
       "id": "item-091",
       "group": "items",
       "kind": "model",
@@ -2264,19 +2324,19 @@
       "id": "lake-city-river",
       "group": "lakes",
       "kind": "lake",
-      "key": "bea958fbaa407e496508d6d3403b54ccfb947dd664ed76725e69d1468417e757",
+      "key": "8319ba99e157c12bedd431ff125bee7557bfab8a6a0d91cb90de7642e80f4ba9",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-city-river-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 3560
+          "bytes": 3586
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-city-river-128.webp",
           "width": 128,
           "height": 96,
-          "bytes": 1750
+          "bytes": 1746
         }
       ]
     },
@@ -2284,19 +2344,19 @@
       "id": "lake-forest-lake",
       "group": "lakes",
       "kind": "lake",
-      "key": "1aa7ba1fcd4c9c06b2f8f0664a2002d8dc30b9021c0f36d9434ff7a5ad79ccf7",
+      "key": "46980e65f8079bb1ef8975cc2b492b3fde60647dfa2142aa896d41b9c3622980",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 5544
+          "bytes": 5630
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-forest-lake-128.webp",
           "width": 128,
           "height": 96,
-          "bytes": 2362
+          "bytes": 2366
         }
       ]
     },
@@ -2324,13 +2384,13 @@
       "id": "lake-village-pond",
       "group": "lakes",
       "kind": "lake",
-      "key": "a251e63afd3ad34c4a7d32296cc653d0debac25701a9a70733253cd99552c403",
+      "key": "c245e3979ad3fce2a2c344dc78c34d4edb2ed58624bd2cbed84563c2130bf31e",
       "files": [
         {
           "file": "apps/web/public/assets/icons/lakes/lake-village-pond-256.webp",
           "width": 256,
           "height": 192,
-          "bytes": 4848
+          "bytes": 4850
         },
         {
           "file": "apps/web/public/assets/icons/lakes/lake-village-pond-128.webp",
@@ -3248,12 +3308,9 @@
     { "id": "item-070", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-071", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-072", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-074", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-075", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-076", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-077", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-078", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-079", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-080", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-081", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-082", "reason": "No source GLB fills this model slot yet." },
@@ -3275,6 +3332,6 @@
     { "id": "item-099", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-100", "reason": "No source GLB fills this model slot yet." }
   ],
-  "totalBytes": 1773204,
-  "largestBytes": 1192304
+  "totalBytes": 1795230,
+  "largestBytes": 1206844
 }
