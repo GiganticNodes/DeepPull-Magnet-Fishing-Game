@@ -2101,6 +2101,66 @@
       ]
     },
     {
+      "id": "item-067",
+      "group": "items",
+      "kind": "model",
+      "key": "e35a26e36351d777ddea810a72215314c48dc411e1a7417a2be388132c23574a",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-067-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5814
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-067-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2956
+        }
+      ]
+    },
+    {
+      "id": "item-073",
+      "group": "items",
+      "kind": "model",
+      "key": "e159806a84e3285d47b4e0114cdfb87b1ca02c2b0dd4f3052b1b9712a0b18441",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-073-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3028
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-073-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1834
+        }
+      ]
+    },
+    {
+      "id": "item-091",
+      "group": "items",
+      "kind": "model",
+      "key": "10ed36a557e783b41140024ed27c8bb625f3cae3c3d49b5ffe7f07d17cb0cdce",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-091-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4584
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-091-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2360
+        }
+      ]
+    },
+    {
       "id": "kingfisher",
       "group": "animals",
       "kind": "model",
@@ -3101,7 +3161,44 @@
       ]
     }
   ],
-  "missing": [],
-  "totalBytes": 1725790,
-  "largestBytes": 1161370
+  "missing": [
+    { "id": "item-062", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-063", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-064", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-065", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-066", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-068", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-069", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-070", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-071", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-072", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-074", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-075", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-076", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-077", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-078", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-079", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-080", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-081", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-082", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-083", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-084", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-085", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-086", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-087", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-088", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-089", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-090", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-092", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-093", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-094", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-095", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-096", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-097", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-098", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-099", "reason": "No source GLB fills this model slot yet." },
+    { "id": "item-100", "reason": "No source GLB fills this model slot yet." }
+  ],
+  "totalBytes": 1746366,
+  "largestBytes": 1174796
 }

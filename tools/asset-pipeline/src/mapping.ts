@@ -173,14 +173,20 @@ const FIRST_WIDER_POOL_ITEM = 62;
 const LAST_WIDER_POOL_ITEM = 100;
 const WIDER_POOL_ITEM =
   'ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the ' +
-  'fallback icon until they ship; remove the slot here and from AWAITING_ART_CODES in apps/web then.';
+  'fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from ' +
+  'AWAITING_ART_CODES in apps/web then.';
+
+/** The codes of that block whose model and icon have shipped. */
+const WIDER_POOL_SHIPPED: ReadonlySet<number> = new Set([67, 73, 91]);
 
 /** Named slots that no asset of the generation manifest fills, with the reason. */
 export const NOT_YET_PRODUCED: Readonly<Record<string, string>> = Object.fromEntries(
-  Array.from({ length: LAST_WIDER_POOL_ITEM - FIRST_WIDER_POOL_ITEM + 1 }, (_, index) => [
-    `item-${code3(FIRST_WIDER_POOL_ITEM + index)}`,
-    WIDER_POOL_ITEM,
-  ]),
+  Array.from(
+    { length: LAST_WIDER_POOL_ITEM - FIRST_WIDER_POOL_ITEM + 1 },
+    (_, index) => FIRST_WIDER_POOL_ITEM + index,
+  )
+    .filter((code) => !WIDER_POOL_SHIPPED.has(code))
+    .map((code) => [`item-${code3(code)}`, WIDER_POOL_ITEM]),
 );
 
 /** Source categories whose assets map to catalog slots by their game data entry. */

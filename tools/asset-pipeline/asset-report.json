@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 196,
-    "bytes": 170261424,
+    "files": 199,
+    "bytes": 171989184,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 48, "bytes": 35045764 },
+      "items": { "files": 51, "bytes": 36773524 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5159,6 +5159,147 @@
     },
     {
       "kind": "slot",
+      "asset": "C-214",
+      "slot": "item-067",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/rabbit-trap/rabbit-trap.glb",
+      "output": "apps/web/public/assets/models/items/item-067.glb",
+      "url": "/assets/models/items/item-067.glb",
+      "sourceBytes": 1267992,
+      "outputBytes": 625872,
+      "triangles": 3136,
+      "trianglesPerLod": { "LOD0": 2380, "LOD1": 756 },
+      "vertices": 5042,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "rabbit-trap_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 253655
+        },
+        {
+          "name": "rabbit-trap_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 231609
+        },
+        {
+          "name": "rabbit-trap_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45589
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.01,
+      "sourceSha256": "b49cf61bd04e6c54ae7498a26710aee95fd963ad540330151ccb92d03b47e240",
+      "outputSha256": "d7ac5e3557b3e28fbd609ecc4b04b3acffc8214218c0a9945e4df0201ad0f02e",
+      "cacheKey": "6335c02d1f7aa9eafeb628794f0e72b3da5cb6319c9711d5844dab76bc82f624"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-220",
+      "slot": "item-073",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/hunting-knife/hunting-knife.glb",
+      "output": "apps/web/public/assets/models/items/item-073.glb",
+      "url": "/assets/models/items/item-073.glb",
+      "sourceBytes": 1010000,
+      "outputBytes": 521368,
+      "triangles": 2318,
+      "trianglesPerLod": { "LOD0": 1560, "LOD1": 758 },
+      "vertices": 2760,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "hunting-knife_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 224485
+        },
+        {
+          "name": "hunting-knife_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 200325
+        },
+        {
+          "name": "hunting-knife_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 38007
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.009,
+      "sourceSha256": "c122b3fd9b33e5a0cc863a3d02c3048ad1f8893c74350c044eeb1b044c409bd5",
+      "outputSha256": "d23f99c4ddfefe5657b0e9b017c3a62e1423dd2b381bd27e7acd0ae9933ce788",
+      "cacheKey": "5fa8b8bed6b23ada9985349c28c5aa57a40b9c9a8b34773e0577db52bd1ad642"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-238",
+      "slot": "item-091",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/ww2-steel-helmet/ww2-steel-helmet.glb",
+      "output": "apps/web/public/assets/models/items/item-091.glb",
+      "url": "/assets/models/items/item-091.glb",
+      "sourceBytes": 1206468,
+      "outputBytes": 580520,
+      "triangles": 3045,
+      "trianglesPerLod": { "LOD0": 2288, "LOD1": 757 },
+      "vertices": 4098,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "ww2-steel-helmet_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 234111
+        },
+        {
+          "name": "ww2-steel-helmet_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 223733
+        },
+        {
+          "name": "ww2-steel-helmet_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 39717
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.011,
+      "sourceSha256": "c540499c4e79d60052d08e6f3e26689259639319de7155fa1f2d84afbfab1b7b",
+      "outputSha256": "892fc559bb7acd35389627f893e56789bcfb222396eb7d12afb469ac64f80c76",
+      "cacheKey": "8b9cb9ca462e895411b00ac93b3db5ef1baad82a26eb39940f06ab6b3efc589e"
+    },
+    {
+      "kind": "slot",
       "asset": "A-032",
       "slot": "crane-pad",
       "group": "landmarks",
@@ -9820,7 +9961,188 @@
         "shippedAsLocationPart": false
       }
     ],
-    "slots": [],
+    "slots": [
+      {
+        "slot": "item-062",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-063",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-064",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-065",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-066",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-068",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-069",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-070",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-071",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-072",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-074",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-075",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-076",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-077",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-078",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-079",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-080",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-081",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-082",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-083",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-084",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-085",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-086",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-087",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-088",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-089",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-090",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-092",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-093",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-094",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-095",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-096",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-097",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-098",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-099",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      },
+      {
+        "slot": "item-100",
+        "group": "items",
+        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
+      }
+    ],
     "slotsNotBuilt": [],
     "unknownFolders": [],
     "locationsNotBuilt": []
