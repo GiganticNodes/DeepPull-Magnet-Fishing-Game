@@ -11,7 +11,7 @@ import { catalogModelId, type ModelSlotId } from './manifest.ts';
  * while a code listed here has its file, and while a code not listed here lacks one.
  */
 export const AWAITING_ART_CODES: ReadonlySet<number> = new Set([
-  62, 65, 70, 72, 77, 78, 80, 81, 83, 87, 88, 89, 93, 94, 95, 96, 98, 100,
+  62, 65, 72, 77, 78, 80, 81, 87, 88, 89, 93, 95, 96, 100,
 ]);
 
 /** The model slots of `AWAITING_ART_CODES`. */

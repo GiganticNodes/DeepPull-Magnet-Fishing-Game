@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 217,
-    "bytes": 183127148,
+    "files": 221,
+    "bytes": 185713708,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 69, "bytes": 47911488 },
+      "items": { "files": 73, "bytes": 50498048 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5441,6 +5441,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-217",
+      "slot": "item-070",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/cast-iron-dutch-oven/cast-iron-dutch-oven.glb",
+      "output": "apps/web/public/assets/models/items/item-070.glb",
+      "url": "/assets/models/items/item-070.glb",
+      "sourceBytes": 1375976,
+      "outputBytes": 670356,
+      "triangles": 2813,
+      "trianglesPerLod": { "LOD0": 2058, "LOD1": 755 },
+      "vertices": 3962,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "cast-iron-dutch-oven_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 275367
+        },
+        {
+          "name": "cast-iron-dutch-oven_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 263383
+        },
+        {
+          "name": "cast-iron-dutch-oven_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 46852
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.009,
+      "sourceSha256": "cad6f6982b87a57e4502b1d8f70e9a05e137d6a8c835e4046d9355e7564df2e5",
+      "outputSha256": "a4c5992f0b1f5f331300b4df7cea1d46e6722f6073120f5e284697660daf6779",
+      "cacheKey": "1e627cb547ed735d54d5ab3bc502136fce62b401cbb55fd1d17b8a522b503896"
+    },
+    {
+      "kind": "slot",
       "asset": "C-218",
       "slot": "item-071",
       "group": "items",
@@ -5770,6 +5817,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-230",
+      "slot": "item-083",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/medieval-spearhead/medieval-spearhead.glb",
+      "output": "apps/web/public/assets/models/items/item-083.glb",
+      "url": "/assets/models/items/item-083.glb",
+      "sourceBytes": 1237208,
+      "outputBytes": 614448,
+      "triangles": 2998,
+      "trianglesPerLod": { "LOD0": 2242, "LOD1": 756 },
+      "vertices": 3622,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "medieval-spearhead_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 293084
+        },
+        {
+          "name": "medieval-spearhead_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 203698
+        },
+        {
+          "name": "medieval-spearhead_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 39940
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.009,
+      "sourceSha256": "0dcb42f3afdd6cd4015b877b01c7670e123b172e7f92da77957e8af4a7fb3290",
+      "outputSha256": "8d9802745d56f98c24cc1836ad272a32bd8fcff2822182283a5fd8cbc137476b",
+      "cacheKey": "82a240f167e6b0739d70d116240789417f88720fecc5f2205bd5b9ea144205d9"
+    },
+    {
+      "kind": "slot",
       "asset": "C-231",
       "slot": "item-084",
       "group": "items",
@@ -6052,6 +6146,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-241",
+      "slot": "item-094",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/chainmail-shirt/chainmail-shirt.glb",
+      "output": "apps/web/public/assets/models/items/item-094.glb",
+      "url": "/assets/models/items/item-094.glb",
+      "sourceBytes": 1667752,
+      "outputBytes": 670932,
+      "triangles": 3096,
+      "trianglesPerLod": { "LOD0": 2336, "LOD1": 760 },
+      "vertices": 3552,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "chainmail-shirt_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 286276
+        },
+        {
+          "name": "chainmail-shirt_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 272684
+        },
+        {
+          "name": "chainmail-shirt_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 47359
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.01,
+      "sourceSha256": "e099ac8456bbf137b45658f7c03af9028ac93c0e88c75199bf3b386d99ad6b56",
+      "outputSha256": "b912240618e288c6575e31203a971d296a2a7cb57ef84ac5ecf353ffa0125cb5",
+      "cacheKey": "0e3454cb2698d2fc8ac5dcbac5630b016fbceee145524ec339ad74ffb1472227"
+    },
+    {
+      "kind": "slot",
       "asset": "C-244",
       "slot": "item-097",
       "group": "items",
@@ -6096,6 +6237,53 @@
       "sourceSha256": "fd20679df42efbb052196343d9a25307dd16781e7b3c8820a29adf39eb362906",
       "outputSha256": "44b577cc284e306360b0ea02314579ec3c0184050480b8adfe72e930bc9db2d6",
       "cacheKey": "af472edd68a4270031467383447d256c5921e375e375c5a677894151780de3a5"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-245",
+      "slot": "item-098",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/medieval-sword/medieval-sword.glb",
+      "output": "apps/web/public/assets/models/items/item-098.glb",
+      "url": "/assets/models/items/item-098.glb",
+      "sourceBytes": 1215408,
+      "outputBytes": 630824,
+      "triangles": 2766,
+      "trianglesPerLod": { "LOD0": 2010, "LOD1": 756 },
+      "vertices": 3553,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "medieval-sword_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 287685
+        },
+        {
+          "name": "medieval-sword_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 230135
+        },
+        {
+          "name": "medieval-sword_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 42035
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.021,
+      "sourceSha256": "c6769700383e982da0069eb40eaacaaaacfdbe61bb147cdf2a9d7ce1848f7333",
+      "outputSha256": "d21e5be81fe96c2346e37cac59cc77f9bdb7a30dcd525372e666c3bb0dbb12fa",
+      "cacheKey": "334f6f695f393c8b4bdb40e941eb5d93217fafe5ad6bdcca0a6330687503b4e2"
     },
     {
       "kind": "slot",
@@ -10819,11 +11007,6 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-070",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-072",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
@@ -10849,11 +11032,6 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-083",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-087",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
@@ -10874,22 +11052,12 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-094",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-095",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
         "slot": "item-096",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-098",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
@@ -10903,15 +11071,12 @@
     "unknownFolders": [
       "direct-items/antique-coffee-grinder",
       "direct-items/carbide-mine-lamp",
-      "direct-items/cast-iron-dutch-oven",
       "direct-items/cast-iron-radiator",
-      "direct-items/chainmail-shirt",
       "direct-items/garden-shears",
       "direct-items/magnetite-chunk",
-      "direct-items/medieval-spearhead",
-      "direct-items/medieval-sword",
       "direct-items/park-bench-frame",
       "direct-items/parking-meter",
+      "direct-items/pedal-car",
       "direct-items/pitcher-pump",
       "direct-items/roman-mason-s-hammer",
       "direct-items/rusty-wheelbarrow",
@@ -10928,15 +11093,12 @@
     "bridge-creek: layout.json road is not part of the contract and is dropped.",
     "direct-items/antique-coffee-grinder has a GLB but is not in the generation manifest.",
     "direct-items/carbide-mine-lamp has a GLB but is not in the generation manifest.",
-    "direct-items/cast-iron-dutch-oven has a GLB but is not in the generation manifest.",
     "direct-items/cast-iron-radiator has a GLB but is not in the generation manifest.",
-    "direct-items/chainmail-shirt has a GLB but is not in the generation manifest.",
     "direct-items/garden-shears has a GLB but is not in the generation manifest.",
     "direct-items/magnetite-chunk has a GLB but is not in the generation manifest.",
-    "direct-items/medieval-spearhead has a GLB but is not in the generation manifest.",
-    "direct-items/medieval-sword has a GLB but is not in the generation manifest.",
     "direct-items/park-bench-frame has a GLB but is not in the generation manifest.",
     "direct-items/parking-meter has a GLB but is not in the generation manifest.",
+    "direct-items/pedal-car has a GLB but is not in the generation manifest.",
     "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
     "direct-items/roman-mason-s-hammer has a GLB but is not in the generation manifest.",
     "direct-items/rusty-wheelbarrow has a GLB but is not in the generation manifest.",
