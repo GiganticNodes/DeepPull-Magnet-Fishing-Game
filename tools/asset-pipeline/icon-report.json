@@ -2201,6 +2201,46 @@
       ]
     },
     {
+      "id": "item-069",
+      "group": "items",
+      "kind": "model",
+      "key": "bc4a3b7158253e847023b220189bd1a0403e1bed34150ed78e870b3e94170632",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-069-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 2488
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-069-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1600
+        }
+      ]
+    },
+    {
+      "id": "item-071",
+      "group": "items",
+      "kind": "model",
+      "key": "112519bf2952f2070fe783be325744b303fa9fabd29009719a1d53373d65d027",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-071-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 2882
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-071-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1766
+        }
+      ]
+    },
+    {
       "id": "item-073",
       "group": "items",
       "kind": "model",
@@ -2237,6 +2277,26 @@
           "width": 128,
           "height": 128,
           "bytes": 2262
+        }
+      ]
+    },
+    {
+      "id": "item-075",
+      "group": "items",
+      "kind": "model",
+      "key": "bd2eb761fa327e517c03bcce0e567f3ddc97ba40ad8cc409c0a02e2471110e08",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-075-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3130
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-075-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1810
         }
       ]
     },
@@ -2337,6 +2397,26 @@
           "width": 128,
           "height": 128,
           "bytes": 2484
+        }
+      ]
+    },
+    {
+      "id": "item-086",
+      "group": "items",
+      "kind": "model",
+      "key": "89af8a77a930782125b6c2ca8fc00ce4edcebd55657f3aab2d9cfee337c91142",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-086-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3632
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-086-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1922
         }
       ]
     },
@@ -3364,17 +3444,13 @@
   "missing": [
     { "id": "item-062", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-065", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-069", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-070", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-071", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-072", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-075", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-077", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-078", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-080", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-081", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-083", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-086", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-087", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-088", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-089", "reason": "No source GLB fills this model slot yet." },
@@ -3389,6 +3465,6 @@
     { "id": "item-099", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-100", "reason": "No source GLB fills this model slot yet." }
   ],
-  "totalBytes": 1817158,
-  "largestBytes": 1221262
+  "totalBytes": 1836388,
+  "largestBytes": 1233394
 }

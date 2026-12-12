@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 209,
-    "bytes": 177969396,
+    "files": 213,
+    "bytes": 180451920,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 61, "bytes": 42753736 },
+      "items": { "files": 65, "bytes": 45236260 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5394,6 +5394,100 @@
     },
     {
       "kind": "slot",
+      "asset": "C-216",
+      "slot": "item-069",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/rock-drill-bit/rock-drill-bit.glb",
+      "output": "apps/web/public/assets/models/items/item-069.glb",
+      "url": "/assets/models/items/item-069.glb",
+      "sourceBytes": 1252448,
+      "outputBytes": 601888,
+      "triangles": 2830,
+      "trianglesPerLod": { "LOD0": 2074, "LOD1": 756 },
+      "vertices": 3080,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "rock-drill-bit_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 265555
+        },
+        {
+          "name": "rock-drill-bit_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 234257
+        },
+        {
+          "name": "rock-drill-bit_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 43408
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.015,
+      "sourceSha256": "cf9dbd0c7e21a0e35d6630bad8fc7e033d4fc5a18fbbc6be5ce9258c33926c97",
+      "outputSha256": "052d35c0678fb990f78d0d14e9d795d05ff572bb69e4a85ecccc066e80ffa5bc",
+      "cacheKey": "aaf97f2a57a938218c6a4c517f95e988df61f9b6d0d398c3d9a396a8585f1c19"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-218",
+      "slot": "item-071",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/sledgehammer/sledgehammer.glb",
+      "output": "apps/web/public/assets/models/items/item-071.glb",
+      "url": "/assets/models/items/item-071.glb",
+      "sourceBytes": 1199200,
+      "outputBytes": 603636,
+      "triangles": 2776,
+      "trianglesPerLod": { "LOD0": 2020, "LOD1": 756 },
+      "vertices": 3323,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "sledgehammer_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 270609
+        },
+        {
+          "name": "sledgehammer_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 224020
+        },
+        {
+          "name": "sledgehammer_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 43666
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.02,
+      "sourceSha256": "f59e4184fac036f084a21a1b324fa2d91da63c3d8216028cc9ca3d511dbcaec7",
+      "outputSha256": "6d570442ccdd0d66b4a371791c09013122168d63c75b776288da51e495b1f8cf",
+      "cacheKey": "34e49511713f7a53b62f93e0463193a09fb54afcf338cc80bdb6014d69a7f008"
+    },
+    {
+      "kind": "slot",
       "asset": "C-220",
       "slot": "item-073",
       "group": "items",
@@ -5485,6 +5579,53 @@
       "sourceSha256": "460221bb0edefc8570c19ddba501638226ea9bc1dd67af7bf9ed3ec0d07b7247",
       "outputSha256": "3a216e19e6aad34ef26b068d4ae4c6815175842584815b250a892c009d49ee86",
       "cacheKey": "89fd4741869567e839fb70d1c0cb265ade9b59e2c32f94a09e80842dd3ab3a02"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-222",
+      "slot": "item-075",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/pickaxe-head/pickaxe-head.glb",
+      "output": "apps/web/public/assets/models/items/item-075.glb",
+      "url": "/assets/models/items/item-075.glb",
+      "sourceBytes": 1205868,
+      "outputBytes": 603940,
+      "triangles": 2359,
+      "trianglesPerLod": { "LOD0": 1602, "LOD1": 757 },
+      "vertices": 2906,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "pickaxe-head_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 264432
+        },
+        {
+          "name": "pickaxe-head_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 235152
+        },
+        {
+          "name": "pickaxe-head_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 44338
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.014,
+      "sourceSha256": "c782e1bb0fb61522ae4455c3e400f2e811eea23ae016cea3aa6503ca25679b4a",
+      "outputSha256": "2552a114fab352c042f432278be7d0c23bb0b9b09690acf269c1a0190fbd2300",
+      "cacheKey": "846b0c70b711b6277fac7b4b5ceb698188a6725ed94c08fa964e6ce59afeb73c"
     },
     {
       "kind": "slot",
@@ -5720,6 +5861,53 @@
       "sourceSha256": "3bbdc07c35fe285d39f918cc327f98645ab6cbc6cb3dbffc79c991dde9673528",
       "outputSha256": "50aafb17f4013d72da4a61309bfcd7b952633082d54302868f714ce4f63bf32c",
       "cacheKey": "ebe8ec536a0edb670c161374881ba7f71c426bbd3a7ecd6d5e7bd6ae8ce1fe72"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-233",
+      "slot": "item-086",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/surveyor-s-plumb-bob/surveyor-s-plumb-bob.glb",
+      "output": "apps/web/public/assets/models/items/item-086.glb",
+      "url": "/assets/models/items/item-086.glb",
+      "sourceBytes": 1464304,
+      "outputBytes": 673060,
+      "triangles": 2898,
+      "trianglesPerLod": { "LOD0": 2142, "LOD1": 756 },
+      "vertices": 3084,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "surveyor-s-plumb-bob_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 305078
+        },
+        {
+          "name": "surveyor-s-plumb-bob_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 256072
+        },
+        {
+          "name": "surveyor-s-plumb-bob_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 42029
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.003,
+      "sourceSha256": "bc1659413e9bb479734076a896842a39e4b3ecb1838f81266356168057e1f019",
+      "outputSha256": "e00a8fe78887679095593af3dcef326e5de527cfef8828952f69197dad0b4d18",
+      "cacheKey": "fb0e231ed1553a63c934c4f65df6708629e3a7d3ef39de9a46183891dcf6674c"
     },
     {
       "kind": "slot",
@@ -10443,27 +10631,12 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-069",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-070",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-071",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-072",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-075",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
@@ -10489,11 +10662,6 @@
       },
       {
         "slot": "item-083",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-086",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
@@ -10564,11 +10732,42 @@
       }
     ],
     "slotsNotBuilt": [],
-    "unknownFolders": [],
+    "unknownFolders": [
+      "direct-items/antique-coffee-grinder",
+      "direct-items/carbide-mine-lamp",
+      "direct-items/cast-iron-dutch-oven",
+      "direct-items/cast-iron-radiator",
+      "direct-items/cavalry-sabre",
+      "direct-items/chainmail-shirt",
+      "direct-items/flintlock-pistol",
+      "direct-items/garden-shears",
+      "direct-items/mechanical-coin-bank",
+      "direct-items/medieval-spearhead",
+      "direct-items/medieval-sword",
+      "direct-items/old-revolver",
+      "direct-items/pitcher-pump",
+      "direct-items/wrought-iron-candlestick"
+    ],
     "locationsNotBuilt": []
   },
   "removed": [],
   "kept": [],
   "errors": [],
-  "warnings": ["bridge-creek: layout.json road is not part of the contract and is dropped."]
+  "warnings": [
+    "bridge-creek: layout.json road is not part of the contract and is dropped.",
+    "direct-items/antique-coffee-grinder has a GLB but is not in the generation manifest.",
+    "direct-items/carbide-mine-lamp has a GLB but is not in the generation manifest.",
+    "direct-items/cast-iron-dutch-oven has a GLB but is not in the generation manifest.",
+    "direct-items/cast-iron-radiator has a GLB but is not in the generation manifest.",
+    "direct-items/cavalry-sabre has a GLB but is not in the generation manifest.",
+    "direct-items/chainmail-shirt has a GLB but is not in the generation manifest.",
+    "direct-items/flintlock-pistol has a GLB but is not in the generation manifest.",
+    "direct-items/garden-shears has a GLB but is not in the generation manifest.",
+    "direct-items/mechanical-coin-bank has a GLB but is not in the generation manifest.",
+    "direct-items/medieval-spearhead has a GLB but is not in the generation manifest.",
+    "direct-items/medieval-sword has a GLB but is not in the generation manifest.",
+    "direct-items/old-revolver has a GLB but is not in the generation manifest.",
+    "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
+    "direct-items/wrought-iron-candlestick has a GLB but is not in the generation manifest."
+  ]
 }

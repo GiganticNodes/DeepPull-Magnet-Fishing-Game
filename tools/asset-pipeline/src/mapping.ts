@@ -177,7 +177,9 @@ const WIDER_POOL_ITEM =
   'AWAITING_ART_CODES in apps/web then.';
 
 /** The codes of that block whose model and icon have shipped. */
-const WIDER_POOL_SHIPPED: ReadonlySet<number> = new Set([63, 64, 66, 67, 68, 73, 74, 76, 79, 82, 84, 85, 91]);
+const WIDER_POOL_SHIPPED: ReadonlySet<number> = new Set([
+  63, 64, 66, 67, 68, 69, 71, 73, 74, 75, 76, 79, 82, 84, 85, 86, 91,
+]);
 
 /** Named slots that no asset of the generation manifest fills, with the reason. */
 export const NOT_YET_PRODUCED: Readonly<Record<string, string>> = Object.fromEntries(
