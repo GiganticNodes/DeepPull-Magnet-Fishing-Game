@@ -2244,19 +2244,19 @@
       "id": "item-069",
       "group": "items",
       "kind": "model",
-      "key": "bc4a3b7158253e847023b220189bd1a0403e1bed34150ed78e870b3e94170632",
+      "key": "026cc1016c27c9351f55236bde543c60fb668436a437299328f4b4c668adfbf9",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-069-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 2488
+          "bytes": 4090
         },
         {
           "file": "apps/web/public/assets/icons/items/item-069-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 1600
+          "bytes": 2386
         }
       ]
     },
@@ -2424,19 +2424,19 @@
       "id": "item-078",
       "group": "items",
       "kind": "model",
-      "key": "8f23641b358080168337fbbaee401f1b7186ef10c1de67ea996cf4552f073262",
+      "key": "a0c628f6d630c7f0275f8a45fb73dffcd0a25a8f4d93dcfe18ae65796f202f56",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-078-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 8876
+          "bytes": 11538
         },
         {
           "file": "apps/web/public/assets/icons/items/item-078-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 4316
+          "bytes": 5376
         }
       ]
     },
@@ -2604,19 +2604,19 @@
       "id": "item-087",
       "group": "items",
       "kind": "model",
-      "key": "8f8a356b316c5cfdb179a5b3f9f7cf7ab652e5dc2f585b1ba75eb4658b9076c4",
+      "key": "2919f401610faa42ace3331bc7f4d299642dc199c4aae3cd7ae29068106032ff",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-087-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 4920
+          "bytes": 5450
         },
         {
           "file": "apps/web/public/assets/icons/items/item-087-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 2394
+          "bytes": 2608
         }
       ]
     },
@@ -2704,19 +2704,19 @@
       "id": "item-092",
       "group": "items",
       "kind": "model",
-      "key": "e4cd2a86b34eec03a1edd0dc898b08b01cfc3b6ef80c1d1e88adae2b76747783",
+      "key": "371c05b956753c6240e81fb54a39187e56bb3f4ee6fcf478ebc00a61d47cbe20",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-092-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 3770
+          "bytes": 4310
         },
         {
           "file": "apps/web/public/assets/icons/items/item-092-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 2022
+          "bytes": 2202
         }
       ]
     },
@@ -2804,19 +2804,19 @@
       "id": "item-097",
       "group": "items",
       "kind": "model",
-      "key": "1f5a1d28fbcfd975ff8f177c1a3b4da24807400db17ca667d7df0aa00cff2394",
+      "key": "da717b6f74a890a56e9dfd78cce53904f1c515df76564a5a8f85a6f6dca3c64f",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-097-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 3600
+          "bytes": 3570
         },
         {
           "file": "apps/web/public/assets/icons/items/item-097-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 1850
+          "bytes": 1876
         }
       ]
     },
@@ -2824,19 +2824,19 @@
       "id": "item-098",
       "group": "items",
       "kind": "model",
-      "key": "ede6d5af3c281a738b5762c23191d2520b4ad3d9d4c4b96e5e6805d81ee1adf4",
+      "key": "385a760a33b06837353fef64e8f8ada206bdca8aa24fef6e52bfe482fc2f9b7b",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-098-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 2672
+          "bytes": 3374
         },
         {
           "file": "apps/web/public/assets/icons/items/item-098-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 1588
+          "bytes": 1892
         }
       ]
     },
@@ -2844,19 +2844,19 @@
       "id": "item-099",
       "group": "items",
       "kind": "model",
-      "key": "40ad456d2b63c78c41742c9ef1bea5fda756e6a089ed28df7ecdf10d6767d4f7",
+      "key": "beb566d3d2d368e73609c71d1df2a1bb5c4506e4666669e7cfab007855c7cbce",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-099-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 2772
+          "bytes": 4332
         },
         {
           "file": "apps/web/public/assets/icons/items/item-099-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 1590
+          "bytes": 2280
         }
       ]
     },
@@ -2864,19 +2864,19 @@
       "id": "item-100",
       "group": "items",
       "kind": "model",
-      "key": "23cb46ab6f4a7b844c0adabc8c61caf5980877fbbd14f3a84620412ab5096646",
+      "key": "a49607eadcd5821360bc24e1b9902fa1719056f145fc4c81d1d0ff5fd059e456",
       "files": [
         {
           "file": "apps/web/public/assets/icons/items/item-100-256.webp",
           "width": 256,
           "height": 256,
-          "bytes": 3292
+          "bytes": 4970
         },
         {
           "file": "apps/web/public/assets/icons/items/item-100-128.webp",
           "width": 128,
           "height": 128,
-          "bytes": 1748
+          "bytes": 2558
         }
       ]
     },
@@ -3882,6 +3882,6 @@
     }
   ],
   "missing": [],
-  "totalBytes": 2005124,
-  "largestBytes": 1345456
+  "totalBytes": 2018438,
+  "largestBytes": 1354700
 }

@@ -105,6 +105,7 @@ export async function jobKey(job: IconJob, scriptHash: string): Promise<string> 
             size: job.size,
             hide: job.hide ?? [],
             pose: job.pose ?? null,
+            light: job.light ?? null,
             textures: job.textures === undefined ? [] : Object.keys(job.textures).sort(),
           };
   return sha256(

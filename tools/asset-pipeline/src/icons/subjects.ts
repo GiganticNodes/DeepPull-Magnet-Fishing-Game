@@ -22,6 +22,23 @@ export interface StudioCamera {
   readonly lens: number;
   /** Free border on each side, as a share of the picture. */
   readonly margin: number;
+  /**
+   * Turns the picture counterclockwise about the view axis, in degrees (default 0), so a long
+   * subject seen from the side lies across the diagonal of the square.
+   */
+  readonly roll?: number;
+}
+
+/**
+ * A lift of the studio light for one subject the shared studio draws too dark to read on the
+ * UI's dark panels. Every field is optional: exposure in stops (default 0), the others scale
+ * the key, fill, and rim lamps (default 1).
+ */
+export interface IconLight {
+  readonly exposure?: number;
+  readonly key?: number;
+  readonly fill?: number;
+  readonly rim?: number;
 }
 
 /** A lake camera: eye and target as offsets from the fishing spot, in the location's frame. */
@@ -47,6 +64,8 @@ export interface ModelIconJob {
   readonly hide?: readonly string[];
   /** An action of the armature, drawn at its first frame. */
   readonly pose?: string;
+  /** A light lift for a subject that reads too dark. */
+  readonly light?: IconLight;
   /** A texture set that replaces the model's own (paint finishes, magnet skins). */
   readonly textures?: {
     readonly albedo: string;
@@ -127,6 +146,57 @@ export const GROUP_CAMERAS: Readonly<Record<string, StudioCamera>> = {
   contents: OBJECT,
   cosmetics: OBJECT,
   animals: ANIMAL,
+};
+
+/** How one listed model departs from its group's studio picture. */
+export interface IconOverride {
+  /** Replaces these fields of the group camera. */
+  readonly camera?: Partial<StudioCamera>;
+  /** Name endings of objects to leave out with their children. */
+  readonly hide?: readonly string[];
+  readonly light?: IconLight;
+}
+
+/**
+ * Subjects that do not read at 256 and 128 px on the dark UI panels with their group's view.
+ * Long, thin finds lying flat are seen from above with the long axis across the diagonal of the
+ * square (an azimuth whose tangent is one over the sine of the elevation turns a bar along X to
+ * 45 degrees); a pale silt drift that reads as a grey disc beside the find is left out of the
+ * picture (the model in the game keeps it); a black or dark rusted subject gets a light lift.
+ */
+export const ICON_OVERRIDES: Readonly<Record<string, IconOverride>> = {
+  // Rock Drill Bit: from the bit end with a wide lens, so the forged chisel flares toward the eye.
+  'item-069': {
+    camera: { azimuth: -60, elevation: 38, lens: 30, margin: 0.04 },
+    hide: ['_silt_LOD0'],
+  },
+  // Park Bench Frame: nearly end on, so the scrolled cast ends fill the picture; a lift for
+  // the dark green paint.
+  'item-078': {
+    camera: { azimuth: 55, elevation: 14, margin: 0.04 },
+    light: { exposure: 0.7, rim: 1.6 },
+  },
+  // Magnetite Chunk: black ore; a strong rim outlines its faces and edges.
+  'item-087': { light: { exposure: 1, fill: 2, rim: 5 } },
+  // Old Revolver, Flintlock Pistol: a little higher, without the silt disc under them.
+  'item-092': { camera: { elevation: 40, margin: 0.05 }, hide: ['_silt_LOD0'] },
+  'item-097': { camera: { elevation: 40, margin: 0.05 }, hide: ['_silt_LOD0'] },
+  // Medieval Sword, Cavalry Sabre: from above across the diagonal, hilt at the lower left.
+  'item-098': {
+    camera: { azimuth: -49, elevation: 60, margin: 0.04 },
+    hide: ['_silt_LOD0'],
+  },
+  'item-099': {
+    camera: { azimuth: -49, elevation: 60, margin: 0.04 },
+    hide: ['_silt_LOD0'],
+  },
+  // Roman Mason's Hammer: low from the front, so the square eye shows through the head, rolled
+  // across the diagonal, with a lift for the dark crust (the silt in the eye left out).
+  'item-100': {
+    camera: { azimuth: -15, elevation: 8, roll: 30, margin: 0.05 },
+    hide: ['_silt_LOD0'],
+    light: { exposure: 1, rim: 3 },
+  },
 };
 
 /** Named slots that never appear in a list: the traffic of the roads. */
@@ -261,15 +331,18 @@ export function planIcons(input: IconPlanInput): IconPlan {
       missing.push({ id: slot.id, reason: 'No source GLB fills this model slot yet.' });
       continue;
     }
+    const override = ICON_OVERRIDES[slot.id];
+    const hide = [...(slot.group === 'hazards' ? ['_defused'] : []), ...(override?.hide ?? [])];
     jobs.push({
       kind: 'model',
       id: slot.id,
       group: slot.group,
       source: file,
-      camera,
+      camera: { ...camera, ...override?.camera },
       size: ICON_SQUARE,
-      ...(slot.group === 'hazards' ? { hide: ['_defused'] } : {}),
+      ...(hide.length > 0 ? { hide } : {}),
       ...(slot.group === 'animals' ? { pose: 'idle' } : {}),
+      ...(override?.light === undefined ? {} : { light: override.light }),
     });
   }
 

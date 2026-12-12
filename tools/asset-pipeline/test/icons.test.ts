@@ -15,6 +15,7 @@ import {
 } from '../src/icons/run.ts';
 import {
   GROUP_CAMERAS,
+  ICON_OVERRIDES,
   LAKE_CAMERAS,
   STICKER_CAMERA,
   STICKER_SHEET,
@@ -45,6 +46,7 @@ const ASSETS = [
   asset('A-039', 'magnets-and-lines', 'class-1-rope-magnet-level-3'),
   asset('B-061', 'hazards', 'old-grenade'),
   asset('C-192', 'animals', 'duck'),
+  asset('C-247', 'direct-items', 'roman-mason-s-hammer'),
   asset('A-008', 'vegetation-and-props', 'tree-broadleaf'),
   asset('B-075', 'vegetation-and-props', 'pine-tree'),
 ];
@@ -58,6 +60,7 @@ const SLOTS: ModelSlotRef[] = [
   { id: 'duck', group: 'animals', url: '' },
   { id: 'tree-broadleaf', group: 'props', url: '' },
   { id: 'item-001', group: 'items', url: '' },
+  { id: 'item-100', group: 'items', url: '' },
 ];
 
 const SOURCE_OF_SLOT = new Map([
@@ -68,6 +71,7 @@ const SOURCE_OF_SLOT = new Map([
   ['hazard-060', 'B-061'],
   ['duck', 'C-192'],
   ['tree-broadleaf', 'A-008'],
+  ['item-100', 'C-247'],
 ]);
 
 /** The sticker sheet's layout: every design but the duck. */
@@ -121,6 +125,36 @@ describe('planIcons', () => {
       { width: 256, height: 256 },
       { width: 128, height: 128 },
     ]);
+  });
+
+  it('applies an icon override over the group camera, with its hidden parts and light', () => {
+    const job = byId(plan().jobs, 'item-100');
+    if (job.kind !== 'model') throw new Error('A model job was expected.');
+    const override = ICON_OVERRIDES['item-100'];
+    expect(job.camera).toEqual({ ...GROUP_CAMERAS.items, ...override?.camera });
+    expect(job.camera.roll).toBe(30);
+    expect(job.camera.lens).toBe(GROUP_CAMERAS.items?.lens);
+    expect(job.hide).toEqual(['_silt_LOD0']);
+    expect(job.light).toEqual({ exposure: 1, rim: 3 });
+    // Without an override a model keeps its group's view, no hidden parts, and no light lift.
+    const car = byId(plan().jobs, 'starter-car');
+    expect(car.kind === 'model' && car.hide).toBeUndefined();
+    expect(car.kind === 'model' && car.light).toBeUndefined();
+  });
+
+  it('lays every long find of the overrides seen from above across the diagonal', () => {
+    // A bar along X seen from elevation e at azimuth a runs at atan(sin e * tan a) on screen.
+    for (const id of ['item-069', 'item-098', 'item-099']) {
+      const camera = ICON_OVERRIDES[id]?.camera;
+      if (camera?.azimuth === undefined || camera.elevation === undefined) {
+        throw new Error(`${id} has no diagonal view.`);
+      }
+      const rad = Math.PI / 180;
+      const slope =
+        Math.atan(Math.sin(camera.elevation * rad) * Math.tan(Math.abs(camera.azimuth) * rad)) /
+        rad;
+      expect(Math.abs(slope - 45)).toBeLessThan(3);
+    }
   });
 
   it('lists a slot without a source as missing, never as a job', () => {
@@ -256,6 +290,10 @@ describe('jobKey', () => {
     expect(await jobKey(moved, 'script')).toBe(await jobKey(job, 'script'));
     expect(await jobKey(turned, 'script')).not.toBe(await jobKey(job, 'script'));
     expect(await jobKey(job, 'other script')).not.toBe(await jobKey(job, 'script'));
+    const lit = { ...job, light: { exposure: 0.5 } };
+    const rolled = { ...job, camera: { ...job.camera, roll: 20 } };
+    expect(await jobKey(lit, 'script')).not.toBe(await jobKey(job, 'script'));
+    expect(await jobKey(rolled, 'script')).not.toBe(await jobKey(job, 'script'));
     expect(jobInputs(job)).toEqual([job.source]);
   });
 

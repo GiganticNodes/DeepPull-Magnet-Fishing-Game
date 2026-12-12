@@ -11,7 +11,8 @@ writes the smaller sizes from the same pixels, so the sizes always match.
   that frames the model's evaluated vertices with a fixed margin. Only LOD0 is drawn; objects
   named in `hide` (and their children) and loose objects outside the model's root are left out.
   `textures` swaps the hero texture set (paint finishes, magnet skins); `pose` picks an action
-  of the armature at its first frame (animals stand in their idle pose).
+  of the armature at its first frame (animals stand in their idle pose); `light` lifts the
+  exposure or scales the key, fill, and rim of one subject that would read too dark.
 - `lake`: the location ground with every placement of its layout and its water outline, under a
   sky, seen from behind the fishing spot across the water.
 
@@ -257,11 +258,13 @@ def evaluated_points(objects):
     return points
 
 
-def view_basis(azimuth_deg, elevation_deg):
+def view_basis(azimuth_deg, elevation_deg, roll_deg=0.0):
     """Unit vectors: toward the eye from the model, the eye's right, and its up.
 
     Azimuth 0 looks at the model's front (Blender -Y, the glTF +Z front); positive azimuths move
-    the eye toward the model's left side (+X), as a three-quarter view of the front left.
+    the eye toward the model's left side (+X), as a three-quarter view of the front left. A roll
+    turns the picture counterclockwise about the view axis, so a long subject seen from the side
+    can lie across the diagonal of the square.
     """
     azimuth = math.radians(azimuth_deg)
     elevation = math.radians(elevation_deg)
@@ -274,6 +277,12 @@ def view_basis(azimuth_deg, elevation_deg):
     )
     right = Vector((0.0, 0.0, 1.0)).cross(toward).normalized()
     up = toward.cross(right).normalized()
+    if roll_deg != 0.0:
+        roll = math.radians(roll_deg)
+        right, up = (
+            right * math.cos(roll) - up * math.sin(roll),
+            up * math.cos(roll) + right * math.sin(roll),
+        )
     return toward, right, up
 
 
@@ -307,21 +316,30 @@ def frame_points(camera, points, toward, right, up, aspect, margin):
             break
         center = center + (right * mid_x + up * mid_y) * distance
     camera.location = center + toward * distance
-    camera.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
+    if abs(right.z) < 1e-9:
+        camera.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
+    else:
+        # A rolled view: the camera's own axes are the eye's right, up, and back (toward).
+        camera.rotation_euler = Matrix((right, up, toward)).transposed().to_euler()
     return center, distance
 
 
-def studio_lights(center, radius, toward, right, up):
-    """Key from the upper left of the eye, fill from the right, rim from behind and above."""
+def studio_lights(center, radius, toward, right, up, light):
+    """Key from the upper left of the eye, fill from the right, rim from behind and above.
+
+    `light` scales each lamp (`key`, `fill`, `rim`, default 1) for a subject that the shared
+    studio draws too dark to read on the UI's dark panels (a black ore, a dark rusted wedge).
+    """
     reach = radius * 6.0
 
     def place(side, lift, back):
         return center + (right * side + up * lift + toward * back).normalized() * reach
 
     scale = reach * reach
-    add_light("AREA", "key", place(-0.9, 0.9, 0.7), center, 9.0 * scale, size=reach * 0.6)
-    add_light("AREA", "fill", place(1.0, 0.15, 0.8), center, 3.0 * scale, size=reach * 0.9)
-    add_light("AREA", "rim", place(0.3, 0.8, -1.0), center, 7.0 * scale, size=reach * 0.5)
+    key, fill, rim = (light.get(name, 1.0) for name in ("key", "fill", "rim"))
+    add_light("AREA", "key", place(-0.9, 0.9, 0.7), center, 9.0 * key * scale, size=reach * 0.6)
+    add_light("AREA", "fill", place(1.0, 0.15, 0.8), center, 3.0 * fill * scale, size=reach * 0.9)
+    add_light("AREA", "rim", place(0.3, 0.8, -1.0), center, 7.0 * rim * scale, size=reach * 0.5)
 
 
 def render_model(job, settings):
@@ -342,11 +360,13 @@ def render_model(job, settings):
     scene.render.resolution_x = width
     scene.render.resolution_y = height
     camera = new_camera(view["lens"])
-    toward, right, up = view_basis(view["azimuth"], view["elevation"])
+    toward, right, up = view_basis(view["azimuth"], view["elevation"], view.get("roll", 0.0))
     points = evaluated_points(objects)
     center, _ = frame_points(camera, points, toward, right, up, width / height, view["margin"])
     radius = max((point - center).length for point in points)
-    studio_lights(center, radius, toward, right, up)
+    light = job.get("light", {})
+    scene.view_settings.exposure = light.get("exposure", 0.0)
+    studio_lights(center, radius, toward, right, up, light)
     return scene
 
 
