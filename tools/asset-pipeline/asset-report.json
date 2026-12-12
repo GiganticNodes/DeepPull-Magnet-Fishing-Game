@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 221,
-    "bytes": 185713708,
+    "files": 225,
+    "bytes": 188457256,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 73, "bytes": 50498048 },
+      "items": { "files": 77, "bytes": 53241596 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -6005,6 +6005,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-234",
+      "slot": "item-087",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/magnetite-chunk/magnetite-chunk.glb",
+      "output": "apps/web/public/assets/models/items/item-087.glb",
+      "url": "/assets/models/items/item-087.glb",
+      "sourceBytes": 1505148,
+      "outputBytes": 726444,
+      "triangles": 3138,
+      "trianglesPerLod": { "LOD0": 2380, "LOD1": 758 },
+      "vertices": 5095,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "magnetite-chunk_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 305828
+        },
+        {
+          "name": "magnetite-chunk_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 288416
+        },
+        {
+          "name": "magnetite-chunk_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 38819
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.003,
+      "sourceSha256": "3d06a17ca4697f4e36598d7df37c69554aa8e832e67d7af360618e11e8f1d578",
+      "outputSha256": "153933f09fae7e73029d88999c5572ce250ec3291a93cc8d8e889690268c5327",
+      "cacheKey": "37fc6611930b19a1b83953895f9b2b29ca911ddb7f9e7cbe329619a14a1c45f3"
+    },
+    {
+      "kind": "slot",
       "asset": "C-237",
       "slot": "item-090",
       "group": "items",
@@ -6146,6 +6193,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-240",
+      "slot": "item-093",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/carbide-mine-lamp/carbide-mine-lamp.glb",
+      "output": "apps/web/public/assets/models/items/item-093.glb",
+      "url": "/assets/models/items/item-093.glb",
+      "sourceBytes": 1502428,
+      "outputBytes": 707480,
+      "triangles": 3076,
+      "trianglesPerLod": { "LOD0": 2320, "LOD1": 756 },
+      "vertices": 4688,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "carbide-mine-lamp_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 292362
+        },
+        {
+          "name": "carbide-mine-lamp_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 275812
+        },
+        {
+          "name": "carbide-mine-lamp_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45909
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.003,
+      "sourceSha256": "2a5795f7afdc9f0870c450054d3230539072b108fb3870b0b49c3e768ca58039",
+      "outputSha256": "6b265a03142628a6d8e8513df9383eb6eb993eaff9c65755dcc882928c92a25b",
+      "cacheKey": "18c36e6ee09cc2136cc3e9cf8efd8ffcbd405a8a3fae8e32f078294683d2d608"
+    },
+    {
+      "kind": "slot",
       "asset": "C-241",
       "slot": "item-094",
       "group": "items",
@@ -6190,6 +6284,53 @@
       "sourceSha256": "e099ac8456bbf137b45658f7c03af9028ac93c0e88c75199bf3b386d99ad6b56",
       "outputSha256": "b912240618e288c6575e31203a971d296a2a7cb57ef84ac5ecf353ffa0125cb5",
       "cacheKey": "0e3454cb2698d2fc8ac5dcbac5630b016fbceee145524ec339ad74ffb1472227"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-243",
+      "slot": "item-096",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/steam-rock-drill/steam-rock-drill.glb",
+      "output": "apps/web/public/assets/models/items/item-096.glb",
+      "url": "/assets/models/items/item-096.glb",
+      "sourceBytes": 1656232,
+      "outputBytes": 743416,
+      "triangles": 4843,
+      "trianglesPerLod": { "LOD0": 3716, "LOD1": 1127 },
+      "vertices": 8265,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "steam-rock-drill_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 284295
+        },
+        {
+          "name": "steam-rock-drill_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 274854
+        },
+        {
+          "name": "steam-rock-drill_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 46422
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.028,
+      "sourceSha256": "60b6af8ece8662c48259ae3513066068842c17d90f4927d26343a7e1fd05ec33",
+      "outputSha256": "30320b660aba2c4338f0a21f6f4ac8d38677a3ef34bd7b13838e8775d6063281",
+      "cacheKey": "f9d3b942412c2bb41b834c4afa5d4748ca1d5d9b5c698197d8a8daa1fefcd375"
     },
     {
       "kind": "slot",
@@ -6331,6 +6472,53 @@
       "sourceSha256": "1b0f21d1dda6bf736e34ff8ce5090b6ad803e2dfd739a4a8cae5bbf4bec71a12",
       "outputSha256": "fcf5ecdd70ec62aa654962a38db353982c9364d0e34343af0201081e5f628ec8",
       "cacheKey": "61588ddd93a8113ed25cf3a967a67ee262524cbac86835407c2ca73a4e46a756"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-247",
+      "slot": "item-100",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/roman-mason-s-hammer/roman-mason-s-hammer.glb",
+      "output": "apps/web/public/assets/models/items/item-100.glb",
+      "url": "/assets/models/items/item-100.glb",
+      "sourceBytes": 1187388,
+      "outputBytes": 566208,
+      "triangles": 2934,
+      "trianglesPerLod": { "LOD0": 2176, "LOD1": 758 },
+      "vertices": 4008,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "roman-mason-s-hammer_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 264151
+        },
+        {
+          "name": "roman-mason-s-hammer_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 187855
+        },
+        {
+          "name": "roman-mason-s-hammer_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 38152
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.006,
+      "sourceSha256": "29b79d05d83ffef24d79103e310354023b6c57c7052c27cd8263d97d765d62da",
+      "outputSha256": "563759b39a2306a95fd0975b946c06b5b63e266e7cbce3dcab0b957ab65deb9f",
+      "cacheKey": "1009b24f9ae7a818bc081e1d2dfe72746d43debed6fbb9ba4c51afec2711261c"
     },
     {
       "kind": "slot",
@@ -11032,11 +11220,6 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-087",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-088",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
@@ -11047,22 +11230,7 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-093",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-095",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-096",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-100",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       }
@@ -11070,17 +11238,13 @@
     "slotsNotBuilt": [],
     "unknownFolders": [
       "direct-items/antique-coffee-grinder",
-      "direct-items/carbide-mine-lamp",
       "direct-items/cast-iron-radiator",
       "direct-items/garden-shears",
-      "direct-items/magnetite-chunk",
       "direct-items/park-bench-frame",
       "direct-items/parking-meter",
       "direct-items/pedal-car",
       "direct-items/pitcher-pump",
-      "direct-items/roman-mason-s-hammer",
       "direct-items/rusty-wheelbarrow",
-      "direct-items/steam-rock-drill",
       "direct-items/victorian-post-box",
       "direct-items/wrought-iron-candlestick"
     ],
@@ -11092,17 +11256,13 @@
   "warnings": [
     "bridge-creek: layout.json road is not part of the contract and is dropped.",
     "direct-items/antique-coffee-grinder has a GLB but is not in the generation manifest.",
-    "direct-items/carbide-mine-lamp has a GLB but is not in the generation manifest.",
     "direct-items/cast-iron-radiator has a GLB but is not in the generation manifest.",
     "direct-items/garden-shears has a GLB but is not in the generation manifest.",
-    "direct-items/magnetite-chunk has a GLB but is not in the generation manifest.",
     "direct-items/park-bench-frame has a GLB but is not in the generation manifest.",
     "direct-items/parking-meter has a GLB but is not in the generation manifest.",
     "direct-items/pedal-car has a GLB but is not in the generation manifest.",
     "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
-    "direct-items/roman-mason-s-hammer has a GLB but is not in the generation manifest.",
     "direct-items/rusty-wheelbarrow has a GLB but is not in the generation manifest.",
-    "direct-items/steam-rock-drill has a GLB but is not in the generation manifest.",
     "direct-items/victorian-post-box has a GLB but is not in the generation manifest.",
     "direct-items/wrought-iron-candlestick has a GLB but is not in the generation manifest."
   ]

@@ -2461,6 +2461,26 @@
       ]
     },
     {
+      "id": "item-087",
+      "group": "items",
+      "kind": "model",
+      "key": "8f8a356b316c5cfdb179a5b3f9f7cf7ab652e5dc2f585b1ba75eb4658b9076c4",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-087-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4920
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-087-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2394
+        }
+      ]
+    },
+    {
       "id": "item-090",
       "group": "items",
       "kind": "model",
@@ -2521,6 +2541,26 @@
       ]
     },
     {
+      "id": "item-093",
+      "group": "items",
+      "kind": "model",
+      "key": "d55316d607efdb92d327025a1430f87495b7a9eae6fe5129554e7cd12dbf0e77",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-093-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 5352
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-093-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2666
+        }
+      ]
+    },
+    {
       "id": "item-094",
       "group": "items",
       "kind": "model",
@@ -2537,6 +2577,26 @@
           "width": 128,
           "height": 128,
           "bytes": 2664
+        }
+      ]
+    },
+    {
+      "id": "item-096",
+      "group": "items",
+      "kind": "model",
+      "key": "4228f367798c2bd5fc5014a0a7bbbe3074ad55887d0a5018b750081402386d4c",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-096-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 4856
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-096-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 2422
         }
       ]
     },
@@ -2597,6 +2657,26 @@
           "width": 128,
           "height": 128,
           "bytes": 1590
+        }
+      ]
+    },
+    {
+      "id": "item-100",
+      "group": "items",
+      "kind": "model",
+      "key": "23cb46ab6f4a7b844c0adabc8c61caf5980877fbbd14f3a84620412ab5096646",
+      "files": [
+        {
+          "file": "apps/web/public/assets/icons/items/item-100-256.webp",
+          "width": 256,
+          "height": 256,
+          "bytes": 3292
+        },
+        {
+          "file": "apps/web/public/assets/icons/items/item-100-128.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1748
         }
       ]
     },
@@ -3609,14 +3689,10 @@
     { "id": "item-078", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-080", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-081", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-087", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-088", "reason": "No source GLB fills this model slot yet." },
     { "id": "item-089", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-093", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-095", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-096", "reason": "No source GLB fills this model slot yet." },
-    { "id": "item-100", "reason": "No source GLB fills this model slot yet." }
+    { "id": "item-095", "reason": "No source GLB fills this model slot yet." }
   ],
-  "totalBytes": 1887032,
-  "largestBytes": 1266788
+  "totalBytes": 1914682,
+  "largestBytes": 1285208
 }

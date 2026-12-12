@@ -178,8 +178,8 @@ const WIDER_POOL_ITEM =
 
 /** The codes of that block whose model and icon have shipped. */
 const WIDER_POOL_SHIPPED: ReadonlySet<number> = new Set([
-  63, 64, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 79, 82, 83, 84, 85, 86, 90, 91, 92, 94, 97, 98,
-  99,
+  63, 64, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 79, 82, 83, 84, 85, 86, 87, 90, 91, 92, 93, 94,
+  96, 97, 98, 99, 100,
 ]);
 
 /** Named slots that no asset of the generation manifest fills, with the reason. */
