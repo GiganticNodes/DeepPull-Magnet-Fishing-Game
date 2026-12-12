@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 213,
-    "bytes": 180451920,
+    "files": 217,
+    "bytes": 183127148,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 65, "bytes": 45236260 },
+      "items": { "files": 69, "bytes": 47911488 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5911,6 +5911,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-237",
+      "slot": "item-090",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/mechanical-coin-bank/mechanical-coin-bank.glb",
+      "output": "apps/web/public/assets/models/items/item-090.glb",
+      "url": "/assets/models/items/item-090.glb",
+      "sourceBytes": 1520992,
+      "outputBytes": 693804,
+      "triangles": 2986,
+      "trianglesPerLod": { "LOD0": 2228, "LOD1": 758 },
+      "vertices": 4771,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "mechanical-coin-bank_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 307683
+        },
+        {
+          "name": "mechanical-coin-bank_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 240009
+        },
+        {
+          "name": "mechanical-coin-bank_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 46825
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.004,
+      "sourceSha256": "786846bee7ced4fe9872b37ac937341b0538cb28e7bd9ef63974f7786b118c1b",
+      "outputSha256": "530a3f448626c04fe0b9f91c17a7c430a6405e128e4d9cd7dafd4e43e8310427",
+      "cacheKey": "4365d4f84911d21f4da3d459d77b13347879fec080e254b8196a381bc5f42996"
+    },
+    {
+      "kind": "slot",
       "asset": "C-238",
       "slot": "item-091",
       "group": "items",
@@ -5955,6 +6002,147 @@
       "sourceSha256": "c540499c4e79d60052d08e6f3e26689259639319de7155fa1f2d84afbfab1b7b",
       "outputSha256": "892fc559bb7acd35389627f893e56789bcfb222396eb7d12afb469ac64f80c76",
       "cacheKey": "8b9cb9ca462e895411b00ac93b3db5ef1baad82a26eb39940f06ab6b3efc589e"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-239",
+      "slot": "item-092",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/old-revolver/old-revolver.glb",
+      "output": "apps/web/public/assets/models/items/item-092.glb",
+      "url": "/assets/models/items/item-092.glb",
+      "sourceBytes": 1356664,
+      "outputBytes": 664156,
+      "triangles": 3137,
+      "trianglesPerLod": { "LOD0": 2382, "LOD1": 755 },
+      "vertices": 4748,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "old-revolver_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 302675
+        },
+        {
+          "name": "old-revolver_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 217240
+        },
+        {
+          "name": "old-revolver_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45860
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.005,
+      "sourceSha256": "e82c435ac143ede43becf4f74eed1bb20c85dae9f67cf4997353839efe7f7bb7",
+      "outputSha256": "1065181ceb535748e5216c25360623dade363689c04bb7e7db1476251e4243f1",
+      "cacheKey": "e47ae9e65ad3f3921ec76becc3e84622f983ceeac54816e88e6d795897fd7964"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-244",
+      "slot": "item-097",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/flintlock-pistol/flintlock-pistol.glb",
+      "output": "apps/web/public/assets/models/items/item-097.glb",
+      "url": "/assets/models/items/item-097.glb",
+      "sourceBytes": 1395032,
+      "outputBytes": 686420,
+      "triangles": 2767,
+      "trianglesPerLod": { "LOD0": 2010, "LOD1": 757 },
+      "vertices": 4524,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "flintlock-pistol_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 306534
+        },
+        {
+          "name": "flintlock-pistol_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 241371
+        },
+        {
+          "name": "flintlock-pistol_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45628
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.011,
+      "sourceSha256": "fd20679df42efbb052196343d9a25307dd16781e7b3c8820a29adf39eb362906",
+      "outputSha256": "44b577cc284e306360b0ea02314579ec3c0184050480b8adfe72e930bc9db2d6",
+      "cacheKey": "af472edd68a4270031467383447d256c5921e375e375c5a677894151780de3a5"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-246",
+      "slot": "item-099",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/cavalry-sabre/cavalry-sabre.glb",
+      "output": "apps/web/public/assets/models/items/item-099.glb",
+      "url": "/assets/models/items/item-099.glb",
+      "sourceBytes": 1236072,
+      "outputBytes": 630848,
+      "triangles": 2795,
+      "trianglesPerLod": { "LOD0": 2038, "LOD1": 757 },
+      "vertices": 3968,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "cavalry-sabre_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 285263
+        },
+        {
+          "name": "cavalry-sabre_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 223924
+        },
+        {
+          "name": "cavalry-sabre_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45662
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.034,
+      "sourceSha256": "1b0f21d1dda6bf736e34ff8ce5090b6ad803e2dfd739a4a8cae5bbf4bec71a12",
+      "outputSha256": "fcf5ecdd70ec62aa654962a38db353982c9364d0e34343af0201081e5f628ec8",
+      "cacheKey": "61588ddd93a8113ed25cf3a967a67ee262524cbac86835407c2ca73a4e46a756"
     },
     {
       "kind": "slot",
@@ -10681,16 +10869,6 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-090",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-092",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-093",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
@@ -10711,17 +10889,7 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-097",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-098",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-099",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
@@ -10737,15 +10905,18 @@
       "direct-items/carbide-mine-lamp",
       "direct-items/cast-iron-dutch-oven",
       "direct-items/cast-iron-radiator",
-      "direct-items/cavalry-sabre",
       "direct-items/chainmail-shirt",
-      "direct-items/flintlock-pistol",
       "direct-items/garden-shears",
-      "direct-items/mechanical-coin-bank",
+      "direct-items/magnetite-chunk",
       "direct-items/medieval-spearhead",
       "direct-items/medieval-sword",
-      "direct-items/old-revolver",
+      "direct-items/park-bench-frame",
+      "direct-items/parking-meter",
       "direct-items/pitcher-pump",
+      "direct-items/roman-mason-s-hammer",
+      "direct-items/rusty-wheelbarrow",
+      "direct-items/steam-rock-drill",
+      "direct-items/victorian-post-box",
       "direct-items/wrought-iron-candlestick"
     ],
     "locationsNotBuilt": []
@@ -10759,15 +10930,18 @@
     "direct-items/carbide-mine-lamp has a GLB but is not in the generation manifest.",
     "direct-items/cast-iron-dutch-oven has a GLB but is not in the generation manifest.",
     "direct-items/cast-iron-radiator has a GLB but is not in the generation manifest.",
-    "direct-items/cavalry-sabre has a GLB but is not in the generation manifest.",
     "direct-items/chainmail-shirt has a GLB but is not in the generation manifest.",
-    "direct-items/flintlock-pistol has a GLB but is not in the generation manifest.",
     "direct-items/garden-shears has a GLB but is not in the generation manifest.",
-    "direct-items/mechanical-coin-bank has a GLB but is not in the generation manifest.",
+    "direct-items/magnetite-chunk has a GLB but is not in the generation manifest.",
     "direct-items/medieval-spearhead has a GLB but is not in the generation manifest.",
     "direct-items/medieval-sword has a GLB but is not in the generation manifest.",
-    "direct-items/old-revolver has a GLB but is not in the generation manifest.",
+    "direct-items/park-bench-frame has a GLB but is not in the generation manifest.",
+    "direct-items/parking-meter has a GLB but is not in the generation manifest.",
     "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
+    "direct-items/roman-mason-s-hammer has a GLB but is not in the generation manifest.",
+    "direct-items/rusty-wheelbarrow has a GLB but is not in the generation manifest.",
+    "direct-items/steam-rock-drill has a GLB but is not in the generation manifest.",
+    "direct-items/victorian-post-box has a GLB but is not in the generation manifest.",
     "direct-items/wrought-iron-candlestick has a GLB but is not in the generation manifest."
   ]
 }
