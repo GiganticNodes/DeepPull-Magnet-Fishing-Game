@@ -10,9 +10,7 @@ import { catalogModelId, type ModelSlotId } from './manifest.ts';
  * Remove a code as soon as the pipeline ships its model and its thumbnail: the asset tests fail
  * while a code listed here has its file, and while a code not listed here lacks one.
  */
-export const AWAITING_ART_CODES: ReadonlySet<number> = new Set([
-  62, 65, 72, 77, 78, 80, 81, 88, 89, 95,
-]);
+export const AWAITING_ART_CODES: ReadonlySet<number> = new Set([62, 65, 80, 81, 88]);
 
 /** The model slots of `AWAITING_ART_CODES`. */
 export const AWAITING_ART_SLOTS: ReadonlySet<ModelSlotId> = new Set(

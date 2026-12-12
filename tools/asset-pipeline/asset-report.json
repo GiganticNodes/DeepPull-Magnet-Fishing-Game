@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 225,
-    "bytes": 188457256,
+    "files": 230,
+    "bytes": 191675432,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 77, "bytes": 53241596 },
+      "items": { "files": 82, "bytes": 56459772 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5535,6 +5535,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-219",
+      "slot": "item-072",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/cast-iron-radiator/cast-iron-radiator.glb",
+      "output": "apps/web/public/assets/models/items/item-072.glb",
+      "url": "/assets/models/items/item-072.glb",
+      "sourceBytes": 1393212,
+      "outputBytes": 647228,
+      "triangles": 4989,
+      "trianglesPerLod": { "LOD0": 3852, "LOD1": 1137 },
+      "vertices": 5895,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "cast-iron-radiator_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 253856
+        },
+        {
+          "name": "cast-iron-radiator_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 234444
+        },
+        {
+          "name": "cast-iron-radiator_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 52825
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.015,
+      "sourceSha256": "b4cc8f0cf61e1a89ed2db4d319eaa4896f483033a459a4eaf1fee03f808ef801",
+      "outputSha256": "cbb093983df6221d332812d8897e6497289d802c5aa1f59e2871e3fb7565e4b9",
+      "cacheKey": "31951c8017b5581bfb4f503a8b984974646599da6e40ff781d6ba10a11b628d8"
+    },
+    {
+      "kind": "slot",
       "asset": "C-220",
       "slot": "item-073",
       "group": "items",
@@ -5720,6 +5767,100 @@
       "sourceSha256": "9d771a882a6b208af77abfc961e70ae84fba0cb03bea43fc15d06adf7acc305f",
       "outputSha256": "1d076ee5df2c6de15c89dce3f74e91e1412b0d19c3691b2be81af78b718cd623",
       "cacheKey": "b555d135825a2cbf73529e70fc0759f8bcaff9e37b8f12b2c722406ee9ac7358"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-224",
+      "slot": "item-077",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/parking-meter/parking-meter.glb",
+      "output": "apps/web/public/assets/models/items/item-077.glb",
+      "url": "/assets/models/items/item-077.glb",
+      "sourceBytes": 1177108,
+      "outputBytes": 597124,
+      "triangles": 3049,
+      "trianglesPerLod": { "LOD0": 1912, "LOD1": 1137 },
+      "vertices": 4092,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "parking-meter_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 258315
+        },
+        {
+          "name": "parking-meter_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 216193
+        },
+        {
+          "name": "parking-meter_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 43784
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.008,
+      "sourceSha256": "fd29860375a76fcc37d4a5378fa01662f14b768b4e412e33fa3457c2b6ba3196",
+      "outputSha256": "8b10dcc6a8a217ccd03a5788aceebbba13ecb50c5e22e38139709f37d3782601",
+      "cacheKey": "ba40522ae635ecd5d0b63f3bb37d38f64b85445733a1e2d97d3d4147536f41c2"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-225",
+      "slot": "item-078",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/park-bench-frame/park-bench-frame.glb",
+      "output": "apps/web/public/assets/models/items/item-078.glb",
+      "url": "/assets/models/items/item-078.glb",
+      "sourceBytes": 1449784,
+      "outputBytes": 699272,
+      "triangles": 4707,
+      "trianglesPerLod": { "LOD0": 3568, "LOD1": 1139 },
+      "vertices": 6718,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "park-bench-frame_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 266076
+        },
+        {
+          "name": "park-bench-frame_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 271249
+        },
+        {
+          "name": "park-bench-frame_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 46476
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.046,
+      "sourceSha256": "e116b5e747c1b6bf83ad90356bf3a6fda20b0f018658ff5016750416ca59dc6c",
+      "outputSha256": "41db26a419b72638d2213a08f1d199feb3f16b1ad021a215d49e241d4922bc29",
+      "cacheKey": "ac984af37139fe2f36edc2633118dd8fccefa8d3dc901289a81305ed0afc25cd"
     },
     {
       "kind": "slot",
@@ -6052,6 +6193,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-236",
+      "slot": "item-089",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/pedal-car/pedal-car.glb",
+      "output": "apps/web/public/assets/models/items/item-089.glb",
+      "url": "/assets/models/items/item-089.glb",
+      "sourceBytes": 1453104,
+      "outputBytes": 683516,
+      "triangles": 4850,
+      "trianglesPerLod": { "LOD0": 3720, "LOD1": 1130 },
+      "vertices": 6761,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "pedal-car_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 255409
+        },
+        {
+          "name": "pedal-car_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 257890
+        },
+        {
+          "name": "pedal-car_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 50499
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.02,
+      "sourceSha256": "9caed5a5890b3d2d9ca3efdda0389b747f2df35bbf1b56ec3e5687054f732792",
+      "outputSha256": "d4bdf0db70642da55fd824d90bc5b36f02cee6c26a374d531cc917ffcffb61b6",
+      "cacheKey": "8569b84569b2557fdf00c5000e866eb6570acd8ccc482ae28cde086bf46449a8"
+    },
+    {
+      "kind": "slot",
       "asset": "C-237",
       "slot": "item-090",
       "group": "items",
@@ -6284,6 +6472,53 @@
       "sourceSha256": "e099ac8456bbf137b45658f7c03af9028ac93c0e88c75199bf3b386d99ad6b56",
       "outputSha256": "b912240618e288c6575e31203a971d296a2a7cb57ef84ac5ecf353ffa0125cb5",
       "cacheKey": "0e3454cb2698d2fc8ac5dcbac5630b016fbceee145524ec339ad74ffb1472227"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-242",
+      "slot": "item-095",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/victorian-post-box/victorian-post-box.glb",
+      "output": "apps/web/public/assets/models/items/item-095.glb",
+      "url": "/assets/models/items/item-095.glb",
+      "sourceBytes": 1190824,
+      "outputBytes": 591036,
+      "triangles": 2994,
+      "trianglesPerLod": { "LOD0": 1856, "LOD1": 1138 },
+      "vertices": 4569,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "victorian-post-box_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 252277
+        },
+        {
+          "name": "victorian-post-box_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 215486
+        },
+        {
+          "name": "victorian-post-box_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 41592
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.012,
+      "sourceSha256": "03c334f4eb5a73928b3a356fb33fc3f3749123e53b989d359740a29a63beb059",
+      "outputSha256": "93cf6cf9037c30f2cfb62181d1b9054636b1b35337cc3ddedeeecfa1c8617bc8",
+      "cacheKey": "42155ee8ca86c0e943ba978be87524ebaddccb9af93d8837e07d3d0d471135a3"
     },
     {
       "kind": "slot",
@@ -11195,21 +11430,6 @@
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       },
       {
-        "slot": "item-072",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-077",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-078",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
         "slot": "item-080",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
@@ -11223,29 +11443,14 @@
         "slot": "item-088",
         "group": "items",
         "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-089",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-095",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
       }
     ],
     "slotsNotBuilt": [],
     "unknownFolders": [
       "direct-items/antique-coffee-grinder",
-      "direct-items/cast-iron-radiator",
       "direct-items/garden-shears",
-      "direct-items/park-bench-frame",
-      "direct-items/parking-meter",
-      "direct-items/pedal-car",
       "direct-items/pitcher-pump",
       "direct-items/rusty-wheelbarrow",
-      "direct-items/victorian-post-box",
       "direct-items/wrought-iron-candlestick"
     ],
     "locationsNotBuilt": []
@@ -11256,14 +11461,9 @@
   "warnings": [
     "bridge-creek: layout.json road is not part of the contract and is dropped.",
     "direct-items/antique-coffee-grinder has a GLB but is not in the generation manifest.",
-    "direct-items/cast-iron-radiator has a GLB but is not in the generation manifest.",
     "direct-items/garden-shears has a GLB but is not in the generation manifest.",
-    "direct-items/park-bench-frame has a GLB but is not in the generation manifest.",
-    "direct-items/parking-meter has a GLB but is not in the generation manifest.",
-    "direct-items/pedal-car has a GLB but is not in the generation manifest.",
     "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
     "direct-items/rusty-wheelbarrow has a GLB but is not in the generation manifest.",
-    "direct-items/victorian-post-box has a GLB but is not in the generation manifest.",
     "direct-items/wrought-iron-candlestick has a GLB but is not in the generation manifest."
   ]
 }
