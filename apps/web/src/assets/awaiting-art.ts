@@ -9,8 +9,12 @@ import { catalogModelId, type ModelSlotId } from './manifest.ts';
  *
  * Remove a code as soon as the pipeline ships its model and its thumbnail: the asset tests fail
  * while a code listed here has its file, and while a code not listed here lacks one.
+ *
+ * Empty since 2026-12-12: every item of that block has shipped. The set stays as the one place a
+ * future item without art is declared, so the asset tests keep telling a planned gap from a
+ * missing file.
  */
-export const AWAITING_ART_CODES: ReadonlySet<number> = new Set([62, 65, 80, 81, 88]);
+export const AWAITING_ART_CODES: ReadonlySet<number> = new Set<number>();
 
 /** The model slots of `AWAITING_ART_CODES`. */
 export const AWAITING_ART_SLOTS: ReadonlySet<ModelSlotId> = new Set(

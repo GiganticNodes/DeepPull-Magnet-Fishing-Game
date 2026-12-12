@@ -8,8 +8,8 @@
     "note": null
   },
   "payload": {
-    "files": 230,
-    "bytes": 191675432,
+    "files": 235,
+    "bytes": 194911552,
     "budgetBytes": 12000000,
     "withinBudget": false,
     "byGroup": {
@@ -19,7 +19,7 @@
       "contents": { "files": 24, "bytes": 9924464 },
       "cosmetics": { "files": 6, "bytes": 2078292 },
       "hazards": { "files": 4, "bytes": 2504772 },
-      "items": { "files": 82, "bytes": 56459772 },
+      "items": { "files": 87, "bytes": 59695892 },
       "landmarks": { "files": 6, "bytes": 9827620 },
       "location-parts": { "files": 8, "bytes": 4899840 },
       "locations": { "files": 5, "bytes": 4639480 },
@@ -5159,6 +5159,53 @@
     },
     {
       "kind": "slot",
+      "asset": "C-209",
+      "slot": "item-062",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/rusty-wheelbarrow/rusty-wheelbarrow.glb",
+      "output": "apps/web/public/assets/models/items/item-062.glb",
+      "url": "/assets/models/items/item-062.glb",
+      "sourceBytes": 1496444,
+      "outputBytes": 707836,
+      "triangles": 4746,
+      "trianglesPerLod": { "LOD0": 3612, "LOD1": 1134 },
+      "vertices": 6524,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "rusty-wheelbarrow_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 255244
+        },
+        {
+          "name": "rusty-wheelbarrow_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 275381
+        },
+        {
+          "name": "rusty-wheelbarrow_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 49970
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.031,
+      "sourceSha256": "eaee9c7e84ea99bea2647a4c70f9480fd28588f4735e41e236a4616b18248f1e",
+      "outputSha256": "e4f2c47d7d9e390d6fb60941dc8131f335d7a3896aa5547e61d7524e3b69bb92",
+      "cacheKey": "e17cdf7a7f62ca181072321ac2faedac2bfac6b5623d29501036279147a2c160"
+    },
+    {
+      "kind": "slot",
       "asset": "C-210",
       "slot": "item-063",
       "group": "items",
@@ -5250,6 +5297,53 @@
       "sourceSha256": "2e160a5942c93b872d201368b74c023290b5083a9138bc10ea41d0c497da14a7",
       "outputSha256": "695e404bfbdd6c0bdd1e2a559d2a37053b420b0a70e937a224f0787181a8b35e",
       "cacheKey": "bdbb5ea818e57c78f141c56755ea8fadb8d20ce085bd5a066b2637849d2b39b6"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-212",
+      "slot": "item-065",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/garden-shears/garden-shears.glb",
+      "output": "apps/web/public/assets/models/items/item-065.glb",
+      "url": "/assets/models/items/item-065.glb",
+      "sourceBytes": 1204008,
+      "outputBytes": 647652,
+      "triangles": 3026,
+      "trianglesPerLod": { "LOD0": 2270, "LOD1": 756 },
+      "vertices": 3866,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "garden-shears_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 276003
+        },
+        {
+          "name": "garden-shears_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 248703
+        },
+        {
+          "name": "garden-shears_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 42568
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.015,
+      "sourceSha256": "336297adab55d683fcd5eec88701da16d3ad9f0544f69d45346c22a076cbe478",
+      "outputSha256": "0adb334adcde1c26d705430c0876d287213b40e2eda489dae696a077efe5fab9",
+      "cacheKey": "4ab764904c5888b38abfc6f068679422b6cecd757887ef83596b9f036c207b84"
     },
     {
       "kind": "slot",
@@ -5911,6 +6005,100 @@
     },
     {
       "kind": "slot",
+      "asset": "C-227",
+      "slot": "item-080",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/antique-coffee-grinder/antique-coffee-grinder.glb",
+      "output": "apps/web/public/assets/models/items/item-080.glb",
+      "url": "/assets/models/items/item-080.glb",
+      "sourceBytes": 1322444,
+      "outputBytes": 638356,
+      "triangles": 2935,
+      "trianglesPerLod": { "LOD0": 2180, "LOD1": 755 },
+      "vertices": 3954,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "antique-coffee-grinder_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 274620
+        },
+        {
+          "name": "antique-coffee-grinder_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 234263
+        },
+        {
+          "name": "antique-coffee-grinder_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 48755
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.008,
+      "sourceSha256": "257a77963424a0c1249b2372050b4f2305ef94ac0bf7c8fa733dbb2e9adfb90d",
+      "outputSha256": "07e8174ef6e7d9f2de861cad43d631dc1809edb3f63e550ec4b21703dfb646b2",
+      "cacheKey": "40da48cd7d7bd705b56adab701cf80f5f037d71264a09c53172d53194a1aad13"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-228",
+      "slot": "item-081",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/wrought-iron-candlestick/wrought-iron-candlestick.glb",
+      "output": "apps/web/public/assets/models/items/item-081.glb",
+      "url": "/assets/models/items/item-081.glb",
+      "sourceBytes": 1251424,
+      "outputBytes": 613188,
+      "triangles": 3237,
+      "trianglesPerLod": { "LOD0": 2484, "LOD1": 753 },
+      "vertices": 4133,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "wrought-iron-candlestick_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 244864
+        },
+        {
+          "name": "wrought-iron-candlestick_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 241657
+        },
+        {
+          "name": "wrought-iron-candlestick_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 44247
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.01,
+      "sourceSha256": "f062e659ca2267bb05c28e7fbdd29952207381b7a1f3338c1bf7c9bae996c9d8",
+      "outputSha256": "b5f6f9c83d376b9009257fe3014717eea51fe98a121f5f91c53b6d19540eb2fe",
+      "cacheKey": "778bb73f23b2c4b13887de8a590347b030a653c0df95c2cc3bf03f056ddd2743"
+    },
+    {
+      "kind": "slot",
       "asset": "C-229",
       "slot": "item-082",
       "group": "items",
@@ -6190,6 +6378,53 @@
       "sourceSha256": "3d06a17ca4697f4e36598d7df37c69554aa8e832e67d7af360618e11e8f1d578",
       "outputSha256": "153933f09fae7e73029d88999c5572ce250ec3291a93cc8d8e889690268c5327",
       "cacheKey": "37fc6611930b19a1b83953895f9b2b29ca911ddb7f9e7cbe329619a14a1c45f3"
+    },
+    {
+      "kind": "slot",
+      "asset": "C-235",
+      "slot": "item-088",
+      "group": "items",
+      "source": "assets-src/asset for game/direct-items/pitcher-pump/pitcher-pump.glb",
+      "output": "apps/web/public/assets/models/items/item-088.glb",
+      "url": "/assets/models/items/item-088.glb",
+      "sourceBytes": 1235328,
+      "outputBytes": 629088,
+      "triangles": 3039,
+      "trianglesPerLod": { "LOD0": 2284, "LOD1": 755 },
+      "vertices": 4336,
+      "textureMode": "ktx2",
+      "textures": [
+        {
+          "name": "pitcher-pump_normal",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 270134
+        },
+        {
+          "name": "pitcher-pump_orm",
+          "use": "data",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 227275
+        },
+        {
+          "name": "pitcher-pump_albedo",
+          "use": "color",
+          "mimeType": "image/ktx2",
+          "width": 512,
+          "height": 512,
+          "bytes": 45956
+        }
+      ],
+      "animations": [],
+      "floatPositions": [],
+      "maxPositionErrorMm": 0.015,
+      "sourceSha256": "9c011cc1ce6c6714a1e3a32b5e79d2f1cf39c1d8fa613123e0d1ec2e5119b451",
+      "outputSha256": "beb7a48f6dd6798a2860b4d9c79f1336ad76f87008794ec7006a0fd4cb70d197",
+      "cacheKey": "5baddecaa0ade49befa161fca7a460c5508fda3284de092d64c0dd8e54221aaf"
     },
     {
       "kind": "slot",
@@ -11418,52 +11653,13 @@
         "shippedAsLocationPart": false
       }
     ],
-    "slots": [
-      {
-        "slot": "item-062",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-065",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-080",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-081",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      },
-      {
-        "slot": "item-088",
-        "group": "items",
-        "reason": "ADR 0022 direct item: its model and icon are not made yet. The client shows no model and the fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from AWAITING_ART_CODES in apps/web then."
-      }
-    ],
+    "slots": [],
     "slotsNotBuilt": [],
-    "unknownFolders": [
-      "direct-items/antique-coffee-grinder",
-      "direct-items/garden-shears",
-      "direct-items/pitcher-pump",
-      "direct-items/rusty-wheelbarrow",
-      "direct-items/wrought-iron-candlestick"
-    ],
+    "unknownFolders": [],
     "locationsNotBuilt": []
   },
   "removed": [],
   "kept": [],
   "errors": [],
-  "warnings": [
-    "bridge-creek: layout.json road is not part of the contract and is dropped.",
-    "direct-items/antique-coffee-grinder has a GLB but is not in the generation manifest.",
-    "direct-items/garden-shears has a GLB but is not in the generation manifest.",
-    "direct-items/pitcher-pump has a GLB but is not in the generation manifest.",
-    "direct-items/rusty-wheelbarrow has a GLB but is not in the generation manifest.",
-    "direct-items/wrought-iron-candlestick has a GLB but is not in the generation manifest."
-  ]
+  "warnings": ["bridge-creek: layout.json road is not part of the contract and is dropped."]
 }

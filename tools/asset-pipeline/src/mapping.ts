@@ -176,10 +176,14 @@ const WIDER_POOL_ITEM =
   'fallback icon until they ship; add the code to WIDER_POOL_SHIPPED and remove it from ' +
   'AWAITING_ART_CODES in apps/web then.';
 
-/** The codes of that block whose model and icon have shipped. */
+/**
+ * The codes of that block whose model and icon have shipped: all of them since 2026-12-12, so
+ * `NOT_YET_PRODUCED` holds no catalog slot. A new code added to the block without art stays out
+ * of this list and is reported as not yet produced.
+ */
 const WIDER_POOL_SHIPPED: ReadonlySet<number> = new Set([
-  63, 64, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 82, 83, 84, 85, 86, 87, 89, 90,
-  91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
+  62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85,
+  86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
 ]);
 
 /** Named slots that no asset of the generation manifest fills, with the reason. */
