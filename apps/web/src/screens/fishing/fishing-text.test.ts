@@ -8,6 +8,7 @@ import {
   hintParts,
   offerLine,
   reachLine,
+  readyLine,
   refusalLine,
   settleWait,
   stageLine,
@@ -116,5 +117,25 @@ describe('the words of fishing in the world', () => {
     expect(stageLine('pull', 'winch')).toBe('Winding in');
     expect(stageLine('flight', 'hand')).toBe('');
     expect(stageLine('show', 'hand')).toBe('');
+  });
+});
+
+describe('the throw hint while the line settles (finding 6)', () => {
+  it('counts down on the throw, and says throw once the interval has passed', () => {
+    expect(hintParts(KEYS, { busy: false, tools: 1, settle: '3 s' })).toContainEqual({
+      keys: [KEYS.throwKey, 'Click'],
+      label: 'Throw in 3 s',
+    });
+    expect(hintParts(KEYS, { busy: false, tools: 1, settle: undefined })).toContainEqual({
+      keys: [KEYS.throwKey, 'Click'],
+      label: 'Throw',
+    });
+  });
+});
+
+describe('a press at the shore that came too early (New B)', () => {
+  it('says once that the fish key works now, and starts nothing', () => {
+    expect(readyLine()).toBe('You can fish now');
+    expect(offerLine({ kind: 'sending' }, 'Village Pond')).toBe('');
   });
 });

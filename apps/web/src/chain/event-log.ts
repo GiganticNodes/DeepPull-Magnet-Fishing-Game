@@ -1,4 +1,4 @@
-import type { deepPullGameAbi } from '@deeppull/fhe-client';
+import { deepPullGameAbi } from '@deeppull/fhe-client';
 import {
   keepPreviousData,
   useQuery,
@@ -6,18 +6,27 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { ContractEventArgs, ContractEventName, GetContractEventsReturnType } from 'viem';
+import {
+  parseEventLogs,
+  type ContractEventArgs,
+  type ContractEventName,
+  type GetContractEventsReturnType,
+} from 'viem';
 
-import { LOG_CHUNK_BLOCKS } from '../app/config.ts';
+import { LOG_PAGE_BLOCKS, LOG_SETTLE_BLOCKS } from '../app/config.ts';
 import { useGame, type Game } from '../app/GameContext.tsx';
 import { mapWithLimit } from '../lib/map-limit.ts';
+import { createLogScanner, type LogScanner } from './log-scanner.ts';
+import { SpanGovernor, type BlockRange } from './log-pager.ts';
 
 /**
- * Public events of the game, read in block chunks. A public RPC endpoint answers a log query
- * for a limited block range only, and a 30 day season on Sepolia spans about 216,000 blocks.
- * Finished chunks and block times never change, so each is read once per visit and kept for
- * the whole visit.
+ * Public events of the game. Every list filters one scan of the game's logs
+ * (`log-scanner.ts`): the blocks since the deployment are read once per visit, page by page
+ * within what the RPC endpoint accepts (`log-pager.ts`), and each refresh reads only the
+ * blocks added since. Block times never change, so each is read once per visit.
  */
+
+export type { BlockRange };
 
 type GameAbi = typeof deepPullGameAbi;
 
@@ -33,33 +42,90 @@ export type GameLog<TName extends GameEventName> = GetContractEventsReturnType<
 /** One event of the game with the timestamp of its block. */
 export type TimedLog<TName extends GameEventName> = GameLog<TName> & { readonly time: number };
 
-export interface BlockRange {
-  readonly fromBlock: bigint;
-  readonly toBlock: bigint;
-}
+/** Any event of the game, as the scan holds it. */
+type AnyGameLog = GameLog<GameEventName>;
 
 /** Block times read at the same time. */
 const BLOCK_TIME_LANES = 6;
 
-/** Tries of one read of a chunk or a block before the list it belongs to fails. */
+/** Tries of one read of a block before the list it belongs to fails. */
 const READ_RETRIES = 3;
 
-/**
- * Splits a block range into chunks of `size` blocks. The chunks start at `from` and at every
- * multiple of `size` after it, so the same chunks come back on every refresh.
- *
- * @param size Blocks per chunk. Undefined: the whole range in one query.
- */
-export function blockChunks(from: bigint, to: bigint, size: bigint | undefined): BlockRange[] {
-  if (to < from) return [];
-  if (size === undefined) return [{ fromBlock: from, toBlock: to }];
-  if (size <= 0n) throw new RangeError('A chunk holds at least one block.');
-  const chunks: BlockRange[] = [];
-  for (let start = from; start <= to; start += size) {
-    const end = start + size - 1n;
-    chunks.push({ fromBlock: start, toBlock: end > to ? to : end });
+/** Tries of a list after its scan failed: the scan itself tries every page a few times. */
+const LIST_RETRIES = 1;
+
+/** The page sizes one RPC endpoint accepts, shared by every log read of the client. */
+const governors = new WeakMap<Game['client'], SpanGovernor>();
+
+/** The scan of the game's logs, one per client. */
+const scanners = new WeakMap<Game['client'], LogScanner<AnyGameLog>>();
+
+/** The page size governor of the client's RPC endpoint. */
+export function logGovernor(game: Pick<Game, 'client' | 'network'>): SpanGovernor {
+  let governor = governors.get(game.client);
+  if (governor === undefined) {
+    governor = new SpanGovernor(LOG_PAGE_BLOCKS[game.network.name]);
+    governors.set(game.client, governor);
   }
-  return chunks;
+  return governor;
+}
+
+/** The scan of every log of the season instance, shared by all event lists. */
+export function gameLogs(
+  game: Pick<Game, 'client' | 'instance' | 'network'>,
+): LogScanner<AnyGameLog> {
+  let scanner = scanners.get(game.client);
+  if (scanner === undefined) {
+    const { client } = game;
+    scanner = createLogScanner<AnyGameLog>({
+      fromBlock: BigInt(game.instance.deployBlock),
+      // Uncached: a refresh right after a move must see the block that holds it.
+      latest: () => client.publicClient.getBlockNumber({ cacheTime: 0 }),
+      read: async (page) => {
+        const logs = await client.publicClient.getLogs({
+          address: client.contract.address,
+          ...page,
+        });
+        return parseEventLogs({ abi: deepPullGameAbi, logs, strict: true });
+      },
+      governor: logGovernor(game),
+      settleBlocks: LOG_SETTLE_BLOCKS,
+    });
+    scanners.set(game.client, scanner);
+  }
+  return scanner;
+}
+
+/** A value of an event argument as it compares: addresses and hex without their letter case. */
+function comparable(value: unknown): string {
+  return typeof value === 'string' ? value.toLowerCase() : String(value);
+}
+
+/**
+ * True when a log carries the indexed arguments a list filters by. An argument given as a list
+ * matches any of its values; an undefined argument matches anything, as in a log query.
+ */
+export function matchesArgs(log: { readonly args: unknown }, args: unknown): boolean {
+  if (typeof args !== 'object' || args === null) return true;
+  const actual = (log.args ?? {}) as Record<string, unknown>;
+  return Object.entries(args as Record<string, unknown>).every(([key, wanted]) => {
+    if (wanted === undefined || wanted === null) return true;
+    const options: readonly unknown[] = Array.isArray(wanted) ? wanted : [wanted];
+    const value = comparable(actual[key]);
+    return options.some((option) => comparable(option) === value);
+  });
+}
+
+/** The logs of one event from the scan, at or after `fromBlock`, oldest first. */
+export function eventsOf<TName extends GameEventName>(
+  logs: readonly AnyGameLog[],
+  eventName: TName,
+  args: unknown,
+  fromBlock: bigint,
+): GameLog<TName>[] {
+  return logs.filter(
+    (log) => log.eventName === eventName && log.blockNumber >= fromBlock && matchesArgs(log, args),
+  ) as GameLog<TName>[];
 }
 
 /** The timestamp of a block in seconds. A block never changes it, so each is read once. */
@@ -132,7 +198,7 @@ function useEventQuery<TName extends GameEventName, TLog>(
 ): EventList<TLog> {
   const game = useGame();
   const queryClient = useQueryClient();
-  const { client, instance, network } = game;
+  const { instance } = game;
   const from = options.fromBlock ?? BigInt(instance.deployBlock);
   const filter = argsKey(args);
 
@@ -147,41 +213,10 @@ function useEventQuery<TName extends GameEventName, TLog>(
       timed ? 'timed' : 'plain',
     ],
     queryFn: async (): Promise<TLog[]> => {
-      const size = LOG_CHUNK_BLOCKS[network.name];
-      const latest = await client.publicClient.getBlockNumber();
-      const read = (range: BlockRange) =>
-        client.publicClient.getContractEvents({
-          ...client.contract,
-          eventName,
-          args,
-          ...range,
-          strict: true,
-        }) as Promise<GameLog<TName>[]>;
-
-      const logs: GameLog<TName>[] = [];
-      // Chunks are read one after the other: a public endpoint limits the request rate too.
-      for (const range of blockChunks(from, latest, size)) {
-        const finished = size !== undefined && range.toBlock - range.fromBlock + 1n === size;
-        const chunk = finished
-          ? await queryClient.query({
-              queryKey: [
-                'event-chunk',
-                instance.chainId,
-                instance.game,
-                eventName,
-                filter,
-                range.fromBlock.toString(),
-              ],
-              queryFn: () => read(range),
-              staleTime: 'static',
-              gcTime: Infinity,
-              retry: READ_RETRIES,
-            })
-          : await read(range);
-        logs.push(...chunk);
-      }
+      const logs = eventsOf(await gameLogs(game).sync(), eventName, args, from);
       return finish(logs, game, queryClient);
     },
+    retry: LIST_RETRIES,
     refetchInterval: options.refetchInterval ?? false,
     enabled: options.enabled ?? true,
   });

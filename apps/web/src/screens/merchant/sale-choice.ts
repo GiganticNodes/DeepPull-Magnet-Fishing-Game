@@ -1,4 +1,12 @@
-import type { ChosenItem, SaleProgress } from '../../chain/sell-items.ts';
+import type { ToolClass } from '@deeppull/game-data';
+
+import {
+  holdSaleSteps,
+  itemSaleSteps,
+  type ChosenItem,
+  type SaleProgress,
+  type SaleStep,
+} from '../../chain/sell-items.ts';
 import type { CargoHold, HeldItem } from '../../knowledge/inventory.ts';
 import { formatCoins } from '../../lib/format.ts';
 import type { CargoReading } from './sale-gate.ts';
@@ -55,20 +63,60 @@ export function toggled(
 
 /**
  * The ticked catches still in a hold, with their coins. A catch that left the hold (sold,
- * or its hold sold whole) drops out of the choice by itself.
+ * or its hold sold whole) drops out of the choice by itself. A closed container is in the choice
+ * only when the player ticked it on its own: it sells for nothing, after a confirmation.
  */
 export function chosenItems(
   holds: readonly CargoHold[],
   selected: ReadonlySet<bigint>,
 ): ChosenItem[] {
   return holds.flatMap((hold) =>
-    choosable(hold)
+    listed(hold)
       .filter((held) => selected.has(held.record.id))
       .map((held) => ({
         vehicleClass: hold.vehicleClass,
         recordId: held.record.id,
         value: BigInt(held.value),
       })),
+  );
+}
+
+/** The ticked catches that are closed containers: the sale asks first (`closedSaleLine`). */
+export function closedChosen(holds: readonly CargoHold[], selected: ReadonlySet<bigint>): bigint[] {
+  return holds.flatMap((hold) =>
+    hold.unopened.filter((held) => selected.has(held.record.id)).map((held) => held.record.id),
+  );
+}
+
+/** A hold as "Sell all" sees it: its catches and its decrypted cargo, once read. */
+export interface HoldForSale {
+  readonly vehicleClass: ToolClass;
+  /** The catches of the hold in the record book; undefined when the book holds none for it. */
+  readonly hold: CargoHold | undefined;
+  readonly cargo: { readonly grams: bigint; readonly value: bigint } | undefined;
+}
+
+/**
+ * The transactions of "Sell all": every catch that sells on its own, never a closed container
+ * (it would sell for nothing: it stays in the hold until it is opened, or sold on its own after
+ * a confirmation). A hold without a closed container goes whole in one `sellCargo`; a hold with
+ * one sells its other catches by record (`sellItems`, ADR 0019). When the catches could not be
+ * read (`booked` false, a relayer outage), the closed containers cannot be told apart: every
+ * loaded hold goes whole, as the counter warns, so the cargo is never locked.
+ */
+export function sellAllSteps(holds: readonly HoldForSale[], booked: boolean): SaleStep[] {
+  const whole: { vehicleClass: ToolClass; value: bigint }[] = [];
+  const items: ChosenItem[] = [];
+  for (const { vehicleClass, hold, cargo } of holds) {
+    if (cargo === undefined || (cargo.grams === 0n && cargo.value === 0n)) continue;
+    if (!booked || hold === undefined || hold.unopened.length === 0) {
+      whole.push({ vehicleClass, value: cargo.value });
+      continue;
+    }
+    for (const held of choosable(hold)) items.push(chosenItem(hold, held));
+  }
+  return [...holdSaleSteps(whole), ...itemSaleSteps(items)].sort(
+    (a, b) => a.vehicleClass - b.vehicleClass,
   );
 }
 

@@ -13,12 +13,15 @@ import {
   chosenItem,
   chosenItems,
   choosable,
+  closedChosen,
   holdChoice,
   listed,
   saleProgressLine,
   sellAllLabel,
+  sellAllSteps,
   sellSelectedLabel,
   toggled,
+  type HoldForSale,
 } from './sale-choice.ts';
 
 const HANDLE = `0x${'00'.repeat(32)}` as const;
@@ -71,7 +74,8 @@ function hold(index: number): CargoHold {
 describe('the catches a hold lists', () => {
   it('lists every catch newest first and lets only sellable ones be ticked', () => {
     expect(listed(hold(0)).map((held) => held.record.id)).toEqual([2n, 1n, 0n]);
-    // The closed container is listed, greyed, but cannot be ticked: it sells for nothing.
+    // The closed container is listed, but only what sells for coins goes on its own: a closed
+    // one is ticked by hand, and sold after a confirmation.
     expect(choosable(hold(0)).map((held) => held.record.id)).toEqual([2n, 0n]);
   });
 });
@@ -106,6 +110,8 @@ describe('chosenItems', () => {
     const chosen = chosenItems(holds(), new Set([0n, 1n, 3n, 42n]));
     const wrench = lakebedEntryByCode(WRENCH);
     expect(chosen).toEqual([
+      // A ticked closed container sells for nothing (the player confirms it first).
+      { vehicleClass: 1, recordId: 1n, value: 0n },
       { vehicleClass: 1, recordId: 0n, value: BigInt(entryWordValue(wrench)) },
       { vehicleClass: 2, recordId: 3n, value: BigInt(entryWordValue(wrench)) },
     ]);
@@ -143,5 +149,51 @@ describe('labels', () => {
     expect(saleProgressLine({ done: 0, total: 1 })).toBeUndefined();
     expect(saleProgressLine({ done: 0, total: 3 })).toBe('Selling, part 1 of 3.');
     expect(saleProgressLine({ done: 3, total: 3 })).toBe('Selling, part 3 of 3.');
+  });
+});
+
+describe('closedChosen', () => {
+  it('names the ticked closed containers, the ones the counter asks about', () => {
+    expect(closedChosen(holds(), new Set([0n, 1n, 2n, 3n]))).toEqual([1n]);
+    expect(closedChosen(holds(), new Set([0n, 2n]))).toEqual([]);
+  });
+});
+
+describe('sellAllSteps', () => {
+  const cargo = { grams: 3_000n, value: 70n };
+  const forSale = (booked: CargoHold[]): HoldForSale[] =>
+    booked.map((held) => ({ vehicleClass: held.vehicleClass, hold: held, cargo }));
+
+  it('never sells a closed container: its hold sells the other catches by record', () => {
+    const steps = sellAllSteps(forSale(holds()), true);
+    const wrench = BigInt(entryWordValue(lakebedEntryByCode(WRENCH)));
+    expect(steps).toEqual([
+      { kind: 'items', vehicleClass: 1, recordIds: [0n, 2n], value: wrench + 35n },
+      // A hold without a closed container goes whole, in one transaction.
+      { kind: 'hold', vehicleClass: 2, value: 70n },
+    ]);
+    expect(steps.flatMap((step) => (step.kind === 'items' ? step.recordIds : []))).not.toContain(
+      1n,
+    );
+  });
+
+  it('sells every loaded hold whole when the catches could not be read', () => {
+    expect(sellAllSteps(forSale(holds()), false)).toEqual([
+      { kind: 'hold', vehicleClass: 1, value: 70n },
+      { kind: 'hold', vehicleClass: 2, value: 70n },
+    ]);
+  });
+
+  it('skips empty holds and holds whose cargo is not read yet', () => {
+    expect(
+      sellAllSteps(
+        [
+          { vehicleClass: 1, hold: undefined, cargo: { grams: 0n, value: 0n } },
+          { vehicleClass: 2, hold: undefined, cargo: undefined },
+          { vehicleClass: 3, hold: undefined, cargo },
+        ],
+        true,
+      ),
+    ).toEqual([{ kind: 'hold', vehicleClass: 3, value: 70n }]);
   });
 });

@@ -26,7 +26,6 @@ import { usePlay } from '../../app/PlayContext.tsx';
 import { vehicleThumbnail } from '../../assets/icons.ts';
 import { describeFailure } from '../../chain/errors.ts';
 import {
-  holdSaleSteps,
   itemSaleSteps,
   runSale,
   saleValue,
@@ -36,7 +35,7 @@ import {
   type SaleStep,
 } from '../../chain/sell-items.ts';
 import { isBusy } from '../../chain/transaction-machine.ts';
-import { useChainNow } from '../../chain/use-chain-now.ts';
+import { useBlockTime, useChainNow } from '../../chain/use-chain-now.ts';
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useRecordBook, useRecordRefresh } from '../../chain/use-record-book.ts';
 import { useCargoes, type Cargo } from '../../chain/use-secrets.ts';
@@ -50,13 +49,14 @@ import {
 } from '../../knowledge/inventory.ts';
 import { formatCoins, formatDuration, formatWeight } from '../../lib/format.ts';
 import { secondsUntil } from '../../lib/time.ts';
+import { isTripRunning, useActivityStore } from '../../state/activity-store.ts';
 import { useMerchantStore } from '../../state/merchant-store.ts';
 import { useSaleStore } from '../../state/sale-store.ts';
 import {
   useHeldWhileVeiled,
   useVeiledRecords,
 } from '../../systems/container-reveal/reveal-veil.ts';
-import { ownedVehicles, vehicleOf } from '../../systems/travel.ts';
+import { locationOf, ownedVehicles, vehicleOf } from '../../systems/travel.ts';
 import { ContainerOpening } from '../inventory/ContainerOpening.tsx';
 import { useContainerOpener } from '../inventory/use-container-opener.ts';
 import type { SheetPanelProps } from '../panels.ts';
@@ -68,10 +68,12 @@ import {
   chosenItem,
   chosenItems,
   choosable,
+  closedChosen,
   holdChoice,
   listed,
   saleProgressLine,
   sellAllLabel,
+  sellAllSteps,
   sellSelectedLabel,
   sellsOnItsOwn,
   toggled,
@@ -79,8 +81,10 @@ import {
 import {
   ARRIVAL_MARGIN_MS,
   closedContainersLine,
+  closedSaleLine,
   retriesOnArrival,
   saleGate,
+  townArrival,
 } from './sale-gate.ts';
 
 type LastDay = Extract<SaleWarning, { readonly kind: 'lastDay' }>;
@@ -135,6 +139,8 @@ function HoldHead({
   const level = profile.cargoLevel[hold.vehicleClass - 1] ?? 0;
   const capacity = isLevel(level) ? cargoCapacityGrams(hold.vehicleClass, level) : 0;
   const ids = choosable(hold).map((held) => held.record.id);
+  // Ticking a hold ticks what sells on its own; clearing it clears a ticked closed container too.
+  const all = listed(hold).map((held) => held.record.id);
   const choice = holdChoice(hold, selected);
   return (
     <Row
@@ -158,7 +164,7 @@ function HoldHead({
         indeterminate: choice.indeterminate,
         disabled: disabled || ids.length === 0,
         onChange: (on) => {
-          onChoose(ids, on);
+          onChoose(on ? ids : all, on);
         },
       }}
     />
@@ -167,12 +173,14 @@ function HoldHead({
 
 /**
  * One catch at the counter. A catch that can be sold on its own has a check box and a quick
- * Sell; a closed container, which would sell for nothing, is greyed with an Open button.
+ * Sell; a closed container, which would sell for nothing, is greyed with an Open button. "Sell
+ * all" leaves it in the hold; ticked on its own it can be sold unopened after a confirmation.
  */
 function CatchRow({
   held,
   selected,
   disabled,
+  saleDisabled,
   opening,
   veiled,
   selling,
@@ -184,6 +192,8 @@ function CatchRow({
   readonly selected: boolean;
   /** True while a sale or an opening runs. */
   readonly disabled: boolean;
+  /** True while no sale can be sent: one runs, or the chain has not settled the arrival. */
+  readonly saleDisabled: boolean;
   readonly opening: boolean;
   /** True while the reveal of this container has not burst open yet: it still looks closed. */
   readonly veiled: boolean;
@@ -200,7 +210,11 @@ function CatchRow({
         media={<CatalogThumb code={held.container.code} name={held.container.name} />}
         label={held.container.name}
         meta={`${veiled ? 'Opening' : 'Open first'}, ${formatWeight(held.grams)}`}
-        select={{ checked: false, disabled: true, onChange: () => undefined }}
+        select={{
+          checked: selected && !veiled,
+          disabled: saleDisabled || veiled,
+          onChange: onChoose,
+        }}
         action={
           veiled ? undefined : (
             <Button
@@ -240,12 +254,12 @@ function CatchRow({
       meta={shown.meta}
       value={formatCoins(BigInt(held.value))}
       unit="coins"
-      select={{ checked: selected, disabled, onChange: onChoose }}
+      select={{ checked: selected, disabled: saleDisabled, onChange: onChoose }}
       action={
         <Button
           tone="quiet"
           busy={selling}
-          disabled={disabled}
+          disabled={saleDisabled}
           aria-label={`Sell the ${shown.name}`}
           onClick={onSell}
         >
@@ -259,8 +273,10 @@ function CatchRow({
 /**
  * The scrap and antiques merchant (PRD 14, ADR 0019): buys the catches of every vehicle the
  * player owns. Each hold lists its catches with a check box and a quick Sell; the foot sells the
- * ticked ones or every hold at once. Closed containers, which sell for nothing, are greyed and
- * open right at the counter. A sale of more catches than one transaction takes goes out in
+ * ticked ones or everything that sells on its own. Closed containers, which sell for nothing,
+ * are greyed and open right at the counter: "Sell all" leaves them in the hold, and one ticked on
+ * its own is sold unopened only after a confirmation. No sale is sent before the chain has
+ * settled the arrival in Town (`townArrival`). A sale of more catches than one transaction takes goes out in
  * several transactions of the session key, shown as one action with one progress line; its
  * total hangs on a catch tag. When a sale cannot go through, one line says why
  * (`sale-gate.ts`); a sale the chain refused before the arrival in Town is sent again by itself
@@ -274,6 +290,8 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const refreshRecords = useRecordRefresh();
   const book = useRecordBook();
   const now = useChainNow();
+  const blockTime = useBlockTime();
+  const tripRunning = useActivityStore((store) => isTripRunning(store.activities));
   const { state, machine } = useTransactionMachine();
   const opener = useContainerOpener();
   const [sold, setSold] = useState<Sale>();
@@ -281,6 +299,8 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const [progress, setProgress] = useState<SaleProgress>();
   const [running, setRunning] = useState<SaleSource>();
   const [selected, setSelected] = useState<ReadonlySet<bigint>>(new Set());
+  /** True while the foot asks whether ticked closed containers are sold unopened. */
+  const [asking, setAsking] = useState(false);
   const retries = useRef(0);
 
   const owned = ownedVehicles(profile);
@@ -295,8 +315,19 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const closed = holds.flatMap((hold) => hold.unopened);
   const chosen = chosenItems(holds, selected);
   const chosenValue = chosen.reduce((total, item) => total + item.value, 0n);
-  const allValue = shownCargoes?.reduce((total, cargo) => total + cargo.value, 0n);
+  const chosenClosed = closedChosen(holds, selected);
   const reading = cargoReading(cargoes);
+  // "Sell all" never sells a closed container: it stays in the hold (`sellAllSteps`).
+  const booked = book.ready && !book.failed;
+  const allSteps = sellAllSteps(
+    owned.map((vehicleClass) => ({
+      vehicleClass,
+      hold: holds.find((hold) => hold.vehicleClass === vehicleClass),
+      cargo: cargoOf(vehicleClass),
+    })),
+    booked,
+  );
+  const allValue = saleValue(allSteps);
 
   const currentHold = holds.find((hold) => hold.vehicleClass === vehicleOf(profile));
   const currentCargo = cargoOf(vehicleOf(profile));
@@ -315,14 +346,25 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
   const selling = isBusy(state) || progress !== undefined;
   const opening = isBusy(opener.state);
   const arrivesIn = secondsUntil(profile.arrivalTime, now);
+  // No sale is sent before the chain has settled the arrival in Town (`townArrival`).
+  const arrival = townArrival({
+    location: locationOf(profile),
+    arrivalTime: Number(profile.arrivalTime),
+    now,
+    blockTime,
+    tripRunning,
+  });
   const gate = saleGate({
     cargo: reading,
     readingBook,
     opening,
     arrivesIn,
     armed: armed !== undefined,
+    arrival,
+    sellable: allSteps.length > 0,
   });
   const locked = selling || opening || armed !== undefined;
+  const saleLocked = locked || arrival.kind !== 'arrived';
 
   const sell = async (steps: readonly SaleStep[], source: SaleSource): Promise<void> => {
     if (steps.length === 0) return;
@@ -384,13 +426,11 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
     void sell(itemSaleSteps(items), source);
   };
   const sellAll = (): void => {
-    const loaded = owned.flatMap((vehicleClass) => {
-      const cargo = cargoOf(vehicleClass);
-      return cargo !== undefined && (cargo.grams > 0n || cargo.value > 0n)
-        ? [{ vehicleClass, value: cargo.value }]
-        : [];
-    });
-    void sell(holdSaleSteps(loaded), { kind: 'all' });
+    void sell(allSteps, { kind: 'all' });
+  };
+  const sellChosen = (): void => {
+    setAsking(false);
+    sellItems(chosen, { kind: 'chosen' });
   };
   const choose = (ids: readonly bigint[], on: boolean): void => {
     setSelected((previous) => toggled(previous, ids, on));
@@ -410,26 +450,48 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
       className="dp-counter"
       help="Tick what to sell, or sell everything at once. Every sale counts toward your score on the Tycoon board."
       footer={
-        <div className="dp-sale-foot">
-          <Button
-            tone={chosen.length > 0 ? 'primary' : 'quiet'}
-            busy={working?.kind === 'chosen'}
-            disabled={chosen.length === 0 || locked}
-            onClick={() => {
-              sellItems(chosen, { kind: 'chosen' });
-            }}
-          >
-            {sellSelectedLabel(chosen.length, chosenValue)}
-          </Button>
-          <Button
-            tone={chosen.length > 0 ? 'quiet' : 'primary'}
-            busy={working?.kind === 'all'}
-            disabled={gate.kind !== 'ready' || locked}
-            onClick={sellAll}
-          >
-            {sellAllLabel(reading === 'loaded' ? allValue : undefined)}
-          </Button>
-        </div>
+        asking && chosenClosed.length > 0 ? (
+          <div className="dp-confirm">
+            <Notice tone="warning">{closedSaleLine(chosenClosed.length)}</Notice>
+            <div className="dp-confirm__actions">
+              <Button disabled={saleLocked} onClick={sellChosen}>
+                Sell unopened
+              </Button>
+              <Button
+                tone="confirm"
+                onClick={() => {
+                  setAsking(false);
+                  setSelected((previous) => toggled(previous, chosenClosed, false));
+                }}
+              >
+                Keep them
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="dp-sale-foot">
+            <Button
+              tone={chosen.length > 0 ? 'primary' : 'quiet'}
+              busy={working?.kind === 'chosen'}
+              disabled={chosen.length === 0 || saleLocked}
+              onClick={() => {
+                // A closed container goes unopened only after the player says so.
+                if (chosenClosed.length > 0) setAsking(true);
+                else sellChosen();
+              }}
+            >
+              {sellSelectedLabel(chosen.length, chosenValue)}
+            </Button>
+            <Button
+              tone={chosen.length > 0 ? 'quiet' : 'primary'}
+              busy={working?.kind === 'all'}
+              disabled={gate.kind !== 'ready' || saleLocked}
+              onClick={sellAll}
+            >
+              {sellAllLabel(reading === 'loaded' && gate.kind === 'ready' ? allValue : undefined)}
+            </Button>
+          </div>
+        )
       }
     >
       {state.failure === undefined || armed !== undefined || selling ? null : (
@@ -449,8 +511,8 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
       ) : null}
       {book.failed ? (
         <Notice tone="warning">
-          Catches could not be read. Sell all still works; check your inventory for closed
-          containers.
+          Catches could not be read. Sell all still works, but it sells whole holds, closed
+          containers too.
         </Notice>
       ) : null}
       {lastDay === undefined ? null : (
@@ -477,7 +539,7 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
                 hold={hold}
                 cargo={cargoOf(hold.vehicleClass)}
                 selected={selected}
-                disabled={locked}
+                disabled={saleLocked}
                 onChoose={choose}
               />
             </RowList>
@@ -490,6 +552,7 @@ export function MerchantScreen({ open, onClose }: SheetPanelProps) {
                   held={held}
                   selected={selected.has(held.record.id)}
                   disabled={locked}
+                  saleDisabled={saleLocked}
                   opening={opening}
                   veiled={veiled.has(held.record.id)}
                   selling={working?.kind === 'row' && working.recordId === held.record.id}

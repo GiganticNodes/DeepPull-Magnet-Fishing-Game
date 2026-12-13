@@ -63,6 +63,23 @@ export function useChainNow(): number {
 }
 
 /**
+ * The time a gas estimate sent now runs at, in seconds, refreshed with `useChainNow`. On a real
+ * network the estimate runs on the latest block, whose timestamp can trail `useChainNow` by a
+ * slot: a move that needs the chain past a moment (an arrival) is refused until a block past it
+ * exists. A local node estimates on its pending block, which `useChainNow` reads exactly. Zero
+ * before the first reading of a real network: a move that waits on it waits for that reading.
+ */
+export function useBlockTime(): number {
+  const { instance, network } = useGame();
+  const queryClient = useQueryClient();
+  const now = useChainNow();
+  if (!network.encrypted) return now;
+  return (
+    queryClient.getQueryData<ChainClock>([CHAIN_CLOCK_QUERY_KEY, instance.chainId])?.latest ?? 0
+  );
+}
+
+/**
  * Reads the chain time at the moment it is called: the estimate of `useChainNow`, from the same
  * clock reading, without waiting for its next tick. For a check that must agree with the chain at
  * the instant the player acts (a throw let go just as the line settles) and for a line that must

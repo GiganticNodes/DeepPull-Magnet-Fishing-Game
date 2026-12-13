@@ -82,10 +82,20 @@ export const MIN_BLOCK_SECONDS: Readonly<Record<NetworkName, number>> = {
 };
 
 /**
- * Blocks one log query may span. Public Sepolia endpoints refuse wide ranges, so a season is
- * read in chunks of 10,000 blocks. A local node answers any range.
+ * Blocks one log query spans (`chain/log-pager.ts`). Sepolia endpoints limit log queries in
+ * different ways (Alchemy's free tier answers 10 blocks at most), so the first page is small,
+ * every answered page doubles the next one up to `max`, and a refused range halves it or takes
+ * the size the endpoint names. A local node answers any range at once.
  */
-export const LOG_CHUNK_BLOCKS: Readonly<Record<NetworkName, bigint | undefined>> = {
-  sepolia: 10_000n,
-  localhost: undefined,
+export const LOG_PAGE_BLOCKS: Readonly<
+  Record<NetworkName, { readonly initial: bigint | undefined; readonly max: bigint | undefined }>
+> = {
+  sepolia: { initial: 10n, max: 10_000n },
+  localhost: { initial: undefined, max: undefined },
 };
+
+/**
+ * Newest blocks whose logs are read again on every refresh of the event lists, so a block that
+ * a reorganization replaced leaves no stale event behind.
+ */
+export const LOG_SETTLE_BLOCKS = 3n;

@@ -7,7 +7,7 @@ import { LIFT_AT_SECONDS } from '../fishing/rope-hold.ts';
 import { castStage, type CastProgress, type RigStage } from '../fishing/rig-stage.ts';
 import { flightSeconds, releaseSeconds } from '../fishing/throw-motion.ts';
 import { dbToGain } from './audio-mix.ts';
-import { outcomeCue } from './cues.ts';
+import { comesUp, liftCue, revealCue, type SoundCue } from './cues.ts';
 import type { AudioEngine } from './engine.ts';
 import { LoopVoice } from './loop-voice.ts';
 import {
@@ -47,9 +47,10 @@ import type { SynthSound } from './reward-synth.ts';
  * Each sound starts with the stage of the rig timeline (`systems/fishing/rig-stage.ts`), so it
  * matches what the screen shows instead of the transaction's bookkeeping. Everything before the
  * result (the throw, the splash, the pull, the tension, the heartbeat) is the same for every
- * outcome. The result's sounds (`outcomeCue`) play when the rig shows the result: the timeline
- * reaches its result stages only once the player's own result is decrypted, so nothing here can
- * tell more than the screen. Pure: the caller reads the cast each frame and plays what a step
+ * outcome. The result's sounds play when the rig shows the result: the magnet's as it comes out
+ * of the water and is lifted (`liftCue`), the "got it" with the result card (`revealCue` at
+ * `show`). The timeline reaches its result stages only once the player's own result is
+ * decrypted, so nothing here can tell more than the screen. Pure: the caller reads the cast each frame and plays what a step
  * returns.
  */
 
@@ -143,8 +144,8 @@ function strainShare(view: CastView | undefined): number {
   }
 }
 
-/** Seconds after the result begins that the tier's jingle rings (`outcomeCue`). */
-const STING_DELAY = 0.6;
+/** Seconds into `show` that the layers of the tier's jingle ring: with the jingle (`revealCue`). */
+const STING_DELAY = 0;
 /** Seconds into `show` that the value's coins start to tick, as the result card comes up. */
 const COINS_DELAY = 0.35;
 /** The level of the rope's rasp on each pull of the hands. */
@@ -298,35 +299,33 @@ export class FishingSounds {
           hero: MAGNET_HERO,
         });
         return;
-      case 'surface':
-      case 'blast':
+      case 'surface': {
+        // Nothing of the result while the magnet is under the water: it sounds as it comes out
+        // and is lifted to the hand (`liftCue`), and the bed steps back for it then.
+        const view = cast.view;
+        if (view === undefined) return;
+        this.pushCues(liftCue(view, tool), LIFT_AT_SECONDS, out);
+        const found = view.kind === 'caught' || (view.kind === 'hazard' && view.defused);
+        moments.ducks.push({ duck: found ? SURFACE_DUCK : MISS_DUCK, delay: LIFT_AT_SECONDS });
+        return;
+      }
+      case 'blast': {
+        // A shell that goes off shows at once: the boom with its flash.
+        const view = cast.view;
+        if (view === undefined) return;
+        this.pushCues(revealCue(view), 0, out);
+        moments.ducks.push({ duck: MISS_DUCK, delay: 0 });
+        return;
+      }
       case 'stuck': {
         const view = cast.view;
         if (view === undefined) return;
-        for (const cue of outcomeCue(view, tool)) {
-          // The line snaps when the angler gives up, not while still fighting.
-          if (stage === 'stuck' && cue.id === 'cable-snap') continue;
-          out.push({
-            id: cue.id,
-            gain: cue.gain ?? 1,
-            delay: cue.delay,
-            from: 'self',
-            rate: cue.rate ?? 1,
-          });
-        }
-        if (stage === 'surface') {
-          const found = view.kind === 'caught' || (view.kind === 'hazard' && view.defused);
-          moments.ducks.push({ duck: found ? SURFACE_DUCK : MISS_DUCK, delay: 0 });
-          if (view.kind === 'caught' && view.entry.kind === 'item') {
-            for (const part of stingParts(view.entry.tier)) {
-              moments.layers.push(
-                layer(part.sound, part.variant, part.gain, STING_DELAY + part.delay, 1, 'self'),
-              );
-            }
-          }
-        } else if (stage === 'blast') {
-          moments.ducks.push({ duck: MISS_DUCK, delay: 0 });
-        }
+        // The line snaps when the angler gives up, not while still fighting.
+        this.pushCues(
+          revealCue(view).filter((cue) => cue.id !== 'cable-snap'),
+          0,
+          out,
+        );
         return;
       }
       case 'giveUp':
@@ -335,10 +334,21 @@ export class FishingSounds {
         return;
       case 'show': {
         const view = cast.view;
-        if (view?.kind === 'caught') out.push(shot('item-rattle-in-hand', 0.8, 0.2));
+        // The result card shows: the "got it" of a find (its tier's jingle with its layers and
+        // the angler's reaction), or what else came up. A blast told its result already.
+        if (view === undefined || !comesUp(view)) return;
+        this.pushCues(revealCue(view), 0, out);
+        if (view.kind === 'caught' && view.entry.kind === 'item') {
+          for (const part of stingParts(view.entry.tier)) {
+            moments.layers.push(
+              layer(part.sound, part.variant, part.gain, STING_DELAY + part.delay, 1, 'self'),
+            );
+          }
+        }
+        if (view.kind === 'caught') out.push(shot('item-rattle-in-hand', 0.8, 0.2));
         // The coins of a find's value tick as the result card shows it. (A defused hazard's
         // bounty goes to the balance: the HUD's counter ticks it, `use-coin-ticks.ts`.)
-        if (view?.kind === 'caught') {
+        if (view.kind === 'caught') {
           for (const part of coinParts(view.value)) {
             moments.layers.push(
               layer(
@@ -356,6 +366,19 @@ export class FishingSounds {
       }
       default:
         return;
+    }
+  }
+
+  /** Result cues as shots heard as the player's own, `offset` seconds after this frame. */
+  private pushCues(cues: readonly SoundCue[], offset: number, out: FishingShot[]): void {
+    for (const cue of cues) {
+      out.push({
+        id: cue.id,
+        gain: cue.gain ?? 1,
+        delay: offset + cue.delay,
+        from: 'self',
+        rate: cue.rate ?? 1,
+      });
     }
   }
 

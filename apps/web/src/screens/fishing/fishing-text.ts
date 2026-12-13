@@ -92,6 +92,7 @@ export function offerLine(offer: SpotOffer, lakeName: string): string {
     case 'fish':
     case 'trip':
     case 'setup':
+    case 'sending':
       return '';
     case 'blocked':
       switch (offer.reason) {
@@ -112,6 +113,14 @@ export function waitLine(): string {
   return 'Wait for the line to come in';
 }
 
+/**
+ * Said once when the wait at a shore that was asked to fish too early is over: fishing does not
+ * start by itself, the fish key works now (the prompt names it).
+ */
+export function readyLine(): string {
+  return 'You can fish now';
+}
+
 /** The labels of the keys the hint line names, from the player's bindings. */
 export interface HintKeys {
   readonly throwKey: string;
@@ -125,19 +134,28 @@ export interface HintPart {
   readonly label: string;
 }
 
+/** What the hint row is worded from besides the keys. */
+export interface HintState {
+  readonly busy: boolean;
+  readonly tools: number;
+  /** The wait left before the next throw (`settleWait`), while the line settles (ADR 0020). */
+  readonly settle?: string | undefined;
+}
+
 /**
  * The row of control hints while fishing: aim with the mouse, press the throw key or click to
- * throw, change the magnet, leave. While a cast runs it names the pull rhythm instead (visual
- * only: it never changes the result).
+ * throw, change the magnet, leave. While the line settles after a cast the throw counts down
+ * (`Throw in 3 s`). While a cast runs it names the pull rhythm instead (visual only: it never
+ * changes the result).
  */
-export function hintParts(
-  keys: HintKeys,
-  state: { readonly busy: boolean; readonly tools: number },
-): HintPart[] {
+export function hintParts(keys: HintKeys, state: HintState): HintPart[] {
   if (state.busy) return [{ keys: [keys.throwKey, 'Click'], label: 'Tap to pull' }];
   const parts: HintPart[] = [
     { keys: ['Mouse'], label: 'Aim' },
-    { keys: [keys.throwKey, 'Click'], label: 'Throw' },
+    {
+      keys: [keys.throwKey, 'Click'],
+      label: state.settle === undefined ? 'Throw' : `Throw in ${state.settle}`,
+    },
   ];
   if (state.tools > 1) parts.push({ keys: [keys.magnetKey], label: 'Magnet' });
   parts.push({ keys: [keys.leaveKey], label: 'Leave' });
@@ -145,10 +163,7 @@ export function hintParts(
 }
 
 /** The hint row as one line of text, for screen readers. */
-export function hintLine(
-  keys: HintKeys,
-  state: { readonly busy: boolean; readonly tools: number },
-): string {
+export function hintLine(keys: HintKeys, state: HintState): string {
   return hintParts(keys, state)
     .map((part) => `${part.keys.join(' or ')}: ${part.label}`)
     .join(', ');

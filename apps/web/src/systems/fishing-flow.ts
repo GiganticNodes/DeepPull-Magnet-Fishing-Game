@@ -97,11 +97,32 @@ export function castBlocker(
   if (!withinCableReach(anchor, cell, cable)) {
     return { kind: 'reach', needed: cableLevelToReach(anchor, cell) };
   }
-  if (angler.lastCastAt !== 0n) {
-    const readyAt = Number(angler.lastCastAt) + forClass(MIN_CAST_INTERVAL_SECONDS, toolClass);
-    if (now < readyAt) return { kind: 'interval', readyAt };
-  }
+  const readyAt = castReadyAt(angler.lastCastAt, toolClass);
+  if (readyAt !== undefined && now < readyAt) return { kind: 'interval', readyAt };
   return undefined;
+}
+
+/**
+ * When the contract takes the next cast with `toolClass`: the block time of the last cast plus
+ * the minimum interval of the class (`MIN_CAST_INTERVAL_SECONDS`, ADR 0020). Undefined before the
+ * first cast.
+ */
+export function castReadyAt(lastCastAt: bigint, toolClass: ToolClass): number | undefined {
+  if (lastCastAt === 0n) return undefined;
+  return Number(lastCastAt) + forClass(MIN_CAST_INTERVAL_SECONDS, toolClass);
+}
+
+/**
+ * The last cast as the interval counts it: the profile's `lastCastAt`, or the block time of a
+ * cast this client saw mined when the profile has not caught up with it yet (a read of a node one
+ * block behind, or a refresh still on its way).
+ *
+ * @param mined The block time of the newest cast this client confirmed, in chain seconds.
+ */
+export function lastCastOf(profileLastCastAt: bigint, mined: number | undefined): bigint {
+  if (mined === undefined) return profileLastCastAt;
+  const seen = BigInt(Math.floor(mined));
+  return seen > profileLastCastAt ? seen : profileLastCastAt;
 }
 
 export type Strain = 'almost' | 'heavy' | 'immovable';

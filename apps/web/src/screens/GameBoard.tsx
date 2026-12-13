@@ -10,6 +10,7 @@ import { WorldLayer } from '../scenes/WorldLayer.tsx';
 import { usePlayerStore, type GamePanel } from '../state/player-store.ts';
 import { useWorldStore, useWorldSync } from '../state/world-store.ts';
 import { DepartureTrigger } from '../systems/departure/DepartureTrigger.tsx';
+import { useTripSettle } from '../systems/trip-settle.ts';
 import { fishingBusy, useFishingStore } from '../systems/fishing/fishing-store.ts';
 import { useInputCapture } from '../systems/input/input.ts';
 import { useStandingArea } from '../systems/interaction/standing-area.ts';
@@ -54,6 +55,7 @@ import { WorkshopScreen } from './workshop/WorkshopScreen.tsx';
  */
 function WorldSync() {
   useWorldSync();
+  useTripSettle();
   useInputCapture();
   usePanelShortcuts();
   return <TouchControls />;

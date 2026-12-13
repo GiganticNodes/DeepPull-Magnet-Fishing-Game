@@ -13,9 +13,12 @@ import { lowerOf, type Quality } from '../systems/quality.ts';
 import { locationOf, vehicleOf } from '../systems/travel.ts';
 import {
   INITIAL_WORLD_VIEW,
+  newestFacts,
+  nextTripMark,
   syncWorld,
   type ArrivalGate,
   type ChainFacts,
+  type TripMark,
   type TripStart,
   type WorldFocus,
   type WorldMode,
@@ -67,6 +70,8 @@ export interface WorldState extends WorldView {
    * a `spot` trip to Town shows the "Arriving in Town" line.
    */
   readonly hereOrigin: HereOrigin;
+  /** The newest trip a profile read showed: an older read never undoes it (`newestFacts`). */
+  readonly tripMark: TripMark | undefined;
   readonly setHereRequest: (lake: LocationId | undefined, origin?: HereOrigin) => void;
   /**
    * Takes a new look at the chain into account. Called by `useWorldSync` only.
@@ -102,8 +107,12 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
   handDriving: false,
   hereRequest: undefined,
   hereOrigin: 'spot',
-  sync(facts, start, offset) {
+  tripMark: undefined,
+  sync(read, start, offset) {
     const state = get();
+    const facts = newestFacts(read, state.tripMark);
+    const tripMark = nextTripMark(facts, state.tripMark);
+    if (tripMark !== state.tripMark) set({ tripMark });
     const view = syncWorld(
       state,
       facts,
@@ -131,8 +140,12 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       trip: view.trip,
       settled: view.settled,
       hereTrip: view.hereTrip,
-      // The shore trip the request asked for is on chain now: the request is used up.
-      hereRequest: view.hereTrip === undefined ? state.hereRequest : undefined,
+      // The shore trip the request asked for is on chain now, or already over: the request is
+      // used up.
+      hereRequest:
+        view.hereTrip === undefined && view.area !== state.hereRequest
+          ? state.hereRequest
+          : undefined,
       vehicleClass: facts.vehicleClass,
       chainOffset: offset,
     });
@@ -168,6 +181,7 @@ export const useWorldStore = create<WorldState>()((set, get) => ({
       hereTrip: undefined,
       hereRequest: undefined,
       hereOrigin: 'spot',
+      tripMark: undefined,
       handDriving: false,
       focus: 'free',
       vehicleClass: 1,

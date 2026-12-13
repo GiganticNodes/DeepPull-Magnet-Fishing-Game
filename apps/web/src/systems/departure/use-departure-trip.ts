@@ -25,6 +25,7 @@ import {
   type DepartureSample,
 } from './departure-intent.ts';
 import { departureToSend, noteFailure, type SendFailure } from './departure-send.ts';
+import { holdUnsureTrip, tripMayLand } from './unsure-trip.ts';
 
 /** Looks at the player this often, in milliseconds. */
 const SAMPLE_MS = 200;
@@ -89,6 +90,20 @@ export function useDepartureTrip(): void {
         confirm: (hash) => game.confirm(hash),
         describeFailure,
       });
+      // Sent, but no answer in time: it may still land. The player stays where it is (no jump
+      // onto the road) until the chain decides (`unsure-trip.ts`).
+      const sent = travelTx.machine.getState();
+      if (!outcome.ok && tripMayLand(sent) && sent.hash !== undefined) {
+        const hash = sent.hash;
+        const landed = await holdUnsureTrip(to, () =>
+          game.publicClient.getTransactionReceipt({ hash }).catch(() => undefined),
+        );
+        if (landed) {
+          failure.current = undefined;
+          await reread();
+          return;
+        }
+      }
       if (!outcome.ok) {
         sentTo.current = undefined;
         if (useWorldStore.getState().hereRequest === to) {

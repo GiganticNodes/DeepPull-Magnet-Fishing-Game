@@ -2,7 +2,14 @@ import { travelSeconds } from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import type { Traveler } from '../travel.ts';
-import { spotActs, spotLabel, spotOffer, spotWaits, type SpotFacts } from './trip-here.ts';
+import {
+  earlyPress,
+  spotActs,
+  spotLabel,
+  spotOffer,
+  spotWaits,
+  type SpotFacts,
+} from './trip-here.ts';
 
 function traveler(overrides: Partial<Traveler> = {}): Traveler {
   return {
@@ -103,5 +110,53 @@ describe('what a fishing spot offers', () => {
     expect(ended).toEqual({ kind: 'away', reason: 'ended' });
     expect(spotLabel(ended, NAMES)).toBe('The season is over');
     expect(spotActs(ended)).toBe(false);
+  });
+});
+
+describe('a trip sent and not yet on chain (New C)', () => {
+  it('blocks fishing at the lake the last read still has the player at', () => {
+    // At Village Pond and arrived: fishing would start, but a trip out is on its way.
+    const here = facts({ traveler: traveler({ location: 1 }), tripPending: true });
+    const offer = spotOffer(1, here);
+    expect(offer).toEqual({ kind: 'sending' });
+    expect(spotActs(offer)).toBe(false);
+    expect(spotWaits(offer, false)).toBe(true);
+    expect(spotOffer(1, { ...here, tripPending: false })).toEqual({ kind: 'fish' });
+  });
+
+  it('blocks a second trip from another shore meanwhile', () => {
+    const offer = spotOffer(2, facts({ tripPending: true }));
+    expect(offer.kind).toBe('sending');
+    expect(spotActs(offer)).toBe(false);
+  });
+
+  it('shows the wait in the prompt: the trip of this shore starts, another is on its way', () => {
+    const offer = spotOffer(1, facts({ tripPending: true }));
+    expect(spotLabel(offer, { ...NAMES, starting: true })).toBe('Starting your trip');
+    expect(spotLabel(offer, NAMES)).toBe('Your trip is on its way');
+  });
+
+  it('still says the season is over first', () => {
+    expect(spotOffer(1, facts({ ended: true, tripPending: true }))).toEqual({
+      kind: 'away',
+      reason: 'ended',
+    });
+  });
+});
+
+describe('a press that came too early (New B)', () => {
+  it('waits while the trip runs or is on its way, and never fishes by itself', () => {
+    expect(earlyPress({ kind: 'setup', arrivalTime: 1_060 }, false)).toBe('keep');
+    expect(earlyPress({ kind: 'sending' }, true)).toBe('keep');
+    // Once the spot fishes, the press is used up: the line says the key works now, and the
+    // player presses it again. `ready` only says so; it never enters fishing.
+    expect(earlyPress({ kind: 'fish' }, false)).toBe('ready');
+  });
+
+  it('is forgotten when the wait led elsewhere', () => {
+    expect(earlyPress({ kind: 'away', reason: 'traveling' }, false)).toBe('forget');
+    expect(earlyPress({ kind: 'trip', seconds: 30 }, false)).toBe('forget');
+    expect(earlyPress({ kind: 'blocked', reason: 'fuel' }, false)).toBe('forget');
+    expect(earlyPress(undefined, false)).toBe('forget');
   });
 });

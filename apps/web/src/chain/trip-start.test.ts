@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BlockRange } from './event-log.ts';
+import type { BlockRange } from './log-pager.ts';
 import {
   findTripStart,
   recentTripBlocks,

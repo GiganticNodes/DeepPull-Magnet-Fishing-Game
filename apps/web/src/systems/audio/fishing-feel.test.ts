@@ -1,4 +1,10 @@
-import { CONTAINERS, DIRECT_ITEMS, type TierIndex, type ToolClass } from '@deeppull/game-data';
+import {
+  CONTAINERS,
+  DIRECT_ITEMS,
+  HAZARDS,
+  type TierIndex,
+  type ToolClass,
+} from '@deeppull/game-data';
 import { describe, expect, it } from 'vitest';
 
 import { soundSlotOf } from '../../assets/manifest.ts';
@@ -9,6 +15,7 @@ import {
   SURFACE_SECONDS,
   TIGHTEN_SECONDS,
 } from '../fishing/rig-stage.ts';
+import { LIFT_AT_SECONDS } from '../fishing/rope-hold.ts';
 import { flightSeconds, releaseSeconds } from '../fishing/throw-motion.ts';
 import { createAudioEngine } from './engine.ts';
 import { FakeContext, settle, type FakeBuffer } from './fake-audio.ts';
@@ -222,6 +229,79 @@ describe('the result', () => {
     expect(empty.flatMap((frame) => frame.ducks)).toContain(MISS_DUCK.depth);
     // Only the rope's rasps while it is pulled up the bank: no coins, no sparkle, no hit.
     expect(layersOf(empty).filter((part) => part.sound !== 'rasp')).toEqual([]);
+  });
+});
+
+describe('the result sounds as it shows (New A)', () => {
+  const DONE = PULL_AT + PULL_SECONDS * 1_000;
+  const LIFT = DONE + LIFT_AT_SECONDS * 1_000;
+  const SHOW = DONE + SURFACE_SECONDS * 1_000;
+
+  /** Every shot of a decrypted cast, with the moment it is heard, ms on the cast's clock. */
+  function heardAt(tool: ToolClass, view: CastView): { id: string; at: number }[] {
+    const heard = run(() => cast(tool, view, DONE), SHOW + 4_000, DONE - 40);
+    return heard.flatMap((frame) =>
+      frame.shots.map((shot) => ({ id: shot.id, at: frame.at + shot.delay * 1_000 })),
+    );
+  }
+  const first = (heard: { id: string; at: number }[], id: string): number => {
+    const found = heard.find((shot) => shot.id === id);
+    if (found === undefined) throw new Error(`No ${id}.`);
+    return found.at;
+  };
+  const hazard = HAZARDS[0];
+  if (hazard === undefined) throw new Error('No hazard in the catalog.');
+  // One frame of the 20 ms stepper.
+  const FRAME = 20;
+
+  it('rings the "got it" of a find with its result card, never while it is under water', () => {
+    const heard = heardAt(1, caught(5));
+    for (const id of [jingleSlot(5), 'player-cheer']) {
+      expect(first(heard, id)).toBeGreaterThanOrEqual(SHOW);
+      expect(first(heard, id)).toBeLessThan(SHOW + 500 + FRAME);
+    }
+    // The magnet's own sounds come with the lift, as the find comes out of the water.
+    expect(first(heard, 'magnet-latch')).toBeGreaterThanOrEqual(LIFT);
+    expect(first(heard, 'magnet-latch')).toBeLessThan(LIFT + FRAME);
+    expect(first(heard, 'item-surface')).toBeGreaterThanOrEqual(LIFT);
+  });
+
+  it('keeps every other result quiet until the magnet comes out, and its line for the card', () => {
+    const container = CONTAINERS[0];
+    if (container === undefined) throw new Error('No container in the catalog.');
+    const box = heardAt(2, { kind: 'caught', entry: container, grams: 9_000, value: 0 });
+    expect(first(box, 'player-cheer')).toBeGreaterThanOrEqual(SHOW);
+    const empty = heardAt(1, { kind: 'empty' });
+    expect(first(empty, 'magnet-empty')).toBeGreaterThanOrEqual(LIFT);
+    expect(first(empty, 'player-sigh')).toBeGreaterThanOrEqual(SHOW);
+    const full = heardAt(1, { kind: 'cargoFull' });
+    expect(first(full, 'item-surface')).toBeGreaterThanOrEqual(LIFT);
+    expect(first(full, 'cargo-full')).toBeGreaterThanOrEqual(SHOW);
+    const defused = heardAt(1, { kind: 'hazard', entry: hazard, coins: 50, defused: true });
+    expect(first(defused, 'hazard-alarm')).toBeGreaterThanOrEqual(LIFT);
+    expect(first(defused, 'hazard-defuse')).toBeGreaterThanOrEqual(SHOW);
+    for (const heard of [box, empty, full, defused]) {
+      expect(heard.filter((shot) => shot.at < LIFT).map((shot) => shot.id)).toEqual(
+        heardAt(1, caught(0))
+          .filter((shot) => shot.at < LIFT)
+          .map((shot) => shot.id),
+      );
+    }
+  });
+
+  it('booms a blast and strains a stuck magnet as their result shows', () => {
+    const blast = heardAt(1, { kind: 'hazard', entry: hazard, coins: 50, defused: false });
+    expect(first(blast, 'hazard-explosion')).toBeGreaterThanOrEqual(DONE);
+    expect(first(blast, 'hazard-explosion')).toBeLessThan(DONE + FRAME);
+    expect(blast.some((shot) => shot.id === 'hazard-alarm')).toBe(false);
+    const stuck = heardAt(1, {
+      kind: 'stuck',
+      strain: 'heavy',
+      bound: { aboveGrams: 1_000, atMostGrams: 2_000 },
+    });
+    expect(first(stuck, 'strain-heavy')).toBeGreaterThanOrEqual(DONE);
+    expect(stuck.filter((shot) => shot.id === 'cable-snap')).toHaveLength(1);
+    expect(first(stuck, 'cable-snap')).toBeGreaterThan(first(stuck, 'strain-heavy'));
   });
 });
 

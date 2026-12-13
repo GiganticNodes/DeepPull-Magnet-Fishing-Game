@@ -226,6 +226,31 @@ export function resolveTrip(
   return guessTrip(facts);
 }
 
+/** The newest trip a profile read showed: where it goes, and when it arrives. */
+export interface TripMark {
+  readonly location: LocationId;
+  readonly arrivalTime: number;
+}
+
+/**
+ * The facts the world follows: a profile read older than the newest trip seen keeps that trip.
+ * A load balanced endpoint may answer a read from a node a block behind the one before; the
+ * world then saw the new trip vanish and come back, and put the player on the road as if a map
+ * trip had started (the vehicle disappeared and reappeared). Every trip moves `arrivalTime`
+ * forward, since the contract starts one only after the last arrival (`NotArrived`), so a lower
+ * one is an older state of the chain, never a new one.
+ */
+export function newestFacts(facts: ChainFacts, mark: TripMark | undefined): ChainFacts {
+  if (mark === undefined || facts.arrivalTime >= mark.arrivalTime) return facts;
+  return { ...facts, location: mark.location, arrivalTime: mark.arrivalTime };
+}
+
+/** The newest trip seen after a read. */
+export function nextTripMark(facts: ChainFacts, mark: TripMark | undefined): TripMark {
+  if (mark !== undefined && mark.arrivalTime >= facts.arrivalTime) return mark;
+  return { location: facts.location, arrivalTime: facts.arrivalTime };
+}
+
 function sameTrip(trip: Trip | undefined, facts: ChainFacts): trip is Trip {
   return trip?.to === facts.location && trip.arrivalTime === facts.arrivalTime;
 }
@@ -291,7 +316,10 @@ export function syncWorld(
   // A trip that kept the player where it is (a shore, a counter, a post, or the departure
   // trigger while the player drives or walks off, ADR 0018) keeps the player as it is too: a
   // driver stays at the wheel wherever the arrival finds it.
-  const kept = current === undefined && view.hereTrip?.to === facts.location;
+  // A trip asked for that way whose first sight is already past its arrival (its receipt came
+  // late) keeps the player too: putting a driver on foot at the landing made the car vanish.
+  const kept =
+    current === undefined && (view.hereTrip?.to === facts.location || here === facts.location);
   const mode: WorldMode = kept ? (atWheel ? 'driving' : view.mode) : driven ? 'driving' : 'onFoot';
   return { mode, area: facts.location, trip: undefined, settled };
 }

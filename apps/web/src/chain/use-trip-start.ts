@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { LOG_CHUNK_BLOCKS, MIN_BLOCK_SECONDS } from '../app/config.ts';
+import { LOG_PAGE_BLOCKS, MIN_BLOCK_SECONDS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
 import type { TripStart } from '../systems/world-sync.ts';
-import type { BlockRange } from './event-log.ts';
+import { logGovernor } from './event-log.ts';
+import { readLogPages, type BlockRange } from './log-pager.ts';
 import {
   findTripStart,
   recentTripBlocks,
@@ -23,7 +24,8 @@ export function useTripStart(
   wallet: `0x${string}`,
   target: TripTarget | undefined,
 ): TripStart | undefined {
-  const { client, instance, network } = useGame();
+  const game = useGame();
+  const { client, instance, network } = game;
   const query = useQuery({
     queryKey: [
       'trip-start',
@@ -35,14 +37,21 @@ export function useTripStart(
     ],
     queryFn: async (): Promise<TripStart> => {
       if (target === undefined) throw new Error('No trip to look up.');
+      // Each range is read in pages the endpoint accepts.
+      const governor = logGovernor(game);
       const reader: TripEventReader = {
         traveled: async (range: BlockRange) => {
-          const logs = await client.publicClient.getContractEvents({
-            ...client.contract,
-            eventName: 'Traveled',
-            args: { player: wallet },
-            ...range,
-            strict: true,
+          const logs = await readLogPages({
+            range,
+            governor,
+            read: (page) =>
+              client.publicClient.getContractEvents({
+                ...client.contract,
+                eventName: 'Traveled',
+                args: { player: wallet },
+                ...page,
+                strict: true,
+              }),
           });
           return logs.map((log) => ({
             blockNumber: log.blockNumber,
@@ -53,12 +62,17 @@ export function useTripStart(
           }));
         },
         towed: async (range: BlockRange) => {
-          const logs = await client.publicClient.getContractEvents({
-            ...client.contract,
-            eventName: 'Towed',
-            args: { player: wallet },
-            ...range,
-            strict: true,
+          const logs = await readLogPages({
+            range,
+            governor,
+            read: (page) =>
+              client.publicClient.getContractEvents({
+                ...client.contract,
+                eventName: 'Towed',
+                args: { player: wallet },
+                ...page,
+                strict: true,
+              }),
           });
           return logs.map((log) => ({ blockNumber: log.blockNumber, logIndex: log.logIndex }));
         },
@@ -68,7 +82,7 @@ export function useTripStart(
         latest,
         BigInt(instance.deployBlock),
         recentTripBlocks(MIN_BLOCK_SECONDS[network.name]),
-        LOG_CHUNK_BLOCKS[network.name],
+        LOG_PAGE_BLOCKS[network.name].max,
       );
       const start = await findTripStart(reader, target, ranges);
       // Thrown, so that the query tries again: a fresh trip's events may not be indexed yet.

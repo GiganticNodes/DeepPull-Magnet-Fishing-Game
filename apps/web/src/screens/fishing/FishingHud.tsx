@@ -12,7 +12,7 @@ import { fishingBusy, useFishingStore } from '../../systems/fishing/fishing-stor
 import { liftHint, liftHintLine } from '../../systems/fishing/lift-hint.ts';
 import { activeTool } from '../../systems/fishing/magnet-choice.ts';
 import { castStage } from '../../systems/fishing/rig-stage.ts';
-import { usableTools, type CastView } from '../../systems/fishing-flow.ts';
+import { castReadyAt, lastCastOf, usableTools, type CastView } from '../../systems/fishing-flow.ts';
 import { ownedMagnetLabel } from '../../systems/gear.ts';
 import { keyLabel } from '../../systems/input/bindings.ts';
 import { toolMotion } from '../../systems/player/player-clips.ts';
@@ -27,6 +27,7 @@ import {
   hintParts,
   reachLine,
   refusalLine,
+  settleWait,
   stageLine,
   type HintKeys,
 } from './fishing-text.ts';
@@ -135,6 +136,7 @@ function FishingLines() {
   const reachPush = useFishingStore((state) => state.reachPush);
   const cast = useFishingStore((state) => state.cast);
   const toolBusy = useFishingStore((state) => state.toolBusy);
+  const minedCastAt = useFishingStore((state) => state.minedCastAt);
   const bindings = useSettingsStore((state) => state.bindings);
   const [toolsOpen, setToolsOpen] = useState(false);
   const nowMs = useTick();
@@ -175,6 +177,10 @@ function FishingLines() {
       ? ''
       : blockerLine(blocker, settleNow);
   const line = busy ? '' : aimLine(aimedCell, known);
+  // The throw hint counts down the interval after a cast (ADR 0020), wherever the aim is.
+  const readyAt =
+    tool === undefined ? undefined : castReadyAt(lastCastOf(profile.lastCastAt, minedCastAt), tool);
+  const settle = busy || readyAt === undefined ? undefined : settleWait(readyAt, settleNow);
   const castLine =
     stage === undefined || cast === undefined ? '' : stageLine(stage.stage, toolMotion(cast.tool));
   const failure = cast?.phase === 'failed' && stage?.stage !== 'rest' ? cast.failure : undefined;
@@ -214,7 +220,7 @@ function FishingLines() {
           </p>
         )}
         {line === '' ? null : <p className={STONE_LINE}>{line}</p>}
-        <ControlHints keys={keys} busy={busy} tools={tools.length} />
+        <ControlHints keys={keys} busy={busy} tools={tools.length} settle={settle} />
       </div>
       <div className="dp-fishing-hud__bar">
         {luck === '' ? null : (
@@ -270,12 +276,15 @@ function ControlHints({
   keys,
   busy,
   tools,
+  settle,
 }: {
   readonly keys: HintKeys;
   readonly busy: boolean;
   readonly tools: number;
+  /** The wait left before the next throw, while the line settles. */
+  readonly settle: string | undefined;
 }) {
-  const state = { busy, tools };
+  const state = { busy, tools, settle };
   return (
     <p className="dp-fishing-hud__hint dp-slab dp-slab--sm dp-slab--plain dp-stone--stone">
       <span className="dp-sr-only">{hintLine(keys, state)}</span>

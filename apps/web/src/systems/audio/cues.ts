@@ -16,6 +16,8 @@ import type { TransactionPhase } from '../../chain/transaction-machine.ts';
 import type { GamePanel } from '../../state/player-store.ts';
 import type { OwnRecord, OwnScan } from '../../state/record-book.ts';
 import { CAST_ACTION, type CastView } from '../fishing-flow.ts';
+import { SHOW_SECONDS, SURFACE_SECONDS } from '../fishing/rig-stage.ts';
+import { LIFT_AT_SECONDS } from '../fishing/rope-hold.ts';
 import { catchReaction } from './reward-mix.ts';
 import { jingleSlot, strainSlot } from './slots.ts';
 
@@ -98,44 +100,91 @@ export function phaseCue(action: string, phase: Exclude<TransactionPhase, 'idle'
 }
 
 /**
- * The end of the player's own cast, once its result is decrypted (PRD 13.3 `done`): the item
- * breaks the surface, the magnet comes up empty, the cargo buzzer, the strain creak and snap
- * back, or the hazard.
+ * The result of the player's own cast, in two moments the screen shows (PRD 13.3 `done`), so a
+ * sound never runs ahead of the picture (the developer's report: the catch sound came before the
+ * find was in view):
+ *
+ * - `liftCue`: the magnet comes up out of the water and is lifted to the hand (`LIFT_AT_SECONDS`
+ *   into the rig's `surface`): the find on it clinks and the water pours off, an empty magnet
+ *   clinks bare, a defused shell beeps on it.
+ * - `revealCue`: the result shows. For anything that comes up, that is the rig's `show` with the
+ *   result card: the tier's jingle and the angler's reaction (the "yes" of a find, the sigh of an
+ *   empty magnet), the cargo buzzer, the defuse, and the find going into the hold as the show
+ *   ends. A shell that goes off shows at once (`blast`: the boom with its flash), and so does a
+ *   stuck magnet (`stuck`: the strain, the snap when the angler gives up).
+ *
+ * Nothing result specific plays while the magnet is still under the water.
  */
-export function outcomeCue(view: CastView, tool: ToolClass): readonly SoundCue[] {
+
+/** True for a result that comes up through the surface: a catch, nothing, or a defused hazard. */
+export function comesUp(view: CastView): boolean {
+  return view.kind !== 'stuck' && !(view.kind === 'hazard' && !view.defused);
+}
+
+/** Seconds after the lift that the result card shows: the rest of `surface`. */
+export const REVEAL_AFTER_LIFT = SURFACE_SECONDS - LIFT_AT_SECONDS;
+/** Seconds into the show that the find goes into the hold, as the angler lowers it. */
+export const STOW_DELAY = SHOW_SECONDS - 0.5;
+
+/** The sounds of the magnet coming out of the water, from the lift. Empty for no surfacing. */
+export function liftCue(view: CastView, tool: ToolClass): readonly SoundCue[] {
+  switch (view.kind) {
+    case 'caught':
+      return tool === 4
+        ? [cue('metal-clang'), cue('item-surface', 0.05), cue('item-drip', 0.6)]
+        : [cue('magnet-latch'), cue('item-surface', 0.05), cue('item-drip', 0.6)];
+    case 'empty':
+      return [cue('magnet-empty')];
+    case 'cargoFull':
+      return [cue('item-surface')];
+    case 'hazard':
+      return view.defused ? [cue('hazard-alarm'), cue('player-startled', 0.15)] : [];
+    case 'stuck':
+      return [];
+  }
+}
+
+/** The sounds of the result as it shows: the card, a blast, or a stuck magnet. */
+export function revealCue(view: CastView): readonly SoundCue[] {
   switch (view.kind) {
     case 'caught': {
-      // The magnet grabs, the find breaks the surface and drips, then goes into the hold. A
-      // direct item plays the jingle of its tier, which the result card shows at the same time; a
-      // container keeps its tier until it is opened. The angler reacts to the find: silent at
-      // Junk and Common, a small "yes" at Uncommon or a container, a cheer from Rare up that
-      // grows to Legendary (`catchReaction`).
-      const surface: SoundCue[] =
-        tool === 4
-          ? [cue('metal-clang'), cue('item-surface', 0.25)]
-          : [cue('magnet-latch'), cue('item-surface', 0.2)];
-      const cues = [...surface, cue('item-drip', 0.9)];
-      if (view.entry.kind === 'item') cues.push(cue(jingleSlot(view.entry.tier), 0.6));
+      // A direct item plays the jingle of its tier with the card; a container keeps its tier
+      // until it is opened. The angler reacts to the find: silent at Junk and Common, a small
+      // "yes" at Uncommon or a container, a cheer from Rare up that grows to Legendary.
+      const cues: SoundCue[] = [];
+      if (view.entry.kind === 'item') cues.push(cue(jingleSlot(view.entry.tier)));
       const reaction = catchReaction(view.entry.kind === 'item' ? view.entry.tier : 'container');
       if (reaction !== undefined) {
-        cues.push({ id: reaction.id, delay: 1.1, gain: reaction.gain, rate: reaction.rate });
+        cues.push({ id: reaction.id, delay: 0.25, gain: reaction.gain, rate: reaction.rate });
       }
-      cues.push(cue('cargo-drop', 1.6));
+      cues.push(cue('cargo-drop', STOW_DELAY));
       return cues;
     }
     case 'empty':
-      return [cue('magnet-empty'), cue('player-sigh', 0.6)];
+      return [cue('player-sigh', 0.1)];
     case 'cargoFull':
-      return [cue('item-surface'), cue('cargo-full', 0.6)];
+      return [cue('cargo-full')];
     case 'stuck':
       return view.strain === 'almost'
         ? [cue(strainSlot(view.strain)), cue('cable-snap', 0.9)]
         : [cue(strainSlot(view.strain)), cue('player-effort', 0.2), cue('cable-snap', 0.9)];
     case 'hazard':
       return view.defused
-        ? [cue('hazard-alarm'), cue('player-startled', 0.15), cue('hazard-defuse', 0.8)]
-        : [cue('hazard-alarm'), cue('player-startled', 0.15), cue('hazard-explosion', 0.9)];
+        ? [cue('hazard-defuse')]
+        : [cue('hazard-explosion'), cue('player-startled', 0.15)];
   }
+}
+
+/**
+ * The whole result for a cast the rig does not show (decrypted after the angler left the
+ * shore): the lift, then the reveal as long after it as the rig would show it.
+ */
+export function outcomeCue(view: CastView, tool: ToolClass): readonly SoundCue[] {
+  if (!comesUp(view)) return revealCue(view);
+  return [
+    ...liftCue(view, tool),
+    ...revealCue(view).map((reveal) => ({ ...reveal, delay: reveal.delay + REVEAL_AFTER_LIFT })),
+  ];
 }
 
 /**

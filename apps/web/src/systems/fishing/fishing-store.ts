@@ -126,6 +126,11 @@ interface FishingState {
    * the cable level that reaches further from here (undefined: past the grid).
    */
   readonly reachPush: { readonly needed: number | undefined; readonly at: number } | undefined;
+  /**
+   * The block time of the newest cast this client saw mined, in chain seconds: the interval of
+   * the next cast counts from it while the profile has not caught up (`lastCastOf`). Public.
+   */
+  readonly minedCastAt: number | undefined;
 
   readonly enter: (lakeId: LakeId, now: number, stance?: FishingStance) => void;
   readonly leave: () => void;
@@ -147,6 +152,8 @@ interface FishingState {
   readonly setAnchorCell: (anchorCell: number | undefined) => void;
   /** The rig held the aim at the edge of the reach. */
   readonly pushReach: (needed: number | undefined, at: number) => void;
+  /** Notes the block time of a cast seen mined (or a first estimate of it, refined later). */
+  readonly noteMinedCast: (at: number) => void;
 }
 
 const INITIAL = {
@@ -167,6 +174,7 @@ const INITIAL = {
   toolBusy: false,
   tugAt: -Infinity,
   reachPush: undefined,
+  minedCastAt: undefined,
 } as const;
 
 export const useFishingStore = create<FishingState>()((set, get) => ({
@@ -253,6 +261,9 @@ export const useFishingStore = create<FishingState>()((set, get) => ({
     // A push held over many frames: refresh the time a few times a second, not every frame.
     if (before !== undefined && before.needed === needed && at - before.at < 250) return;
     set({ reachPush: { needed, at } });
+  },
+  noteMinedCast(minedCastAt) {
+    if (get().minedCastAt !== minedCastAt) set({ minedCastAt });
   },
 }));
 

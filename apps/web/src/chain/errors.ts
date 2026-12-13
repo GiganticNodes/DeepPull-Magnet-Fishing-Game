@@ -107,6 +107,26 @@ export function describeFailure(error: unknown): TransactionFailure {
   if (chain.some((l) => l.name === 'UserRejectedRequestError' || l.code === USER_REJECTED_CODE)) {
     return { code: 'Rejected', message: 'The wallet request was declined.' };
   }
+  if (
+    chain.some(
+      (link) =>
+        link.name === 'TransactionStalledError' ||
+        link.name === 'WaitForTransactionReceiptTimeoutError',
+    )
+  ) {
+    return {
+      code: 'Stalled',
+      message: 'The network has not confirmed this move yet.',
+      hint: 'It may still go through. Try again in a moment.',
+    };
+  }
+  if (chain.some((link) => link.name === 'DecryptionTimeoutError')) {
+    return {
+      code: 'ZamaSlow',
+      message: 'The Zama network is slow right now.',
+      hint: 'Your move went through. Its result shows once the network answers.',
+    };
+  }
   if (chain.some((link) => link.name === 'InsufficientFundsError')) {
     return {
       code: 'OutOfGas',

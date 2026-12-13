@@ -74,9 +74,28 @@ const ACTION_WORDS: Readonly<Record<string, ActionWords>> = {
 
 const FALLBACK: ActionWords = { label: 'Working' };
 
-/** The chip text: `Casting: the magnet sinks`, or `Waiting for your wallet` while it signs. */
-export function describeActivity(action: string, phase: Exclude<TransactionPhase, 'idle'>): string {
+/**
+ * A failure reason as the end of the chip: its first sentence, without the closing period and
+ * with a small first letter (`Selling: you are still on the road`).
+ */
+export function chipReason(reason: string): string {
+  const sentence = (reason.trim().split(/(?<=\.)\s/)[0] ?? '').replace(/\.$/, '');
+  if (sentence === '') return '';
+  return sentence.charAt(0).toLowerCase() + sentence.slice(1);
+}
+
+/**
+ * The chip text: `Casting: the magnet sinks`, or `Waiting for your wallet` while it signs. A
+ * failed action says why when it knows (`Selling: you are still on the road`), instead of a
+ * bare "did not go through".
+ */
+export function describeActivity(
+  action: string,
+  phase: Exclude<TransactionPhase, 'idle'>,
+  reason?: string,
+): string {
   if (phase === 'awaitingSignature') return 'Waiting for your wallet';
   const words = ACTION_WORDS[action] ?? FALLBACK;
-  return `${words.label}: ${words.phases?.[phase] ?? PHASE_WORDS[phase]}`;
+  const why = phase === 'failed' && reason !== undefined ? chipReason(reason) : '';
+  return `${words.label}: ${why !== '' ? why : (words.phases?.[phase] ?? PHASE_WORDS[phase])}`;
 }

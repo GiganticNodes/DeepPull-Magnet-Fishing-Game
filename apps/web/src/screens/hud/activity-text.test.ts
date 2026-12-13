@@ -6,7 +6,7 @@ import { PURCHASE_ACTION } from '../../chain/purchase.ts';
 import { RECORDS_ACTION, SCORES_ACTION, VERIFY_ACTION } from '../../chain/reveal.ts';
 import { SCAN_ACTION } from '../../chain/scan.ts';
 import { CAST_ACTION } from '../../systems/fishing-flow.ts';
-import { describeActivity } from './activity-text.ts';
+import { chipReason, describeActivity } from './activity-text.ts';
 
 describe('describeActivity', () => {
   it('follows the line of a cast through its phases', () => {
@@ -58,5 +58,20 @@ describe('describeActivity', () => {
 
   it('falls back to plain words for an action it does not know', () => {
     expect(describeActivity('somethingNew', 'pending')).toBe('Working: waiting for the block');
+  });
+});
+
+describe('the reason of a failure', () => {
+  it('fits the chip: the first sentence, lower case, no full stop', () => {
+    expect(chipReason('The line is still coming in. Cast again in a moment.')).toBe(
+      'the line is still coming in',
+    );
+    expect(chipReason('  ')).toBe('');
+    expect(describeActivity(CAST_ACTION, 'failed', 'The line is still coming in.')).toBe(
+      'Casting: the line is still coming in',
+    );
+    expect(describeActivity(CAST_ACTION, 'failed', '')).toBe(
+      describeActivity(CAST_ACTION, 'failed'),
+    );
   });
 });

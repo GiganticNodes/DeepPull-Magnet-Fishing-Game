@@ -1164,6 +1164,7 @@ Every chain action follows: `idle -> preparing -> awaitingSignature -> pending -
 
 - Permit gating with `useHasPermit` and `useGrantPermit` before the first decrypt; the permit is signed by the wallet, not the session key.
 - Player data decrypted with `useDecryptValues`: per cast the result and the outcome word in one batch; coins, cargo, and map count on change.
+- Every user decryption runs `sdk.decryption.decryptValues` (the call `useDecryptValues` wraps) with a 60 second deadline that aborts the relayer request through its `signal`, and requests for the same handles share one flight. The SDK default waits up to an hour while the relayer keeps a request queued; after the deadline the screen says the Zama network is slow, offers Try again, and the rest of the game stays usable; a failed read is tried again by itself.
 - Public reveal values (purchase flags, exhibits, scores, records) with `useDecryptPublicValues`.
 - The result of a cast and the success flag of a purchase are decrypted inside the transaction flow, which awaits them: the result with `sdk.decryption.decryptValues`, the call that `useDecryptValues` wraps, and the flag with the mutation of `useDecryptPublicValues`. A handle that was just written is asked for again for about 45 seconds while the coprocessors compute it.
 - Decrypted values live only in memory and the SDK credential store. The SDK keeps its permit, transport keys, and decrypt cache in memory (`memoryStorage`), so a new visit asks the wallet for one permit signature.

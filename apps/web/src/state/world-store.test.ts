@@ -87,3 +87,41 @@ describe('world store', () => {
     expect(state.quality).toBe('low');
   });
 });
+
+describe('the vehicle and a trip on its way (New C)', () => {
+  const arrival = LOCAL + 100;
+
+  it('keeps the player where it is through a sent, mined, and stale read here trip', () => {
+    const store = useWorldStore.getState();
+    store.sync(chainFacts(0, LOCAL - 50, LOCAL), undefined, 0);
+    store.setMode('driving');
+    store.setHereRequest(1, 'road');
+    const seen: string[] = [];
+    const stop = useWorldStore.subscribe((state) => {
+      seen.push(`${state.mode}:${String(state.area)}`);
+    });
+    // Still pending: the profile shows Town.
+    useWorldStore.getState().sync(chainFacts(0, LOCAL - 50, LOCAL + 1), undefined, 0);
+    // Mined: the world notes it, the request is used up.
+    useWorldStore.getState().sync(chainFacts(1, arrival, LOCAL + 2), undefined, 0);
+    expect(useWorldStore.getState().hereTrip).toEqual({ to: 1, arrivalTime: arrival });
+    expect(useWorldStore.getState().hereRequest).toBeUndefined();
+    // A load balanced node a block behind answers the next read.
+    useWorldStore.getState().sync(chainFacts(0, LOCAL - 50, LOCAL + 3), undefined, 0);
+    useWorldStore.getState().sync(chainFacts(1, arrival, LOCAL + 4), undefined, 0);
+    stop();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((entry) => entry === 'driving:0')).toBe(true);
+    expect(useWorldStore.getState()).toMatchObject({ mode: 'driving', area: 0, trip: undefined });
+  });
+
+  it('uses up the request of a here trip first seen after its arrival', () => {
+    const store = useWorldStore.getState();
+    store.sync(chainFacts(0, LOCAL - 50, LOCAL), undefined, 0);
+    store.setHereRequest(1);
+    useWorldStore.getState().sync(chainFacts(1, LOCAL + 10, LOCAL + 20), undefined, 0);
+    expect(useWorldStore.getState()).toMatchObject({ mode: 'onFoot', area: 1, trip: undefined });
+    // The request does not linger and block fishing at the lake (`tripPending`).
+    expect(useWorldStore.getState().hereRequest).toBeUndefined();
+  });
+});

@@ -127,8 +127,12 @@ interface RecordBookState {
   readonly mapCount: bigint | undefined;
   /** True once the records and scans that existed at load are in the book. */
   readonly ready: boolean;
-  /** True when the book could not be read or decrypted. A reload tries again. */
+  /** True when the book could not be read or decrypted. The loader tries again by itself. */
   readonly failed: boolean;
+  /** True when the last failure was the Zama network not answering in time. */
+  readonly slow: boolean;
+  /** Counts the player's requests to try again now (`retryNow`). The loader watches it. */
+  readonly retries: number;
   readonly enter: (scope: string) => void;
   readonly leave: () => void;
   /** Adds records or replaces them by id. */
@@ -136,7 +140,10 @@ interface RecordBookState {
   readonly putScans: (scans: readonly OwnScan[]) => void;
   readonly setMapCount: (mapCount: bigint) => void;
   readonly markReady: () => void;
-  readonly markFailed: () => void;
+  /** @param slow True when the Zama network did not answer in time. */
+  readonly markFailed: (slow?: boolean) => void;
+  /** Asks the loader to try again now instead of after its pause. */
+  readonly retryNow: () => void;
 }
 
 const EMPTY = {
@@ -146,6 +153,8 @@ const EMPTY = {
   mapCount: undefined,
   ready: false,
   failed: false,
+  slow: false,
+  retries: 0,
 } as const;
 
 /** Places entries at the index of their id. */
@@ -176,9 +185,12 @@ export const useRecordBookStore = create<RecordBookState>()((set, get) => ({
     set({ mapCount });
   },
   markReady() {
-    set({ ready: true, failed: false });
+    set({ ready: true, failed: false, slow: false });
   },
-  markFailed() {
-    set({ failed: true });
+  markFailed(slow = false) {
+    set({ failed: true, slow });
+  },
+  retryNow() {
+    set({ retries: get().retries + 1 });
   },
 }));

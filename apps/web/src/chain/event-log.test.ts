@@ -1,37 +1,49 @@
 import { describe, expect, it } from 'vitest';
 
-import { blockChunks } from './event-log.ts';
+import { eventsOf, matchesArgs, type GameLog } from './event-log.ts';
 
-describe('blockChunks', () => {
-  it('reads the whole range at once without a chunk size', () => {
-    expect(blockChunks(12n, 900_000n, undefined)).toEqual([{ fromBlock: 12n, toBlock: 900_000n }]);
+const ME = '0x00000000000000000000000000000000000000Aa';
+const YOU = '0x00000000000000000000000000000000000000bb';
+
+/** A decoded log of the scan, with only the fields the filter reads. */
+function log(eventName: string, args: Record<string, unknown>, blockNumber: bigint) {
+  return { eventName, args, blockNumber } as unknown as GameLog<'Cast'>;
+}
+
+describe('matchesArgs', () => {
+  it('compares addresses without their letter case', () => {
+    expect(matchesArgs({ args: { player: ME.toLowerCase() } }, { player: ME })).toBe(true);
+    expect(matchesArgs({ args: { player: YOU } }, { player: ME })).toBe(false);
   });
 
-  it('cuts a range into chunks of equal size and a shorter last one', () => {
-    expect(blockChunks(0n, 25_000n, 10_000n)).toEqual([
-      { fromBlock: 0n, toBlock: 9_999n },
-      { fromBlock: 10_000n, toBlock: 19_999n },
-      { fromBlock: 20_000n, toBlock: 25_000n },
+  it('takes a list as any of its values, and an undefined argument as anything', () => {
+    expect(matchesArgs({ args: { player: YOU } }, { player: [ME, YOU] })).toBe(true);
+    expect(matchesArgs({ args: { player: YOU } }, { player: undefined })).toBe(true);
+    expect(matchesArgs({ args: { player: YOU } }, undefined)).toBe(true);
+  });
+
+  it('compares numbers and bigints by value', () => {
+    expect(matchesArgs({ args: { recordId: 7n } }, { recordId: 7n })).toBe(true);
+    expect(matchesArgs({ args: { lakeId: 3 } }, { lakeId: 3 })).toBe(true);
+    expect(matchesArgs({ args: { lakeId: 3 } }, { lakeId: 4 })).toBe(false);
+  });
+});
+
+describe('eventsOf', () => {
+  it('keeps the logs of one event, its arguments, and the blocks from `fromBlock` on', () => {
+    const scan = [
+      log('Cast', { player: ME }, 10n),
+      log('Traveled', { player: ME }, 11n),
+      log('Cast', { player: YOU }, 12n),
+      log('Cast', { player: ME }, 13n),
+    ];
+    expect(eventsOf(scan, 'Cast', { player: ME }, 0n).map((entry) => entry.blockNumber)).toEqual([
+      10n,
+      13n,
     ]);
-  });
-
-  it('keeps the chunk borders when the range grows, so finished chunks are read once', () => {
-    const before = blockChunks(100n, 20_150n, 10_000n);
-    const after = blockChunks(100n, 30_400n, 10_000n);
-    expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
-    expect(before[1]).toEqual({ fromBlock: 10_100n, toBlock: 20_099n });
-  });
-
-  it('covers a season of 216,000 blocks within the limits of a public endpoint', () => {
-    const chunks = blockChunks(5_000_000n, 5_216_000n, 10_000n);
-    expect(chunks).toHaveLength(22);
-    expect(chunks.every((range) => range.toBlock - range.fromBlock < 10_000n)).toBe(true);
-    expect(chunks.at(-1)?.toBlock).toBe(5_216_000n);
-  });
-
-  it('gives nothing for an empty range and refuses an empty chunk', () => {
-    expect(blockChunks(10n, 9n, 100n)).toEqual([]);
-    expect(blockChunks(10n, 10n, 100n)).toEqual([{ fromBlock: 10n, toBlock: 10n }]);
-    expect(() => blockChunks(0n, 10n, 0n)).toThrow(RangeError);
+    expect(eventsOf(scan, 'Cast', undefined, 12n).map((entry) => entry.blockNumber)).toEqual([
+      12n,
+      13n,
+    ]);
   });
 });

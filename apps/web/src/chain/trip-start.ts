@@ -1,7 +1,7 @@
 import { isLocationId, type LocationId } from '@deeppull/game-data';
 
 import { LONGEST_TRIP_SECONDS, type TripStart } from '../systems/world-sync.ts';
-import type { BlockRange } from './event-log.ts';
+import type { BlockRange } from './log-pager.ts';
 
 /**
  * Where a trip began, from the player's public events. The profile names the destination and

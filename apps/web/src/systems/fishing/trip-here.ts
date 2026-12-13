@@ -21,6 +21,11 @@ export type SpotOffer =
   | { readonly kind: 'trip'; readonly seconds: number }
   /** The trip to this lake is under way: the chain lets the player cast from `arrivalTime`. */
   | { readonly kind: 'setup'; readonly arrivalTime: number }
+  /**
+   * A trip's `travel` transaction is on its way and the chain has not shown it yet: no cast and
+   * no second trip, whatever the last profile read says. Waits like `setup`.
+   */
+  | { readonly kind: 'sending' }
   /** The trip cannot start: the vehicle is not allowed there, or not enough fuel. */
   | { readonly kind: 'blocked'; readonly reason: TravelBlocker }
   /** Another trip is under way, or the season is over. */
@@ -35,11 +40,18 @@ export interface SpotFacts {
   readonly now: number;
   /** True once the season is over: no cast and no trip is possible. */
   readonly ended: boolean;
+  /**
+   * True while a trip's transaction is sent and not yet on chain (a `travel` or `tow` that runs,
+   * or a trip that asked to keep the player where it stands). The last profile read still shows
+   * the old place, so a cast would go to the wrong lake or meet the trip on chain.
+   */
+  readonly tripPending?: boolean;
 }
 
 /** The offer of the fishing spot of `lakeId`. */
 export function spotOffer(lakeId: LakeId, facts: SpotFacts): SpotOffer {
   if (facts.ended) return { kind: 'away', reason: 'ended' };
+  if (facts.tripPending === true) return { kind: 'sending' };
   const location = facts.traveler.location as LocationId;
   const arrived = facts.now >= facts.arrivalTime;
   if (location === lakeId) {
@@ -80,6 +92,8 @@ export function spotLabel(offer: SpotOffer, context: SpotLabelContext): string {
         : `Fish here (ready in ${formatDuration(offer.seconds)})`;
     case 'setup':
       return `Fish in ${formatDuration(secondsUntil(offer.arrivalTime, context.now))}`;
+    case 'sending':
+      return context.starting === true ? 'Starting your trip' : 'Your trip is on its way';
     case 'blocked':
       switch (offer.reason) {
         case 'vehicle':
@@ -100,9 +114,30 @@ export function spotActs(offer: SpotOffer): boolean {
 }
 
 /**
- * True while the spot's prompt only counts down: the trip started at the shore runs, or its
- * transaction is on its way. The prompt shows dimmed, and a press only nudges it.
+ * True while the spot's prompt only counts down: the trip started at the shore runs, or a
+ * trip's transaction is on its way. The prompt shows dimmed, and a press only nudges it.
  */
 export function spotWaits(offer: SpotOffer, starting: boolean): boolean {
-  return offer.kind === 'setup' || (offer.kind === 'trip' && starting);
+  return offer.kind === 'setup' || offer.kind === 'sending' || (offer.kind === 'trip' && starting);
+}
+
+/**
+ * What becomes of a press at a spot that came too early (New B): fishing never starts by itself.
+ * `keep` while the wait runs, `ready` once the spot fishes (the line says the key works now, and
+ * the player presses it again), `forget` when the wait led elsewhere (a trip to another place).
+ */
+export type EarlyPress = 'keep' | 'ready' | 'forget';
+
+export function earlyPress(offer: SpotOffer | undefined, starting: boolean): EarlyPress {
+  switch (offer?.kind) {
+    case 'fish':
+      return 'ready';
+    case 'setup':
+    case 'sending':
+      return 'keep';
+    case 'trip':
+      return starting ? 'keep' : 'forget';
+    default:
+      return 'forget';
+  }
 }

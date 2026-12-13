@@ -5,6 +5,7 @@ import {
   FINISHED_VISIBLE_MS,
   chipActivity,
   isAnyRunning,
+  isTripRunning,
   nextExpiry,
   useActivityStore,
 } from './activity-store.ts';
@@ -103,5 +104,39 @@ describe('nextExpiry', () => {
     report('b', 'sell', 'done', 2_000);
     report('c', 'open', 'failed', 1_000);
     expect(nextExpiry(activities())).toBe(1_000 + FINISHED_VISIBLE_MS);
+  });
+});
+
+describe('trips and reasons in the chip', () => {
+  it('keeps the reason of a failure for the chip', () => {
+    useActivityStore.getState().report(
+      'a',
+      {
+        action: 'sell',
+        phase: 'failed',
+        failure: { code: 'NotInTown', message: 'You have to be in Town for this.' },
+      },
+      1_000,
+    );
+    expect(activities()[0]?.reason).toBe('You have to be in Town for this.');
+  });
+
+  it('tells when a trip of the player has not finished', () => {
+    report('a', 'cast', 'pending', 1_000);
+    expect(isTripRunning(activities())).toBe(false);
+    report('b', 'travel', 'pending', 1_000);
+    expect(isTripRunning(activities())).toBe(true);
+    report('b', 'travel', 'done', 1_200);
+    expect(isTripRunning(activities())).toBe(false);
+  });
+
+  it('settles a pending trip from the profile until its machine starts again', () => {
+    report('b', 'travel', 'pending', 1_000);
+    useActivityStore.getState().settleTrips(1_500);
+    expect(activities()).toEqual([{ id: 'b', action: 'travel', phase: 'done', since: 1_500 }]);
+    report('b', 'travel', 'failed', 1_600);
+    expect(activities()[0]?.phase).toBe('done');
+    report('b', 'travel', 'preparing', 9_000);
+    expect(activities()[0]?.phase).toBe('preparing');
   });
 });

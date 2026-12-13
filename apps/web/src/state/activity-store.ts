@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
-import type { TransactionPhase, TransactionState } from '../chain/transaction-machine.ts';
+import type {
+  TransactionFailure,
+  TransactionPhase,
+  TransactionState,
+} from '../chain/transaction-machine.ts';
 
 /**
  * The chain actions that are running now, for the transaction status chip of the HUD (PRD 14).
@@ -19,6 +23,21 @@ export interface Activity {
   readonly phase: Exclude<TransactionPhase, 'idle'>;
   /** When the action entered this phase, in milliseconds. */
   readonly since: number;
+  /** Why a failed action did not go through, in the player's words (`chain/errors.ts`). */
+  readonly reason?: string;
+}
+
+/** What one machine reports: its phase, its action, and why it failed when it did. */
+export type ReportedState = Pick<TransactionState, 'phase' | 'action'> & {
+  readonly failure?: TransactionFailure | undefined;
+};
+
+/** The travel actions: a trip by road and the tow home. */
+const TRIP_ACTIONS: ReadonlySet<string> = new Set(['travel', 'tow']);
+
+/** True while a trip of the player (`travel` or `tow`) has not finished yet. */
+export function isTripRunning(activities: readonly Activity[]): boolean {
+  return activities.some((activity) => TRIP_ACTIONS.has(activity.action) && !isFinished(activity));
 }
 
 function isFinished(activity: Activity): boolean {
@@ -66,26 +85,47 @@ interface ActivityState {
    * Takes the state of one machine. An idle machine leaves the store; finished actions older
    * than `FINISHED_VISIBLE_MS` are dropped.
    */
-  readonly report: (
-    id: string,
-    state: Pick<TransactionState, 'phase' | 'action'>,
-    now: number,
-  ) => void;
+  readonly report: (id: string, state: ReportedState, now: number) => void;
   /** Drops the finished actions older than `FINISHED_VISIBLE_MS`. */
   readonly prune: (now: number) => void;
+  /**
+   * Settles the trips whose transaction the chain has already applied (the profile shows the
+   * new trip) while their machine still waits for its receipt: the chip says `done` instead of
+   * "starting the engine" for minutes. The machine's own later reports of that trip change
+   * nothing; its next action starts afresh.
+   */
+  readonly settleTrips: (now: number) => void;
 }
+
+/** Machines whose trip was settled from the profile, until they start another action. */
+const settledTrips = new Set<string>();
 
 export const useActivityStore = create<ActivityState>()((set, get) => ({
   activities: [],
   report(id, state, now) {
+    if (settledTrips.has(id)) {
+      // The trip was settled from the profile: only a new action of the machine counts.
+      if (state.phase !== 'preparing' && state.phase !== 'idle') return;
+      settledTrips.delete(id);
+    }
     const current = get().activities;
     const others = current.filter((activity) => activity.id !== id);
     const previous = current.find((activity) => activity.id === id);
     let next = others;
     if (state.phase !== 'idle') {
       const action = state.action ?? '';
-      const unchanged = previous?.phase === state.phase && previous.action === action;
-      const entry: Activity = unchanged ? previous : { id, action, phase: state.phase, since: now };
+      const reason = state.phase === 'failed' ? state.failure?.message : undefined;
+      const unchanged =
+        previous?.phase === state.phase && previous.action === action && previous.reason === reason;
+      const entry: Activity = unchanged
+        ? previous
+        : {
+            id,
+            action,
+            phase: state.phase,
+            since: now,
+            ...(reason === undefined ? {} : { reason }),
+          };
       next =
         previous === undefined ? [...others, entry] : current.map((a) => (a.id === id ? entry : a));
     }
@@ -95,5 +135,17 @@ export const useActivityStore = create<ActivityState>()((set, get) => ({
     const current = get().activities;
     const kept = current.filter((activity) => isVisible(activity, now));
     if (kept.length !== current.length) set({ activities: kept });
+  },
+  settleTrips(now) {
+    const current = get().activities;
+    const stale = (activity: Activity): boolean =>
+      TRIP_ACTIONS.has(activity.action) && activity.phase === 'pending';
+    if (!current.some(stale)) return;
+    const next = current.map((activity): Activity => {
+      if (!stale(activity)) return activity;
+      settledTrips.add(activity.id);
+      return { id: activity.id, action: activity.action, phase: 'done', since: now };
+    });
+    set({ activities: next });
   },
 }));

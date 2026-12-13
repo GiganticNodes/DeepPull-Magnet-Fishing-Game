@@ -106,11 +106,8 @@ describe('outcome cues', () => {
     expect(ids(outcomeCue(stuck, 2))).toEqual(['strain-heavy', 'player-effort', 'cable-snap']);
     expect(outcomeCue(stuck, 2)[2]?.delay).toBeGreaterThan(0);
     const blast: CastView = { kind: 'hazard', entry: hazard, coins: 50, defused: false };
-    expect(ids(outcomeCue(blast, 1))).toEqual([
-      'hazard-alarm',
-      'player-startled',
-      'hazard-explosion',
-    ]);
+    // The blast is the reveal itself: no alarm runs ahead of it.
+    expect(ids(outcomeCue(blast, 1))).toEqual(['hazard-explosion', 'player-startled']);
     expect(ids(outcomeCue({ ...blast, defused: true }, 1))).toEqual([
       'hazard-alarm',
       'player-startled',

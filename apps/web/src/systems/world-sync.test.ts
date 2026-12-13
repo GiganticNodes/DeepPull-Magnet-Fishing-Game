@@ -6,6 +6,8 @@ import {
   LONGEST_TRIP_SECONDS,
   SHORTEST_TRIP_SECONDS,
   focusOf,
+  newestFacts,
+  nextTripMark,
   resolveTrip,
   syncWorld,
   tripPose,
@@ -333,5 +335,55 @@ describe('focusOf', () => {
     }
     expect(focusOf('fishing', true)).toBe('free');
     expect(focusOf(undefined, false)).toBe('free');
+  });
+});
+
+describe('the vehicle stays put while a trip is sent, mined, and read again (New C)', () => {
+  const arrival = 1_003 + travelSeconds(0, 1);
+  const driving: WorldView = { ...standingAt(0, 1_000), mode: 'driving' };
+
+  it('keeps a driver at the wheel when a departure trip is first seen after its arrival', () => {
+    // The receipt came late: the first read that shows the trip is already past the arrival.
+    const late = syncWorld(driving, facts(1, arrival, arrival + 5), 'vehicle', undefined, 1, true);
+    expect(late).toMatchObject({ mode: 'driving', area: 1, trip: undefined });
+    // A walker who asked the trip at the shore stays on foot where it stands.
+    const walker = syncWorld(
+      standingAt(0, 1_000),
+      facts(1, arrival, arrival + 5),
+      'chain',
+      undefined,
+      1,
+    );
+    expect(walker).toMatchObject({ mode: 'onFoot', area: 1, trip: undefined });
+  });
+
+  it('never puts the player on the road for a stale read between two looks at a here trip', () => {
+    const fresh = facts(1, arrival, 1_004);
+    const sent = syncWorld(driving, fresh, 'vehicle', undefined, 1, true);
+    expect(sent.hereTrip).toEqual({ to: 1, arrivalTime: arrival });
+    const mark = nextTripMark(fresh, undefined);
+    // A node a block behind still shows Town and the old arrival.
+    const stale = facts(0, 900, 1_006);
+    const guarded = newestFacts(stale, mark);
+    expect(guarded).toMatchObject({ location: 1, arrivalTime: arrival, now: 1_006 });
+    expect(nextTripMark(stale, mark)).toBe(mark);
+    expect(syncWorld(sent, guarded, 'vehicle', undefined, undefined, true)).toBe(sent);
+    // The next fresh read changes nothing either: no jump onto the road and back.
+    expect(syncWorld(sent, facts(1, arrival, 1_008), 'vehicle', undefined, undefined, true)).toBe(
+      sent,
+    );
+  });
+
+  it('follows a newer trip at once', () => {
+    const mark = nextTripMark(facts(1, arrival, 1_004), undefined);
+    const next = facts(2, arrival + 100, arrival + 10);
+    expect(newestFacts(next, mark)).toBe(next);
+    expect(nextTripMark(next, mark)).toEqual({ location: 2, arrivalTime: arrival + 100 });
+  });
+
+  it('only drives a trip that was not asked to keep the player where it is', () => {
+    // A map trip (no request) is the one case the world moves the vehicle onto the road.
+    const map = syncWorld(driving, facts(1, arrival, 1_004), 'vehicle', undefined, undefined, true);
+    expect(map.area).toBe('road');
   });
 });

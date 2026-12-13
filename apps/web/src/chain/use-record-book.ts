@@ -1,4 +1,4 @@
-import { useGameDecryption } from '@deeppull/fhe-client';
+import { isDecryptionTimeout, useGameDecryption } from '@deeppull/fhe-client';
 import { isLakeId } from '@deeppull/game-data';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -60,6 +60,14 @@ export function useRecordBookLoader(): void {
   const nextAttemptAt = useRef(0);
   // Moves that land while a load runs are picked up by one more pass after it.
   const [pass, setPass] = useState(0);
+
+  // The player asked to try again now: the pause after a failure ends.
+  const retries = useRecordBookStore((state) => state.retries);
+  useEffect(() => {
+    if (retries === 0) return;
+    nextAttemptAt.current = 0;
+    setPass((count) => count + 1);
+  }, [retries]);
 
   const counts = useQuery({
     queryKey: [RECORD_BOOK_QUERY_KEY, instance.game, wallet],
@@ -123,9 +131,9 @@ export function useRecordBookLoader(): void {
           // The node that answered is behind the one that counted: the rest comes shortly.
           waitThenPass(RETRY_AFTER_LAG_MS);
         }
-      } catch {
+      } catch (error) {
         // The reason may name a relayer or an RPC endpoint; the player reads a plain notice.
-        if (stillMine()) store.getState().markFailed();
+        if (stillMine()) store.getState().markFailed(isDecryptionTimeout(error));
         waitThenPass(RETRY_AFTER_FAILURE_MS);
       } finally {
         loading.current = false;
@@ -222,5 +230,7 @@ export function useRecordBook() {
   const mapCount = useRecordBookStore((state) => state.mapCount);
   const ready = useRecordBookStore((state) => state.ready);
   const failed = useRecordBookStore((state) => state.failed);
-  return { records, scans, mapCount, ready, failed };
+  const slow = useRecordBookStore((state) => state.slow);
+  const retryNow = useRecordBookStore((state) => state.retryNow);
+  return { records, scans, mapCount, ready, failed, slow, retryNow };
 }

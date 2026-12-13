@@ -12,6 +12,7 @@ import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { showPlaceHint } from '../../state/edge-hint-store.ts';
 import { usePlayerStore } from '../../state/player-store.ts';
 import { useWorldStore } from '../../state/world-store.ts';
+import { holdUnsureTrip, tripMayLand } from '../departure/unsure-trip.ts';
 import { vehicleOf } from '../travel.ts';
 import { setCharacterLabel } from './spots.ts';
 import { CHARACTER_PANELS } from './talk.ts';
@@ -80,6 +81,19 @@ export function useTownTrip(): {
           confirm: (hash) => client.confirm(hash),
           describeFailure,
         });
+        // Sent, but no answer in time: it may still land, and the player stays where it is
+        // until the chain decides (`unsure-trip.ts`).
+        const sent = travelTx.machine.getState();
+        if (!outcome.ok && tripMayLand(sent) && sent.hash !== undefined) {
+          const hash = sent.hash;
+          const landed = await holdUnsureTrip(0, () =>
+            client.publicClient.getTransactionReceipt({ hash }).catch(() => undefined),
+          );
+          if (landed) {
+            await refresh();
+            return;
+          }
+        }
         if (!outcome.ok) {
           if (useWorldStore.getState().hereRequest === 0) {
             useWorldStore.getState().setHereRequest(undefined);

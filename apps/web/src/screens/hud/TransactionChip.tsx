@@ -44,7 +44,9 @@ export function TransactionChip() {
   return (
     <span className="dp-chip-slot" role="status">
       {shown === undefined ? null : (
-        <Chip tone={chipTone(shown.phase)}>{describeActivity(shown.action, shown.phase)}</Chip>
+        <Chip tone={chipTone(shown.phase)}>
+          {describeActivity(shown.action, shown.phase, shown.reason)}
+        </Chip>
       )}
     </span>
   );

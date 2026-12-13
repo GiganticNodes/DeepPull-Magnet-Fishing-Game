@@ -16,6 +16,10 @@ import { usePlay } from '../app/PlayContext.tsx';
 export interface Secret<T> {
   readonly value: T | undefined;
   readonly isError: boolean;
+  /** True when the decryption failed because the Zama network did not answer in time. */
+  readonly isSlow?: boolean;
+  /** Decrypts again now instead of at the next automatic try. */
+  readonly retry?: () => void;
 }
 
 /** The coin balance of the player. */
@@ -28,7 +32,12 @@ export function useCoins(): Secret<bigint> {
     refetchInterval: PLAYER_REFRESH_MS,
   });
   const secret = useSecretValues(instance.game, [handle.data]);
-  return { value: secret.values?.[0], isError: secret.isError || handle.isError };
+  return {
+    value: secret.values?.[0],
+    isError: secret.isError || handle.isError,
+    isSlow: secret.isSlow,
+    retry: secret.retry,
+  };
 }
 
 /** What the hold of a vehicle carries. */
@@ -52,6 +61,8 @@ export function useCargo(vehicleClass: ToolClass): Secret<Cargo> {
   return {
     value: grams === undefined || value === undefined ? undefined : { grams, value },
     isError: secret.isError || handles.isError,
+    isSlow: secret.isSlow,
+    retry: secret.retry,
   };
 }
 
@@ -83,5 +94,7 @@ export function useCargoes(vehicleClasses: readonly ToolClass[]): Secret<readonl
             value: values[index * 2 + 1] ?? 0n,
           })),
     isError: secret.isError || handles.some((query) => query.isError),
+    isSlow: secret.isSlow,
+    retry: secret.retry,
   };
 }

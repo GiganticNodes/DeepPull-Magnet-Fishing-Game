@@ -1,11 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useWorldStore } from '../../state/world-store.ts';
 import { useShoreStore } from '../../systems/fishing/shore-watch.ts';
 import { useInteractionStore } from '../../systems/interaction/registry.ts';
 import { ActionPrompt } from './ActionPrompt.tsx';
-import { FishPrompt } from './FishPrompt.tsx';
+import { FishPrompt, READY_GLOW_MS } from './FishPrompt.tsx';
 
 /**
  * Bug 138: at Village Pond the Angler stands by the jetty. Its talk prompt (E) and the fish
@@ -83,5 +83,37 @@ describe('the prompts at a lake shore (bug 138)', () => {
     const { container } = render(<FishPrompt />);
     expect(container.textContent).toBe('TNo magnet works here');
     expect(container.querySelector('.dp-prompt--waiting')).not.toBeNull();
+  });
+});
+
+describe('the fish prompt when its wait ends (New B)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('lights up for a moment so the player sees the key works now, and starts nothing', () => {
+    vi.useFakeTimers();
+    useShoreStore.setState({
+      focus: { lakeId: 1, atSpot: true },
+      labels: { 1: 'Fish in 2 s' },
+      waiting: { 1: true },
+    });
+    const { container } = render(<FishPrompt />);
+    expect(container.querySelector('.dp-prompt--waiting')).not.toBeNull();
+    act(() => {
+      useShoreStore.setState({ labels: { 1: 'Fish' }, waiting: { 1: false } });
+    });
+    expect(container.querySelector('.dp-prompt--ready')).not.toBeNull();
+    expect(container.textContent).toBe('TFish');
+    act(() => {
+      vi.advanceTimersByTime(READY_GLOW_MS);
+    });
+    expect(container.querySelector('.dp-prompt--ready')).toBeNull();
+  });
+
+  it('does not light up for a shore the player only walked up to', () => {
+    useShoreStore.setState({ focus: { lakeId: 1, atSpot: true }, labels: { 1: 'Fish' } });
+    const { container } = render(<FishPrompt />);
+    expect(container.querySelector('.dp-prompt--ready')).toBeNull();
   });
 });

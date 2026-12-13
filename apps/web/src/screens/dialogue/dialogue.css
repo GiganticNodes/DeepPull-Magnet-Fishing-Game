@@ -195,10 +195,37 @@
   }
 }
 
+/*
+ * The wait is over: the prompt glows for a moment, so the player sees the fish key works now
+ * (fishing never starts by itself).
+ */
+.dp-prompt--ready {
+  animation: dp-prompt-ready 1600ms var(--dp-ease-out);
+}
+
+@keyframes dp-prompt-ready {
+  0%,
+  100% {
+    scale: 1;
+    filter: none;
+  }
+
+  20%,
+  60% {
+    scale: 1.06;
+    filter: brightness(1.25) drop-shadow(0 0 6px var(--dp-brass));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dp-prompt--nudged {
     animation: none;
     opacity: 0.85;
+  }
+
+  .dp-prompt--ready {
+    animation: none;
+    filter: brightness(1.2) drop-shadow(0 0 4px var(--dp-brass));
   }
 }
 
