@@ -68,11 +68,36 @@ describe('Thumb', () => {
     expect(container.querySelector('.dp-thumb__badge')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('can show only the outline of its picture, for an empty place', () => {
+  it('shows an empty place as its kind of picture, decorative, with a plus', () => {
     const { container } = render(<Thumb src="/hat-128.webp" alt="No hat" ghost />);
-    expect(screen.getByRole('img', { name: 'No hat' }).tagName).toBe('IMG');
+    // The real picture, not a stand-in: the text beside it names the empty place.
+    const image = container.querySelector('img');
+    if (image === null) throw new Error('No picture.');
+    expect(image.getAttribute('src')).toBe('/hat-128.webp');
+    expect(image.getAttribute('alt')).toBe('');
+    expect(screen.queryByRole('img', { name: 'No hat' })).toBeNull();
     expect(container.querySelector('.dp-thumb--ghost')).not.toBeNull();
     expect(container.querySelector('.dp-thumb--dimmed')).toBeNull();
+    expect(container.querySelector('.dp-thumb__badge [data-icon="plus"]')).not.toBeNull();
+    fireEvent.load(image);
+    expect(container.querySelector('.dp-thumb')?.getAttribute('data-state')).toBe('ready');
+  });
+
+  it('keeps an empty place decorative on its fallback, and takes another badge', () => {
+    const { container } = render(
+      <Thumb alt="No sticker" fallback={<ChestIcon />} ghost badge={<LockIcon />} />,
+    );
+    const fallback = container.querySelector('.dp-thumb__fallback');
+    expect(fallback?.getAttribute('aria-hidden')).toBe('true');
+    expect(fallback?.getAttribute('role')).toBeNull();
+    expect(container.querySelector('.dp-thumb__badge [data-icon="lock"]')).not.toBeNull();
+    expect(container.querySelector('[data-icon="plus"]')).toBeNull();
+  });
+
+  it('shows no badge on a picture that is not empty', () => {
+    const { container } = render(<Thumb src="/hat-128.webp" alt="Bucket Hat" />);
+    expect(screen.getByRole('img', { name: 'Bucket Hat' }).tagName).toBe('IMG');
+    expect(container.querySelector('.dp-thumb__badge')).toBeNull();
   });
 
   it('sits before the label of a row', () => {

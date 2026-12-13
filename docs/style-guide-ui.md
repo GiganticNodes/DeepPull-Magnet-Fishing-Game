@@ -107,7 +107,7 @@ Inline SVG components from `@deeppull/ui`, decorative (`aria-hidden`), absolutel
 - **Tag** (the catch card): a sand slab hung on a rope from a peg, the value in large display figures, the tier on a badge slammed across its foot.
 - **Chip**: the transaction chip, a small slate slab with a tumbling gold stone while it runs, olive when done, brick when it failed.
 - **Notice**: one sentence on a small slab: slate for info, olive for success, gold for a warning, brick with cream text for an error.
-- **Thumb**: the picture on a slate tile with a lighter face; the corner badge is a blue grey pebble with a cream icon.
+- **Thumb**: the picture on a slate tile with a lighter face; the corner badge is a blue grey pebble with a cream icon. An empty place (`ghost`, such as a wardrobe slot with nothing in it) is a sunken socket with a dashed rim: the first thing of its kind sits in it grey at half opacity, decorative (the row text names the empty place), with a plus badge.
 - **Checkbox**: a small cream stone that turns gold with an ink mark.
 - **Tooltip**: a small dark stone with cream text and a sand key cap.
 

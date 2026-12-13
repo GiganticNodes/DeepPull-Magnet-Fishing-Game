@@ -1377,10 +1377,43 @@ button.dp-line__main:focus-visible {
   filter: grayscale(0.7) brightness(0.7);
 }
 
-/* Ghost: the picture's outline only, pale on the tile, for an empty place it would fill. */
+/*
+ * Ghost: an empty place. The tile is a socket cut into the slate (no lighter face, shadow at the
+ * top, no drop), with a dashed rim inside its edge; the first thing of its kind sits in it grey
+ * and faint, still recognizable; the plus badge says something can go here.
+ */
+.dp-thumb--ghost {
+  --dp-slab-face: none;
+  --dp-slab-drop: 0px;
+
+  box-shadow:
+    inset 0 3px 0 var(--dp-slate-dark),
+    inset 0 -2px 0 var(--dp-slate-light);
+}
+
+.dp-thumb--ghost::after {
+  position: absolute;
+  inset: 4px 3px 3px;
+  border: var(--dp-line-thin) dashed color-mix(in srgb, var(--dp-ink) 50%, transparent);
+  pointer-events: none;
+  content: '';
+}
+
+/* The plus stands over the rim. */
+.dp-thumb--ghost .dp-thumb__badge {
+  z-index: 1;
+}
+
+/* Grey and a little darker than the slate, so a light picture (a tan hat) still shows its shape. */
 .dp-thumb--ghost .dp-thumb__img,
 .dp-thumb--ghost .dp-thumb__fallback {
-  filter: brightness(0) invert(1) opacity(0.45);
+  filter: grayscale(1) brightness(0.8) contrast(1.25);
+  scale: 0.82;
+}
+
+.dp-thumb--ghost[data-state='ready'] .dp-thumb__img,
+.dp-thumb--ghost .dp-thumb__fallback {
+  opacity: 0.55;
 }
 
 /* The corner badge: a blue grey pebble with a cream icon, such as the lock. */

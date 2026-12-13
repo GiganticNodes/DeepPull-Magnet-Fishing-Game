@@ -185,6 +185,9 @@ export const AlertIcon = createIcon(
 /** Expand or collapse. */
 export const ChevronIcon = createIcon('chevron', <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />);
 
+/** Something can go here: the mark of an empty place, such as a wardrobe slot. */
+export const PlusIcon = createIcon('plus', <path d="M12 4.5v15M4.5 12h15" />);
+
 /** Every icon of the set by name, for pickers, docs, and tests. */
 export const ICONS = {
   coin: CoinIcon,
@@ -208,6 +211,7 @@ export const ICONS = {
   check: CheckIcon,
   alert: AlertIcon,
   chevron: ChevronIcon,
+  plus: PlusIcon,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -20,8 +20,9 @@ import { cosmeticById } from '../../knowledge/cosmetics.ts';
  * - `worn`: a cosmetic fills the slot, shown by its own picture.
  * - `stock`: nothing fills it and the thing looks as it came: a vehicle in its factory paint,
  *   the starter rope magnet without a skin.
- * - `empty`: nothing fills it: the pale outline of the first cosmetic of its kind (the Bucket
- *   Hat, the Fishing Vest, the Rubber Boots, the first sticker design).
+ * - `empty`: nothing fills it: the first cosmetic of its kind (the Bucket Hat, the Fishing Vest,
+ *   the Rubber Boots, the first sticker design, the Anchor Ring) shown grey and faint in an empty
+ *   socket with a plus (`SlotPicture`, the ghost thumb of `@deeppull/ui`).
  */
 export type SlotLook = 'worn' | 'stock' | 'empty';
 

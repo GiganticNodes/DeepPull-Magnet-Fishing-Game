@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { PlusIcon } from './icons/index.tsx';
+
 export type ThumbShape = 'square' | 'wide';
 export type ThumbSize = 'sm' | 'md' | 'lg';
 
@@ -21,11 +23,13 @@ export interface ThumbProps {
   /** Quieter, for something not available yet. */
   readonly dimmed?: boolean | undefined;
   /**
-   * Only the outline of the picture, pale: an empty place that the pictured kind of thing fills,
-   * such as a wardrobe slot with no hat in it.
+   * An empty place that the pictured kind of thing fills, such as a wardrobe slot with no hat in
+   * it: the picture faint and grey in a sunken socket with a dashed rim, and a plus in the corner
+   * unless `badge` says otherwise. The picture is then decorative (empty `alt`): the text beside
+   * it names the empty place ("No hat"), and the picture shows only what could go there.
    */
   readonly ghost?: boolean | undefined;
-  /** One small icon in the corner, such as a lock. */
+  /** One small icon in the corner, such as a lock. A ghost shows a plus without one. */
   readonly badge?: ReactNode;
 }
 
@@ -71,6 +75,10 @@ export function Thumb({
   }, [src]);
 
   const height = THUMB_HEIGHT[size];
+  // A ghost pictures what is not there, so it names nothing: the row's text does.
+  const name = ghost ? '' : alt;
+  // `badge={null}` keeps a ghost's corner bare.
+  const corner = badge !== undefined ? badge : ghost ? <PlusIcon /> : undefined;
   const width = shape === 'wide' ? Math.round((height * 4) / 3) : height;
   const classes = [
     'dp-thumb',
@@ -85,7 +93,10 @@ export function Thumb({
   return (
     <span className={classes} data-state={state}>
       {src === undefined || state === 'failed' ? (
-        <span className="dp-thumb__fallback" role="img" aria-label={alt}>
+        <span
+          className="dp-thumb__fallback"
+          {...(name === '' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': name })}
+        >
           {fallback}
         </span>
       ) : (
@@ -97,7 +108,7 @@ export function Thumb({
           sizes={`${width}px`}
           width={width}
           height={height}
-          alt={alt}
+          alt={name}
           loading="lazy"
           decoding="async"
           draggable={false}
@@ -109,9 +120,9 @@ export function Thumb({
           }}
         />
       )}
-      {badge === undefined || badge === null ? null : (
+      {corner === undefined || corner === null ? null : (
         <span className="dp-thumb__badge" aria-hidden="true">
-          {badge}
+          {corner}
         </span>
       )}
     </span>

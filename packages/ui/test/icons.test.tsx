@@ -26,6 +26,7 @@ const REQUIRED = [
   'wallet',
   'check',
   'alert',
+  'plus',
 ];
 
 describe('icon set', () => {

@@ -9,9 +9,8 @@ import { isBusy, runTransaction, type TransactionState } from '../../chain/trans
 import { usePlayerRefresh } from '../../chain/use-player.ts';
 import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { equippedOf, slotLabel, slotOptions, wardrobeSlots } from '../../knowledge/cosmetics.ts';
-import { StallIcon, StickerIcon } from '../icons.tsx';
-import { ThingThumb } from '../thumbs.tsx';
 import { emptyValue, slotView, whereSold } from './slot-look.ts';
+import { SlotPicture } from './SlotPicture.tsx';
 
 /** The id that empties a slot. */
 const NOTHING = 0;
@@ -52,14 +51,7 @@ function SlotRow({
 
   return (
     <Row
-      media={
-        <ThingThumb
-          picture={view.picture}
-          alt={view.value}
-          fallback={slot.category === 'sticker' ? <StickerIcon /> : <StallIcon />}
-          ghost={view.look === 'empty'}
-        />
-      }
+      media={<SlotPicture slot={slot} view={view} />}
       label={label}
       value={view.value}
       meta={bare ? whereSold(slot) : undefined}

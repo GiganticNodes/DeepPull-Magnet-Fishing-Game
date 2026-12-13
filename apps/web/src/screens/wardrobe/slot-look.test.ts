@@ -41,7 +41,7 @@ describe('wardrobe slot looks', () => {
     );
   });
 
-  it('outlines the first wearable or sticker of an empty slot', () => {
+  it('pictures an empty slot by the first wearable or sticker of its kind', () => {
     const cases = [
       ['hat', 'Bucket Hat', 'No hat'],
       ['vest', 'Fishing Vest', 'No vest'],
@@ -54,10 +54,15 @@ describe('wardrobe slot looks', () => {
         value,
       });
     }
-    const sticker = slotView(slotOf('sticker', 2), 0);
-    expect(sticker.look).toBe('empty');
-    expect(sticker.picture).toEqual(thumbnailOf('sticker-anchor-ring'));
-    expect(sticker.value).toBe('No sticker');
+    // Every vehicle's sticker slot shows the first sticker of the sheet, a real picture.
+    expect(thumbnailOf('sticker-anchor-ring')).toBeDefined();
+    for (const vehicleClass of [1, 2, 3, 4]) {
+      expect(slotView(slotOf('sticker', vehicleClass), 0)).toEqual({
+        look: 'empty',
+        picture: thumbnailOf('sticker-anchor-ring'),
+        value: 'No sticker',
+      });
+    }
   });
 
   it('shows a vehicle in its factory paint and the plain starter magnet', () => {

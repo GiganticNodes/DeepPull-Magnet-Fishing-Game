@@ -22,7 +22,7 @@ export interface ThingThumbProps {
   readonly fallback: ReactNode;
   readonly size?: ThumbSize | undefined;
   readonly dimmed?: boolean | undefined;
-  /** Only the outline of the picture: an empty place this kind of thing fills. */
+  /** An empty place this kind of thing fills: the picture grey and faint, with a plus. */
   readonly ghost?: boolean | undefined;
   readonly badge?: ReactNode;
 }
