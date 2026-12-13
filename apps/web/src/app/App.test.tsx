@@ -21,6 +21,10 @@ describe('the start of the client', () => {
     vi.stubGlobal('fetch', fetch);
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Deep Pull' })).toBeTruthy();
-    expect(await screen.findByText(/Use the local test wallet/)).toBeTruthy();
+    // The wallet offer depends on the network of the default season: the local test wallet on
+    // the local node, the browser wallet on Sepolia.
+    expect(
+      (await screen.findAllByText(/Use the local test wallet|Connect a wallet/i)).length,
+    ).toBeGreaterThan(0);
   });
 });
