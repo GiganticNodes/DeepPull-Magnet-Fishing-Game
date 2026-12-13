@@ -1,4 +1,5 @@
-const SECONDS_PER_DAY = 24 * 60 * 60;
+const SECONDS_PER_HOUR = 60 * 60;
+const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 
 /** Coins a player holds after registration (PRD 6). */
 export const STARTING_COINS = 50;
@@ -22,5 +23,8 @@ export const SELL_ITEMS_BATCH_MAX = 8;
 /** Length of the live season (PRD 8.14). */
 export const LIVE_SEASON_SECONDS = 30 * SECONDS_PER_DAY;
 
-/** Length of the showcase season (PRD 8.14). */
-export const SHOWCASE_SEASON_SECONDS = 2 * SECONDS_PER_DAY;
+/**
+ * Length of the showcase season (PRD 8.14, ADR 0023): 12 hours, so a season deployed on
+ * December 13, 2026 is played, ends, and is fully revealed before the submission deadline.
+ */
+export const SHOWCASE_SEASON_SECONDS = 12 * SECONDS_PER_HOUR;

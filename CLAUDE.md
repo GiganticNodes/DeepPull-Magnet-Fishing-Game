@@ -177,7 +177,7 @@ pnpm --filter @deeppull/contracts test           # Hardhat tests on the FHEVM mo
 pnpm --filter @deeppull/contracts test:budget    # HCU and gas measurement tests, rewrites HCU.md and GAS.md
 pnpm --filter @deeppull/contracts test:sepolia --game <address>   # smoke test on a short Sepolia season, writes SEPOLIA.md
 pnpm --filter @deeppull/contracts deploy:live      # deploy the live season instance to Sepolia
-pnpm --filter @deeppull/contracts deploy:showcase  # deploy the 48 hour showcase season instance
+pnpm --filter @deeppull/contracts deploy:showcase  # deploy the 12 hour showcase season instance
 pnpm --filter @deeppull/contracts reveal:showcase  # after it ends: reveal scores and records, publish scores
 pnpm --filter @deeppull/contracts reveal:live      # the same for the live season; run again until it reports complete
 pnpm --filter @deeppull/economy-sim start          # prints progression percentiles
@@ -380,7 +380,7 @@ A task is done only when all of these are true:
 ## 16. Deployment and season operations
 
 - A season is one deployment of `DeepPullGame` with its start, end, and player cap fixed in the constructor. Deploy scripts write `packages/contracts/deployments/sepolia/<season>.json` and verify the contracts on Etherscan.
-- Two instances exist for the submission: `showcase` (48 hours, finished and fully revealed before submission) and `live` (30 days). Dates are in PRD section 17.
+- Two instances exist for the submission: `showcase` (12 hours, finished and fully revealed before submission, ADR 0023) and `live` (30 days). Dates are in PRD section 17.
 - After deploying, run the lake table initialization, then `pnpm build` so `@deeppull/fhe-client` picks up the new addresses.
 - After a season ends, follow `docs/runbooks/season-reveal.md`: `revealScores`, public decryption, `publishScores`, then `revealRecords` in batches for every player. Anyone can run these; the runbook exists so they are not forgotten.
 - Never redeploy a season instance to change rules. A rule change means a new season and an ADR.

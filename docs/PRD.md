@@ -527,7 +527,7 @@ The museum is the public face of a private game and the season's long goal.
   3. `revealRecords(player, fromRecord, count)`: marks the roll, result, outcome, and content code of cast records as publicly decryptable, in batches of at most 40 records. Anyone may call it. Records are revealed in order: `fromRecord` is the number of records of that player already revealed.
   4. `verifyRecord(player, recordId, abiEncodedCleartexts, decryptionProof)`: verifies the KMS proof for one revealed record, looks the roll up in the public table in plaintext, and checks that the stored result and outcome are consistent with it and with the capacity snapshot in the record, and that the content code of an opened record is one its container can hold. An item that fits the magnet is consistent as Caught and as Cargo Full, because the cargo weight of that moment is not public. It emits `RecordVerified(player, recordId, consistent)` and stores nothing.
 - The **Verification page** decrypts revealed records, recomputes every result from the published tables in the browser, shows roll, table entry, and result side by side, and offers the on chain check for any record.
-- **Showcase season**: a 48 hour season instance is run and fully revealed before submission, so the complete reveal and verification flow can be inspected at judging time (section 18.3).
+- **Showcase season**: a 12 hour season instance is run and fully revealed before submission, so the complete reveal and verification flow can be inspected at judging time (section 18.3). It was 48 hours until ADR 0023 (December 13, 2026) shortened it so that a season deployed on December 13 still ends and is revealed before the deadline.
 
 ### 8.15 Leaderboards
 
@@ -1322,8 +1322,8 @@ Today is November 11, 2026. Internal submission target: **December 13, 2026**, o
 | 1 | Nov 11 to Nov 17 | Monorepo scaffold and CI; game-data and codegen (tables, thresholds, catalog); contract core: register with session key, travel and fuel, cast with the select tree, sell, purchases; ACL, constant work, and lookup tests; first HCU and gas measurements on the mock and on Sepolia (validation items 1 to 5); TypeScript economy simulator reproducing the reference; Sepolia deployment pipeline. Asset batch A starts |
 | 2 | Nov 18 to Nov 24 | Containers, detector, treasure maps, Bomb Disposal Kit, missions, museum, reveal and `verifyRecord`; full test suite; web client: providers, session account, permit, world blockout, driving, travel, fishing flow, HUD, all wired to Sepolia. Asset batch A complete |
 | 3 | Nov 25 to Dec 1 | Town counters (merchant, workshop, fuel station, market stall), inventory, tutorial, journal, private knowledge layer on the grid; SFX generation; `tools/demo-bot`. Asset batch B |
-| 4 | Dec 2 to Dec 8 | Museum, notice board, presence, leaderboards, Verification page, badges, day and night, weather, performance pass. **Showcase season**: deploy Dec 3, ends Dec 5, full reveal and verification Dec 6. Asset batch C |
-| 5 | Dec 9 to Dec 13 | **Live season** deployed Dec 9 (30 days, ends Jan 8, 2027); judge wallets progressed; Sepolia QA on all supported browsers; documentation; pitch video recorded Dec 10 to Dec 11; X post Dec 12; submission Dec 13 |
+| 4 | Dec 2 to Dec 8 | Museum, notice board, presence, leaderboards, Verification page, badges, day and night, weather, performance pass. Asset batch C. The showcase season moved to week 5 (ADR 0023) |
+| 5 | Dec 9 to Dec 13 | **Showcase season** deployed Dec 13 (12 hours, ADR 0023), played, ended, and fully revealed and verified Dec 13 or Dec 14; **live season** deployed Dec 13 (30 days, ends Jan 12, 2027); judge wallets progressed; Sepolia QA on all supported browsers; documentation; pitch video recorded Dec 10 to Dec 11; X post Dec 12; submission Dec 13 |
 
 ---
 
@@ -1350,7 +1350,7 @@ Introduce the game, show a GIF of the crane lift, explain in one post what is en
 Judges must be able to see the late game and the verification within minutes.
 
 - **Judge links**: three pre-progressed testnet wallets on the live season (one at the rope stage, one with the heavy truck, one with the crane truck and a level 3 detector), each funded with Sepolia ETH. Their keys are given only in the submission form as one click links (`/play#judge=<key>`). They are never committed to the repository. The client shows a "Judge wallet" banner while one is active.
-- **Showcase season**: the finished 48 hour season is selectable on the landing page. Its scores are published and its records are revealed, so the Verification page and `verifyRecord` work immediately.
+- **Showcase season**: the finished 12 hour season is selectable on the landing page. Its scores are published and its records are revealed, so the Verification page and `verifyRecord` work immediately.
 - **Fresh start**: judges can also register their own wallet; the 32 player cap leaves room next to competitors and demo wallets.
 - Demo and judge wallets are progressed manually and with `tools/demo-bot`, which plays through the same contract functions as any player and obeys the same on chain limits.
 
@@ -1389,7 +1389,7 @@ README (overview, setup on Windows, architecture diagram, deployed addresses of 
 | A session key leaks | It can only play the game; the wallet revokes it with `setSession`; it never holds decryption rights |
 | Large asset workload | Scripted Blender pipeline, shared base meshes, CC0 packs where possible, production order by judge visibility (section 15.4) |
 | Unclear license of AI generated meshes | Use them only after confirming terms; otherwise model by script |
-| Sepolia congestion or faucet limits | Keep funded backup wallets; the showcase season is finished before the final week |
+| Sepolia congestion or faucet limits | Keep funded backup wallets; the showcase season lasts 12 hours (ADR 0023), so it ends and is revealed with more than a day left before the deadline |
 | Browser performance on phones | Quality presets, chunk streaming, aggressive mesh compression |
 
 ---

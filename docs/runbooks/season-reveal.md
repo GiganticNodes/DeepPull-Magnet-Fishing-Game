@@ -31,7 +31,7 @@ Every command runs from the repository root in PowerShell. The `pnpm` commands w
 2. Run the reveal of the season:
 
    ```powershell
-   pnpm --filter @deeppull/contracts reveal:showcase   # the 48 hour showcase season
+   pnpm --filter @deeppull/contracts reveal:showcase   # the 12 hour showcase season
    pnpm --filter @deeppull/contracts reveal:live       # the 30 day live season
    ```
 

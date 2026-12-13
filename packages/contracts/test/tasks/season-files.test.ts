@@ -97,7 +97,7 @@ void describe('season deployment files', function () {
     await writeFile(file, 'the first deployment\n', 'utf8');
 
     const record = deploymentRecord(
-      { ...pending, season: 'showcase', seasonEnd: pending.seasonStart + 172_800n },
+      { ...pending, season: 'showcase', seasonEnd: pending.seasonStart + 43_200n },
       'sepolia',
       11_155_111,
       GAME,

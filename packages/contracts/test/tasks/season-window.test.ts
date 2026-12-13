@@ -16,18 +16,18 @@ import {
   type PendingSeason,
 } from '../../tasks/season-window.ts';
 
-/** 2026-12-03T00:00:00Z, the showcase deployment day of PRD section 17. */
+/** 2026-12-03T00:00:00Z, a fixed chain time for these tests. */
 const DECEMBER_3 = 1_796_256_000n;
 
 void describe('season window', function () {
-  void it('starts a showcase season at the chain time and runs it for 48 hours', function () {
+  void it('starts a showcase season at the chain time and runs it for 12 hours', function () {
     const window = seasonWindow('showcase', DECEMBER_3, {});
     assert.deepEqual(window, {
       seasonStart: DECEMBER_3,
       seasonEnd: DECEMBER_3 + BigInt(SHOWCASE_SEASON_SECONDS),
       playerCap: PLAYER_CAP,
     });
-    assert.equal(seasonSeconds('showcase'), 172_800n);
+    assert.equal(seasonSeconds('showcase'), 43_200n);
   });
 
   void it('runs a live season for 30 days with the same player cap', function () {
@@ -109,7 +109,7 @@ void describe('pending season window', function () {
   const pending: PendingSeason = {
     season: 'showcase',
     seasonStart: DECEMBER_3,
-    seasonEnd: DECEMBER_3 + 172_800n,
+    seasonEnd: DECEMBER_3 + 43_200n,
     playerCap: PLAYER_CAP,
     deployBlock: 9_876_543n,
   };

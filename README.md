@@ -174,7 +174,7 @@ pnpm --filter @deeppull/contracts test:budget   # measure HCU and gas, rewrite H
 `packages/contracts/ignition/modules/DeepPullGame.ts` deploys a season: the nine libraries, the game, and the 12 lake zone tables. The season scripts wrap it: they work out the window from `@deeppull/game-data`, refuse a season that is already recorded, write `packages/contracts/deployments/sepolia/<season>.json`, and verify every contract on Etherscan. The procedure, from the keystore setup to the commit of the record, is [docs/runbooks/season-deploy.md](docs/runbooks/season-deploy.md).
 
 ```powershell
-pnpm --filter @deeppull/contracts deploy:showcase     # the 48 hour showcase season on Sepolia
+pnpm --filter @deeppull/contracts deploy:showcase     # the 12 hour showcase season on Sepolia
 pnpm --filter @deeppull/contracts deploy:live         # the 30 day live season on Sepolia
 pnpm --filter @deeppull/contracts rehearse:showcase   # the same script on a local node (LOCAL_RPC_URL)
 ```

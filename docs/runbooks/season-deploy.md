@@ -4,12 +4,12 @@ This runbook deploys one season instance of `DeepPullGame` to Sepolia, verifies 
 
 The submission has two season instances (PRD sections 8.14, 17, and 18.3):
 
-| Season     | Deploy on        | Length                               | Ends                                  | Command                                             |
-| ---------- | ---------------- | ------------------------------------ | ------------------------------------- | --------------------------------------------------- |
-| `showcase` | December 3, 2026 | 48 hours (`SHOWCASE_SEASON_SECONDS`) | December 5, fully revealed December 6 | `pnpm --filter @deeppull/contracts deploy:showcase` |
-| `live`     | December 9, 2026 | 30 days (`LIVE_SEASON_SECONDS`)      | January 8, 2027                       | `pnpm --filter @deeppull/contracts deploy:live`     |
+| Season     | Deploy on         | Length                               | Ends                                                                      | Command                                             |
+| ---------- | ----------------- | ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------- |
+| `showcase` | December 13, 2026 | 12 hours (`SHOWCASE_SEASON_SECONDS`) | 12 hours after its deployment, fully revealed the same day or December 14 | `pnpm --filter @deeppull/contracts deploy:showcase` |
+| `live`     | December 13, 2026 | 30 days (`LIVE_SEASON_SECONDS`)      | 30 days after its deployment (January 12, 2027)                           | `pnpm --filter @deeppull/contracts deploy:live`     |
 
-Both take `PLAYER_CAP` (32) players. The lengths and the cap come from `packages/game-data/src/rules.ts`; nobody types them by hand.
+Both take `PLAYER_CAP` (32) players. The lengths and the cap come from `packages/game-data/src/rules.ts`; nobody types them by hand. The showcase season lasts 12 hours and both seasons are deployed on December 13 (ADR 0023), so the showcase season is played, ends, and is fully revealed before the submission deadline (December 14, 2026, 23:59 AOE).
 
 Three rules hold throughout:
 
@@ -39,9 +39,9 @@ The lake tables are part of the deployment: there is no separate initialization 
 3. Fund the deployer and the season operations wallet (section 3).
 4. Measure on Sepolia first: deploy a short smoke season and run `test:sepolia` on it (`docs/runbooks/sepolia-smoke.md`, steps 1 to 3). It shows the gas of `cast` against the cap on Sepolia before a season instance is spent. If `cast` leaves too little room below the cap, stop here: a season is deployed once.
 5. Deploy the showcase season (section 4), verify it (section 5), commit the record (section 7), and run `pnpm build` (section 8).
-6. Play the showcase season during its 48 hours, with the client and with `tools/demo-bot` (`BOT_SEASON=showcase`, wallets of their own, never the judge wallets). A season nobody played has nothing to reveal or verify.
+6. Play the showcase season during its 12 hours, with the client and with `tools/demo-bot` (`BOT_SEASON=showcase`, wallets of their own, never the judge wallets). A season nobody played has nothing to reveal or verify.
 7. After its end, reveal it (`docs/runbooks/season-reveal.md`). Reveal the smoke season too (`docs/runbooks/sepolia-smoke.md`, step 4).
-8. Deploy the live season with steps 5 and 6 of this list, then progress the judge wallets (`docs/runbooks/demo-wallets.md`).
+8. Deploy the live season with steps 5 and 6 of this list, on December 13 as well (it does not wait for step 7), then progress the judge wallets (`docs/runbooks/demo-wallets.md`).
 
 ## 1. One time setup
 
@@ -150,7 +150,7 @@ pnpm --filter @deeppull/contracts deploy:showcase
 2. The script prints the plan. Check every line:
    - `Network` is `sepolia (chain 11155111)`.
    - `Deployer` is the deployment wallet, and its balance covers the cost of section 3.
-   - `Season start` is now (or your `SEASON_START`), and `Season end` is 48 hours (showcase) or 30 days (live) later.
+   - `Season start` is now (or your `SEASON_START`), and `Season end` is 12 hours (showcase) or 30 days (live) later.
    - `Player cap` is 32.
 3. Type `y` and press Enter. Any other answer cancels, and nothing is sent.
 4. Ignition deploys in four batches and waits for 5 confirmations of each transaction, so the deployment takes several minutes. Keep the terminal open.
