@@ -41,10 +41,11 @@ export type DecryptValues = (
 ) => Promise<Readonly<Record<Hex, unknown>>>;
 
 /**
- * How long the browser waits for one decryption, retries included, in milliseconds. The relayer
- * queues a request while the Zama network is busy, and the SDK waits up to an hour by default
- * (`RelayerRequestOptions.timeout`). A player waits a minute at most, then reads that the network
- * is slow and can try again (playtest 2026-12-13: requests stayed queued for over 10 minutes).
+ * How long the browser waits for one decryption request (`DECRYPT_BATCH_HANDLES` handles at
+ * most), retries included, in milliseconds. The relayer queues a request while the Zama network
+ * is busy, and the SDK waits up to an hour by default (`RelayerRequestOptions.timeout`). A player
+ * waits a minute per request at most, then reads that the network is slow and can try again
+ * (playtest 2026-12-13: requests stayed queued for over 10 minutes).
  */
 export const DECRYPT_DEADLINE_MS = 60_000;
 
@@ -115,9 +116,70 @@ export function flightKey(contractAddress: Hex, handles: readonly Hex[]): string
   return `${contractAddress.toLowerCase()}:${set.join(',')}`;
 }
 
+/**
+ * Handles in one user decryption request at most. On Sepolia with `@zama-fhe/sdk` 3.7.1
+ * (measured 2026-12-14, one wallet, cast records of 3 handles each), requests of up to 69
+ * handles returned in 4 to 16 seconds, while every request of 72 handles or more (24 to 35
+ * records) never returned, without an error, for 90 to 300 seconds. The SDK splits a request
+ * only past 2048 cleartext bits, which 72 handles stay below. 48 keeps well clear of that limit.
+ */
+export const DECRYPT_BATCH_HANDLES = 48;
+
+/** User decryption requests of one call on their way at the same time, at most. */
+export const DECRYPT_CONCURRENCY = 2;
+
+/**
+ * The requests a set of handles is sent in: each handle once, at most `size` per request. The
+ * handles are sorted first, so the same set in any order gives the same requests and shares
+ * their flights.
+ */
+export function decryptionBatches(
+  handles: readonly Hex[],
+  size: number = DECRYPT_BATCH_HANDLES,
+): Hex[][] {
+  const unique = [...new Set(handles)].sort((a, b) => {
+    const left = a.toLowerCase();
+    const right = b.toLowerCase();
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  const batches: Hex[][] = [];
+  for (let start = 0; start < unique.length; start += size) {
+    batches.push(unique.slice(start, start + size));
+  }
+  return batches;
+}
+
+/**
+ * Runs `run` for every item, at most `limit` at the same time, and waits until every run has
+ * settled. The results are in the order of the items.
+ */
+async function settleAll<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const settled: PromiseSettledResult<R>[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      try {
+        // The index is below the length, so the item exists.
+        settled[index] = { status: 'fulfilled', value: await run(items[index] as T) };
+      } catch (reason) {
+        settled[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  // Each worker sends its first request before the first await, so the requests leave at once.
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return settled;
+}
+
 /** How a browser decryption is bounded and shared. Both are off for the Node entry. */
 export interface DecryptControl {
-  /** Deadline of the whole decryption, retries included, in milliseconds. */
+  /** Deadline of each request, retries included, in milliseconds. */
   readonly deadlineMs?: number;
   /** Flights to share with other callers. */
   readonly flights?: DecryptionFlights;
@@ -136,19 +198,16 @@ function abortableRetry(signal: AbortSignal | undefined): RetryPolicy {
 }
 
 /**
- * Decrypts the non empty handles of one contract with the fresh handle retry, bounded by the
- * deadline and shared with callers asking for the same handles at the same time.
+ * Sends one request with the fresh handle retry, bounded by the deadline and shared with
+ * callers asking for the same handles at the same time.
  */
-export function decryptHandles(
+function decryptBatch(
   decryptValues: DecryptValues,
   contractAddress: Hex,
-  encrypted: readonly Hex[],
-  control: DecryptControl = {},
+  batch: readonly Hex[],
+  control: DecryptControl,
 ): Promise<Readonly<Record<Hex, unknown>>> {
-  const inputs = [...new Set(encrypted)].map((encryptedValue) => ({
-    encryptedValue,
-    contractAddress,
-  }));
+  const inputs = batch.map((encryptedValue) => ({ encryptedValue, contractAddress }));
   const attempt = (signal: AbortSignal | undefined) =>
     retrying(() => {
       if (signal?.aborted === true) return Promise.reject(new DecryptionTimeoutError());
@@ -160,7 +219,32 @@ export function decryptHandles(
       : withDeadline((signal) => attempt(signal), control.deadlineMs);
   return control.flights === undefined
     ? run()
-    : control.flights.share(flightKey(contractAddress, encrypted), run);
+    : control.flights.share(flightKey(contractAddress, batch), run);
+}
+
+/**
+ * Decrypts the non empty handles of one contract in requests of at most
+ * `DECRYPT_BATCH_HANDLES` handles, `DECRYPT_CONCURRENCY` at a time. Each request has the fresh
+ * handle retry and its own deadline, and is shared with callers asking for the same request at
+ * the same time. A request that fails or times out does not stop the others: the call waits for
+ * all of them, then throws the first error in request order. The values of the requests that
+ * finished stay in the decrypt cache of the SDK, so the next try asks only for the rest.
+ */
+export async function decryptHandles(
+  decryptValues: DecryptValues,
+  contractAddress: Hex,
+  encrypted: readonly Hex[],
+  control: DecryptControl = {},
+): Promise<Readonly<Record<Hex, unknown>>> {
+  const settled = await settleAll(decryptionBatches(encrypted), DECRYPT_CONCURRENCY, (batch) =>
+    decryptBatch(decryptValues, contractAddress, batch, control),
+  );
+  const values: Record<Hex, unknown> = {};
+  for (const result of settled) {
+    if (result.status === 'rejected') throw result.reason;
+    Object.assign(values, result.value);
+  }
+  return values;
 }
 
 /** The public decryption of the Zama SDK, which returns the KMS proof with the values. */

@@ -79,11 +79,12 @@ function useWalletAddress(sdk: ZamaSDK): string | undefined {
  * Decrypts encrypted integers of the connected wallet and keeps them current: a new handle is
  * decrypted as soon as it appears. An empty handle is zero and needs no decryption.
  *
- * It runs the user decryption that `useDecryptValues` of the Zama SDK wraps, with two bounds
- * the hook does not offer: a deadline (`DECRYPT_DEADLINE_MS`) after which the request is aborted
- * and the values read as slow, and one shared flight per set of handles, so the relayer is never
- * asked twice for the same values at the same time. A failed decryption is tried again every
- * `SECRET_RETRY_MS`, or at once through `retry`.
+ * It runs the user decryption that `useDecryptValues` of the Zama SDK wraps, with bounds the
+ * hook does not offer: the handles go in requests of at most `DECRYPT_BATCH_HANDLES`, each with
+ * a deadline (`DECRYPT_DEADLINE_MS`) after which it is aborted and the values read as slow, and
+ * one shared flight per request, so the relayer is never asked twice for the same values at the
+ * same time. A failed decryption is tried again every `SECRET_RETRY_MS`, or at once through
+ * `retry`.
  *
  * @param contractAddress The contract the handles belong to.
  * @param handles The handles, or undefined for one that is not read yet.
@@ -155,8 +156,9 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
   return useMemo(
     () => ({
       // A transaction step has to await its decryption, and a query hook cannot be awaited:
-      // this calls the method of the SDK that `useDecryptValues` wraps, bounded by the deadline
-      // and shared with any caller asking for the same handles meanwhile.
+      // this calls the method of the SDK that `useDecryptValues` wraps, in requests of at most
+      // `DECRYPT_BATCH_HANDLES`, each bounded by the deadline and shared with any caller asking
+      // for the same request meanwhile.
       decryptOwn: (handles) =>
         decryptOwnValues(userDecrypt(sdk), contractAddress, handles, {
           deadlineMs: DECRYPT_DEADLINE_MS,
