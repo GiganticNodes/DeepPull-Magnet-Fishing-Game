@@ -1315,7 +1315,7 @@ Assets are produced in the order a judge meets them, not by category. Each batch
 
 ## 17. Milestones
 
-Today is November 11, 2026. Internal submission target: **December 13, 2026**, one day before the deadline. The loop stays playable end to end on Sepolia from the end of week 2; asset batches run in parallel with code from week 1.
+Today is November 11, 2026. Internal submission target: **December 14, 2026**, the deadline day (moved from December 13 by ADR 0023). The loop stays playable end to end on Sepolia from the end of week 2; asset batches run in parallel with code from week 1.
 
 | Week | Dates | Deliverables |
 |---|---|---|
@@ -1323,7 +1323,7 @@ Today is November 11, 2026. Internal submission target: **December 13, 2026**, o
 | 2 | Nov 18 to Nov 24 | Containers, detector, treasure maps, Bomb Disposal Kit, missions, museum, reveal and `verifyRecord`; full test suite; web client: providers, session account, permit, world blockout, driving, travel, fishing flow, HUD, all wired to Sepolia. Asset batch A complete |
 | 3 | Nov 25 to Dec 1 | Town counters (merchant, workshop, fuel station, market stall), inventory, tutorial, journal, private knowledge layer on the grid; SFX generation; `tools/demo-bot`. Asset batch B |
 | 4 | Dec 2 to Dec 8 | Museum, notice board, presence, leaderboards, Verification page, badges, day and night, weather, performance pass. Asset batch C. The showcase season moved to week 5 (ADR 0023) |
-| 5 | Dec 9 to Dec 13 | **Showcase season** deployed Dec 13 (12 hours, ADR 0023), played, ended, and fully revealed and verified Dec 13 or Dec 14; **live season** deployed Dec 13 (30 days, ends Jan 12, 2027); judge wallets progressed; Sepolia QA on all supported browsers; documentation; pitch video recorded Dec 10 to Dec 11; X post Dec 12; submission Dec 13 |
+| 5 | Dec 9 to Dec 14 | **Showcase season** deployed Dec 13 (12 hours, ADR 0023), played, ended, and fully revealed and verified Dec 13 or Dec 14; **live season** deployed Dec 13 (30 days, ends Jan 12, 2027); judge wallets progressed; Sepolia QA on all supported browsers; documentation; pitch video recorded Dec 10 to Dec 11; X post Dec 12; submission Dec 14 |
 
 ---
 

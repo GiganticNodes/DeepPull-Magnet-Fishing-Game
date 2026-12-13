@@ -7,7 +7,7 @@ Operating manual for AI coding agents (Claude Code and others) working in this r
 ## 1. Project at a glance
 
 - **Product**: Deep Pull (working title), a confidential 3D magnet fishing game that runs in the browser.
-- **Competition**: Zama Developer Program Mainnet Season 5, Confidential Gaming. Submission deadline: **December 14, 2026, 23:59 AOE**. Internal target: December 13.
+- **Competition**: Zama Developer Program Mainnet Season 5, Confidential Gaming. Submission deadline: **December 14, 2026, 23:59 AOE**. Internal target: December 14 (ADR 0023).
 - **Core idea**: the contents of every lakebed cell, every catch, every container roll, every detector signal, and every coin balance are encrypted with FHE on the Zama Protocol. Players only learn what their own actions earn them. The game would break if this state were public.
 - **Players**: 3 to 8 concurrent players per season instance, 32 registered at most. Three lakes are private per player; Quarry Lake is one shared lakebed.
 - **Network**: Ethereum Sepolia testnet with the Zama Protocol (FHEVM). One immutable contract instance per season.
