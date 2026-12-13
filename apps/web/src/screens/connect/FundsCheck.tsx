@@ -1,5 +1,5 @@
 import { Notice, Row, RowList, Spinner } from '@deeppull/ui';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useBalance, useGasPrice } from 'wagmi';
 
 import {
@@ -11,9 +11,12 @@ import {
 import { useGame } from '../../app/GameContext.tsx';
 import { checkSessionFunds, type SessionFundsCheck } from '../../chain/session-funds.ts';
 import { formatEth } from '../../lib/eth.ts';
+import { GasMoneyDialog, GasMoneyInfoButton } from './GasMoneyInfo.tsx';
 
 /** The funds check of a wallet before it sets up a session (PRD 8.19, step 2). */
 export interface SessionFunds {
+  /** What is set up: `register` for a new angler, `renew` for a new session key. */
+  readonly mode: keyof typeof SESSION_SETUP_GAS;
   /** The wallet balance, once read. */
   readonly balance: bigint | undefined;
   /** Undefined until the balance and the gas price are read. */
@@ -44,6 +47,7 @@ export function useSessionFunds(
           gasPrice: gasPrice.data,
         });
   return {
+    mode,
     balance: balance.data?.value,
     check,
     failed: balance.isError || gasPrice.isError,
@@ -52,7 +56,8 @@ export function useSessionFunds(
 
 /**
  * What setting up costs against what the wallet holds, as values. When it is too little on
- * Sepolia, two faucets are linked; a local node funds its accounts, so it needs none.
+ * Sepolia, two faucets are linked; a local node funds its accounts, so it needs none. The "i"
+ * tile on the cost row opens why it takes ETH, with the same numbers.
  *
  * @param children Rows to show before the costs, such as how long the session lasts.
  */
@@ -68,18 +73,48 @@ export function FundsCheck({
   const { network } = useGame();
   const gasMoney = SESSION_GAS_MONEY[network.name];
   const { check, balance } = funds;
+  const [infoOpener, setInfoOpener] = useState<HTMLElement>();
+  const closeInfo = useCallback(() => {
+    setInfoOpener(undefined);
+  }, []);
 
+  const faucetsShown =
+    network.name === 'sepolia' &&
+    !funds.failed &&
+    check !== undefined &&
+    balance !== undefined &&
+    !check.enough;
+  // The tile sits on the total once it is known, on the gas money before; the dialog stays
+  // open while it moves.
+  const info = <GasMoneyInfoButton onOpen={setInfoOpener} />;
   const rows = (
-    <RowList label="Setting up">
-      {children}
-      <Row label="Gas money" value={formatEth(gasMoney)} unit="ETH" />
-      {check === undefined ? null : (
-        <Row label="In all, about" value={formatEth(check.needed, 'up')} unit="ETH" />
-      )}
-      {balance === undefined ? null : (
-        <Row label="Your wallet" value={formatEth(balance)} unit="ETH" />
-      )}
-    </RowList>
+    <>
+      <RowList label="Setting up">
+        {children}
+        <Row
+          label="Gas money"
+          value={formatEth(gasMoney)}
+          unit="ETH"
+          action={check === undefined ? info : undefined}
+        />
+        {check === undefined ? null : (
+          <Row
+            label="In all, about"
+            value={formatEth(check.needed, 'up')}
+            unit="ETH"
+            action={info}
+          />
+        )}
+        {balance === undefined ? null : (
+          <Row label="Your wallet" value={formatEth(balance)} unit="ETH" />
+        )}
+      </RowList>
+      <GasMoneyDialog
+        opener={infoOpener}
+        onClose={closeInfo}
+        facts={{ network: network.name, mode: funds.mode, gasMoney, check, faucetsShown }}
+      />
+    </>
   );
 
   if (funds.failed) {

@@ -9,15 +9,17 @@ export interface StepProps {
   readonly lead?: string | undefined;
   /** The one action of the step: one primary Button. */
   readonly action: ReactNode;
+  /** A quiet way out under the action, such as "Use another wallet". */
+  readonly exit?: ReactNode;
   readonly children?: ReactNode;
 }
 
 /**
  * One step before the game (PRD 8.19): register, renew, the permit. A riveted sand slab under the
  * title screen's sky: the title on a brick plank across its top edge, at most one sentence, the
- * values that matter, and one sand plank at the foot.
+ * values that matter, one sand plank at the foot, and a quiet way out under it.
  */
-export function Step({ title, lead, action, children }: StepProps) {
+export function Step({ title, lead, action, exit, children }: StepProps) {
   const titleId = useId();
   return (
     <section
@@ -31,6 +33,7 @@ export function Step({ title, lead, action, children }: StepProps) {
       {lead === undefined ? null : <p className="dp-step__lead">{lead}</p>}
       {children}
       <div className="dp-step__action">{action}</div>
+      {exit === undefined || exit === null ? null : <div className="dp-step__exit">{exit}</div>}
     </section>
   );
 }

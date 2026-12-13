@@ -1,5 +1,5 @@
 import { Button, Notice } from '@deeppull/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useGame } from '../../app/GameContext.tsx';
 import { seasonProblemText } from '../../chain/season-health.ts';
@@ -14,6 +14,8 @@ export interface SeasonProblemProps {
   readonly always?: boolean;
   /** Reads the season again: called by "Try again" and when a check finds the season ready. */
   readonly onRetry?: () => void;
+  /** A second action after "Try again", such as the way back to the title screen. */
+  readonly exit?: ReactNode;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface SeasonProblemProps {
  * itself (2 s, then up to 10 s apart) while this shows, and `onRetry` runs as soon as the node
  * answers with the game contract, so the page recovers once `pnpm dev:local` is ready.
  */
-export function SeasonProblem({ always = false, onRetry }: SeasonProblemProps) {
+export function SeasonProblem({ always = false, onRetry, exit }: SeasonProblemProps) {
   const { network } = useGame();
   const { check, checkAgain } = useSeasonHealth(always);
   const [pressed, setPressed] = useState(false);
@@ -54,6 +56,7 @@ export function SeasonProblem({ always = false, onRetry }: SeasonProblemProps) {
       >
         Try again
       </Button>
+      {exit}
     </div>
   );
 }

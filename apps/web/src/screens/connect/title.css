@@ -280,8 +280,9 @@
   }
 }
 
-/* The details of a tile, in its dialog (Dialog of @deeppull/ui). */
-.dp-secrets__details {
+/* The details of a tile, and why setting up takes ETH, in a dialog (Dialog of @deeppull/ui). */
+.dp-secrets__details,
+.dp-gas-info {
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-2);
@@ -291,7 +292,8 @@
   font: var(--dp-weight-text) var(--dp-text-md) / 1.4 var(--dp-font);
 }
 
-.dp-secrets__details > li::marker {
+.dp-secrets__details > li::marker,
+.dp-gas-info > li::marker {
   color: var(--dp-brick);
 }
 
@@ -316,6 +318,19 @@
 .dp-app .dp-step__action > .dp-button {
   min-height: 48px;
   font-size: var(--dp-text-lg);
+}
+
+/* The quiet way out under the action ("Use another wallet"): a slate plank, smaller. */
+.dp-app .dp-step__exit {
+  display: flex;
+  justify-content: center;
+  margin-top: calc(var(--dp-space-2) * -1);
+  padding: 0 calc(var(--dp-button-stub) + var(--dp-line));
+}
+
+/* A judge link shows no way out here: its banner leaves. */
+.dp-app .dp-step__exit:empty {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

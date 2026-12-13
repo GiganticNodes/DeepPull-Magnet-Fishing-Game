@@ -19,6 +19,7 @@ import { ConnectScreen } from './connect/ConnectScreen.tsx';
 import { JudgeBanner } from './connect/JudgeBanner.tsx';
 import { RegisterScreen } from './connect/RegisterScreen.tsx';
 import { SeasonProblem } from './connect/SeasonProblem.tsx';
+import { WalletExit } from './connect/WalletExit.tsx';
 import { GameBoard } from './GameBoard.tsx';
 import { PermitGate } from './permit/PermitGate.tsx';
 
@@ -51,7 +52,8 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
   // Without a profile nothing can be shown: the screen says why (on the local node, what to run)
   // and checks the season again by itself until the profile can be read. Once there is one, a
   // lost connection keeps the game on screen (the world, the decrypted values, the permit) with
-  // a notice, and play goes on when the node answers again.
+  // a notice, and play goes on when the node answers again. Every step before the game offers
+  // the way back to the title screen (`WalletExit`), so a player is never stuck on one.
   const seasonDown = seasonHealth.check !== undefined && seasonHealth.check.health !== 'ready';
   if (profile.data === undefined && (profile.isError || seasonDown)) {
     return (
@@ -60,6 +62,7 @@ function PlayerGame({ wallet }: { readonly wallet: `0x${string}` }) {
         onRetry={() => {
           void profile.refetch();
         }}
+        exit={<WalletExit />}
       />
     );
   }

@@ -12,6 +12,7 @@ import { useTransactionMachine } from '../../chain/use-transaction.ts';
 import { formatDuration } from '../../lib/format.ts';
 import { Step } from '../Step.tsx';
 import { FundsCheck, useSessionFunds } from './FundsCheck.tsx';
+import { WalletExit } from './WalletExit.tsx';
 
 export interface RegisterScreenProps {
   readonly wallet: `0x${string}`;
@@ -35,7 +36,8 @@ const COPY = {
 /**
  * Registers the wallet, or gives it a new session key. This is one of the few moments the
  * wallet is asked to sign: after it, the session key plays without a popup. The key holds gas
- * money only and can never read the player's coins or catches.
+ * money only and can never read the player's coins or catches. "Use another wallet" goes back to
+ * the title screen, with funds or without, but never while the wallet transaction is on its way.
  */
 export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
   const { instance, network, client, sessionStore } = useGame();
@@ -80,16 +82,14 @@ export function RegisterScreen({ wallet, mode }: RegisterScreenProps) {
     await queryClient.invalidateQueries({ queryKey: ['session-account'] });
   };
 
+  const busy = isBusy(state);
   return (
     <Step
       title={copy.title}
       lead={copy.lead}
+      exit={<WalletExit disabled={busy} />}
       action={
-        <Button
-          busy={isBusy(state)}
-          disabled={funds.check?.enough === false}
-          onClick={() => void start()}
-        >
+        <Button busy={busy} disabled={funds.check?.enough === false} onClick={() => void start()}>
           {copy.action}
         </Button>
       }

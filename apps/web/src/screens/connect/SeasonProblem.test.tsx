@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameContext, type Game } from '../../app/GameContext.tsx';
 import { createGameClient } from '../../chain/game-client.ts';
 import { memorySessionKeyStore } from '../../chain/session-account.ts';
-import { SeasonProblem } from './SeasonProblem.tsx';
+import { SeasonProblem, type SeasonProblemProps } from './SeasonProblem.tsx';
 
 /**
  * The season check of the connect screen and of a wallet whose angler could not be read
@@ -28,7 +28,7 @@ const INSTANCE: SeasonInstance = {
 type Chain = 'down' | 'empty' | 'ready';
 
 /** Renders the notice against a local node whose state the test changes. */
-function renderProblem(props: { always?: boolean; onRetry?: () => void }, start: Chain = 'down') {
+function renderProblem(props: SeasonProblemProps, start: Chain = 'down') {
   const chain: { state: Chain } = { state: start };
   const network = gameNetwork('localhost');
   const client = createGameClient(INSTANCE, network);
@@ -149,5 +149,12 @@ describe('the season check', () => {
     expect(screen.getByText('The season could not be read. Trying again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the way back to the title screen after "Try again" where the angler could not be read', async () => {
+    renderProblem({ always: true, exit: <button type="button">Use another wallet</button> });
+    await elapse(0);
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(buttons).toEqual(['Try again', 'Use another wallet']);
   });
 });
