@@ -42,10 +42,15 @@ export const GENERIC_WALLET_NAME = 'Browser wallet';
 /** Where a player without any wallet can get one. */
 export const METAMASK_DOWNLOAD_URL = 'https://metamask.io/download/';
 
-/** An icon the page may draw: a raster or SVG image as a data URI, as EIP-6963 requires. */
+/**
+ * An icon the page may draw: a raster or SVG image as a data URI, as EIP-6963 requires. Some
+ * wallets wrap the URI in whitespace (Phantom announces it between two line breaks), so it is
+ * trimmed first.
+ */
 function safeIcon(icon: string | undefined): string | undefined {
   if (icon === undefined) return undefined;
-  return /^data:image\/[a-z0-9.+-]+[;,]/i.test(icon) ? icon : undefined;
+  const trimmed = icon.trim();
+  return /^data:image\/[a-z0-9.+-]+[;,]/i.test(trimmed) ? trimmed : undefined;
 }
 
 function option<C extends WalletConnectorLike>(connector: C, name?: string): WalletOption<C> {

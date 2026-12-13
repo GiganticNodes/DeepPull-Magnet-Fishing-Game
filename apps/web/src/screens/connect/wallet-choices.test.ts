@@ -72,4 +72,10 @@ describe('walletChoices', () => {
     ]);
     expect(choices.others.at(-1)?.name).toBe('Wallet');
   });
+
+  it('trims the whitespace a wallet wraps around its icon', () => {
+    // Phantom announces its icon between two line breaks.
+    const choices = walletChoices([wallet('app.phantom', 'Phantom', `\n${ICON}\n`)], true);
+    expect(choices.others[0]?.icon).toBe(ICON);
+  });
 });
