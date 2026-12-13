@@ -333,6 +333,108 @@
   display: none;
 }
 
+/*
+ * The wallet popup ("Connect a wallet", Dialog of @deeppull/ui): compact slate planks, each with
+ * the wallet's own icon on a small sand chip and its name, under a small label per group. The
+ * dialog lives outside the page column, so these rules are not scoped to the title screen.
+ */
+.dp-wallet-pick .dp-dialog__body {
+  gap: var(--dp-space-4);
+}
+
+.dp-wallet-pick__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+}
+
+.dp-wallet-pick__label {
+  margin: 0;
+  color: var(--dp-haze);
+  font: var(--dp-weight-strong) var(--dp-text-xs) / 1.2 var(--dp-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dp-wallet-pick__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  margin: 0;
+  padding: 0 calc(var(--dp-button-stub) + var(--dp-line));
+  list-style: none;
+}
+
+.dp-wallet-pick__row {
+  justify-content: flex-start;
+  gap: var(--dp-space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--dp-space-1) var(--dp-space-3) 6px var(--dp-space-2);
+  text-align: left;
+}
+
+.dp-wallet-pick__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-wallet-pick__logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+}
+
+.dp-wallet-pick__logo > img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.dp-wallet-pick__logo > .dp-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* The wallet whose prompt is open stands on a gold plate until it answers. */
+.dp-wallet-pick__row[aria-busy='true'],
+.dp-wallet-pick__row[aria-busy='true']:hover {
+  --dp-slab-fill: var(--dp-gold);
+  --dp-slab-light: var(--dp-gold-light);
+  --dp-slab-dark: var(--dp-gold-dark);
+
+  translate: none;
+  text-shadow: 0 1px 0 var(--dp-gold-light);
+}
+
+.dp-wallet-pick__wait {
+  margin: 0;
+  color: var(--dp-haze);
+  font: var(--dp-weight-strong) var(--dp-text-sm) / 1.3 var(--dp-font);
+  text-align: center;
+}
+
+.dp-wallet-pick__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dp-space-4);
+  text-align: center;
+}
+
+.dp-wallet-pick__empty > p {
+  margin: 0;
+}
+
+.dp-wallet-pick__install {
+  margin-inline: calc(var(--dp-button-stub) + var(--dp-line));
+  text-decoration: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dp-secrets__choice {
     transition-duration: 0s;

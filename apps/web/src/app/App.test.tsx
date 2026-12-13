@@ -22,9 +22,9 @@ describe('the start of the client', () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Deep Pull' })).toBeTruthy();
     // The wallet offer depends on the network of the default season: the local test wallet on
-    // the local node, the browser wallet on Sepolia.
+    // the local node, the one "Connect wallet" plank of the wallet popup on Sepolia.
     expect(
-      (await screen.findAllByText(/Use the local test wallet|Connect a wallet/i)).length,
+      (await screen.findAllByText(/Use the local test wallet|Connect wallet/i)).length,
     ).toBeGreaterThan(0);
   });
 });
