@@ -1,0 +1,10 @@
+{
+  "season": "showcase",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "game": "0x88C6cE93D70F00baBbD23374E3572567cF7BB3B6",
+  "seasonStart": 1797152988,
+  "seasonEnd": 1797196188,
+  "playerCap": 32,
+  "deployBlock": 12328102
+}
