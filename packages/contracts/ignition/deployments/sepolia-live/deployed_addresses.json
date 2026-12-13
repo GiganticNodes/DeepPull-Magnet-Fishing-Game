@@ -1,0 +1,12 @@
+{
+  "DeepPullGame#ContainerLogic": "0xcc3e41B78c43b9E01ed38895F26785264bFA084f",
+  "DeepPullGame#LakeTables": "0x21F68d31aF49E36b98D22039d8728bAcF2EE0d19",
+  "DeepPullGame#MuseumLogic": "0x9BF5e1b6b498e6cCCf6Fa372456Fc1c2d07A4ca3",
+  "DeepPullGame#PlayerLogic": "0xFa69f8348416786403b98EbD31e7B607Be5626d3",
+  "DeepPullGame#ShopLogic": "0xf017467948BE3Ff2139240Db15A18d16cB54b346",
+  "DeepPullGame#TownLogic": "0xFE10f5bE0F24E0A4135C86544b0522662016C9ED",
+  "DeepPullGame#CastLogic": "0x189592cb48Fd971D3C41bdb1b59d71680578e84b",
+  "DeepPullGame#LakebedLogic": "0x62Ff47D99BB6ba9FfcE5693Bf1f8472e81c0086a",
+  "DeepPullGame#RevealLogic": "0xaF1C071bE7Df18B571A0c432e55a969f6595f8a2",
+  "DeepPullGame#DeepPullGame": "0x3bC724eFab80C13BeFDF5A425cA20c4d54B42350"
+}

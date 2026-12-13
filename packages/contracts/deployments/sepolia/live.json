@@ -1,0 +1,10 @@
+{
+  "season": "live",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "game": "0x3bC724eFab80C13BeFDF5A425cA20c4d54B42350",
+  "seasonStart": 1797155076,
+  "seasonEnd": 1799747076,
+  "playerCap": 32,
+  "deployBlock": 12328264
+}
