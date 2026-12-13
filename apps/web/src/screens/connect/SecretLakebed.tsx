@@ -1,5 +1,5 @@
-import { LockIcon, MossTuft } from '@deeppull/ui';
-import { useId, useState, type ReactNode } from 'react';
+import { Dialog, LockIcon, MossTuft } from '@deeppull/ui';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { EyeIcon, KeyIcon } from '../icons.tsx';
 
@@ -49,14 +49,16 @@ const LAKEBED_FACTS: readonly Fact[] = [
 
 /**
  * "How the secret lakebed works" (PRD 8.19 and 14) as three stone tiles on a sand slab: what the
- * Zama Protocol keeps encrypted, what everyone can see, and who can decrypt what. Each one opens
- * its details; the open one stands raised on a gold plate.
+ * Zama Protocol keeps encrypted, what everyone can see, and who can decrypt what. Each tile opens
+ * its details in a dialog, so the slab never grows and pushes the page down.
  */
 export function SecretLakebed() {
   const titleId = useId();
-  const detailsId = useId();
-  const [shown, setShown] = useState<Fact['key']>();
-  const fact = LAKEBED_FACTS.find((candidate) => candidate.key === shown);
+  const [shown, setShown] = useState<{ readonly key: Fact['key']; readonly opener: HTMLElement }>();
+  const fact = LAKEBED_FACTS.find((candidate) => candidate.key === shown?.key);
+  const close = useCallback(() => {
+    setShown(undefined);
+  }, []);
 
   return (
     <section
@@ -68,32 +70,33 @@ export function SecretLakebed() {
         How the secret lakebed works
       </h2>
       <div className="dp-secrets__choices">
-        {LAKEBED_FACTS.map((candidate) => {
-          const open = candidate.key === shown;
-          return (
-            <button
-              key={candidate.key}
-              type="button"
-              className={
-                open ? 'dp-secrets__choice dp-tile dp-tile--selected' : 'dp-secrets__choice dp-tile'
-              }
-              aria-expanded={open}
-              aria-controls={detailsId}
-              onClick={() => {
-                setShown((current) => (current === candidate.key ? undefined : candidate.key));
-              }}
-            >
-              {candidate.icon}
-              <span>{candidate.title}</span>
-            </button>
-          );
-        })}
-      </div>
-      <ul id={detailsId} className="dp-secrets__details" hidden={fact === undefined}>
-        {fact?.lines.map((line) => (
-          <li key={line}>{line}</li>
+        {LAKEBED_FACTS.map((candidate) => (
+          <button
+            key={candidate.key}
+            type="button"
+            className="dp-secrets__choice dp-tile"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              setShown({ key: candidate.key, opener: event.currentTarget });
+            }}
+          >
+            {candidate.icon}
+            <span>{candidate.title}</span>
+          </button>
         ))}
-      </ul>
+      </div>
+      <Dialog
+        open={fact !== undefined}
+        title={fact?.title ?? ''}
+        onClose={close}
+        returnFocus={shown?.opener}
+      >
+        <ul className="dp-secrets__details">
+          {fact?.lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </Dialog>
     </section>
   );
 }

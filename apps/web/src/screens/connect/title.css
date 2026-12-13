@@ -275,23 +275,20 @@
 }
 
 @media (hover: hover) {
-  .dp-secrets__choice:not(.dp-tile--selected):hover {
+  .dp-secrets__choice:hover {
     translate: 0 -2px;
   }
 }
 
+/* The details of a tile, in its dialog (Dialog of @deeppull/ui). */
 .dp-secrets__details {
   display: flex;
   flex-direction: column;
   gap: var(--dp-space-2);
   margin: 0;
-  padding: 0 0 0 var(--dp-space-6);
+  padding: 0 0 0 var(--dp-space-4);
   color: var(--dp-reed);
-  font: var(--dp-weight-text) var(--dp-text-sm) / 1.4 var(--dp-font);
-}
-
-.dp-secrets__details[hidden] {
-  display: none;
+  font: var(--dp-weight-text) var(--dp-text-md) / 1.4 var(--dp-font);
 }
 
 .dp-secrets__details > li::marker {

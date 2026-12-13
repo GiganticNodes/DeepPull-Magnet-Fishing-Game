@@ -192,6 +192,7 @@
 /* The light slab contexts: sand (sheets, panels, cards) and slate. */
 .dp-on-sand,
 .dp-sheet,
+.dp-dialog__panel,
 .dp-panel,
 .dp-card,
 .dp-tag {
@@ -288,6 +289,8 @@
   .dp-notice,
   .dp-sheet,
   .dp-sheet__title,
+  .dp-dialog__panel,
+  .dp-dialog__title,
   .dp-tag__body,
   .dp-tag__edge,
   .dp-check__box,
@@ -336,6 +339,8 @@
     .dp-notice,
     .dp-sheet,
     .dp-sheet__title,
+    .dp-dialog__panel,
+    .dp-dialog__title,
     .dp-tag__body,
     .dp-tag__edge,
     .dp-check__box,
@@ -991,7 +996,8 @@
 
 /* The brick plank of a title: gold capitals with the ink outline. */
 .dp-panel__title,
-.dp-sheet__title {
+.dp-sheet__title,
+.dp-dialog__title {
   --dp-slab-fill: var(--dp-brick);
   --dp-slab-light: var(--dp-brick-light);
   --dp-slab-dark: var(--dp-brick-dark);
@@ -1831,8 +1837,9 @@ button.dp-line__main:focus-visible {
   font-size: var(--dp-text-xl);
 }
 
-/* The close button of a sheet is a brick tile with a cream cross. */
-.dp-sheet__header > .dp-icon-button__tip:last-child > .dp-icon-button {
+/* The close button of a sheet or a dialog is a brick tile with a cream cross. */
+.dp-sheet__header > .dp-icon-button__tip:last-child > .dp-icon-button,
+.dp-dialog__header > .dp-icon-button__tip:last-child > .dp-icon-button {
   --dp-slab-fill: var(--dp-brick);
   --dp-slab-light: var(--dp-brick-light);
   --dp-slab-dark: var(--dp-brick-dark);
@@ -1932,8 +1939,112 @@ button.dp-line__main:focus-visible {
   }
 }
 
-/* The moss of a slab wobbles once when its sheet or panel appears. */
+/*
+ * Dialog: a modal riveted sand slab in the middle of the window, over the page dimmed with ink.
+ * Its brick title plank sits across the top edge with a brick close button beside it. On a narrow
+ * window it takes the width less a margin; a long body scrolls inside the slab.
+ */
+.dp-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--dp-space-4) + 16px) var(--dp-space-3) calc(var(--dp-space-4) + 7px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dp-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--dp-ink) 62%, transparent);
+  animation: dp-dialog-dim var(--dp-motion-in) var(--dp-ease-out);
+}
+
+.dp-dialog__panel {
+  --dp-slab-fill: var(--dp-sand);
+  --dp-slab-light: var(--dp-sand-light);
+  --dp-slab-dark: var(--dp-sand-dark);
+  --dp-slab-line: var(--dp-line-thick);
+  --dp-slab-drop: 7px;
+  --dp-slab-bevel: 4px;
+  --dp-slab-chip: var(--dp-chip-lg);
+  --dp-slab-cracks: var(--dp-cracks);
+  --dp-slab-rivets: var(--dp-rivets);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  max-height: calc(100vh - 2 * var(--dp-space-4) - 40px);
+  max-height: calc(100dvh - 2 * var(--dp-space-4) - 40px);
+  color: var(--dp-reed);
+  font: var(--dp-weight-text) var(--dp-text-md) / var(--dp-leading) var(--dp-font);
+  animation: dp-sheet-drop var(--dp-motion-in) var(--dp-ease-out);
+}
+
+/* The dialog takes focus as a whole when it opens; its controls show the ring. */
+.dp-dialog__panel:focus {
+  outline: none;
+}
+
+.dp-dialog__header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-2);
+  margin-top: -16px;
+  padding: 0 var(--dp-space-3) var(--dp-space-2) var(--dp-space-4);
+}
+
+.dp-dialog__moss {
+  top: -17px;
+  left: calc(var(--dp-space-4) - 6px);
+}
+
+.dp-dialog__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  font-size: var(--dp-text-xl);
+}
+
+.dp-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-3);
+  min-height: 0;
+  padding: var(--dp-space-2) var(--dp-space-6) var(--dp-space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--dp-sand-dark) transparent;
+  scrollbar-width: thin;
+}
+
+@media (width <= 480px) {
+  .dp-dialog__body {
+    padding-inline: var(--dp-space-4);
+  }
+}
+
+/* Rounded corners where corner-shape is missing would break the stone: keep them square. */
+@supports not (corner-shape: bevel) {
+  .dp-dialog__panel {
+    border-radius: 0;
+  }
+}
+
+@keyframes dp-dialog-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The moss of a slab wobbles once when its sheet, dialog, or panel appears. */
 .dp-sheet .dp-moss,
+.dp-dialog .dp-moss,
 .dp-tag[data-swing] .dp-moss {
   transform-origin: 50% 100%;
   animation: dp-moss-wobble 420ms ease-out 160ms both;
@@ -2160,6 +2271,9 @@ button.dp-line__main:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .dp-sheet,
   .dp-sheet[data-state='closing'],
+  .dp-dialog__backdrop,
+  .dp-dialog__panel,
+  .dp-dialog .dp-moss,
   .dp-tag[data-swing],
   .dp-tag[data-swing] .dp-tag__edge,
   .dp-sheet .dp-moss,

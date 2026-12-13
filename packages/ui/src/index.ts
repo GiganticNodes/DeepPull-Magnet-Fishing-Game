@@ -3,6 +3,7 @@ export * from './Button.tsx';
 export * from './Card.tsx';
 export * from './Checkbox.tsx';
 export * from './Chip.tsx';
+export * from './Dialog.tsx';
 export * from './Gauge.tsx';
 export * from './IconButton.tsx';
 export * from './icons/index.tsx';
