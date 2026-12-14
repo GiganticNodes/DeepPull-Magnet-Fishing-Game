@@ -34,3 +34,9 @@
   font-family: inherit;
   color: var(--dp-haze);
 }
+
+.dp-credits__empty {
+  margin: 0;
+  color: var(--dp-haze);
+  font-size: var(--dp-text-sm);
+}

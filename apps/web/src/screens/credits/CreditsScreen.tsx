@@ -4,8 +4,23 @@ import { Row, RowList, Sheet } from '@deeppull/ui';
 import { Fragment, useMemo } from 'react';
 import { create } from 'zustand';
 
-import creditsMarkdown from '../../../../../CREDITS.md?raw';
-import { licenseName, parseCredits, segmentText, type CreditSegment } from './credits.ts';
+import {
+  creditsMarkdownFrom,
+  licenseName,
+  parseCredits,
+  segmentText,
+  type CreditSegment,
+} from './credits.ts';
+
+// CREDITS.md is not tracked in git, so a build from a fresh clone has no such file. A glob that
+// matches nothing yields an empty object instead of failing the build; the sheet is then empty.
+const creditsMarkdown = creditsMarkdownFrom(
+  import.meta.glob<string>('../../../../../CREDITS.md', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+);
 
 interface CreditsState {
   readonly open: boolean;
@@ -58,6 +73,9 @@ export function CreditsScreen() {
         setOpen(false);
       }}
     >
+      {credits.length === 0 ? (
+        <p className="dp-credits__empty">The credits list is not part of this build.</p>
+      ) : null}
       <RowList label="Third party assets">
         {credits.map((credit) => (
           <Row

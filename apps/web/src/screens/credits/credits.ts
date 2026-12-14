@@ -127,6 +127,15 @@ export function parseCredits(markdown: string): Credit[] {
   return [];
 }
 
+/**
+ * The text of `CREDITS.md` from the result of an eager raw `import.meta.glob`: the one matched
+ * file, or an empty string when the file is absent (a build from a clone, where it is untracked).
+ */
+export function creditsMarkdownFrom(files: Readonly<Record<string, string>>): string {
+  const [text] = Object.values(files);
+  return typeof text === 'string' ? text : '';
+}
+
 /** The plain text of segments, for names and tests. */
 export function segmentText(segments: readonly CreditSegment[]): string {
   return segments.map((segment) => segment.text).join('');
