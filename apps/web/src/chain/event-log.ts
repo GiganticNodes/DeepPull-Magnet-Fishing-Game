@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   parseEventLogs,
   type ContractEventArgs,
@@ -15,8 +15,15 @@ import {
 
 import { LOG_PAGE_BLOCKS, LOG_SETTLE_BLOCKS } from '../app/config.ts';
 import { useGame, type Game } from '../app/GameContext.tsx';
+import { cloudClient } from '../cloud/client.ts';
 import { mapWithLimit } from '../lib/map-limit.ts';
-import { createLogScanner, type LogScanner } from './log-scanner.ts';
+import {
+  createEventIndex,
+  retainLiveEvents,
+  type EventIndex,
+  type IndexedLog,
+} from './indexed-events.ts';
+import { createLogScanner, type LogScanner, type SeededLogs } from './log-scanner.ts';
 import { SpanGovernor, type BlockRange } from './log-pager.ts';
 
 /**
@@ -24,6 +31,11 @@ import { SpanGovernor, type BlockRange } from './log-pager.ts';
  * (`log-scanner.ts`): the blocks since the deployment are read once per visit, page by page
  * within what the RPC endpoint accepts (`log-pager.ts`), and each refresh reads only the
  * blocks added since. Block times never change, so each is read once per visit.
+ *
+ * When the game's Supabase project indexes the season (docs/adr/0024-hybrid-supabase.md), the
+ * scan takes the blocks the index covers from it, with their block times, and reads only newer
+ * blocks from the chain; realtime notices of new rows refresh the lists without waiting for
+ * the next poll. Without a project, or when the index fails, everything comes from the chain.
  */
 
 export type { BlockRange };
@@ -32,12 +44,14 @@ type GameAbi = typeof deepPullGameAbi;
 
 export type GameEventName = ContractEventName<GameAbi>;
 
-/** One event of the game, oldest first in every list. */
-export type GameLog<TName extends GameEventName> = GetContractEventsReturnType<
-  GameAbi,
-  TName,
-  true
->[number];
+/**
+ * One event of the game, oldest first in every list: the fields both the chain and the index
+ * give (the index keeps no block hash, topics, or data).
+ */
+export type GameLog<TName extends GameEventName> = Pick<
+  GetContractEventsReturnType<GameAbi, TName, true>[number],
+  'address' | 'args' | 'blockNumber' | 'eventName' | 'logIndex' | 'transactionHash'
+>;
 
 /** One event of the game with the timestamp of its block. */
 export type TimedLog<TName extends GameEventName> = GameLog<TName> & { readonly time: number };
@@ -60,6 +74,73 @@ const governors = new WeakMap<Game['client'], SpanGovernor>();
 /** The scan of the game's logs, one per client. */
 const scanners = new WeakMap<Game['client'], LogScanner<AnyGameLog>>();
 
+/** The Supabase index of the game, one per client; null when no project is configured. */
+const indexes = new WeakMap<Game['client'], EventIndex | null>();
+
+/** Settled blocks a sync must be behind before it asks the index rather than the chain. */
+const INDEX_SEED_MIN_BLOCKS = 50n;
+
+/** Block times the index served, by chain id and block number. A block never changes it. */
+const indexedBlockTimes = new Map<string, number>();
+
+function blockTimeKey(chainId: number, blockNumber: bigint): string {
+  return `${chainId}:${blockNumber.toString()}`;
+}
+
+/**
+ * Events of the index as the scan holds them. `rowToLog` decoded every argument against the
+ * game's ABI, so each has the arguments its event name promises.
+ */
+export function indexedGameLogs(chainId: number, logs: readonly IndexedLog[]): AnyGameLog[] {
+  return logs.map((log) => {
+    indexedBlockTimes.set(blockTimeKey(chainId, log.blockNumber), log.time);
+    const event = {
+      address: log.address,
+      blockNumber: log.blockNumber,
+      logIndex: log.logIndex,
+      transactionHash: log.transactionHash,
+      eventName: log.eventName,
+      args: log.args,
+    };
+    return event as unknown as AnyGameLog;
+  });
+}
+
+/** The Supabase index of the season instance, or undefined when no project is configured. */
+export function gameIndex(game: Pick<Game, 'client' | 'instance'>): EventIndex | undefined {
+  let index = indexes.get(game.client);
+  if (index === undefined) {
+    const cloud = cloudClient();
+    index =
+      cloud === undefined
+        ? null
+        : createEventIndex(cloud, {
+            chainId: game.instance.chainId,
+            game: game.instance.game,
+            deployBlock: BigInt(game.instance.deployBlock),
+          });
+    indexes.set(game.client, index);
+  }
+  return index ?? undefined;
+}
+
+/**
+ * The settled logs of a range the index covers, or undefined when it covers none of it. Throws
+ * when the index fails: the scan then reads the chain.
+ */
+export async function seedFromIndex(
+  index: EventIndex,
+  chainId: number,
+  range: BlockRange,
+): Promise<SeededLogs<AnyGameLog> | undefined> {
+  const coverage = await index.coverage();
+  if (coverage === undefined || coverage.fromBlock > range.fromBlock) return undefined;
+  const toBlock = coverage.toBlock < range.toBlock ? coverage.toBlock : range.toBlock;
+  if (toBlock < range.fromBlock) return undefined;
+  const logs = await index.read({ fromBlock: range.fromBlock, toBlock });
+  return { logs: indexedGameLogs(chainId, logs), toBlock };
+}
+
 /** The page size governor of the client's RPC endpoint. */
 export function logGovernor(game: Pick<Game, 'client' | 'network'>): SpanGovernor {
   let governor = governors.get(game.client);
@@ -77,6 +158,7 @@ export function gameLogs(
   let scanner = scanners.get(game.client);
   if (scanner === undefined) {
     const { client } = game;
+    const index = gameIndex(game);
     scanner = createLogScanner<AnyGameLog>({
       fromBlock: BigInt(game.instance.deployBlock),
       // Uncached: a refresh right after a move must see the block that holds it.
@@ -90,6 +172,12 @@ export function gameLogs(
       },
       governor: logGovernor(game),
       settleBlocks: LOG_SETTLE_BLOCKS,
+      ...(index === undefined
+        ? {}
+        : {
+            seed: (range: BlockRange) => seedFromIndex(index, game.instance.chainId, range),
+            seedMinBlocks: INDEX_SEED_MIN_BLOCKS,
+          }),
     });
     scanners.set(game.client, scanner);
   }
@@ -134,6 +222,8 @@ export function blockTime(
   queryClient: QueryClient,
   blockNumber: bigint,
 ): Promise<number> {
+  const indexed = indexedBlockTimes.get(blockTimeKey(game.instance.chainId, blockNumber));
+  if (indexed !== undefined) return Promise.resolve(indexed);
   return queryClient.query({
     queryKey: ['block-time', game.instance.chainId, blockNumber.toString()],
     queryFn: async () => {
@@ -185,6 +275,26 @@ export interface EventList<TLog> {
   readonly isError: boolean;
 }
 
+/** The first elements of the query keys of every event list of a season instance. */
+export function eventsQueryKey(chainId: number, game: string): readonly unknown[] {
+  return ['events', chainId, game];
+}
+
+/**
+ * While mounted, realtime notices of new indexed events refresh every event list of the season
+ * at once. One subscription serves every list; without a project nothing is subscribed and the
+ * lists keep their polling.
+ */
+function useLiveEvents(chainId: number, game: string, queryClient: QueryClient): void {
+  useEffect(() => {
+    const cloud = cloudClient();
+    if (cloud === undefined) return undefined;
+    return retainLiveEvents(cloud, { chainId, game }, () => {
+      void queryClient.invalidateQueries({ queryKey: eventsQueryKey(chainId, game) });
+    });
+  }, [chainId, game, queryClient]);
+}
+
 function useEventQuery<TName extends GameEventName, TLog>(
   eventName: TName,
   args: ContractEventArgs<GameAbi, TName> | undefined,
@@ -201,12 +311,11 @@ function useEventQuery<TName extends GameEventName, TLog>(
   const { instance } = game;
   const from = options.fromBlock ?? BigInt(instance.deployBlock);
   const filter = argsKey(args);
+  useLiveEvents(instance.chainId, instance.game, queryClient);
 
   const events = useQuery({
     queryKey: [
-      'events',
-      instance.chainId,
-      instance.game,
+      ...eventsQueryKey(instance.chainId, instance.game),
       eventName,
       filter,
       from.toString(),

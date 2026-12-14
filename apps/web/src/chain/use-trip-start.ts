@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { LOG_PAGE_BLOCKS, MIN_BLOCK_SECONDS } from '../app/config.ts';
+import { LOG_PAGE_BLOCKS, LOG_SETTLE_BLOCKS, MIN_BLOCK_SECONDS } from '../app/config.ts';
 import { useGame } from '../app/GameContext.tsx';
 import type { TripStart } from '../systems/world-sync.ts';
-import { logGovernor } from './event-log.ts';
+import { eventsOf, gameIndex, indexedGameLogs, logGovernor } from './event-log.ts';
+import { readStitched } from './indexed-events.ts';
 import { readLogPages, type BlockRange } from './log-pager.ts';
 import {
   findTripStart,
@@ -18,7 +19,9 @@ const TRIP_START_RETRIES = 3;
 
 /**
  * Where a trip under way began, read from the player's public events. One query per trip, run
- * only while `target` is set: the world asks only when it did not see the trip start.
+ * only while `target` is set: the world asks only when it did not see the trip start. Blocks
+ * the Supabase index covers are read from it, newer ones (or all, without an index) from the
+ * chain.
  */
 export function useTripStart(
   wallet: `0x${string}`,
@@ -39,20 +42,61 @@ export function useTripStart(
       if (target === undefined) throw new Error('No trip to look up.');
       // Each range is read in pages the endpoint accepts.
       const governor = logGovernor(game);
+      const latest = await client.publicClient.getBlockNumber();
+      const index = gameIndex(game);
+      const coverage =
+        index === undefined ? undefined : await index.coverage().catch(() => undefined);
+      // The newest blocks may still be replaced: they always come from the chain.
+      const settled = latest - LOG_SETTLE_BLOCKS;
+      const coveredTo =
+        coverage === undefined
+          ? undefined
+          : coverage.toBlock < settled
+            ? coverage.toBlock
+            : settled;
+      const indexed = async (range: BlockRange, eventName: 'Traveled' | 'Towed') => {
+        if (index === undefined) throw new Error('No index.');
+        const logs = await index.read(range, { eventNames: [eventName], player: wallet });
+        return indexedGameLogs(instance.chainId, logs);
+      };
+      const chainTraveled = async (range: BlockRange) => {
+        const logs = await readLogPages({
+          range,
+          governor,
+          read: (page) =>
+            client.publicClient.getContractEvents({
+              ...client.contract,
+              eventName: 'Traveled',
+              args: { player: wallet },
+              ...page,
+              strict: true,
+            }),
+        });
+        return logs;
+      };
+      const chainTowed = async (range: BlockRange) => {
+        const logs = await readLogPages({
+          range,
+          governor,
+          read: (page) =>
+            client.publicClient.getContractEvents({
+              ...client.contract,
+              eventName: 'Towed',
+              args: { player: wallet },
+              ...page,
+              strict: true,
+            }),
+        });
+        return logs;
+      };
       const reader: TripEventReader = {
         traveled: async (range: BlockRange) => {
-          const logs = await readLogPages({
+          const logs = await readStitched(
             range,
-            governor,
-            read: (page) =>
-              client.publicClient.getContractEvents({
-                ...client.contract,
-                eventName: 'Traveled',
-                args: { player: wallet },
-                ...page,
-                strict: true,
-              }),
-          });
+            coveredTo,
+            async (part) => eventsOf(await indexed(part, 'Traveled'), 'Traveled', undefined, 0n),
+            chainTraveled,
+          );
           return logs.map((log) => ({
             blockNumber: log.blockNumber,
             logIndex: log.logIndex,
@@ -62,22 +106,15 @@ export function useTripStart(
           }));
         },
         towed: async (range: BlockRange) => {
-          const logs = await readLogPages({
+          const logs = await readStitched(
             range,
-            governor,
-            read: (page) =>
-              client.publicClient.getContractEvents({
-                ...client.contract,
-                eventName: 'Towed',
-                args: { player: wallet },
-                ...page,
-                strict: true,
-              }),
-          });
+            coveredTo,
+            async (part) => eventsOf(await indexed(part, 'Towed'), 'Towed', undefined, 0n),
+            chainTowed,
+          );
           return logs.map((log) => ({ blockNumber: log.blockNumber, logIndex: log.logIndex }));
         },
       };
-      const latest = await client.publicClient.getBlockNumber();
       const ranges = searchRanges(
         latest,
         BigInt(instance.deployBlock),
