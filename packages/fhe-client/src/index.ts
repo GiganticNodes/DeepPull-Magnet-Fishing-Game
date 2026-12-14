@@ -6,6 +6,7 @@ export {
   DECRYPT_DEADLINE_MS,
   DecryptionTimeoutError,
   isDecryptionTimeout,
+  type HandleCache,
   type HandleDecryption,
   type PublicValuesProof,
 } from './handle-decryption.ts';

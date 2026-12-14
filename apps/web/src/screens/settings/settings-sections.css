@@ -139,3 +139,11 @@
   rotate: 45deg;
   content: '';
 }
+
+/* The short note of the sync control: what the two signatures are for. */
+.dp-settings-section__note {
+  margin: 0;
+  font-size: var(--dp-text-sm);
+  color: var(--dp-ink);
+  opacity: 0.8;
+}

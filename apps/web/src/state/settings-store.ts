@@ -308,6 +308,51 @@ function parseBindings(stored: Readonly<Record<string, unknown>>, fallback: Bind
   return bindings;
 }
 
+/**
+ * The settings that "Sync across devices" carries (docs/adr/0024-hybrid-supabase.md): the
+ * player's choices. Graphics quality and the frame cap stay with the device, since a phone and a
+ * desktop need different ones.
+ */
+export type SyncedSettings = Pick<
+  Settings,
+  'master' | 'volume' | 'bindings' | 'reducedMotion' | 'rainDetail' | 'subtitles'
+>;
+
+/** The synced part of the settings. */
+export function syncedSettingsOf(settings: Settings): SyncedSettings {
+  return {
+    master: settings.master,
+    volume: settings.volume,
+    bindings: settings.bindings,
+    reducedMotion: settings.reducedMotion,
+    rainDetail: settings.rainDetail,
+    subtitles: settings.subtitles,
+  };
+}
+
+/**
+ * Synced settings from another device's JSON, checked like stored settings: a field that is
+ * missing or malformed keeps its value from `current`.
+ */
+export function parseSyncedSettings(raw: unknown, current: Settings): SyncedSettings {
+  return syncedSettingsOf(parseSettings(raw, current));
+}
+
+/** The synced settings as JSON, in the stored shape. */
+export function serializeSyncedSettings(settings: SyncedSettings): unknown {
+  return { ...settings, mixVersion: MIX_VERSION };
+}
+
+/** True when this browser has stored settings, that is the player changed one here. */
+export function hasStoredSettings(storage: SettingsStorage | undefined): boolean {
+  if (storage === undefined) return false;
+  try {
+    return storage.getItem(SETTINGS_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** The part of `Storage` the settings use. */
 export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

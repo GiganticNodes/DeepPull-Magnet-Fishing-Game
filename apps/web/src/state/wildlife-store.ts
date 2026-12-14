@@ -29,6 +29,11 @@ interface WildlifeState {
   readonly leave: () => void;
   /** Marks a species as seen. Returns true when it was new. */
   readonly see: (species: SpeciesId) => boolean;
+  /**
+   * Adds species seen on another device ("Sync across devices"), when `scope` is still the
+   * current player. No sound plays: nothing was seen here. Returns true when any was new.
+   */
+  readonly adopt: (scope: string, species: Iterable<SpeciesId>) => boolean;
 }
 
 let storageInUse: WildlifeStorage | undefined;
@@ -73,6 +78,16 @@ export const useWildlifeStore = create<WildlifeState>()((set, get) => ({
     set({ seen: next });
     // The last species completes the journal: the Naturalist badge (PRD 8.16).
     if (next.size === WILDLIFE_SPECIES.length) emitSound('badge-unlocked');
+    return true;
+  },
+  adopt(scope, species) {
+    const { scope: current, seen } = get();
+    if (current !== scope) return false;
+    const next = new Set(seen);
+    for (const id of species) next.add(id);
+    if (next.size === seen.size) return false;
+    save(scope, next);
+    set({ seen: next });
     return true;
   },
 }));

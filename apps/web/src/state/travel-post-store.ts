@@ -46,6 +46,11 @@ interface TravelPostState {
   readonly leave: () => void;
   /** Marks a post. Returns true when it was new. */
   readonly mark: (id: TravelPostId) => boolean;
+  /**
+   * Adds posts marked on another device ("Sync across devices"), when `scope` is still the
+   * current player. Returns true when any was new.
+   */
+  readonly adopt: (scope: string, ids: Iterable<TravelPostId>) => boolean;
 }
 
 let storageInUse: TravelPostStorage | undefined;
@@ -86,6 +91,16 @@ export const useTravelPostStore = create<TravelPostState>()((set, get) => ({
     if (scope === undefined || marked.has(id)) return false;
     const next = new Set(marked);
     next.add(id);
+    save(scope, next);
+    set({ marked: next });
+    return true;
+  },
+  adopt(scope, ids) {
+    const { scope: current, marked } = get();
+    if (current !== scope) return false;
+    const next = new Set(marked);
+    for (const id of ids) next.add(id);
+    if (next.size === marked.size) return false;
     save(scope, next);
     set({ marked: next });
     return true;

@@ -33,6 +33,7 @@ import { AudioSettings } from './AudioSettings.tsx';
 import { ControlSettings } from './ControlSettings.tsx';
 import { GraphicsSettings } from './GraphicsSettings.tsx';
 import { confirmationText, type SessionEnding } from './settings-text.ts';
+import { SyncSettings } from './SyncSettings.tsx';
 
 const RETURN_ACTION = 'returnGas';
 const END_ACTION = 'endSession';
@@ -45,8 +46,9 @@ function castsLeft(moves: number): string {
 /**
  * The settings (PRD 13.4 and 14): the wallet with Disconnect, the session key with its expiry
  * and its gas money, a top up when it runs low, "Return unused gas", ending the session from
- * the wallet, and forgetting the key in this browser; then the season and its network. Only
- * "End this session" and the top up open the wallet: the return is signed by the session key.
+ * the wallet, and forgetting the key in this browser; then the season and its network, and the
+ * opt-in "Sync across devices" when a project is configured. Only "End this session", the top
+ * up, and turning on sync open the wallet: the return is signed by the session key.
  * A key is never forgotten while it still holds gas money worth sending back.
  */
 export function SettingsScreen({ open, onClose }: SheetPanelProps) {
@@ -242,6 +244,7 @@ export function SettingsScreen({ open, onClose }: SheetPanelProps) {
           />
         </RowList>
       </section>
+      <SyncSettings />
       <AudioSettings />
       <GraphicsSettings />
       <ControlSettings />

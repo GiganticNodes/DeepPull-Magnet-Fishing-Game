@@ -177,12 +177,65 @@ async function settleAll<T, R>(
   return settled;
 }
 
-/** How a browser decryption is bounded and shared. Both are off for the Node entry. */
+/**
+ * Clear values of handles the wallet already decrypted, kept by the caller (the sealed cache of
+ * docs/adr/0024-hybrid-supabase.md). A handle names one ciphertext, so its value never changes:
+ * a cached value can never be stale. The cache belongs to one wallet, chain, and contract; only
+ * values the user decryption returned for that wallet are written to it.
+ */
+export interface HandleCache {
+  /** The cached values among `handles`, by handle as given. Missing handles are left out. */
+  readonly read: (handles: readonly Hex[]) => ReadonlyMap<Hex, bigint>;
+  /** Keeps values the relayer has just decrypted. */
+  readonly write: (values: ReadonlyMap<Hex, bigint>) => void;
+}
+
+/** How a browser decryption is bounded, shared, and cached. All are off for the Node entry. */
 export interface DecryptControl {
   /** Deadline of each request, retries included, in milliseconds. */
   readonly deadlineMs?: number;
   /** Flights to share with other callers. */
   readonly flights?: DecryptionFlights;
+  /** Values already known: only the other handles go to the relayer. */
+  readonly cache?: HandleCache | undefined;
+}
+
+/** The cached values of `handles`, empty without a cache or when the cache fails. */
+function cachedValues(
+  cache: HandleCache | undefined,
+  handles: readonly Hex[],
+): ReadonlyMap<Hex, bigint> {
+  if (cache === undefined) return new Map();
+  try {
+    return cache.read(handles);
+  } catch {
+    // The cache only saves requests: a broken one is skipped.
+    return new Map();
+  }
+}
+
+/** Files the integers of a decryption in the cache. Values that are not integers are skipped. */
+function fileValues(
+  cache: HandleCache | undefined,
+  handles: readonly Hex[],
+  values: Readonly<Record<Hex, unknown>>,
+): void {
+  if (cache === undefined) return;
+  const clear = new Map<Hex, bigint>();
+  for (const handle of handles) {
+    if (!(handle in values)) continue;
+    try {
+      clear.set(handle, clearInteger(values[handle]));
+    } catch {
+      // Not an integer: left for the caller to report, never cached.
+    }
+  }
+  if (clear.size === 0) return;
+  try {
+    cache.write(clear);
+  } catch {
+    // The cache only saves requests: a broken one is skipped.
+  }
 }
 
 /**
@@ -229,6 +282,9 @@ function decryptBatch(
  * the same time. A request that fails or times out does not stop the others: the call waits for
  * all of them, then throws the first error in request order. The values of the requests that
  * finished stay in the decrypt cache of the SDK, so the next try asks only for the rest.
+ *
+ * With `control.cache`, handles the cache knows are answered from it and never sent; the values
+ * the relayer returns are written to it, also when another request failed.
  */
 export async function decryptHandles(
   decryptValues: DecryptValues,
@@ -236,14 +292,23 @@ export async function decryptHandles(
   encrypted: readonly Hex[],
   control: DecryptControl = {},
 ): Promise<Readonly<Record<Hex, unknown>>> {
-  const settled = await settleAll(decryptionBatches(encrypted), DECRYPT_CONCURRENCY, (batch) =>
+  const cached = cachedValues(control.cache, encrypted);
+  const missing = encrypted.filter((handle) => !cached.has(handle));
+  const settled = await settleAll(decryptionBatches(missing), DECRYPT_CONCURRENCY, (batch) =>
     decryptBatch(decryptValues, contractAddress, batch, control),
   );
-  const values: Record<Hex, unknown> = {};
+  const values: Record<Hex, unknown> = Object.fromEntries(cached);
+  let failure: { readonly reason: unknown } | undefined;
   for (const result of settled) {
-    if (result.status === 'rejected') throw result.reason;
+    if (result.status === 'rejected') {
+      failure ??= { reason: result.reason };
+      continue;
+    }
     Object.assign(values, result.value);
   }
+  // The requests that finished are kept even when another failed: the next try asks for less.
+  fileValues(control.cache, missing, values);
+  if (failure !== undefined) throw failure.reason;
   return values;
 }
 

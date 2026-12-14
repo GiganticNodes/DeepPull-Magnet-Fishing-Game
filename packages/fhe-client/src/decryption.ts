@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useDecryptPublicValues, useZamaSDK } from '@zama-fhe/react-sdk';
 import type { ZamaSDK } from '@zama-fhe/sdk';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { createContext, use, useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { Hex } from 'viem';
 
 import { clearBoolean, clearInteger, isEmptyHandle } from './clear-values.ts';
@@ -14,6 +14,7 @@ import {
   isDecryptionTimeout,
   provePublicHandles,
   type DecryptValues,
+  type HandleCache,
   type HandleDecryption,
 } from './handle-decryption.ts';
 
@@ -60,8 +61,29 @@ function userDecrypt(sdk: ZamaSDK): DecryptValues {
 
 const noAccount = (): (() => void) => () => undefined;
 
+/** Whose values a handle cache holds: one wallet, on one chain, for one contract. */
+export interface HandleCacheScope {
+  readonly chainId: number;
+  /** The wallet, lower case. */
+  readonly wallet: Hex;
+  /** The contract the handles belong to, lower case. */
+  readonly contractAddress: Hex;
+}
+
+/**
+ * The handle cache of a scope, or undefined when there is none for it. The app provides one
+ * through `HandleCacheContext` (the sealed cache of docs/adr/0024-hybrid-supabase.md); without
+ * a provider every handle goes to the relayer, as before.
+ */
+export type HandleCacheSource = (scope: HandleCacheScope) => HandleCache | undefined;
+
+/** Where the decryption hooks find the handle cache of the connected wallet. */
+export const HandleCacheContext = createContext<HandleCacheSource | undefined>(undefined);
+
 /** The connected wallet account of the SDK's signer: decryption waits for it. */
-function useWalletAddress(sdk: ZamaSDK): string | undefined {
+function useWalletAccount(
+  sdk: ZamaSDK,
+): { readonly chainId: number; readonly wallet: Hex } | undefined {
   const store = sdk.signer?.walletAccount;
   const subscribe = useCallback(
     (onChange: () => void) => (store === undefined ? noAccount() : store.subscribe(onChange)),
@@ -72,7 +94,23 @@ function useWalletAddress(sdk: ZamaSDK): string | undefined {
     () => store?.getSnapshot(),
     () => undefined,
   );
-  return account === undefined ? undefined : `${account.chainId}:${account.address.toLowerCase()}`;
+  const chainId = account?.chainId;
+  const address = account?.address.toLowerCase() as Hex | undefined;
+  return useMemo(
+    () =>
+      chainId === undefined || address === undefined ? undefined : { chainId, wallet: address },
+    [chainId, address],
+  );
+}
+
+/** The handle cache of the connected wallet for a contract, if the app provides one. */
+function useHandleCache(
+  account: { readonly chainId: number; readonly wallet: Hex } | undefined,
+  contractAddress: Hex,
+): HandleCache | undefined {
+  const source = use(HandleCacheContext);
+  if (source === undefined || account === undefined) return undefined;
+  return source({ ...account, contractAddress: contractAddress.toLowerCase() as Hex });
 }
 
 /**
@@ -84,7 +122,7 @@ function useWalletAddress(sdk: ZamaSDK): string | undefined {
  * a deadline (`DECRYPT_DEADLINE_MS`) after which it is aborted and the values read as slow, and
  * one shared flight per request, so the relayer is never asked twice for the same values at the
  * same time. A failed decryption is tried again every `SECRET_RETRY_MS`, or at once through
- * `retry`.
+ * `retry`. Handles the app's handle cache knows (`HandleCacheContext`) are answered from it.
  *
  * @param contractAddress The contract the handles belong to.
  * @param handles The handles, or undefined for one that is not read yet.
@@ -94,7 +132,9 @@ export function useSecretValues(
   handles: readonly (Hex | undefined)[],
 ): SecretValues {
   const sdk = useZamaSDK();
-  const wallet = useWalletAddress(sdk);
+  const account = useWalletAccount(sdk);
+  const wallet = account === undefined ? undefined : `${account.chainId}:${account.wallet}`;
+  const cache = useHandleCache(account, contractAddress);
   const known = handles.filter((handle): handle is Hex => handle !== undefined);
   const encrypted = known.filter((handle) => !isEmptyHandle(handle));
   const decrypted = useQuery({
@@ -105,6 +145,7 @@ export function useSecretValues(
       decryptHandles(userDecrypt(sdk), contractAddress, encrypted, {
         deadlineMs: DECRYPT_DEADLINE_MS,
         flights: flightsOf(sdk),
+        cache,
       }),
     enabled: encrypted.length > 0 && wallet !== undefined,
     staleTime: Infinity,
@@ -151,6 +192,7 @@ export interface GameDecryption extends HandleDecryption {
  */
 export function useGameDecryption(contractAddress: Hex): GameDecryption {
   const sdk = useZamaSDK();
+  const cache = useHandleCache(useWalletAccount(sdk), contractAddress);
   // Public values go through the hook of the SDK, which also files them in its decrypt cache.
   const { mutateAsync: decryptPublicValues } = useDecryptPublicValues();
   return useMemo(
@@ -163,6 +205,7 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
         decryptOwnValues(userDecrypt(sdk), contractAddress, handles, {
           deadlineMs: DECRYPT_DEADLINE_MS,
           flights: flightsOf(sdk),
+          cache,
         }),
       async provePublicFlag(handle) {
         const proof = await provePublicHandles(decryptPublicValues, [handle], DECRYPT_DEADLINE_MS);
@@ -175,6 +218,6 @@ export function useGameDecryption(contractAddress: Hex): GameDecryption {
       provePublicValues: (handles) =>
         provePublicHandles(decryptPublicValues, handles, DECRYPT_DEADLINE_MS),
     }),
-    [sdk, contractAddress, decryptPublicValues],
+    [sdk, contractAddress, decryptPublicValues, cache],
   );
 }
