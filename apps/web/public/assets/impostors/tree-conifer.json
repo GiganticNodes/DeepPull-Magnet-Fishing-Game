@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slot": "tree-conifer",
+  "azimuths": 12,
+  "elevations": [0, 25, 50],
+  "frame": 256,
+  "width": 3072,
+  "height": 768,
+  "center": [0.0555, 5.5, 0.0509],
+  "radius": 5.7823,
+  "min": [-2.7418, 0, -2.7369],
+  "max": [2.8528, 11, 2.8388],
+  "roughness": 0.849,
+  "alphaCutoff": 0.5,
+  "albedo": "tree-conifer-albedo.ktx2",
+  "normal": "tree-conifer-normal.ktx2"
+}

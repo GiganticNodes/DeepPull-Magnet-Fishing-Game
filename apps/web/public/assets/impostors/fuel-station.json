@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "slot": "fuel-station",
+  "azimuths": 16,
+  "elevations": [0, 20, 40],
+  "frame": 128,
+  "width": 2048,
+  "height": 384,
+  "center": [0, 3.5062, 0.4481],
+  "radius": 8.1806,
+  "min": [-5.7198, 0, -4.2574],
+  "max": [5.7198, 7.0123, 5.1537],
+  "roughness": 0.641,
+  "alphaCutoff": 0.5,
+  "albedo": "fuel-station-albedo.ktx2",
+  "normal": "fuel-station-normal.ktx2",
+  "emissive": "fuel-station-emissive.ktx2"
+}

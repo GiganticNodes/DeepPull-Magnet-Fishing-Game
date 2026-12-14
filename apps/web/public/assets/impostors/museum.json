@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "slot": "museum",
+  "azimuths": 16,
+  "elevations": [0, 20, 40],
+  "frame": 128,
+  "width": 2048,
+  "height": 384,
+  "center": [0, 5.1727, 0],
+  "radius": 11.7004,
+  "min": [-7.5173, 0, -7.5194],
+  "max": [7.5173, 10.3454, 7.5194],
+  "roughness": 0.814,
+  "alphaCutoff": 0.5,
+  "albedo": "museum-albedo.ktx2",
+  "normal": "museum-normal.ktx2",
+  "emissive": "museum-emissive.ktx2"
+}

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "slot": "house-3",
+  "azimuths": 16,
+  "elevations": [0, 20, 40],
+  "frame": 128,
+  "width": 2048,
+  "height": 384,
+  "center": [0.1837, 4.7176, 0.7396],
+  "radius": 8.7947,
+  "min": [-4.5135, 0, -4.7416],
+  "max": [4.8809, 9.4351, 6.2207],
+  "roughness": 0.802,
+  "alphaCutoff": 0.5,
+  "albedo": "house-3-albedo.ktx2",
+  "normal": "house-3-normal.ktx2",
+  "emissive": "house-3-emissive.ktx2"
+}

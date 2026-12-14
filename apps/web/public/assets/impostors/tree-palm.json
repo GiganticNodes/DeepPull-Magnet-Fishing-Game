@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slot": "tree-palm",
+  "azimuths": 12,
+  "elevations": [0, 25, 50],
+  "frame": 256,
+  "width": 3072,
+  "height": 768,
+  "center": [0.9081, 4.75, -0.1958],
+  "radius": 5.7225,
+  "min": [-3.0234, 0, -4.2053],
+  "max": [4.8396, 9.5, 3.8137],
+  "roughness": 0.666,
+  "alphaCutoff": 0.5,
+  "albedo": "tree-palm-albedo.ktx2",
+  "normal": "tree-palm-normal.ktx2"
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "slot": "tree-broadleaf",
+  "azimuths": 12,
+  "elevations": [0, 25, 50],
+  "frame": 256,
+  "width": 3072,
+  "height": 768,
+  "center": [0.0068, 4, 0.4041],
+  "radius": 4.8266,
+  "min": [-4.3567, 0, -2.6572],
+  "max": [4.3703, 8, 3.4654],
+  "roughness": 0.794,
+  "alphaCutoff": 0.5,
+  "albedo": "tree-broadleaf-albedo.ktx2",
+  "normal": "tree-broadleaf-normal.ktx2"
+}
