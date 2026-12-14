@@ -248,6 +248,8 @@ To deploy it:
 2. Add the environment variables `ENABLE_EXPERIMENTAL_COREPACK=1` (Vercel then installs with the pnpm version of the `packageManager` field), `VITE_DEFAULT_SEASON` (`live` or `showcase`), and, if you have a private endpoint, `VITE_SEPOLIA_RPC_URL`.
 3. Deploy. A production build lists the Sepolia seasons recorded in `packages/contracts/deployments/sepolia/`, so deploy after a season deployment file is committed.
 
+The optional hybrid helper backend (public event index, opt-in sync across devices, daily keep-alive) runs on Supabase ([ADR 0024](docs/adr/0024-hybrid-supabase.md)). Set it up with [docs/runbooks/supabase.md](docs/runbooks/supabase.md), then add `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE` to the Vercel project. Without them the game reads everything from the chain, as before.
+
 The build runs `pnpm install --frozen-lockfile`, then `turbo run build --filter=@deeppull/web` from the repository root. It uses Node.js 24 (`engines` in `apps/web/package.json`) and never installs with a pnpm other than the `packageManager` version (see Dependency policy).
 
 | Path          | Headers                                                                                                                                                                           |

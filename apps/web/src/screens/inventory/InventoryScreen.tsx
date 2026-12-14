@@ -24,6 +24,7 @@ import {
 import { RegisterConfirm, type PendingRegistration } from '../museum/RegisterButton.tsx';
 import type { SheetPanelProps } from '../panels.ts';
 import { RecordBookLag, RecordBookPending } from '../RecordBookStatus.tsx';
+import { SavedValuesUnlock } from '../settings/SavedValuesUnlock.tsx';
 import '../shop/counter.css';
 import { CatalogThumb } from '../thumbs.tsx';
 import { ContainerOpening } from './ContainerOpening.tsx';
@@ -233,6 +234,7 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
       ) : book.ready ? (
         <>
           <RecordBookLag book={book} />
+          <SavedValuesUnlock />
           <ExhibitStatus />
           {opening === undefined ? null : (
             <ContainerOpening
@@ -276,7 +278,10 @@ export function InventoryScreen({ open, onClose, onSell, onUpgrade }: InventoryS
           )}
         </>
       ) : (
-        <RecordBookPending book={book} reading="Reading your catches" subject="Your catches" />
+        <>
+          <SavedValuesUnlock />
+          <RecordBookPending book={book} reading="Reading your catches" subject="Your catches" />
+        </>
       )}
     </Sheet>
   );
