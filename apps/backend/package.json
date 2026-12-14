@@ -1,0 +1,31 @@
+{
+  "name": "@deeppull/backend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Optional Supabase helper backend of Deep Pull: Drizzle schema and migrations, the index-events Edge Function, and their tests (ADR 0024)",
+  "type": "module",
+  "scripts": {
+    "codegen": "node scripts/codegen.ts",
+    "db:generate": "node scripts/db-generate.ts",
+    "db:migrate": "drizzle-kit migrate",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "viem": "2.55.19"
+  },
+  "devDependencies": {
+    "@deeppull/config": "workspace:*",
+    "@deeppull/fhe-client": "workspace:*",
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "24.19.2",
+    "drizzle-kit": "0.31.11",
+    "drizzle-orm": "0.45.4",
+    "eslint": "10.14.0",
+    "postgres": "3.4.9",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  }
+}

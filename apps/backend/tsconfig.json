@@ -1,0 +1,16 @@
+{
+  "extends": "@deeppull/config/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2024", "DOM"]
+  },
+  "include": [
+    "drizzle.config.ts",
+    "scripts",
+    "src",
+    "supabase/functions",
+    "test",
+    "types",
+    "vitest.config.ts"
+  ]
+}

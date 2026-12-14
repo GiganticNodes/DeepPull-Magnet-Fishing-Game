@@ -1,4 +1,4 @@
 {
   "extends": "@deeppull/config/tsconfig/vite.json",
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "api", "api-tests", "vite.config.ts"]
 }

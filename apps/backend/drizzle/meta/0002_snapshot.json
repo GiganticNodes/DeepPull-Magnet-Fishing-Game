@@ -1,0 +1,496 @@
+{
+  "id": "41053001-a3e7-47a2-b687-8103fca3faa5",
+  "prevId": "e98faf49-d3a6-49dd-8514-c04a4fb868b4",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.game_events": {
+      "name": "game_events",
+      "schema": "",
+      "columns": {
+        "chain_id": {
+          "name": "chain_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game": {
+          "name": "game",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_number": {
+          "name": "block_number",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "log_index": {
+          "name": "log_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tx_hash": {
+          "name": "tx_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "block_time": {
+          "name": "block_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_name": {
+          "name": "event_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player": {
+          "name": "player",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "args": {
+          "name": "args",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "game_events_event_idx": {
+          "name": "game_events_event_idx",
+          "columns": [
+            {
+              "expression": "chain_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "event_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "block_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "game_events_player_idx": {
+          "name": "game_events_player_idx",
+          "columns": [
+            {
+              "expression": "chain_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "player",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "block_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "game_events_pkey": {
+          "name": "game_events_pkey",
+          "columns": ["chain_id", "game", "block_number", "log_index"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "game_events_select_all": {
+          "name": "game_events_select_all",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["anon", "authenticated"],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "game_events_game_check": {
+          "name": "game_events_game_check",
+          "value": "\"game_events\".\"game\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "game_events_tx_hash_check": {
+          "name": "game_events_tx_hash_check",
+          "value": "\"game_events\".\"tx_hash\" ~ '^0x[0-9a-f]{64}$'"
+        },
+        "game_events_player_check": {
+          "name": "game_events_player_check",
+          "value": "\"game_events\".\"player\" is null or \"game_events\".\"player\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "game_events_args_check": {
+          "name": "game_events_args_check",
+          "value": "jsonb_typeof(\"game_events\".\"args\") = 'object'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.heartbeat": {
+      "name": "heartbeat",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "touched_at": {
+          "name": "touched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "heartbeat_single_row_check": {
+          "name": "heartbeat_single_row_check",
+          "value": "\"heartbeat\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.index_cursor": {
+      "name": "index_cursor",
+      "schema": "",
+      "columns": {
+        "chain_id": {
+          "name": "chain_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game": {
+          "name": "game",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_block": {
+          "name": "from_block",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_block": {
+          "name": "last_block",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "index_cursor_pkey": {
+          "name": "index_cursor_pkey",
+          "columns": ["chain_id", "game"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "index_cursor_select_all": {
+          "name": "index_cursor_select_all",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["anon", "authenticated"],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "index_cursor_game_check": {
+          "name": "index_cursor_game_check",
+          "value": "\"index_cursor\".\"game\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "index_cursor_range_check": {
+          "name": "index_cursor_range_check",
+          "value": "\"index_cursor\".\"last_block\" >= \"index_cursor\".\"from_block\" - 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.player_prefs": {
+      "name": "player_prefs",
+      "schema": "",
+      "columns": {
+        "wallet": {
+          "name": "wallet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_id": {
+          "name": "chain_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game": {
+          "name": "game",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "player_prefs_pkey": {
+          "name": "player_prefs_pkey",
+          "columns": ["wallet", "chain_id", "game", "kind"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "player_prefs_select_own": {
+          "name": "player_prefs_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())"
+        },
+        "player_prefs_insert_own": {
+          "name": "player_prefs_insert_own",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": ["authenticated"],
+          "withCheck": "wallet = (select public.request_wallet())"
+        },
+        "player_prefs_update_own": {
+          "name": "player_prefs_update_own",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())",
+          "withCheck": "wallet = (select public.request_wallet())"
+        },
+        "player_prefs_delete_own": {
+          "name": "player_prefs_delete_own",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())"
+        }
+      },
+      "checkConstraints": {
+        "player_prefs_wallet_check": {
+          "name": "player_prefs_wallet_check",
+          "value": "\"player_prefs\".\"wallet\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "player_prefs_kind_check": {
+          "name": "player_prefs_kind_check",
+          "value": "\"player_prefs\".\"kind\" in ('settings', 'tutorial', 'travel_posts', 'wildlife')"
+        },
+        "player_prefs_scope_check": {
+          "name": "player_prefs_scope_check",
+          "value": "(\"player_prefs\".\"chain_id\" = 0 and \"player_prefs\".\"game\" = '') or (\"player_prefs\".\"chain_id\" > 0 and \"player_prefs\".\"game\" ~ '^0x[0-9a-f]{40}$')"
+        },
+        "player_prefs_data_check": {
+          "name": "player_prefs_data_check",
+          "value": "pg_column_size(\"player_prefs\".\"data\") <= 262144"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.sealed_cache": {
+      "name": "sealed_cache",
+      "schema": "",
+      "columns": {
+        "wallet": {
+          "name": "wallet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_id": {
+          "name": "chain_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game": {
+          "name": "game",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "iv": {
+          "name": "iv",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ciphertext": {
+          "name": "ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "sealed_cache_pkey": {
+          "name": "sealed_cache_pkey",
+          "columns": ["wallet", "chain_id", "game", "kind"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "sealed_cache_select_own": {
+          "name": "sealed_cache_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())"
+        },
+        "sealed_cache_insert_own": {
+          "name": "sealed_cache_insert_own",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": ["authenticated"],
+          "withCheck": "wallet = (select public.request_wallet())"
+        },
+        "sealed_cache_update_own": {
+          "name": "sealed_cache_update_own",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())",
+          "withCheck": "wallet = (select public.request_wallet())"
+        },
+        "sealed_cache_delete_own": {
+          "name": "sealed_cache_delete_own",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": ["authenticated"],
+          "using": "wallet = (select public.request_wallet())"
+        }
+      },
+      "checkConstraints": {
+        "sealed_cache_wallet_check": {
+          "name": "sealed_cache_wallet_check",
+          "value": "\"sealed_cache\".\"wallet\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "sealed_cache_game_check": {
+          "name": "sealed_cache_game_check",
+          "value": "\"sealed_cache\".\"game\" ~ '^0x[0-9a-f]{40}$'"
+        },
+        "sealed_cache_kind_check": {
+          "name": "sealed_cache_kind_check",
+          "value": "\"sealed_cache\".\"kind\" in ('handles')"
+        },
+        "sealed_cache_ciphertext_check": {
+          "name": "sealed_cache_ciphertext_check",
+          "value": "length(\"sealed_cache\".\"ciphertext\") <= 4194304"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

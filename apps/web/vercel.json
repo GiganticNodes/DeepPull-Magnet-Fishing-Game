@@ -4,6 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "cd ../.. && pnpm exec turbo run build --filter=@deeppull/web",
   "outputDirectory": "dist",
+  "crons": [{ "path": "/api/keepalive", "schedule": "0 6 * * *" }],
   "rewrites": [
     {
       "source": "/:path((?!immutable/|assets/).*)",

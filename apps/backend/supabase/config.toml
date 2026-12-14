@@ -1,0 +1,24 @@
+# Supabase CLI settings of the Deep Pull helper backend (docs/adr/0024-hybrid-supabase.md,
+# docs/runbooks/supabase.md). The database schema is not managed by the CLI: Drizzle Kit applies
+# the migrations of apps/backend/drizzle (`pnpm --filter @deeppull/backend db:migrate`). The CLI
+# deploys the Edge Function and sets its secrets. Settings left out keep the CLI defaults.
+
+project_id = "deep-pull"
+
+[auth]
+# One wallet per user: request_wallet() returns null for a user with two Ethereum identities.
+enable_manual_linking = false
+
+# Sign in with Web3, Ethereum (EIP-4361): https://supabase.com/docs/guides/auth/auth-web3
+[auth.web3.ethereum]
+enabled = true
+
+[auth.rate_limit]
+# Web3 sign-ins per IP address in 5 minutes.
+web3 = 30
+
+# The pg_cron job calls the function with a secret key on `apikey`, not with a user JWT, so the
+# platform JWT check is off and the function checks the key itself:
+# https://supabase.com/docs/guides/functions/auth#service-to-service-calls
+[functions.index-events]
+verify_jwt = false

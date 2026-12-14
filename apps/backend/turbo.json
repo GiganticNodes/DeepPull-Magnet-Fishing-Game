@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "codegen": {
+      "dependsOn": ["^build"],
+      "inputs": ["scripts/**"],
+      "outputs": ["supabase/functions/index-events/generated/**"]
+    }
+  }
+}

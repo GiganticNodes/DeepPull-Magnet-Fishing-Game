@@ -318,6 +318,7 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    // `api-tests/` tests the Vercel Functions of `api/`, where a test file would become a function.
+    include: ['src/**/*.test.{ts,tsx}', 'api-tests/**/*.test.ts'],
   },
 });
