@@ -15,6 +15,38 @@ Operating manual for AI coding agents (Claude Code and others) working in this r
 
 Quality bar: production grade. Complete features, clean architecture, tests, documentation, performance budgets, and security. Do not build throwaway versions, placeholder systems, or "simplified first pass" implementations of specified features.
 
+### 1.1 Competition rules (official)
+
+These come from the two official pages of the program, read on December 14, 2026: the announcement (https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming) and the submission form (https://forms.zama.org/zama-developer-program-mainnet-season-5-confidential-gaming). They outrank every other rule in this file. When a rule here and those pages disagree, the pages win: read them again and stop and ask the developer.
+
+**Challenge.** Build "a confidential game that wouldn't be possible on a fully transparent blockchain", "a game that only works because its state can stay encrypted, and that people actually want to play". "FHE working is the entry ticket, not the goal: we are looking for games that are fun."
+
+**Requirements.**
+
+1. A functioning game built on the Zama Protocol and deployed on Sepolia testnet.
+2. Smart contract and frontend code base.
+3. A working demo deployed on a website.
+4. Clear documentation.
+5. A 3-minute video pitch. Real-person pitch only: AI-generated video or voice will not be considered.
+6. A thread or article published on X introducing the project.
+
+**Deadline.** December 14, 2026, 23:59 AOE (December 15, 18:59 WIB).
+
+**Judging criteria.**
+
+| Criterion | Question the judges ask |
+|---|---|
+| Gameplay and UX | Is the game fun and intuitive? Does it make working with encrypted state feel simple? |
+| Confidentiality design | What stays encrypted, and does it matter? Would the game break if the state were public? |
+| Fairness | Where the game involves chance, is randomness generated onchain and can players verify the outcome? |
+| Functionality | Does the game work end to end on Sepolia? Can a full round be played and verified? |
+| Demo quality | How effectively does the 3-minute video communicate the game? |
+| Code quality | Is the code clean, well tested, and documented? |
+
+**Rewards.** 5,000 cUSDT across up to 3 winners: 2,500, 1,500, and 1,000 cUSDT. The distribution may be adjusted based on the quality of submissions.
+
+**What the pages do not say.** They do not forbid off-chain components: a backend, a server, or a database is allowed by the program. What the judging criteria require is that confidential state stays encrypted on chain and that randomness is generated on chain and verifiable by players. Any off-chain component must therefore never hold, decrypt, or decide confidential state or chance, or it costs the confidentiality and fairness criteria.
+
 ---
 
 ## 2. Monorepo rules (mandatory)
