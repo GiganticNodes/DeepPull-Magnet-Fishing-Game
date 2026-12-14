@@ -111,7 +111,7 @@ The `index-events` Edge Function reads the logs of every season game on Sepolia 
    supabase link <ref>
    ```
 
-3. Function secrets are optional: the indexer runs with none set in Supabase. Without `SEPOLIA_RPC_URL` it reads from viem's own public Sepolia endpoint (`sepolia.rpcUrls.default` of `viem/chains`, pinned with viem 2.55.19), and without `INDEX_LOG_SPAN_MAX` it asks that endpoint for 10 blocks per `eth_getLogs` at most. `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase; names starting with `SUPABASE_` cannot be set.
+3. Function secrets are optional: the indexer runs with none set in Supabase. Without `SEPOLIA_RPC_URL` it reads from PublicNode's keyless Sepolia endpoint (`https://ethereum-sepolia-rpc.publicnode.com`; viem's own default, thirdweb, answered the Edge Function with HTTP 429), and without `INDEX_LOG_SPAN_MAX` it asks that endpoint for 1,000 blocks per `eth_getLogs` at most. `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase; names starting with `SUPABASE_` cannot be set.
 
    Only if the public endpoint proves too slow or rate limits the indexer, set an RPC endpoint of its own (https://supabase.com/docs/guides/functions/secrets). Write the values into a temporary file outside the repository, push it, and delete it, so the RPC key never lands in the shell history:
 

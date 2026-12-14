@@ -1,5 +1,3 @@
-import { sepolia } from 'viem/chains';
-
 import { isAuthorized, writeKey, type CronTokenCheck, type EnvReader } from './access.ts';
 import { rpcChain, type ChainSource } from './chain.ts';
 import { INDEXED_GAMES } from './generated/game.ts';
@@ -13,11 +11,11 @@ import { RestStore, type IndexStore } from './store.ts';
  *
  * The function runs with no function secret at all. Variables:
  * - `SEPOLIA_RPC_URL` (function secret, optional): the JSON-RPC endpoint the logs are read from.
- *   Without it the function reads from viem's own public Sepolia endpoint
- *   (`sepolia.rpcUrls.default` of `viem/chains`, `PUBLIC_SEPOLIA_RPC_URL`).
+ *   Without it the function reads from a public Sepolia endpoint that needs no key
+ *   (`PUBLIC_SEPOLIA_RPC_URL`).
  * - `INDEX_LOG_SPAN_MAX` (function secret, optional): the largest `eth_getLogs` block range the
  *   endpoint answers, for example `10` on the Alchemy free tier. Without it a page of the public
- *   endpoint never exceeds `PUBLIC_RPC_SPAN_MAX` (10) blocks, and the page size of an endpoint
+ *   endpoint never exceeds `PUBLIC_RPC_SPAN_MAX` (1,000) blocks, and the page size of an endpoint
  *   set in `SEPOLIA_RPC_URL` is learned from its refusals, starting at 10 blocks.
  * - `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`: injected by Supabase
  *   (https://supabase.com/docs/guides/functions/secrets).
@@ -33,17 +31,20 @@ export const RUN_BUDGET_MS = 20_000;
 /** Blocks under the head left for the next run (about 24 s on Sepolia). */
 export const CONFIRMATIONS = 2n;
 
-/** The endpoint read when `SEPOLIA_RPC_URL` is not set: viem's default for Sepolia. */
-export const PUBLIC_SEPOLIA_RPC_URL: string = sepolia.rpcUrls.default.http[0];
+/**
+ * The endpoint read when `SEPOLIA_RPC_URL` is not set: PublicNode's keyless Sepolia endpoint.
+ * viem's own default (thirdweb) answered every request from the Edge Function with HTTP 429 on
+ * 2026-12-14, while this one answered a 4,096 block `eth_getLogs` over both season games.
+ */
+export const PUBLIC_SEPOLIA_RPC_URL = 'https://ethereum-sepolia-rpc.publicnode.com';
 
 /**
- * The largest page asked of the public endpoint when `INDEX_LOG_SPAN_MAX` is not set: 10 blocks,
- * the first page size of every endpoint (`DEFAULT_INITIAL_SPAN`, what the Alchemy free tier
- * answers). The public endpoint publishes no limit, so it is never asked for more than that and
- * never refuses a range in a way the pager might not recognize. Sepolia makes about 2.5 blocks
- * per 30 s run, so 10 block pages still catch up quickly.
+ * The largest page asked of the public endpoint when `INDEX_LOG_SPAN_MAX` is not set: 1,000
+ * blocks, well under the 4,096 blocks it was seen to answer. The endpoint publishes no limit, so
+ * pages start at `DEFAULT_INITIAL_SPAN` and grow only up to this size, never into a refusal the
+ * pager might not recognize.
  */
-export const PUBLIC_RPC_SPAN_MAX: bigint = DEFAULT_INITIAL_SPAN;
+export const PUBLIC_RPC_SPAN_MAX = 1_000n;
 
 export interface HandlerDependencies {
   readonly env: EnvReader;

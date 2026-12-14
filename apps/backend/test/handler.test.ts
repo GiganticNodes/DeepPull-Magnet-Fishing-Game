@@ -235,9 +235,9 @@ describe('createHandler', () => {
       return { chain, handler, rpc: () => usedRpc };
     }
 
-    it("reads from viem's public Sepolia endpoint in pages of 10 blocks at most", async () => {
+    it('reads from the public Sepolia endpoint in pages of at most PUBLIC_RPC_SPAN_MAX blocks', async () => {
       expect(PUBLIC_SEPOLIA_RPC_URL).toMatch(/^https:\/\//);
-      expect(PUBLIC_RPC_SPAN_MAX).toBe(10n);
+      expect(PUBLIC_RPC_SPAN_MAX).toBe(1_000n);
       for (const rpc of [undefined, '', '  ']) {
         const {
           chain,
@@ -248,9 +248,9 @@ describe('createHandler', () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toMatchObject({ ok: true, caughtUp: true });
         expect(used()).toBe(PUBLIC_SEPOLIA_RPC_URL);
-        expect(chain.requests.length).toBeGreaterThan(1);
+        expect(chain.requests.length).toBeGreaterThan(0);
         for (const request of chain.requests) {
-          expect(request.toBlock - request.fromBlock + 1n).toBeLessThanOrEqual(10n);
+          expect(request.toBlock - request.fromBlock + 1n).toBeLessThanOrEqual(PUBLIC_RPC_SPAN_MAX);
         }
       }
     });
