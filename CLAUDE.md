@@ -76,7 +76,8 @@ deep-pull/
 │   ├── runbooks/                 Season deployment, reveal, and publish procedures
 │   └── style-guide-3d.md         Palette, poly budgets, scale rules for assets
 ├── apps/
-│   └── web/                      Game client: Vite + React + PlayCanvas (ADR 0010)
+│   ├── web/                      Game client: Vite + React + PlayCanvas (ADR 0010)
+│   └── backend/                  Optional Supabase helper backend: migrations, Edge Functions, cron (ADR 0024)
 ├── packages/
 │   ├── contracts/                Solidity + FHEVM, Hardhat 3 (modeled on the official FHEVM Hardhat 3 example)
 │   ├── game-data/                Single source of truth: items, lakes, odds, prices, upgrades, dialogue + codegen
@@ -109,6 +110,7 @@ deep-pull/
 | Zama SDK setup, decryption hooks, contract bindings | `packages/fhe-client/src/` |
 | Reusable UI component | `packages/ui/src/` |
 | Game scene, system, store, or screen | `apps/web/src/` (see 2.3) |
+| A Supabase migration, Edge Function, or backend test | `apps/backend/supabase/` (ADR 0024) |
 | A shipped 3D model or audio file | Produced by `tools/asset-pipeline` into `apps/web/public/assets/` |
 | A Blender modeling script | `assets-src/blender/<category>/<asset-name>.py` |
 | A raw audio source | `assets-src/audio/<sfx or music>/` |
@@ -125,6 +127,7 @@ apps/web/src/
 ├── entities/       Vehicles, player character, characters, animals, magnets, containers
 ├── systems/        Driving, fishing flow, day and night cycle, weather, audio manager, input, tutorial
 ├── chain/          Contract calls, transaction state machines, session account, event subscriptions, presence feed
+├── cloud/          Optional Supabase helpers: shared client, opt-in sign-in, prefs sync, sealed cache (ADR 0024)
 ├── knowledge/      Private knowledge layer: stuck cells and strain bounds, detector signals, map cells, journal (memory only)
 ├── state/          Zustand stores (UI state and decrypted player view only)
 ├── screens/        DOM overlays: HUD, map and travel, fishing panel, inventory, counters, museum, notice board, journal, verification, settings, credits
@@ -239,6 +242,8 @@ The repository has one settings file: a git ignored `.env` at the repository roo
 | `tools/season-ops` | `SEPOLIA_RPC_URL`, `SEASON_OPS_PRIVATE_KEY`, `LOCAL_RPC_URL` | Set by the wrapper scripts of `packages/contracts` from the keystore, in the environment of the script only; no `.env` file |
 | `apps/web` | `VITE_SEPOLIA_RPC_URL` | RPC used by the session account and public reads |
 | `apps/web` | `VITE_DEFAULT_SEASON` | `live` or `showcase` |
+| `apps/web` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE` | Optional Supabase project and its publishable key (public by design, ADR 0024); empty means the game reads only the chain |
+| `apps/backend` | Supabase function secrets `SEPOLIA_RPC_URL` and the service role key | Set in the Supabase project, never in `.env` or the repository (docs/runbooks/supabase.md) |
 | `tools/demo-bot` | `BOT_NETWORK`, `SEPOLIA_RPC_URL`, `LOCAL_RPC_URL`, `BOT_SEASON`, `BOT_PRIVATE_KEYS`, `BOT_TARGETS`, `BOT_FAST_FORWARD` | Demo and judge wallets (testnet only); root `.env`, see `docs/runbooks/demo-wallets.md` |
 | `tools/asset-pipeline` | `BLENDER_PATH`, `FFMPEG_PATH`, `TOKTX_PATH`, `ELEVENLABS_API_KEY` | External tools and SFX generation; root `.env`, see `docs/runbooks/sfx-elevenlabs.md` |
 
@@ -320,12 +325,13 @@ The plugin provides `zama-protocol`, `zama-solidity`, and `zama-typescript`. Con
 
 - Off chain systems: driving physics, camera, animals, weather, day and night cycle, audio, UI, journals, badges. These never touch the chain and never affect outcomes.
 - On chain systems: registration and session, travel, casting, opening containers, selling, purchases, detector scans, map use, missions, museum, reveal.
-- **Session account**: gameplay transactions are sent by the session key without a wallet popup. The key lives in IndexedDB, holds only gas money, and never receives decryption rights. Wallet popups are allowed only for `register`, `setSession`, the decryption permit, and gas top ups.
+- **Session account**: gameplay transactions are sent by the session key without a wallet popup. The key lives in IndexedDB, holds only gas money, and never receives decryption rights. Wallet popups are allowed only for `register`, `setSession`, the decryption permit, gas top ups, and the two signatures of the opt-in "Sync across devices" (Supabase sign-in and the sealed cache key, ADR 0024).
 - **Judge links** carry a key in the URL fragment. Never log it, never send it to any server, never put it in a query string.
-- The client never stores decrypted confidential values outside memory and the Zama SDK credential store. No decrypted data in `localStorage`, IndexedDB, analytics, or logs. The private knowledge layer (`apps/web/src/knowledge`) is rebuilt at load from the player's own decrypted records and scans plus public events.
+- The client never stores decrypted confidential values outside memory and the Zama SDK credential store. No decrypted data in `localStorage`, IndexedDB, analytics, or logs. The one exception is the sealed cache of ADR 0024: decrypted values sealed with AES-GCM under a key derived in memory from the wallet's own signature, stored in Supabase as ciphertext the server cannot read. The private knowledge layer (`apps/web/src/knowledge`) is rebuilt at load from the player's own decrypted records and scans plus public events.
 - Every transaction goes through a typed state machine in `apps/web/src/chain/` with states: `idle`, `preparing`, `awaitingSignature`, `pending`, `confirmed`, `decrypting`, `done`, `failed`. `awaitingSignature` exists only for wallet transactions. The fishing animation is driven by these states so waiting feels like part of the game.
 - Gate decryption behind an explicit user action using `useHasPermit` and `useGrantPermit` so the first wallet signature is never unsolicited. Decrypt player values with `useDecryptValues` and public reveal values with `useDecryptPublicValues`.
-- Presence comes from public contract events only. Never show a confidential value for another player, and never build a backend or indexer.
+- Presence comes from public contract events only, read from the chain or from the Supabase index of those same events (ADR 0024). Never show a confidential value for another player.
+- **Hybrid backend (ADR 0024).** Supabase is an optional helper: it indexes public events and stores opt-in player data (prefs, sealed cache) behind row level security. It never holds a decryption right, a cleartext confidential value, a session key, or a permit; it never draws randomness or decides an outcome; every gameplay action stays a transaction. The game must stay fully playable with the project missing or down: every cloud read falls back to the chain. Sign-in with the wallet is opt-in, from Settings, never asked on its own. These limits come from the judging criteria of section 1.1 (confidentiality design, fairness, functionality).
 - Animal, weather, and character behavior must never depend on confidential game state. Client code is public; any coupling would leak lakebed contents.
 - A two step purchase or exhibit is one action in the UI with one progress indicator. If the tab closes in between, the pending step is resumed at next load.
 - Performance budgets from the PRD are enforced. Check them with the in game debug overlay before merging scene changes.

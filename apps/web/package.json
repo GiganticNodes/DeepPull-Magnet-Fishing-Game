@@ -22,6 +22,7 @@
     "@deeppull/ui": "workspace:*",
     "@dimforge/rapier3d-compat": "0.19.2",
     "@playcanvas/react": "0.11.7",
+    "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.105.3",
     "@zama-fhe/react-sdk": "3.7.1",
     "@zama-fhe/sdk": "3.7.1",
