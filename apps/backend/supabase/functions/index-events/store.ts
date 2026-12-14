@@ -3,7 +3,8 @@ import type { GameEventRow } from './events.ts';
 /**
  * Writes the index through the project's Data API (PostgREST), with a key that bypasses Row
  * Level Security: `game_events` and `index_cursor` have no write policy, so only the service role
- * writes them (docs/adr/0024-hybrid-supabase.md).
+ * writes them (docs/adr/0024-hybrid-supabase.md). With the same key it checks the cron token of
+ * the `pg_cron` job (`tokenMatches`), a function only the service role may call.
  *
  * Keys: a secret key (`sb_secret_...`) is sent on the `apikey` header only, because it is not a
  * JWT; the legacy `service_role` key is a JWT and also goes on `Authorization`
@@ -114,7 +115,32 @@ export class RestStore implements IndexStore {
     }
     if (response.status === 204) return undefined;
     const text = await response.text();
-    return text === '' ? undefined : (JSON.parse(text) as unknown);
+    if (text === '') return undefined;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new StoreError(`${method} ${path} did not answer JSON.`);
+    }
+  }
+
+  /**
+   * Asks the database whether `token` is the cron token in Vault, through the service role only
+   * function `public.index_events_token_matches` (migration `0004_index_events_cron_token.sql`).
+   * The token goes in the body, never in the URL. Rejects with a `StoreError` when the request
+   * fails, times out, or answers anything but a boolean.
+   */
+  async tokenMatches(token: string): Promise<boolean> {
+    const answer = await this.#request(
+      'POST',
+      'rpc/index_events_token_matches',
+      {},
+      { token },
+      undefined,
+    );
+    if (typeof answer !== 'boolean') {
+      throw new StoreError('index_events_token_matches did not answer a boolean.');
+    }
+    return answer;
   }
 
   async readCursors(chainId: number, games: readonly string[]): Promise<Map<string, Cursor>> {

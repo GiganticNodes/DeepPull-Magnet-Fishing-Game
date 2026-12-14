@@ -29,6 +29,13 @@
       "when": 1797247807689,
       "tag": "0003_index_events_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797250198178,
+      "tag": "0004_index_events_cron_token",
+      "breakpoints": true
     }
   ]
 }

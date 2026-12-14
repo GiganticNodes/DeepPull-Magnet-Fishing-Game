@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,8 +13,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * to WebAssembly, in process). PGlite is not Supabase: the Supabase parts the migrations rely on
  * are stood in for by the smallest shims that behave alike (the anon, authenticated, and
  * service_role roles, `auth.identities` and `auth.uid()`, the `supabase_realtime` publication,
- * and `cron.schedule`, `net.http_post`, `vault.decrypted_secrets`). PGlite has no pg_cron or
- * pg_net, so only their `create extension` statements are left out of the copy applied here.
+ * and `cron.schedule`, `net.http_post`, `vault.secrets`, `vault.decrypted_secrets`,
+ * `vault.create_secret`). PGlite has no pg_cron or pg_net, so only their `create extension`
+ * statements are left out of the copy applied here; pgcrypto is PGlite's own build of it.
  * This checks the SQL and the row level security for real, but it is not a run against a
  * Supabase project: docs/runbooks/supabase.md has the checks for that.
  */
@@ -64,8 +66,20 @@ const SUPABASE_SHIMS = `
     insert into net.requests (url, headers, body, timeout_ms) values ($1, $4, $2, $5) returning id
   $$;
   create schema vault;
-  create table vault.plain_secrets (name text primary key, secret text not null);
-  create view vault.decrypted_secrets as select name, secret as decrypted_secret from vault.plain_secrets;
+  create table vault.secrets (
+    id uuid primary key default gen_random_uuid(),
+    name text unique,
+    description text not null default '',
+    secret text not null
+  );
+  create view vault.decrypted_secrets as
+    select id, name, description, secret as decrypted_secret from vault.secrets;
+  create function vault.create_secret(
+    new_secret text, new_name text default null, new_description text default '',
+    new_key_id uuid default null
+  ) returns uuid language sql as $$
+    insert into vault.secrets (name, description, secret) values ($2, $3, $1) returning id
+  $$;
 `;
 
 const USER_A = '00000000-0000-4000-8000-00000000000a';
@@ -74,9 +88,19 @@ const USER_TWO_WALLETS = '00000000-0000-4000-8000-00000000000c';
 const WALLET_A = '0xabcdef0123456789abcdef0123456789abcdef01';
 const WALLET_B = '0x2222222222222222222222222222222222222222';
 const GAME = '0x3bc724efab80c13befdf5a425ca20c4d54b42350';
+const TOKEN_SECRET = 'deeppull_index_events_token';
+const TOKEN_MIGRATION = '0004_index_events_cron_token.sql';
 
 let db: PGlite;
 let workDir: string;
+
+/** The cron token in the Vault stand-in, and how many secrets carry its name. */
+async function cronTokens(): Promise<string[]> {
+  const rows = await db.query<{ secret: string }>(
+    `select secret from vault.secrets where name = '${TOKEN_SECRET}'`,
+  );
+  return rows.rows.map((row) => row.secret);
+}
 
 async function journalTags(): Promise<string[]> {
   const journal = JSON.parse(
@@ -120,7 +144,7 @@ beforeAll(async () => {
       text.replace(/^create extension if not exists (?:pg_cron|pg_net)\b[^;]*;/gim, 'select 1;'),
     );
   }
-  db = await PGlite.create();
+  db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SUPABASE_SHIMS);
   await migrate(drizzle({ client: db }), { migrationsFolder: copy, migrationsSchema: 'drizzle' });
 
@@ -148,6 +172,7 @@ describe('the migration files', () => {
       '0001_helper_tables',
       '0002_helper_access',
       '0003_index_events_schedule',
+      '0004_index_events_cron_token',
     ]);
   });
 
@@ -178,6 +203,9 @@ describe('the migration files', () => {
     expect(sql).toContain('create or replace function public.touch_heartbeat()');
     expect(sql).toContain('alter publication supabase_realtime add table public.game_events');
     expect(sql).toContain("'deeppull-index-events'");
+    expect(sql).toContain(
+      'create or replace function public.index_events_token_matches(token text)',
+    );
     // No key or URL of a project is ever written into a migration.
     expect(sql).not.toMatch(
       /sb_(?:secret|publishable)_\w{8,}|eyJ[\w-]{10,}\.|https:\/\/[a-z0-9]{20}\.supabase\.co/,
@@ -315,7 +343,36 @@ describe('the applied schema', () => {
     expect(rows.rows.map((row) => row.tablename)).toEqual(['game_events']);
   });
 
-  it('schedules the indexer, which waits for its Vault secrets', async () => {
+  it('creates the cron token in Vault once, from random bytes', async () => {
+    const [token] = await cronTokens();
+    expect(await cronTokens()).toHaveLength(1);
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    // Running the migration again keeps the token the job and the function already share.
+    await db.exec(await readFile(path.join(workDir, 'drizzle', TOKEN_MIGRATION), 'utf8'));
+    expect(await cronTokens()).toEqual([token]);
+  });
+
+  it('tells the service role whether a cron token is right, and nobody else', async () => {
+    const [token] = await cronTokens();
+    const matches = async (role: string, argument: string) =>
+      (
+        await as<{ matches: boolean }>(
+          role,
+          undefined,
+          `select public.index_events_token_matches(${argument}) as matches`,
+        )
+      )[0]?.matches;
+    expect(await matches('service_role', `'${token ?? ''}'`)).toBe(true);
+    expect(await matches('service_role', `'${'0'.repeat(64)}'`)).toBe(false);
+    expect(await matches('service_role', `'${token ?? ''} '`)).toBe(false);
+    expect(await matches('service_role', "''")).toBe(false);
+    expect(await matches('service_role', 'null')).toBe(false);
+    for (const role of ['anon', 'authenticated']) {
+      await expect(matches(role, `'${token ?? ''}'`)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('schedules the indexer, which waits for the project URL and sends only the cron token', async () => {
     const jobs = await db.query<{ jobname: string; schedule: string; command: string }>(
       'select jobname, schedule, command from cron.job order by jobname',
     );
@@ -325,11 +382,17 @@ describe('the applied schema', () => {
     ]);
     const command = jobs.rows.find((job) => job.jobname === 'deeppull-index-events')?.command ?? '';
 
+    // The token exists from the migration; without the project URL the job still does nothing.
+    expect(await cronTokens()).toHaveLength(1);
     expect((await db.query<{ id: number | null }>(`${command} as id`)).rows[0]?.id).toBeNull();
-    await db.exec(`insert into vault.plain_secrets values
-      ('deeppull_project_url', 'https://project-ref.example/'),
-      ('deeppull_index_events_key', 'test-secret-key');`);
+    expect((await db.query('select id from net.requests')).rows).toEqual([]);
+
+    // A secret key left in Vault by the old setup is never sent.
+    await db.exec(`
+      select vault.create_secret('https://project-ref.example/', 'deeppull_project_url');
+      select vault.create_secret('sb_secret_old_key_never_sent', 'deeppull_index_events_key');`);
     await db.query(command);
+    const [token] = await cronTokens();
     const requests = await db.query<{
       url: string;
       headers: Record<string, string>;
@@ -338,10 +401,11 @@ describe('the applied schema', () => {
     expect(requests.rows).toEqual([
       {
         url: 'https://project-ref.example/functions/v1/index-events',
-        headers: { 'Content-Type': 'application/json', apikey: 'test-secret-key' },
+        headers: { 'Content-Type': 'application/json', 'x-deeppull-cron-token': token },
         timeout_ms: 30_000,
       },
     ]);
+    expect(JSON.stringify(requests.rows)).not.toContain('sb_secret_');
     await expect(
       as('anon', undefined, 'select deeppull_private.invoke_index_events()'),
     ).rejects.toThrow(/permission denied/);

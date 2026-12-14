@@ -100,6 +100,29 @@ describe('RestStore', () => {
     expect(calls[0]?.body).toMatchObject({ last_block: '12330100' });
   });
 
+  it('checks the cron token through the service role function, the token in the body', async () => {
+    const token = 'c3'.repeat(32);
+    const { calls, fetcher } = recorder((call) =>
+      Response.json((call.body as { token: string }).token === token),
+    );
+    const store = new RestStore({ url: 'https://ref.supabase.co', key: SECRET, fetch: fetcher });
+    expect(await store.tokenMatches(token)).toBe(true);
+    expect(await store.tokenMatches('other')).toBe(false);
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.url.pathname).toBe('/rest/v1/rpc/index_events_token_matches');
+    expect(calls[0]?.url.search).toBe('');
+    expect(calls[0]?.headers.apikey).toBe(SECRET);
+    expect(calls[0]?.body).toEqual({ token });
+  });
+
+  it('rejects a token check that answers no boolean or no JSON', async () => {
+    for (const body of ['"true"', 'null', '[true]', 'not json']) {
+      const { fetcher } = recorder(() => new Response(body, { status: 200 }));
+      const store = new RestStore({ url: 'https://ref.supabase.co', key: SECRET, fetch: fetcher });
+      await expect(store.tokenMatches('t')).rejects.toThrow(StoreError);
+    }
+  });
+
   it('reports a failed request without the key', async () => {
     const { fetcher } = recorder(
       () => new Response('{"message":"violates check"}', { status: 400 }),

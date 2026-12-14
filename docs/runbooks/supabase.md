@@ -20,6 +20,7 @@ The migrations run in this order (Drizzle Kit applies them in one transaction an
 2. `0001_helper_tables.sql` (generated from the schema): `game_events`, `index_cursor`, `player_prefs`, `sealed_cache`, `heartbeat`, their checks, indexes, and policies.
 3. `0002_helper_access.sql` (custom): table grants, `public.touch_heartbeat()`, `game_events` in the `supabase_realtime` publication.
 4. `0003_index_events_schedule.sql` (custom): `pg_cron`, `pg_net`, `deeppull_private.invoke_index_events()`, and the jobs `deeppull-index-events` (every 30 seconds) and `deeppull-cron-history-cleanup` (daily).
+5. `0004_index_events_cron_token.sql` (custom): the Vault secret `deeppull_index_events_token` (a random cron token generated in SQL, once), `public.index_events_token_matches(token)` (service role only), and the new `deeppull_private.invoke_index_events()`, which sends that token instead of a project key.
 
 ### How the signed in wallet is found
 
@@ -110,7 +111,9 @@ The `index-events` Edge Function reads the logs of every season game on Sepolia 
    supabase link <ref>
    ```
 
-3. Set the function secrets (https://supabase.com/docs/guides/functions/secrets). Write them into a temporary file outside the repository, push it, and delete it, so the RPC key never lands in the shell history:
+3. Function secrets are optional: the indexer runs with none set in Supabase. Without `SEPOLIA_RPC_URL` it reads from viem's own public Sepolia endpoint (`sepolia.rpcUrls.default` of `viem/chains`, pinned with viem 2.55.19), and without `INDEX_LOG_SPAN_MAX` it asks that endpoint for 10 blocks per `eth_getLogs` at most. `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase; names starting with `SUPABASE_` cannot be set.
+
+   Only if the public endpoint proves too slow or rate limits the indexer, set an RPC endpoint of its own (https://supabase.com/docs/guides/functions/secrets). Write the values into a temporary file outside the repository, push it, and delete it, so the RPC key never lands in the shell history:
 
    ```powershell
    $secrets = Join-Path $env:TEMP 'deeppull-function-secrets.env'
@@ -121,7 +124,7 @@ The `index-events` Edge Function reads the logs of every season game on Sepolia 
    supabase secrets list
    ```
 
-   `SUPABASE_URL`, `SUPABASE_SECRET_KEYS`, and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase; names starting with `SUPABASE_` cannot be set. Use an RPC key of its own for the indexer if you can: at one run every 30 seconds it makes about 3,000 `eth_getLogs` calls a day once caught up.
+   A set `SEPOLIA_RPC_URL` wins over the public endpoint; without `INDEX_LOG_SPAN_MAX` its page size is then learned from its refusals. At one run every 30 seconds the indexer makes about 3,000 `eth_getLogs` calls a day once caught up.
 
 4. Deploy:
 
@@ -129,7 +132,11 @@ The `index-events` Edge Function reads the logs of every season game on Sepolia 
    supabase functions deploy index-events
    ```
 
-   `config.toml` turns the platform JWT check off for this function (`verify_jwt = false`), because the cron job sends a secret key on `apikey`, not a user JWT; the function checks the key itself against `SUPABASE_SECRET_KEYS` (https://supabase.com/docs/guides/functions/auth#service-to-service-calls). If the CLI asks for Docker to bundle, see `supabase functions deploy --help` for its server-side bundling option.
+   `config.toml` turns the platform JWT check off for this function (`verify_jwt = false`), because neither caller sends a user JWT (https://supabase.com/docs/guides/functions/auth#service-to-service-calls). The function checks every request itself and lets in:
+   - a secret key of the project on `apikey` (or as a bearer token), checked against `SUPABASE_SECRET_KEYS`: for manual runs;
+   - the cron token on `x-deeppull-cron-token`: the job of step 5. The function asks the database whether it is right, through `rpc/index_events_token_matches` with its own injected secret key. A failed or slow check answers 401, and the function log says why (redacted).
+
+   If the CLI asks for Docker to bundle, see `supabase functions deploy --help` for its server-side bundling option.
 
 5. Run it once by hand. A request without a secret key gets 401:
 
@@ -145,14 +152,27 @@ The `index-events` Edge Function reads the logs of every season game on Sepolia 
 
 ## 5. Schedule the indexer
 
-The job `deeppull-index-events` calls the function every 30 seconds with `pg_net` (https://supabase.com/docs/guides/functions/schedule-functions; sub-minute schedules: https://supabase.com/docs/guides/cron/quickstart). It reads its URL and key from Supabase Vault (https://supabase.com/docs/guides/database/vault) and does nothing until both exist. In the **SQL Editor**, once:
+The job `deeppull-index-events` calls the function every 30 seconds with `pg_net` (https://supabase.com/docs/guides/functions/schedule-functions; sub-minute schedules: https://supabase.com/docs/guides/cron/quickstart). It reads two Supabase Vault secrets (https://supabase.com/docs/guides/database/vault):
+
+- `deeppull_index_events_token`: the cron token. Migration `0004_index_events_cron_token.sql` generates it in SQL from 32 random bytes and stores it in Vault; nobody ever sees, copies, or types it. It can only start an index run: the function confirms it through a database function that only the service role may call. It is not a project key.
+- `deeppull_project_url`: the only secret created by hand. Until it exists the job does nothing.
+
+Create the project URL once, in the **SQL Editor** or with the Supabase MCP server's `execute_sql` tool (it holds no key, so the MCP can do the whole setup):
 
 ```sql
 select vault.create_secret('https://<ref>.supabase.co', 'deeppull_project_url');
-select vault.create_secret('<sb_secret_... key>', 'deeppull_index_events_key');
 ```
 
-To replace a value later: `select vault.update_secret((select id from vault.secrets where name = 'deeppull_index_events_key'), '<new key>');`.
+To rotate the cron token, in the same place (the next run uses the new one; no deployment is needed):
+
+```sql
+select vault.update_secret(
+  (select id from vault.secrets where name = 'deeppull_index_events_token'),
+  encode(extensions.gen_random_bytes(32), 'hex')
+);
+```
+
+If an earlier setup stored a secret key as `deeppull_index_events_key`, delete it; nothing reads it anymore: `delete from vault.secrets where name = 'deeppull_index_events_key';`.
 
 Check after a minute:
 
@@ -166,7 +186,7 @@ select status_code, created from net._http_response order by created desc limit 
 select game, from_block, last_block, updated_at from public.index_cursor;
 ```
 
-`pg_net` keeps the decrypted key in `net.http_request_queue` until it sends the request, so any role that can log in to the database can read it in that window (https://supabase.com/kb/troubleshooting/database-roles-can-read-request-headers-queued-by-pg_net-ad6357). Do not create other database logins for this project.
+`pg_net` keeps the request headers, the cron token included, in `net.http_request_queue` until it sends the request, so any role that can log in to the database can read the token in that window (https://supabase.com/kb/troubleshooting/database-roles-can-read-request-headers-queued-by-pg_net-ad6357). The token only starts an index run, but do not create other database logins for this project.
 
 ## 6. Point the game at the project
 
@@ -198,8 +218,8 @@ Check: open `https://<site>/api/keepalive` (without `CRON_SECRET` set) or **Obse
 
 - [ ] `db:migrate` ran; five tables with row level security; `game_events` in `supabase_realtime`.
 - [ ] Web3 Wallet (Ethereum) enabled; Site URL and `http://localhost:5173` in the Redirect URLs.
-- [ ] Function secrets `SEPOLIA_RPC_URL` (and `INDEX_LOG_SPAN_MAX` on the Alchemy free tier) set; `index-events` deployed; a manual run answers 200.
-- [ ] Vault secrets `deeppull_project_url` and `deeppull_index_events_key` created; `index_cursor.last_block` moves every 30 seconds.
+- [ ] `index-events` deployed (function secrets optional: `SEPOLIA_RPC_URL`, and `INDEX_LOG_SPAN_MAX` on the Alchemy free tier, only for an RPC endpoint of its own); a manual run answers 200.
+- [ ] Vault secret `deeppull_project_url` created (`deeppull_index_events_token` comes from the migration); `index_cursor.last_block` moves every 30 seconds.
 - [ ] `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE` in the root `.env` and in Vercel; the game loads presence from the index (and still works with both empty).
 - [ ] `/api/keepalive` answers `{"ok":true}`; `heartbeat.touched_at` is recent.
 
@@ -210,12 +230,12 @@ Check: open `https://<site>/api/keepalive` (without `CRON_SECRET` set) or **Obse
 
 ## Troubleshooting
 
-| Symptom                                               | Cause and fix                                                                                                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db:migrate` says `SUPABASE_DB_SECRET_URL is not set` | Set it in the root `.env` (step 3).                                                                                                         |
-| `db:migrate` cannot connect                           | The direct connection is IPv6 only: use the Session pooler string.                                                                          |
-| The function answers 401                              | The request has no secret key of this project on `apikey`, or the Vault secret holds a publishable key.                                     |
-| The function answers 503 `not configured`             | A function secret is missing; the answer names it.                                                                                          |
-| The function answers 502                              | The RPC or the Data API failed; the function log has the redacted reason. A cursor never moves past unread blocks, so the next run resumes. |
-| `index_cursor` does not move                          | Check `cron.job_run_details` and `net._http_response`; the Vault secret names must be exactly as in step 5.                                 |
-| The client keeps reading the chain                    | `VITE_SUPABASE_*` empty, the cursor does not start at the deployment block, or the index lags. The client then reads the chain by design.   |
+| Symptom                                               | Cause and fix                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:migrate` says `SUPABASE_DB_SECRET_URL is not set` | Set it in the root `.env` (step 3).                                                                                                                                                                                                                                                           |
+| `db:migrate` cannot connect                           | The direct connection is IPv6 only: use the Session pooler string.                                                                                                                                                                                                                            |
+| The function answers 401                              | A manual run without a secret key of this project on `apikey`. For the job: the function log says `token check failed` when the database could not confirm the token (for example a Data API that has not picked up `index_events_token_matches` yet); without that line the token was wrong. |
+| The function answers 503 `not configured`             | A variable Supabase injects (`SUPABASE_URL`, `SUPABASE_SECRET_KEYS`) is missing; the answer names it. No function secret is required.                                                                                                                                                         |
+| The function answers 502                              | The RPC or the Data API failed; the function log has the redacted reason. A cursor never moves past unread blocks, so the next run resumes.                                                                                                                                                   |
+| `index_cursor` does not move                          | Check `cron.job_run_details` and `net._http_response`; the Vault secret names must be exactly as in step 5.                                                                                                                                                                                   |
+| The client keeps reading the chain                    | `VITE_SUPABASE_*` empty, the cursor does not start at the deployment block, or the index lags. The client then reads the chain by design.                                                                                                                                                     |

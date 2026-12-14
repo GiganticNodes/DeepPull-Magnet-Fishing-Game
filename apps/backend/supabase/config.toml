@@ -17,8 +17,9 @@ enabled = true
 # Web3 sign-ins per IP address in 5 minutes.
 web3 = 30
 
-# The pg_cron job calls the function with a secret key on `apikey`, not with a user JWT, so the
-# platform JWT check is off and the function checks the key itself:
+# Neither caller sends a user JWT: the pg_cron job sends its cron token on
+# `x-deeppull-cron-token`, a manual run sends a secret key on `apikey`. So the platform JWT check
+# is off and the function checks both itself:
 # https://supabase.com/docs/guides/functions/auth#service-to-service-calls
 [functions.index-events]
 verify_jwt = false
